@@ -7,9 +7,11 @@ Installs the fixtures of render_updater.py, starts the real Play HD.cmd and Upda
 buttons of the window with Press-UpdateWindow.ps1. The window is visible for a moment. Only this PC's own server is used.
 """
 import base64
+import ctypes
 import json
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import threading
@@ -29,6 +31,37 @@ def done(name):
     global passed
     passed += 1
     print(f'PASS {name}', flush=True)
+
+
+def block(control, seconds):
+    """Blocks the record of the installed version as soon as the update has switched, like an antivirus. The caller waits for the thread."""
+    journal, record = control / 'upgrade-v1.json', str(control / 'active.json')
+    opened = ctypes.WinDLL('kernel32').CreateFileW
+    opened.restype = ctypes.c_void_p
+
+    def run():
+        end = time.time() + 60
+        while time.time() < end and not journal.exists():
+            pass
+        while time.time() < end and journal.exists():
+            pass
+        handle = opened(record, 0x80000000, 0, None, 3, 0, None)
+        thread.held = handle not in (None, ctypes.c_void_p(-1).value)
+        time.sleep(seconds)
+        ctypes.WinDLL('kernel32').CloseHandle(ctypes.c_void_p(handle))
+    thread = threading.Thread(target=run)
+    thread.start()
+    return thread
+
+
+def restore(keep, root):
+    # The programs of the last case may need a moment to end.
+    for _ in range(50):
+        shutil.rmtree(root, ignore_errors=True)
+        if not root.exists():
+            break
+        time.sleep(0.2)
+    shutil.copytree(keep, root)
 
 
 def press(pid, has, button='', key='', picture=None, kill=False):
@@ -126,6 +159,8 @@ def chinese(jdk, scratch, pictures=None):
     try:
         root, env, old, new, installed, play = console.chinese_player(scratch, server, jdk)
         del env['LOD_HD_TEXT_UPDATER']
+        keep = scratch / 'keep'
+        shutil.copytree(root, keep)
         game = 'The game will open shortly'
 
         def step(has, button='', **more):
@@ -151,6 +186,24 @@ def chinese(jdk, scratch, pictures=None):
         window.close()
         assert installed().endswith(old)
         done('Chinese Play HD: the connection is lost before Update: the window says so in two languages, and Enter plays')
+
+        window = play('ok 1')
+        step('Your saves are backed up first.')
+        blocked = block(root / '.hd-control', 12)
+        step('Your saves are backed up first.', 'update')
+        shown = step('Please open Play HD again', key='Enter')
+        # The window has said it, so the text window closes by itself. The log has its text.
+        window.child.wait(20)
+        blocked.join()
+        assert blocked.held and shown['buttons'] == ['close'] and '\u8bf7\u91cd\u65b0\u6253\u5f00 Play HD' in shown['text'], shown
+        log = max((scratch / 'AppData/LOD HD Player Chinese Setup/logs').glob('PlayHD*.log'), key=lambda file: file.stat().st_mtime).read_text(encoding='utf-8-sig')
+        assert 'could not be checked' in log, log
+        for text in (shown['text'], log):
+            assert 'unchanged' not in text and '\u6ca1\u6709\u6539\u52a8' not in text and game not in text, text
+        window.close()
+        assert installed().endswith(new)
+        restore(keep, root)
+        done('Chinese Play HD: nothing is claimed about a version that cannot be read, and the game does not start')
 
         window = play('ok 2')
         step('Your saves are backed up first.', 'update')
@@ -188,6 +241,8 @@ def main(scratch, pictures=None):
         assert not setup.returncode, setup
         root = scratch / 'AppData/LOD HD Player'
         control = root / '.hd-control'
+        keep = scratch / 'keep'
+        shutil.copytree(root, keep)
         game = 'Fixture launcher is verification-only.'  # what the stand-in for the game says
 
         def installed():
@@ -259,6 +314,26 @@ def main(scratch, pictures=None):
         window.close()
         style.write_bytes(released)
         done('Play HD: asks as text when a file of the window is not the released one')
+
+        for number, seconds in enumerate((0.5, 12)):
+            start('Play HD.cmd', f'ok 5{number}')
+            step('New version')
+            blocked = block(control, seconds)
+            step('New version', 'update')
+            shown = step('Updated to version 0.1.15-beta' if seconds < 1 else 'Please open Play HD again', key='Enter')
+            if seconds < 1:
+                window.wait(game)
+            else:
+                assert shown['buttons'] == ['close'] and 'The installed version could not be checked.' in shown['text'], shown
+                time.sleep(3)
+                window.wait('could not be checked')
+                assert game not in window.text, window.text
+            blocked.join()
+            assert blocked.held and 'unchanged' not in shown['text'] + window.text, (shown, window.text)
+            window.close()
+            assert installed().endswith('15-beta')
+            restore(keep, root)
+        done('Play HD: a blocked record of the installed version is read again, and then nothing is claimed and the game does not start')
 
         start('Play HD.cmd', 'ok 6')
         step('New version', 'update')

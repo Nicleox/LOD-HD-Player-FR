@@ -56,6 +56,13 @@ function Find-InnerException($Exception, [type]$Kind) {
   for ($inner = $Exception; $inner; $inner = $inner.InnerException) { if ($inner -is $Kind) { return $inner } }
 }
 
+# The Windows error only goes to the text window, for a bug report.
+function Stop-NotWritten([string]$Reason) {
+  if (Test-UpdateReader) { [Console]::WriteLine() }
+  Write-Host "Could not write the download: $Reason"
+  Stop-Update 'notWritten'
+}
+
 # One connection: adds what it receives to the partial file. Always starts from the address in latest.json, because the file
 # server's address is only valid for a short time.
 function Receive-ZipPart($Manifest, [string]$Path, [scriptblock]$Progress, [scriptblock]$Cancelled) {
@@ -88,7 +95,12 @@ function Receive-ZipPart($Manifest, [string]$Path, [scriptblock]$Progress, [scri
         # The server ignored the request to continue, so this is the whole file again.
         $have = 0
       } else { throw [IO.IOException]::new("Unexpected answer from the server: $status") }
-      $file = [IO.File]::Open($Path,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::Write,[IO.FileShare]::Read)
+      try { $file = [IO.File]::Open($Path,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::Write,[IO.FileShare]::Read) }
+      catch {
+        # Another program may hold it only for a moment, so this is tried again like a dropped connection.
+        $_.Exception.Data['file'] = $true
+        throw $_.Exception
+      }
       try {
         $file.SetLength($have)
         [void]$file.Seek(0,[IO.SeekOrigin]::End)
@@ -108,10 +120,7 @@ function Receive-ZipPart($Manifest, [string]$Path, [scriptblock]$Progress, [scri
           } catch {
             $disk = Find-InnerException $_.Exception ([IO.IOException])
             if ($disk -and ($disk.HResult -band 0xFFFF) -in 39,112) { Stop-Update 'diskFull' }
-            # For a bug report
-            if (Test-UpdateReader) { [Console]::WriteLine() }
-            Write-Host "Could not write the download: $($_.Exception.Message)"
-            Stop-Update 'notWritten'
+            Stop-NotWritten $_.Exception.Message
           }
           $have += $count
           & $Progress $have
@@ -169,6 +178,7 @@ function Receive-ReleaseZip($Manifest, [string]$Path, [scriptblock]$Report, [scr
         }
         # A connection that keeps dropping but still gets ahead may go on.
         if ($now - $before -ge 1MB) { $tries = 0 }
+        if ($tries -ge $downloadPauses.Count -and $problem.Data['file']) { Stop-NotWritten $problem.Message }
         if ($tries -ge $downloadPauses.Count) { Stop-Update 'dropped' @([int][Math]::Floor($now / 1MB)) }
         $pause = $downloadPauses[$tries++]
         & $Report @{ State='waiting'; Received=$now; Total=$total; Speed=0; SecondsLeft=-1; Wait=$pause }

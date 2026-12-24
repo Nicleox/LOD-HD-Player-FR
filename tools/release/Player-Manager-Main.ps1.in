@@ -277,6 +277,7 @@ try {
         }
         Close-UpdateWindow
         if ($outcome -ceq 'FailedPending') { throw 'The update must finish first. Start Play HD again.' }
+        if ($outcome -ceq 'Unknown') { Stop-Update 'notChecked' -NoManual }
         # What the window told was about the update, not about the game that starts now.
         $updateWindow.Told = $false
         if ($outcome -ceq 'Skipped') { Show-StartTip $root }
@@ -289,7 +290,10 @@ try {
       $updateWindow.Files = Get-UpdateWindowFiles $prior.Index $root
       try { Invoke-PlayerUpdate $root $control $receipt $ManifestUrl $LocalManifest }
       catch {
-        if ($_.Exception.Data['update'] -cne 'stopped') { Show-UpdateProblem (Get-UpdateProblem $_.Exception $control).Lines 'close' }
+        $problem = Get-UpdateProblem $_.Exception $control (Read-InstalledRelease { (Read-Active $activePath).release }) $receipt.release
+        if ($problem.Unsure -or $_.Exception.Data['update'] -cne 'stopped') { Show-UpdateStop $problem 'close' }
+        # The text window may not claim more than the window.
+        if ($problem.Unsure) { Stop-Update $problem.Unsure -NoManual }
         throw
       }
       if ($installedUpdate) {

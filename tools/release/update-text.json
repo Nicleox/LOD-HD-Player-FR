@@ -32,6 +32,7 @@
   "updated": { "zh": "更新完成，现在是 {0} {1} 版。", "tw": "更新完成，現在是 {0} {1} 版。", "en": "{0} is now version {1}." },
   "askStart": { "zh": "按回车键开始游戏；输入 N 再按回车键，关闭窗口。", "tw": "按 Enter 鍵開始遊戲；輸入 N 再按 Enter 鍵，關閉視窗。", "en": "Press Enter to start the game, or type N and press Enter to close." },
   "interrupted": { "zh": "更新中途停止了，什么都没有丢失。请重新打开 Play HD，它会自动处理好。", "tw": "更新中途停止了，什麼都沒有遺失。請重新開啟 Play HD，它會自動處理好。", "en": "The update was interrupted part of the way. Nothing is lost. Start Play HD again to finish it." },
+  "notChecked": { "zh": "没能检查现在装的是哪个版本，可能是别的程序正在使用其中一个文件。请稍等一下，再重新打开 Play HD。", "tw": "無法檢查現在安裝的是哪個版本，可能是別的程式正在使用其中一個檔案。請稍等一下，再重新開啟 Play HD。", "en": "The installed version could not be checked. Another program may be using one of its files. Wait a moment, then open Play HD again." },
   "failedPlay": { "zh": "没有更新成功。现在的版本没有改动，马上开始游戏。", "tw": "沒有更新成功。現在的版本沒有更動，馬上開始遊戲。", "en": "The update did not go through. Your current version is unchanged and starts now." },
   "offlineNow": { "zh": "连不上 GitHub，所以没有下载新版本。现在的版本没有改动。请检查网络，稍后再更新。", "tw": "連不上 GitHub，所以沒有下載新版本。現在的版本沒有更動。請檢查網路，稍後再更新。", "en": "Could not reach GitHub, so the new version was not downloaded. Your current version is unchanged. Check your internet connection and update again later." },
   "noInformationNow": { "zh": "在 GitHub 上读不到新版本的信息，所以没有更新。现在的版本没有改动。请稍后再更新。", "tw": "在 GitHub 上讀不到新版本的資訊，所以沒有更新。現在的版本沒有更動。請稍後再更新。", "en": "The details of the new version could not be read from GitHub, so nothing was updated. Your current version is unchanged. Update again later." },
@@ -68,5 +69,6 @@
   "winKeep": { "zh": "保留", "tw": "保留", "en": "Keep  (Enter)" },
   "winDelete": { "zh": "删除", "tw": "刪除", "en": "Delete" },
   "winProblem": { "zh": "没有更新成功", "tw": "沒有更新成功", "en": "The update did not go through" },
+  "winUnsure": { "zh": "请重新打开 Play HD", "tw": "請重新開啟 Play HD", "en": "Please open Play HD again" },
   "winUpdated": { "zh": "已更新到 {0}", "tw": "已更新到 {0}", "en": "Updated to version {0}" }
 }

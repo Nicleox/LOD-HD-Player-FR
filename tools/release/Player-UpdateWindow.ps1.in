@@ -166,10 +166,12 @@ function Show-UpdateInstallPage([string]$Version) {
 }
 
 # What went wrong, with one button to go on. Says nothing without a window: the text window has the same lines.
-function Show-UpdateProblem([string[]]$Lines, [ValidateSet('play','close')][string]$Next) {
+function Show-UpdateStop($Problem, [ValidateSet('play','close')][string]$Next) {
   if (!$updateWindow.Process) { return }
-  $page = New-UpdatePage 'winProblem' @() @((New-UpdateButton $Next $(if ($Next -ceq 'play') { 'winPlay' } else { 'winClose' }) -Main)) $Next
-  $page.lines = @(foreach ($line in $Lines) { if ($line.Trim() -and $line -cne $releasePage) { @{ text=$line.Trim(); sub='' } } })
-  if ($Lines -ccontains $releasePage) { $page.link = @{ text=$releasePage; url=$releasePage } }
+  $lines = $Problem.Lines
+  # Without knowing the installed version, not even the title may say that the update failed.
+  $page = New-UpdatePage $(if ($Problem.Unsure -ceq 'notChecked') { 'winUnsure' } else { 'winProblem' }) @() @((New-UpdateButton $Next $(if ($Next -ceq 'play') { 'winPlay' } else { 'winClose' }) -Main)) $Next
+  $page.lines = @(foreach ($line in $lines) { if ($line.Trim() -and $line -cne $releasePage) { @{ text=$line.Trim(); sub='' } } })
+  if ($lines -ccontains $releasePage) { $page.link = @{ text=$releasePage; url=$releasePage } }
   if (Read-UpdatePage $page) { $updateWindow.Told = $true }
 }

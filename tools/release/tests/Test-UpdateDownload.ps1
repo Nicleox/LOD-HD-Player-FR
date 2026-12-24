@@ -111,6 +111,21 @@ try {
   Check ($r.Error -ceq 'dropped' -and !$r.Good) "Wrong place: $($r.Error)"
   Pass 'an earlier part is continued, a damaged one starts over once, a complete one needs no download'
 
+  # Another program holds the unfinished file, for good or only at first.
+  $part = New-Part 'held' 1000000
+  $held = [IO.File]::Open($part,'Open','Read','Read')
+  try { $r = Get-Zip 'ok' $part } finally { $held.Dispose() }
+  Check ($r.Error -ceq 'notWritten' -and @($r.Steps | Where-Object State -CEQ 'waiting').Count -eq 5 -and !$r.Text.Contains('connection')) "Held part: $($r.Error) $($r.Text)"
+  [IO.File]::SetAttributes($part,'ReadOnly')
+  $r = Get-Zip 'ok' $part
+  Check ($r.Error -ceq 'notWritten') "Write-protected part: $($r.Error) $($r.Text)"
+  [IO.File]::SetAttributes($part,'Normal')
+  $script:held = [IO.File]::Open($part,'Open','Read','Read')
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $r = Get-Zip 'ok' $part { if ($script:held -and $clock.ElapsedMilliseconds -gt 200) { $script:held.Dispose(); $script:held = $null }; $false }
+  Check $r.Good "Held for a moment: $($r.Error) $($r.Text)"
+  Pass 'a part that cannot be opened is tried again, and then not called a dropped connection'
+
   $clock = [Diagnostics.Stopwatch]::StartNew()
   $r = Get-Zip 'slow' '' { $clock.ElapsedMilliseconds -gt 1200 }
   Check ($r.Error -ceq 'stopped' -and $clock.ElapsedMilliseconds -lt 3000 -and [IO.FileInfo]::new($r.Path).Length -gt 100000) "Stop: $($r.Error) $($clock.ElapsedMilliseconds)"

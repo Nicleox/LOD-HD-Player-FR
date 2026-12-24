@@ -88,6 +88,8 @@ def fixtures(output):
         ('bad-destination', "[IO.File]::WriteAllText((Get-Member $Root 'runtime/replaced.bin'),'bad destination bytes')"),
         ('interrupted', 'Stop-Process -Id $PID -Force'),
         ('bad-index', None),
+        # An error after the switch, while something blocks the record of the installed version
+        ('blocked', "$global:blocked = [IO.File]::Open($active,'Open','Read','None')\n  throw 'late error'"),
     ):
         folder = output / name
         folder.mkdir()
@@ -96,7 +98,8 @@ def fixtures(output):
             for item in source.infolist():
                 data = source.read(item)
                 if item.filename == 'Release-Manager.ps1' and injection:
-                    old = b'    Assert-Destinations $Index $Root\n    Write-Record $active'
+                    old = (b'  Write-Host "Player upgraded at: $Root"\n' if name == 'blocked' else
+                           b'    Assert-Destinations $Index $Root\n    Write-Record $active')
                     assert data.count(old) == 1
                     data = data.replace(old, ('    ' + injection + '\n').encode('ascii') + old)
                 if item.filename == 'distribution-index.json' and name == 'bad-index':

@@ -409,6 +409,24 @@ $m2 = New-Install 'early-error'
 Check ((Run-LateError $m2 'sc-hd-player-v0.1.9-beta') -ceq 'Failed') 'An error before the switch must still leave the old version playable.'
 Pass 'an error after the switch is reported as updated; an error before it as unchanged'
 
+# Another program blocks the record of the installed version just as the update ends, for a moment or for longer.
+$installedWaitMs = 700
+function Run-Blocked([string]$Name, [int]$Reads, [string]$Installed, [scriptblock]$Apply = { }) {
+  $script:calls = @{ said = @(); reads = 0 }
+  $place = New-Install $Name
+  return (Invoke-UpdateOffer $place.Root $place.Control $receipt $t0 { Offer-Of '0.2.0-beta' } { $true } $Apply { param($lines) $script:calls.said += @($lines) } `
+    { if (++$script:calls.reads -le $Reads) { throw [IO.IOException]::new('blocked',-2147024864) }; $Installed })
+}
+foreach ($end in @(@('quiet',{ }),@('error',{ throw 'late' }))) {
+  Check ((Run-Blocked "blocked-short-$($end[0])" 2 'sc-hd-player-v0.2.0-beta' $end[1]) -ceq 'Updated') "A finished update was not recognised: $($end[0])"
+  Check (($script:calls.said -join "`n") -notmatch 'unchanged') 'Called unchanged after the update.'
+  Check ((Run-Blocked "blocked-long-$($end[0])" 1000 '' $end[1]) -ceq 'Unknown') "The game would start with an unknown version: $($end[0])"
+  Check (($script:calls.said -join "`n") -notmatch 'unchanged|is now version') "Claims something about the version: $($script:calls.said)"
+}
+Check ((Run-Blocked 'blocked-old' 2 'sc-hd-player-v0.1.9-beta' { throw 'early' }) -ceq 'Failed' -and ($script:calls.said -join "`n") -match 'unchanged') 'The old version, read late, must still be playable.'
+Check ((Run-Blocked 'blocked-none' 0 '' { throw 'early' }) -ceq 'Unknown') 'No record is not the old version.'
+Pass 'unchanged only when the installed version was read and is the old one'
+
 # ---- every way an update can stop after the player chose it: the reason is in the window, in plain words and in every language ----
 $real = @{}
 foreach ($pair in @(@('Release-Manager.ps1.in',@('Get-Ordinary','Assert-Relative','Get-Member','Assert-Free')),
@@ -481,14 +499,23 @@ foreach ($edition in @(@('english',''),@('chinese','zh'),@('chinese','tw'))) {
       Check ([bool]$page.link -eq [bool]$case.Link -and !$shown.Contains('http')) "Wrong link: $where"
       Check ($page.buttons.Count -eq 1 -and $page.buttons[0].id -ceq 'play' -and $page.buttons[0].main -and $page.close -ceq 'play') "Enter does not play: $where"
     }
+    # Not even the title claims something when the installed version can't be read.
+    $installedWaitMs = 0
+    $script:pages = @(); $script:told = @()
+    $place = New-Install "stop-$($edition -join '')-unsure"
+    Check ((Invoke-UpdateOffer $place.Root $place.Control $mine $t0 { $offer } { $true } { throw 'x' } { param($lines) $script:told += @($lines) } { throw 'blocked' }) -ceq 'Unknown') 'Not unknown'
+    $page = $script:pages[0]
+    Check ($page.title -ceq @(Get-UpdateText 'winUnsure')[0] -and $page.close -ceq 'close' -and $page.buttons[0].id -ceq 'close') 'Wrong page for an unknown version.'
+    Check ((@($page.lines | ForEach-Object { $_.text }) -join "`n") -ceq ((Get-UpdateText 'notChecked') -join "`n")) 'Wrong text for an unknown version.'
+    foreach ($word in $unchanged.Values) { Check (!((@($page.lines | ForEach-Object { $_.text }) + $script:told) -join "`n").Contains($word)) 'Called unchanged without knowing.' }
     # Update.cmd takes its text from the same place.
     [IO.File]::WriteAllText("$($place.Control)\upgrade-v1.json",'{}')
-    Check (((Get-UpdateProblem ([Exception]::new('x')) $place.Control).Lines -join "`n") -ceq ((Get-UpdateText 'interrupted') -join "`n")) 'An update stopped half way was called unchanged.'
+    Check (((Get-UpdateProblem ([Exception]::new('x')) $place.Control $mine.release $mine.release).Lines -join "`n") -ceq ((Get-UpdateText 'interrupted') -join "`n")) 'An update stopped half way was called unchanged.'
     $script:playerLanguages = $null
   }
   Pass "every reason an update stops is in the window, in plain words: $($edition -join ' ')"
 }
-Check ([IO.File]::ReadAllText((Join-Path $tool 'Player-Manager-Main.ps1.in')).Contains("Show-UpdateProblem (Get-UpdateProblem `$_.Exception `$control).Lines 'close'")) 'Update.cmd does not explain a failed update in its window.'
+Check ([IO.File]::ReadAllText((Join-Path $tool 'Player-Manager-Main.ps1.in')).Contains("Show-UpdateStop `$problem 'close'")) 'Update.cmd does not explain a failed update in its window.'
 
 $k = New-Install 'records'
 [IO.File]::WriteAllText((Join-Path $k.Control 'update-check.json'), '{"lastCheckUtc": 7, "declinedVersion": "evil", "declinedUtc": "nope"}')

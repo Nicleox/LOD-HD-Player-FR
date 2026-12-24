@@ -237,6 +237,14 @@ Check ((Read-Text $root 'state/patches/changed.txt') -ceq 'original patch') 'Rol
 Check (!(Test-Path -LiteralPath (Join-Path $root 'state/patches/added'))) 'Rollback left a new state directory'
 Pass 'Bad destination SHA-256 automatically restores files and prior Verify passes'
 
+$blocked = Join-Path $lad 'Blocked Player'
+Copy-Item -LiteralPath $root -Destination $blocked -Recurse
+$log = Update 'blocked-record' 'blocked' 2 'Y' $blocked
+Check ((Installed $blocked) -eq 'sc-hd-player-v0.1.5-beta') 'The fixture did not install'
+Check ($log.Contains('open Play HD again') -and $log -notmatch 'unchanged|not installed|installer exited') "Claims something about a version it could not read: $log"
+Verify 'after-blocked-record' $blocked
+Pass 'Update.cmd claims nothing about the version when its record cannot be read after the switch'
+
 $null = Update 'forced-interruption' 'interrupted' -1
 Check (Test-Path -LiteralPath (Join-Path $root '.hd-control/upgrade-v1.json')) 'Interruption did not leave a transaction'
 Verify 'after-interruption'

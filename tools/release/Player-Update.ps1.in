@@ -47,11 +47,26 @@ $updateProblems = @(
   @('^(?:Unowned destination conflicts with the new release|Owned file was replaced with a directory): (.+)$','inTheWay')
 )
 
-# Why an update stopped after the player had chosen it, in plain words: @{ Lines; Known }. Every text also says that nothing was changed.
+# The installed release, or nothing when that can't be found out. Another program, an antivirus for example, may block the record for a
+# moment just after it was written, so it is read again for a few seconds.
+$installedWaitMs = 4000
+function Read-InstalledRelease([scriptblock]$Read) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($true) {
+    try { $release = [string](& $Read); if ($release) { return $release } } catch { }
+    if ($clock.ElapsedMilliseconds -ge $installedWaitMs) { return '' }
+    [Threading.Thread]::Sleep(200)
+  }
+}
+
+# Why an update stopped after the player had chosen it, in plain words: @{ Lines; Known; Unsure }. Unsure is the text's name when it isn't
+# certain that nothing was changed: then the game may not start. Only the other texts say that nothing was changed, so $Installed must
+# be what Read-InstalledRelease found after the update, and $Before the release from before it.
 # An error of Windows or of a check inside the updater is no help to a player, so it only gets a general text.
-function Get-UpdateProblem($Exception, [string]$Control) {
+function Get-UpdateProblem($Exception, [string]$Control, [string]$Installed, [string]$Before) {
   # Half way: the next start undoes it.
-  if ([IO.File]::Exists((Join-Path $Control 'upgrade-v1.json'))) { return @{ Lines=@(Get-UpdateText 'interrupted'); Known=$true } }
+  $unsure = if ([IO.File]::Exists((Join-Path $Control 'upgrade-v1.json'))) { 'interrupted' } elseif ($Installed -cne $Before) { 'notChecked' }
+  if ($unsure) { return @{ Lines=@(Get-UpdateText $unsure); Known=$true; Unsure=$unsure } }
   # The new installer has its reason with it.
   $reason = if ($Exception.Data['reason']) { $Exception.Data['reason'] } else { $Exception }
   # Already a text for the player: of the updater, or of the Chinese-disc build.
@@ -240,8 +255,9 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     $global:lodUpdateProblem = $null
     & $newManager -Action Upgrade -InstallRoot $Root -Archive $archive -OperationLock $lock
     # What counts is the installed version. An error after the switch to the new one is not a failed update.
-    if ($LASTEXITCODE -ne 0 -and (Read-Active (Get-Member $Control 'active.json')).release -cne $manifest.release_id) {
-      $failure = [InvalidOperationException]::new("The new Player installer exited $LASTEXITCODE.")
+    $code = $LASTEXITCODE
+    if ($code -ne 0 -and (Read-InstalledRelease { (Read-Active (Get-Member $Control 'active.json')).release }) -cne $manifest.release_id) {
+      $failure = [InvalidOperationException]::new("The new Player installer exited $code.")
       if ($global:lodUpdateProblem) { $failure.Data['reason'] = $global:lodUpdateProblem }
       throw $failure
     }
@@ -406,7 +422,7 @@ function Read-UpdateStart([version]$From, $Manifest) {
 function Show-StartTip([string]$Root) { }
 
 # Returns Skipped (nothing shown), Played (declined), Updated (stop: the old files are gone), Failed (nothing was changed, play on)
-# or FailedPending (an upgrade was started and must finish by itself: do not play).
+# FailedPending (an upgrade was started and must finish by itself: do not play) or Unknown (the installed version can't be read: do not play).
 function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime]$Now, [scriptblock]$Fetch, [scriptblock]$Ask, [scriptblock]$Apply, [scriptblock]$Say, [scriptblock]$ActiveRelease) {
   try {
     if (!(Get-UpdateCheckEnabled $Root)) { return 'Skipped' }
@@ -432,35 +448,28 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
     [void](Save-UpdateRecord $Control $record)
     return 'Played'
   }
-  try {
-    & $Apply $offer.Url
-    # Look at what is installed now, in case it returned without an update and without a reason
-    if ((& $ActiveRelease) -cne $manifest.release_id) { Stop-Update 'notInstalled' }
-  } catch {
-    $failure = $_.Exception
-    # An error after the switch (for example, antivirus holding the downloaded ZIP while it is cleaned up) must not be reported as an
-    # unchanged install: look at what is installed first, and only then say what went wrong.
-    $installed = $null
-    try { $installed = & $ActiveRelease } catch { }
-    if ($installed -ceq $manifest.release_id) {
-      & $Say (Format-Updated (Get-ReleaseVersion $Receipt.release) $manifest)
-      return 'Updated'
-    }
-    $pending = [IO.File]::Exists((Join-Path $Control 'upgrade-v1.json'))
-    if ($pending) {
-      & $Say (Get-UpdateText 'interrupted')
-      Show-UpdateProblem (Get-UpdateText 'interrupted') 'close'
-      return 'FailedPending'
-    }
-    $problem = Get-UpdateProblem $failure $Control
-    # For a bug report. The new installer has already said its own.
-    if (!$problem.Known -and !$failure.Data['reason']) { Write-Host $failure.Message }
-    & $Say $problem.Lines
-    & $Say (Get-UpdateText 'failedPlay')
-    # A player who stopped it knows.
-    if ($failure.Data['update'] -cne 'stopped') { Show-UpdateProblem $problem.Lines 'play' }
-    return 'Failed'
+  $failure = $null
+  try { & $Apply $offer.Url } catch { $failure = $_.Exception }
+  # What counts is what is installed now. It may have returned without an update and without a reason, and an error after the switch (for
+  # example, antivirus holding the downloaded ZIP while it is cleaned up) must not be reported as an unchanged install.
+  $installed = Read-InstalledRelease $ActiveRelease
+  if ($installed -ceq $manifest.release_id) {
+    & $Say (Format-Updated (Get-ReleaseVersion $Receipt.release) $manifest)
+    return 'Updated'
   }
-  & $Say (Format-Updated (Get-ReleaseVersion $Receipt.release) $manifest)
-  return 'Updated'
+  if (!$failure) { $failure = [InvalidOperationException]::new('The update ended without a new version.') }
+  $problem = Get-UpdateProblem $failure $Control $installed $Receipt.release
+  if ($problem.Unsure) {
+    # The caller ends with the text for Unknown.
+    if ($problem.Unsure -ceq 'interrupted') { & $Say $problem.Lines }
+    Show-UpdateStop $problem 'close'
+    return $(if ($problem.Unsure -ceq 'interrupted') { 'FailedPending' } else { 'Unknown' })
+  }
+  # For a bug report. The new installer has already said its own.
+  if (!$problem.Known -and !$failure.Data['reason']) { Write-Host $failure.Message }
+  & $Say $problem.Lines
+  & $Say (Get-UpdateText 'failedPlay')
+  # A player who stopped it knows.
+  if ($failure.Data['update'] -cne 'stopped') { Show-UpdateStop $problem 'play' }
+  return 'Failed'
 }
