@@ -166,6 +166,9 @@
     { "when": "^  settings or add-ons \\((.+)\\) in (.+)$", "zh": "   设置或附加文件（{1}）：{2}", "tw": "   設定或附加檔案（{1}）：{2}", "en": "   Settings or add-ons ({1}): {2}" },
     { "when": "^Copy the save files from (.+) into the new install\\? \\[Y/N\\]$", "zh": "要把旧文件夹里的存档复制过来吗？输入 Y = 要，N = 不要", "tw": "要把舊資料夾裡的存檔複製過來嗎？輸入 Y = 要，N = 不要", "en": "Copy the saves from the old folder? Y = yes, N = no" },
     { "when": "^Copied saves from: (.+)$", "zh": "已复制存档：{1}", "tw": "已複製存檔：{1}", "en": "Copied the saves from: {1}" },
+    { "when": "^Backed up saves: (.+)$", "zh": "已备份存档：{1}", "tw": "已備份存檔：{1}", "en": "Backed up your saves: {1}" },
+    { "when": "^Your saves could not be backed up, so nothing was updated\\. (.+)$", "zh": "没能备份存档，所以没有更新，什么都没有改动。原因：{1}", "tw": "無法備份存檔，所以沒有更新，什麼都沒有更動。原因：{1}", "en": "Your saves could not be backed up, so nothing was updated or changed. Reason: {1}" },
+    { "when": "^Save backups were kept in: (.+)$", "zh": "存档备份也保留了，不需要时可以自己删除：{1}", "tw": "存檔備份也保留了，不需要時可以自己刪除：{1}", "en": "Your save backups were kept too. Delete them yourself if you don't need them: {1}" },
     { "when": "^Preserved modified file: (.+)$", "zh": "这个文件被改过，已保留：{1}", "tw": "這個檔案已變更，所以保留下來：{1}", "en": "This file had been changed, so it was kept: {1}" },
     { "when": "^Rolled back interrupted or failed Player upgrade", "zh": "上次更新没有完成，已恢复原来的版本。", "tw": "上次更新沒有完成，已還原原來的版本。", "en": "The last update didn't finish. The earlier version was restored." },
 

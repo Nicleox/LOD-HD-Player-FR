@@ -191,6 +191,8 @@ foreach ($from in '0.0.4','0.0.5') { Case "Update from $from in the default fold
   $text = Setup @('','N')
   Has $text "Found your Chinese version ($from): $($pc.root)"
   Has $text 'updated and your saves were kept'
+  Has $text 'Backed up your saves: '
+  Check (!(Compare-Object $before @(Snapshot "$($pc.root)\.hd-control\saves-before-first-upgrade"))) 'The save backup is wrong'
   Check ((Release $pc.root) -ceq 'sc-hd-player-chinese-v0.1.9-beta') 'Not updated'
   Check (!(Compare-Object $before @(Snapshot "$($pc.root)\state\saves"))) 'Saves changed'
   Check (!(Compare-Object $data @(Snapshot "$($pc.root) Retail Data"))) 'Game data changed'

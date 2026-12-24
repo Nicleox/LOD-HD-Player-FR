@@ -41,6 +41,8 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 **不要先卸载。**不需要光盘镜像，存档会保留。/ **Don't uninstall first.** You don't need the disc images, and your saves are kept.
 
+更新前会自动备份存档，备份在安装位置的 `.hd-control` 文件夹里：第一次更新前的备份（`saves-before-first-upgrade`）一直保留，之后的备份（`save-backups`）保留最新三份。卸载不会删除备份。/ Your saves are backed up before every update, in the `.hd-control` folder of the install: the backup from the first update (`saves-before-first-upgrade`) always stays, and of the later ones (`save-backups`) the newest three stay. Uninstalling doesn't delete them.
+
 1. 关闭游戏。/ Close the game.
 2. 把新的压缩包全部解压到一个新文件夹，双击里面的 `Setup`。/ Extract the whole new ZIP to a new folder and double-click `Setup` in it.
 3. 如果显示的是你的安装位置，按回车。如果没有找到，请输入你当初的安装文件夹（里面有 `Play HD`）；直接按回车会另外安装一份。/ If it shows your install folder, press Enter. If it didn't find it, enter that folder (the one with `Play HD`). Pressing Enter there would install a second copy.
