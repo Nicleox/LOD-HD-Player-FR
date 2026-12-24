@@ -424,7 +424,7 @@ function Test-FolderUsed([string]$Folder) {
 # The folder to use for what the player entered, or nothing after saying why it can't be used.
 function Resolve-InstallFolder([string]$Answer, [string]$Media) {
   try { $folder = (Get-Ordinary $Answer -MayBeMissing).TrimEnd('\') } catch {
-    if ($_.Exception.Message -match '^Reparse point') { Show-PlayerProblem $_.Exception } else { Show-Player 'installBadPath' @() 'Yellow' }
+    if ($_.Exception.Data['link']) { Show-PlayerProblem $_.Exception } else { Show-Player 'installBadPath' @() 'Yellow' }
     return
   }
   if ($folder.Length -eq 2) { $folder += '\' }

@@ -2,22 +2,22 @@
   {
     "version": "0.2.0-beta",
     "zh": [
-      "菜单里的数字更清晰，图片文字换成了中文。",
-      "游戏里可以显示繁体中文：在标题画面最下面选择。",
-      "有新版本时，Play HD 会告诉你，并且可以直接更新。",
-      "每次更新前都会自动备份存档。"
+      "菜单和战斗结算里的数字更清晰，许多英文图片文字换成了中文。",
+      "游戏里可以使用繁体中文：在标题画面最下面选择。",
+      "以后有新版本时，Play HD 会告诉你有什么新内容，按一下就能更新。",
+      "每次更新前，存档都会自动备份。"
     ],
     "tw": [
-      "選單裡的數字更清晰，圖片文字換成了中文。",
-      "遊戲裡可以顯示繁體中文：在標題畫面最下面選擇。",
-      "有新版本時，Play HD 會告訴你，並且可以直接更新。",
-      "每次更新前都會自動備份存檔。"
+      "選單和戰鬥結算裡的數字更清晰，許多英文圖片文字換成了中文。",
+      "遊戲裡可以使用繁體中文：在標題畫面最下面選擇。",
+      "以後有新版本時，Play HD 會告訴你有什麼新內容，按一下就能更新。",
+      "每次更新前，存檔都會自動備份。"
     ],
     "en": [
-      "Sharper numbers in the menus, and Chinese labels in place of the English pictures.",
+      "Sharper numbers in the menus and battle results, and many English picture labels are now Chinese.",
       "The game can use Traditional Chinese: choose it at the bottom of the title screen.",
-      "Play HD tells you about a new version and can install it.",
-      "Your saves are backed up before every update."
+      "From now on, Play HD tells you what a new version brings, and one click updates.",
+      "Your saves are backed up automatically before every update."
     ]
   }
 ]

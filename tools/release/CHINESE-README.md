@@ -39,7 +39,7 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 ## 更新旧版 / Updating an older build
 
-**0.2.0 或更新的版本：**`Play HD` 每天最多检查一次有没有新版本。有的话，它会显示新内容和下载大小：输入 `Y` 更新，直接按回车开始游戏。同一个版本七天内不会再问。也可以随时打开 `Update`。/ **Version 0.2.0 or newer:** `Play HD` looks for a new version at most once a day. If there is one, it shows what is new and the download size. Enter `Y` to update, or just press Enter to play. It doesn't ask about the same version again for seven days. You can also open `Update` at any time.
+**0.2.0 或更新的版本：**`Play HD` 每天最多检查一次有没有新版本。有的话，它会显示新内容和下载大小：输入 `Y` 更新，直接按回车开始游戏。同一个版本七天内不会再问。也可以随时打开 `Update`：按回车更新，按 Esc 取消。/ **Version 0.2.0 or newer:** `Play HD` looks for a new version at most once a day. If there is one, it shows what is new and the download size. Enter `Y` to update, or just press Enter to play. It doesn't ask about the same version again for seven days. You can also open `Update` at any time: Enter updates, Esc cancels.
 
 下载时断线会自动重试，下次也会接着下载；按 `Esc` 停止。如果下载文件夹或安装文件夹旁边已经有这个版本的压缩包，会直接使用它，不会删除它。不想要提示的话，在 `HD Backgrounds` 里取消“有新版本时提示我”。/ If the connection drops, the download tries again and continues where it stopped, also the next time. Press `Esc` to stop. If the ZIP of that version is already in Downloads or beside the install folder, it is used and not deleted. To turn the message off, untick "Tell me about new versions" in `HD Backgrounds`.
 

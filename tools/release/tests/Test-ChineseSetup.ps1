@@ -224,6 +224,11 @@ Case 'Update installs the next version, keeps the saves, and says everything in 
   $text = Run $update @('-LocalManifest',"$bad\latest.json") @('Y') 2
   Has $text 'failed size or SHA-256'; Has $text 'LOD-HD-Player-Chinese/releases/latest'; Has $text 'Log file: '
   Check (!(Compare-Object $before @(Snapshot $pc.root))) 'A declined or refused update changed files'
+  # A link among the saves: what is wrong and what to do, in both languages
+  $null = New-Item -ItemType Junction -Path "$($pc.root)\state\saves\linked" -Target "$Scratch\zip-new"
+  $text = Run $update $next @('Y') 2
+  Has $text (Words 0x6709,0x4E00,0x4E2A,0x94FE,0x63A5); Has $text 'put the real save files in its place'; Has $text 'state\saves\linked'; Lacks $text 'ownership'
+  [IO.Directory]::Delete("$($pc.root)\state\saves\linked")
   $text = Run $update $next @('Y')
   foreach ($part in 'Backed up your saves','LOD HD Player Chinese is now version 0.3.0-beta','- News one') { Has $text $part }
   Lacks $text 'press Enter to close it'
