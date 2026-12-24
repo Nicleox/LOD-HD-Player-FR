@@ -265,6 +265,7 @@ try {
       Write-Atomic $marker ([Text.Encoding]::ASCII.GetBytes($uninstalledIdentity))
       [IO.File]::Delete($activePath)
       Write-Host 'Removed verified managed files. External prerequisites and player-owned data were preserved.'
+      Show-KeptSaveBackups $control
     }
     'ImportSave' { Copy-Save $root $SaveSource $SaveDestination $true }
     'ExportSave' { Copy-Save $root $SaveSource $SaveDestination $false }

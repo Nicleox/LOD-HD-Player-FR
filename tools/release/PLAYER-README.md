@@ -16,7 +16,7 @@ If a folder named `LOD HD Player Retail Data` is already there from an earlier a
 
 Close the game, then run `Update.cmd` from the installed Player folder. It shows the available release, download size and summary, then asks whether to download the full ZIP. The updater checks the ZIP and its distribution index before applying the release. You can also extract a newer release to a separate folder and run its `Setup.cmd` against your managed install.
 
-Upgrades leave your saves, settings, mods, corrections and imported packages in `state` as they are. Setup makes a one-time save backup in `.hd-control\saves-before-first-upgrade`. If you edited a file that came with the previous release (a runtime file, or a packaged `state` file such as `gamecontrollerdb.txt`), the upgrade installs the new release's copy, preserves yours in `.hd-control\preserved` and prints its exact path. If an update is interrupted, run a Player command again to recover the installation.
+Upgrades leave your saves, settings, mods, corrections and imported packages in `state` as they are. Before every upgrade your saves are copied to a backup inside `.hd-control`: the one from your first upgrade stays in `saves-before-first-upgrade`, and the newest three later ones are in `save-backups`. If the backup fails, nothing is upgraded. Uninstall keeps these backups and shows where they are. If you edited a file that came with the previous release (a runtime file, or a packaged `state` file such as `gamecontrollerdb.txt`), the upgrade installs the new release's copy, preserves yours in `.hd-control\preserved` and prints its exact path. If an update is interrupted, run a Player command again to recover the installation.
 
 <details>
 <summary>Advanced / CLI</summary>

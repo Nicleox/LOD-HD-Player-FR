@@ -93,7 +93,7 @@ def render_manager(index_bytes, release):
         + '    $selection = $null\n' + setup
         + '    return @{ Jdk=$jdk; Retail=$RetailFiles; Support=$support; Discs=$selection }\n}\n'
     )
-    parts = (TOOL / name for name in ('Player-Upgrade.ps1.in', 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in'))
+    parts = (TOOL / name for name in ('Player-SaveBackup.ps1.in', 'Player-Upgrade.ps1.in', 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in'))
     return '\n'.join([common, prerequisite_helper, *(part.read_text(encoding='utf-8') for part in parts)]).encode('utf-8')
 
 

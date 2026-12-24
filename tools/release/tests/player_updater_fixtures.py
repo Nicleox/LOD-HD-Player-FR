@@ -54,6 +54,8 @@ def fixtures(output):
     v14 = write('v14', '0.1.4-beta', initial)
     v15 = write('v15', '0.1.5-beta', upgrade)
     write('v16', '0.1.6-beta', dict(upgrade, **{'runtime/new/deep/added.bin': b'v16 content'}))
+    for number in range(17, 22):
+        write(f'v{number}', f'0.1.{number}-beta', dict(upgrade, **{'runtime/new/deep/added.bin': f'v{number} content'.encode()}))
     for name, asset in (('media14', v14), ('media15', v15)):
         with zipfile.ZipFile(asset) as bundle:
             bundle.extractall(output / name)

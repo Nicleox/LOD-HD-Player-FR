@@ -320,7 +320,54 @@ Check ((Read-Text $root 'state/saves/new.dsav') -ceq 'new save progress') 'Curre
 $downloads = Join-Path $root '.hd-control/downloads'
 Check (!(Test-Path $downloads) -or @(Get-ChildItem -LiteralPath $downloads -Recurse -File).Count -eq 0) 'Update download staging was left behind'
 Verify 'verify-v16'
-Pass 'Later upgrade keeps the one-time save backup'
+Pass 'Later upgrade keeps the first save backup'
+
+$backups = Join-Path $root '.hd-control/save-backups'
+function Backups { @(Get-ChildItem -LiteralPath $backups -Directory -Force | Sort-Object Name) }
+$later = @(Backups)
+Check ($later.Count -eq 1 -and $later[0].Name -cmatch '^\d{4}-\d\d-\d\d-\d{6}-v0\.1\.5-beta$') "Later upgrade made no save backup: $($later.Name)"
+Check ((Read-Text $later[0].FullName 'new.dsav') -ceq 'new save progress' -and (Read-Text $later[0].FullName 'Old Campaign/start.dsav') -ceq 'original save') 'Later save backup is wrong'
+$log = Update 'upgrade-same-saves' 'v17'
+Check (@(Backups).Count -eq 1 -and !$log.Contains('Backed up saves')) 'Unchanged saves were backed up twice'
+Pass 'Every upgrade backs up the saves, once per change'
+
+# A file in place of the backup folder makes the backup fail.
+$aside = "$backups aside"
+[IO.Directory]::Move($backups,$aside)
+[IO.File]::WriteAllText($backups,'in the way')
+Put $root 'state/saves/new.dsav' 'progress 17'
+$beforeFailure = @(Snapshot $root)
+$log = Update 'backup-fails' 'v18' 2
+Check ($log.Contains('Your saves could not be backed up, so nothing was updated.')) $log
+Check (!(Compare-Object $beforeFailure @(Snapshot $root))) 'A failed save backup changed files'
+Check ((Installed $root) -eq 'sc-hd-player-v0.1.17-beta') 'Upgraded without a save backup'
+[IO.File]::Delete($backups)
+[IO.Directory]::Move($aside,$backups)
+Pass 'No upgrade without a save backup'
+
+# The player's own folders, one of them named like a backup
+Put $backups 'my own copy/new.dsav' 'mine'
+Put $backups '2020-01-01-000000-v0.1.2-beta/new.dsav' 'mine'
+foreach ($number in 18..21) {
+  Put $root 'state/saves/new.dsav' "progress $number"
+  $savesBefore = @(Snapshot (Join-Path $root 'state/saves'))
+  $null = Update "upgrade-$number" "v$number"
+  Check (!(Compare-Object $savesBefore @(Snapshot (Join-Path $root 'state/saves')))) 'Upgrade changed the saves'
+}
+$names = @(Backups | ForEach-Object Name)
+Check ($names.Count -eq 5 -and $names -ccontains 'my own copy' -and $names -ccontains '2020-01-01-000000-v0.1.2-beta') "Wrong save backups kept: $names"
+$kept = @(Backups | Where-Object Name -CNotIn 'my own copy','2020-01-01-000000-v0.1.2-beta' | ForEach-Object { Read-Text $_.FullName 'new.dsav' })
+Check (($kept -join ',') -ceq 'progress 19,progress 20,progress 21') "Wrong save backups kept: $kept"
+Check ((Read-Text $backup 'new.dsav') -ceq 'keep save') 'The first save backup was removed'
+Check (!(Test-Path -LiteralPath (Join-Path $root '.hd-control/upgrade-work'))) 'Removing old save backups left work files'
+Verify 'verify-v21'
+Pass 'The first and the newest three save backups stay, and nothing else is removed'
+
+$keptBefore = @(Snapshot $backups) + @(Snapshot $backup)
+$log = Invoke-Case 'uninstall-with-backups' (Join-Path $root 'Uninstall.cmd') @()
+Check ($log.Contains("Save backups were kept in: $([IO.Path]::GetFullPath($backups))") -and $log.Contains('saves-before-first-upgrade')) $log
+Check (!(Compare-Object $keptBefore (@(Snapshot $backups) + @(Snapshot $backup)))) 'Uninstall changed the save backups'
+Pass 'Uninstall keeps the save backups and says where they are'
 
 $oldCustom = Join-Path $lad 'Prior managed custom root'
 $legacyManager = Join-Path $Scratch 'legacy-media/Release-Manager.ps1'
