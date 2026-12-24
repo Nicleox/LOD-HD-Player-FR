@@ -31,9 +31,9 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 输入 `Q` 可以取消。安装程序不会自己下载任何东西。/ Enter `Q` to cancel. Setup never downloads anything by itself.
 
-安装程序和各个窗口会按 Windows 的显示语言使用简体或繁体中文，并附英文。在安装程序的任何问题处输入 `T` 可以切换。游戏里的文字都是简体。/ Setup and the other windows use Simplified or Traditional Chinese, following your Windows display language, with English alongside. Enter `T` at any Setup question to switch. The game's own text is Simplified.
+安装程序和各个窗口会按 Windows 的显示语言使用简体或繁体中文，并附英文。在安装程序的任何问题处输入 `T` 可以切换。游戏里的文字可以在标题画面最下面选择“简体中文”或“繁體中文”。/ Setup and the other windows use Simplified or Traditional Chinese, following your Windows display language, with English alongside. Enter `T` at any Setup question to switch. In the game, choose 简体中文 or 繁體中文 at the bottom of the title screen.
 
-繁體中文使用者：安裝程式和各個視窗會跟隨 Windows 的顯示語言。如果顯示的是簡體，請在安裝程式的任何問題處輸入 `T`。
+繁體中文使用者：安裝程式和各個視窗會跟隨 Windows 的顯示語言。如果顯示的是簡體，請在安裝程式的任何問題處輸入 `T`。遊戲裡的文字可以在標題畫面最下面選擇「繁體中文」。
 
 默认安装到 `%LOCALAPPDATA%\LOD HD Player Chinese`，与普通版互不影响。如果选择普通版的文件夹，安装程序会拒绝。/ The default folder is `%LOCALAPPDATA%\LOD HD Player Chinese`. It doesn't touch the normal Player, and Setup refuses to use a normal Player folder.
 
