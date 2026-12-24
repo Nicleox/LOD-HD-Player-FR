@@ -301,7 +301,31 @@ function Backups { @(Get-ChildItem -LiteralPath $backups -Directory -Force | Sor
 $later = @(Backups)
 Check ($later.Count -eq 1 -and $later[0].Name -cmatch '^\d{4}-\d\d-\d\d-\d{6}-v0\.1\.5-beta$') "Later upgrade made no save backup: $($later.Name)"
 Check ((Read-Text $later[0].FullName 'new.dsav') -ceq 'new save progress' -and (Read-Text $later[0].FullName 'Old Campaign/start.dsav') -ceq 'original save') 'Later save backup is wrong'
-$log = Update 'upgrade-same-saves' 'v17'
+# Another program, an antivirus for example, holds a temporary file of the update from its first moment until the end.
+$holder = [PowerShell]::Create()
+[void]$holder.AddScript({
+  param($Folder, $Shared)
+  while (!$Shared.Stop) {
+    foreach ($file in @([IO.Directory]::GetFiles($Folder,'Release-Manager.ps1','AllDirectories'))) {
+      # Others may read it, but not delete it.
+      try { $Shared.Held = [IO.File]::Open($file,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read); return } catch { }
+    }
+  }
+}).AddArgument($downloads).AddArgument(($shared = [hashtable]::Synchronized(@{ Stop=$false; Held=$null })))
+[void][IO.Directory]::CreateDirectory($downloads)
+$holding = $holder.BeginInvoke()
+try { $log = Update 'upgrade-same-saves' 'v17' }
+finally {
+  $shared.Stop = $true
+  $holder.Stop()
+  $wasHeld = $null -ne $shared.Held
+  if ($wasHeld) { $shared.Held.Dispose() }
+  $holder.Dispose()
+}
+Check $wasHeld 'The temporary file was not held'
+Check ((Installed $root) -eq 'sc-hd-player-v0.1.17-beta' -and $log.Contains('is now version 0.1.17-beta')) "A held temporary file hid the update: $log"
+Check (@(Get-ChildItem -LiteralPath $downloads -Recurse -File).Count -eq 1) 'The held file should still be there'
+Pass 'A temporary file held by another program does not turn a finished update into an error'
 Check (@(Backups).Count -eq 1 -and !$log.Contains('Backed up saves')) 'Unchanged saves were backed up twice'
 Pass 'Every upgrade backs up the saves, once per change'
 
@@ -319,6 +343,17 @@ Check ((Installed $root) -eq 'sc-hd-player-v0.1.17-beta') 'Upgraded without a sa
 [IO.Directory]::Move($aside,$backups)
 Pass 'No upgrade without a save backup'
 
+# A link among the saves is never followed, and the message says what to do.
+$outside = Join-Path $Scratch 'outside saves'
+Put $outside 'other.dsav' 'not ours'
+$null = New-Item -ItemType Junction -Path (Join-Path $root 'state/saves/linked') -Target $outside
+$log = Update 'link-in-saves' 'v18' 2
+Check ($log.Contains('There is a link or a OneDrive folder among your saves') -and $log.Contains('state\saves\linked') -and $log.Contains('put the real save files in its place')) $log
+Check ($log -notmatch 'ownership contract|Reparse') "Technical words for the player: $log"
+Check ((Installed $root) -eq 'sc-hd-player-v0.1.17-beta' -and (Read-Text $outside 'other.dsav') -ceq 'not ours') 'The link was followed'
+[IO.Directory]::Delete((Join-Path $root 'state/saves/linked'))
+Pass 'A link among the saves stops the update in plain words'
+
 # The player's own folders, one of them named like a backup
 Put $backups 'my own copy/new.dsav' 'mine'
 Put $backups '2020-01-01-000000-v0.1.2-beta/new.dsav' 'mine'
@@ -334,6 +369,7 @@ $kept = @(Backups | Where-Object Name -CNotIn 'my own copy','2020-01-01-000000-v
 Check (($kept -join ',') -ceq 'progress 19,progress 20,progress 21') "Wrong save backups kept: $kept"
 Check ((Read-Text $backup 'new.dsav') -ceq 'keep save') 'The first save backup was removed'
 Check (!(Test-Path -LiteralPath (Join-Path $root '.hd-control/upgrade-work'))) 'Removing old save backups left work files'
+Check (!(Test-Path -LiteralPath $downloads)) 'The file held during an earlier update was never removed'
 Verify 'verify-v21'
 Pass 'The first and the newest three save backups stay, and nothing else is removed'
 
@@ -342,6 +378,14 @@ $log = Invoke-Case 'uninstall-with-backups' (Join-Path $root 'Uninstall.cmd') @(
 Check ($log.Contains("Save backups were kept in: $([IO.Path]::GetFullPath($backups))") -and $log.Contains('saves-before-first-upgrade')) $log
 Check (!(Compare-Object $keptBefore (@(Snapshot $backups) + @(Snapshot $backup)))) 'Uninstall changed the save backups'
 Pass 'Uninstall keeps the save backups and says where they are'
+
+$null = Invoke-Case 'reinstall-for-link' $setup $prereqs 0 'N'
+$null = New-Item -ItemType Junction -Path (Join-Path $backups 'linked') -Target $outside
+$log = Invoke-Case 'uninstall-with-linked-backup' (Join-Path $root 'Uninstall.cmd') @()
+Check ($log.Contains('Removed verified managed files.') -and $log.Contains("Save backups were kept in: $([IO.Path]::GetFullPath($backups))")) $log
+Check ((Read-Text $outside 'other.dsav') -ceq 'not ours') 'Uninstall followed a link'
+[IO.Directory]::Delete((Join-Path $backups 'linked'))
+Pass 'A link among the save backups does not turn a finished uninstall into an error'
 
 }
 if ($Part -in 'All','Folders') {
@@ -384,6 +428,43 @@ Check ((Get-FileHash -LiteralPath $commandPath).Hash -ceq $original.Hash) 'Repai
 $null = Invoke-Case 'uninstall-backgrounds' (Join-Path $fresh 'Uninstall.cmd') @()
 Check (!(Test-Path -LiteralPath $commandPath) -and !(Test-Path -LiteralPath (Join-Path $fresh 'runtime/HD Backgrounds.cmd'))) 'Uninstall left commands behind'
 Pass 'Background commands registered for fresh install, Update, Repair and Uninstall'
+
+# Windows allows 260 characters in a path unless its long-path setting is on. That setting can hide the problem, so this runs the
+# upgrade in a small PowerShell host for which long paths are off, whatever this PC is set to.
+$hostFolder = Join-Path $Scratch 'host'
+[void][IO.Directory]::CreateDirectory($hostFolder)
+$shortPaths = Join-Path $hostFolder 'ShortPaths.exe'
+Add-Type -OutputType ConsoleApplication -OutputAssembly $shortPaths -ReferencedAssemblies ([PSObject].Assembly.Location) -TypeDefinition @'
+using System; using System.Management.Automation; using System.Management.Automation.Runspaces;
+class ShortPaths {
+  static int Main(string[] a) {
+    try { System.IO.Path.GetFullPath("C:\\" + new string('a',200) + "\\" + new string('b',100)); Console.WriteLine("LONG PATHS ALLOWED"); return 9; }
+    catch (System.IO.PathTooLongException) { }
+    var state = InitialSessionState.CreateDefault();
+    state.ExecutionPolicy = Microsoft.PowerShell.ExecutionPolicy.Bypass;
+    using (var space = RunspaceFactory.CreateRunspace(state)) {
+      space.Open();
+      using (var shell = PowerShell.Create()) {
+        shell.Runspace = space;
+        shell.AddCommand(a[0]).AddParameter("Action","Setup").AddParameter("InstallRoot",a[1]);
+        try { shell.Invoke(); } catch (Exception e) { Console.WriteLine(e.Message); }
+        foreach (var line in shell.Streams.Information) Console.WriteLine(line);
+      }
+    }
+    return 0;
+  }
+}
+'@
+[IO.File]::WriteAllText("$shortPaths.config",'<configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup><runtime><AppContextSwitchOverrides value="Switch.System.IO.UseLegacyPathHandling=false;Switch.System.IO.BlockLongPaths=true"/></runtime></configuration>')
+Check ($Scratch.Length -le 95) 'Choose a Scratch folder with a shorter path for the test with long names'
+$long = "$Scratch\" + ('r' * (104 - $Scratch.Length - 1))
+$null = Invoke-Case 'setup-long' $setup ($prereqs + @('-InstallRoot',$long)) 0 'N'
+$save = ('c' * 30) + '/' + ('s' * 35) + '.dsav'
+Put $long "state/saves/$save" 'long names'
+$log = Invoke-Case 'upgrade-long' $shortPaths @((Join-Path $media15 'Release-Manager.ps1'),$long)
+Check ((Installed $long) -eq 'sc-hd-player-v0.1.5-beta') "Long names of saves blocked the upgrade: $log"
+Check ((Read-Text $long ".hd-control/saves-before-first-upgrade/$save") -ceq 'long names' -and (Read-Text $long "state/saves/$save") -ceq 'long names') 'The save backup is wrong'
+Pass 'Long names of saves in a long folder do not block the upgrade'
 }
 
 Write-Host "UPDATER_LIFECYCLE=$script:passed passed, 0 failed, 0 skipped"

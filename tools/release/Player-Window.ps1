@@ -181,6 +181,8 @@ function Read-PlayerKey($Ui, $Event) {
   foreach ($button in @($Ui.Page.buttons)) {
     if ($button.key -and [string]$Event.Key -ceq $button.key) { $Event.Handled = $true; Send-PlayerAnswer $Ui $button.id; return }
   }
+  # N means no, like Esc.
+  if ($Event.Key -eq 'N' -and $Ui.Page.close) { $Event.Handled = $true; Send-PlayerAnswer $Ui $Ui.Page.close }
 }
 
 if ($Library) { return }
@@ -202,10 +204,8 @@ $timer.Add_Tick({
       Show-PlayerPage $ui ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line)) | ConvertFrom-Json)
       if (!$ui.Window.IsVisible) {
         $ui.Window.Show()
-        # In front once, but not kept there
-        $ui.Window.Topmost = $true
+        # Windows allows this only while the player is still in the window that started it, not over another program.
         [void]$ui.Window.Activate()
-        $ui.Window.Topmost = $false
         foreach ($button in $ui.Buttons.Children) { if ($button.IsDefault) { [void]$button.Focus() } }
       }
       $state.Next = $in.ReadLineAsync()

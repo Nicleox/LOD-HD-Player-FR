@@ -121,7 +121,7 @@ function Read-UpdatePage($Page) {
 # "A new version is available": update, or play (Play HD) or cancel (Update.cmd).
 function Read-UpdateChoice([version]$Current, $Manifest, [string]$Otherwise) {
   $other = if ($Otherwise -ceq 'play') { New-UpdateButton 'play' 'winPlay' -Main } else { New-UpdateButton 'cancel' 'winCancel' }
-  $update = New-UpdateButton 'update' 'winUpdate' -Main:($Otherwise -cne 'play') -Letter 'Y'
+  $update = New-UpdateButton 'update' $(if ($Otherwise -ceq 'play') { 'winUpdate' } else { 'winUpdateNow' }) -Main:($Otherwise -cne 'play') -Letter 'Y'
   $page = New-UpdatePage 'winNew' @($Manifest.version) $(if ($Otherwise -ceq 'play') { $update,$other } else { $other,$update }) $Otherwise
   $page.note = (@($page.note,(Get-UpdateLine 'winYours' @("$Current-beta")),(Get-UpdateLine 'winSize' @((Get-Megabytes $Manifest.bytes)))) |
     Where-Object { $_ }) -join "  $([char]0x00B7)  "

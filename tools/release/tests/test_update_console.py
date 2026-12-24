@@ -248,8 +248,8 @@ def main(scratch, jdk=None):
         (served / 'latest.txt').write_text('v0.1.16-beta')
         (served / 'mode.txt').write_text('slow 4')
         window = Window(root / 'Update.cmd', env)
-        window.wait('Update now? [Y/N]')
-        window.call('Y\r')
+        window.wait('Update now? Press Enter to update.')
+        window.call('\r')
         window.wait('MB/s')
         window.call('\x1b')
         window.wait('type D')
@@ -258,7 +258,16 @@ def main(scratch, jdk=None):
         window.wait('The download was stopped.')
         window.close()
         assert not list(control.glob('downloads/*.partial')) and installed().endswith('15-beta')
-        done('Update.cmd: a stopped download can be deleted')
+        done('Update.cmd: Enter updates, and a stopped download can be deleted')
+
+        for keys in ('\x1b', 'N\r', 'n\r', 'Yx\x08\x08n\r'):
+            window = Window(root / 'Update.cmd', env)
+            window.wait('Update now? Press Enter to update.')
+            window.call(keys)
+            window.wait('Update cancelled.')
+            window.close()
+        assert installed().endswith('15-beta')
+        done('Update.cmd: Esc, and N with Enter, cancel')
     finally:
         if window:
             window.close()

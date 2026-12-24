@@ -3,10 +3,18 @@
 $updateNewsLines = 8
 $updateNewsLength = 160
 
-# Text from the network: one plain line without control, direction or other invisible characters.
+# Text from the network: one plain line without control, direction or other invisible characters, and without emoji.
 function ConvertTo-PlainLine([string]$Text, [int]$Length = $updateNewsLength) {
-  $line = ($Text -creplace '[\p{Cc}\p{Zl}\p{Zp}]+',' ' -creplace '[\p{Cf}\p{Cs}\p{Co}\p{Cn}]','').Trim()
-  if ($line.Length -gt $Length) { $line = $line.Substring(0,$Length).TrimEnd() + '...' }
+  $line = ($Text -creplace '[\p{Cc}\p{Zl}\p{Zp}]+',' ' -creplace '[\p{Cf}\p{Co}\p{Cn}]','').Trim()
+  # Of the characters written as two halves only rare Chinese ones stay (Unicode planes 2 and 3).
+  $line = [regex]::Replace($line,'[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]',[Text.RegularExpressions.MatchEvaluator]{
+    param($found)
+    if ($found.Length -eq 2 -and [char]::ConvertToUtf32($found.Value,0) -ge 0x20000 -and [char]::ConvertToUtf32($found.Value,0) -le 0x3FFFD) { $found.Value } else { '' }
+  }).Trim()
+  if ($line.Length -gt $Length) {
+    if ([char]::IsHighSurrogate($line[$Length - 1])) { $Length-- }
+    $line = $line.Substring(0,$Length).TrimEnd() + '...'
+  }
   return $line
 }
 

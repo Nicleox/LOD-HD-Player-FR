@@ -419,6 +419,13 @@ $record = [IO.File]::ReadAllText((Join-Path $k.Control 'update-check.json')) | C
 Check ($record.declinedVersion -ceq '0.2.0-beta' -and $record.lastCheckUtc -match '^2026-12-23') 'The record is not what it should be.'
 Pass 'a damaged or future-dated record cannot block the check'
 
+$n = New-Install 'unwritable'
+[void][IO.Directory]::CreateDirectory((Join-Path $n.Control 'update-check.json'))
+foreach ($hour in 0,1) {
+  Check ((Run-Offer $n $t0.AddHours($hour) (Offer-Of '0.2.0-beta')) -ceq 'Skipped' -and $script:calls.fetch -eq 0) 'Without a record it would look online at every start.'
+}
+Pass 'no look online when its record cannot be written, so it never becomes one at every start'
+
 # ---- who may see it ----
 $before = $env:LOD_HD_UNATTENDED
 try {

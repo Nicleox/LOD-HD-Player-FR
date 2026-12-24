@@ -127,7 +127,8 @@ function Clear-UpgradeScratch([string]$Control, [string]$Name) {
   $parent = Get-Member $Control $Name
   if (![IO.Directory]::Exists($parent)) { return }
   foreach ($dir in (Get-ChildItem -LiteralPath $parent -Directory -Force)) {
-    if ($dir.Name -cmatch '^[0-9a-f]{32}$') { Remove-ControlTree (Get-Member $parent $dir.Name) }
+    # What another program holds at the moment is removed another time.
+    if ($dir.Name -cmatch '^([0-9a-f]{32}|s[0-9a-f]{8})$') { try { Remove-ControlTree (Get-Member $parent $dir.Name) } catch { } }
   }
   Remove-EmptyDirectory $parent
 }
@@ -187,8 +188,11 @@ function Complete-Upgrade([string]$Root, [string]$Control, $Active) {
     Write-Record $journal $plan
     Write-Host 'Rolled back interrupted or failed Player upgrade.'
   }
-  Remove-ControlTree $tx
-  Remove-EmptyDirectory ([IO.Path]::GetDirectoryName($tx))
+  # Everything is in its place now. If another program holds a leftover file, the next upgrade removes it.
+  try {
+    Remove-ControlTree $tx
+    Remove-EmptyDirectory ([IO.Path]::GetDirectoryName($tx))
+  } catch { Write-Host "Temporary files could not be removed yet: $tx" }
   [IO.File]::Delete($journal)
 }
 
@@ -243,7 +247,7 @@ function Install-Upgrade($Index, [byte[]]$IndexBytes, [string]$Root, [string]$Co
     foreach ($op in $ops) {
       if ($op.after) { Add-StageFile $op.after (Get-Member $tx ('stage/' + $op.path)) $Media $Members '' }
     }
-    Save-SaveBackup $saveBackup $Control $tx
+    Save-SaveBackup $saveBackup $Control
     Stage-InstalledManager $Control $IndexBytes
     Write-Record $marker @{id=$id;from=$Previous.index;to=$indexPin;ops=$ops.ToArray();new_dirs=@($newDirs);reverted=$false}
     foreach ($op in $ops) {

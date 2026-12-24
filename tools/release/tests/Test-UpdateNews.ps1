@@ -94,4 +94,10 @@ $news = Select-News $hostile
 Check ($news.Lines.en[0] -ceq 'red [31m second line') "Control characters were shown: $($news.Lines.en[0])"
 Check ($news.Lines.en[1].Length -eq 163) 'A very long line was not cut'
 Pass 'Control and invisible characters are removed and long lines are cut'
+
+$rare = [char]::ConvertFromUtf32(0x20BB7); $emoji = [char]::ConvertFromUtf32(0x1F409); $half = [string][char]0xD842
+$news = Select-News (Manifest @(,[ordered]@{ version='0.5.0-beta'; zh=@('a','b'); en=@("$rare one$emoji two$half",(('x' * 159) + $rare + 'yy')) }))
+Check ($news.Lines.en[0] -ceq "$rare one two") 'A rare Chinese character must stay, and emoji and broken halves go'
+Check ($news.Lines.en[1] -ceq (('x' * 159) + '...')) 'A rare Chinese character was cut in half'
+Pass 'Rare Chinese characters stay whole, and emoji are left out'
 Write-Host "UPDATE_NEWS=$script:passed passed, 0 failed, 0 skipped"

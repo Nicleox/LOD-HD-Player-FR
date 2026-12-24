@@ -89,25 +89,27 @@ def keys():
     try:
         assert window.answer(15) == 'READY'
         print(f'     the window was ready after {time.time() - started:.1f} s', flush=True)
-        for number, (key, answer) in enumerate((('Enter', 'play'), ('Y', 'update'), ('Esc', 'play'), ('Close', 'play'), ('Space', 'play')), 1):
+        for number, (key, answer) in enumerate((('Enter', 'play'), ('Y', 'update'), ('Esc', 'play'), ('Close', 'play'), ('Space', 'play'), ('N', 'play')), 1):
             window.page(number)
             shown = press(window.child.pid, f'Page {number}', key=key)
             assert shown['focus'] == ['play'], shown
+            # This test runs behind other programs, like an update whose player has switched to one of them.
+            assert not shown['over'], 'The window lies over another program'
             assert window.answer() == f'{number} {answer}', key
-        window.page(6)
-        press(window.child.pid, 'Page 6', key='Tab')
-        assert press(window.child.pid, 'Page 6', key='Space')['focus'] == ['update'] and window.answer() == '6 update'
-        done('Enter, Y, Esc, Tab, Space and the close button each give the right answer')
+        window.page(16)
+        press(window.child.pid, 'Page 16', key='Tab')
+        assert press(window.child.pid, 'Page 16', key='Space')['focus'] == ['update'] and window.answer() == '16 update'
+        done('Enter, Y, N, Esc, Tab, Space and the close button each give the right answer')
 
-        window.page(7, buttons=(), close='', progress=dict(percent=-1, left='busy', right='', detail=''))
-        for key in ('Esc', 'Close', 'Enter', 'Y'):
-            press(window.child.pid, 'Page 7', key=key)
+        window.page(17, buttons=(), close='', progress=dict(percent=-1, left='busy', right='', detail=''))
+        for key in ('Esc', 'Close', 'Enter', 'Y', 'N'):
+            press(window.child.pid, 'Page 17', key=key)
         assert window.answer() is None and window.child.poll() is None
         done('nothing stops or closes the page of the installation')
 
-        window.page(8)
-        press(window.child.pid, 'Page 8', button='update')
-        assert window.answer() == '8 update' and window.answer(1) is None
+        window.page(18)
+        press(window.child.pid, 'Page 18', button='update')
+        assert window.answer() == '18 update' and window.answer(1) is None
         window.child.stdin.close()
         assert window.child.wait(5) == 0
         done('the window closes when the manager is gone')
@@ -245,6 +247,14 @@ def main(scratch, pictures=None):
         done('Play HD: Update downloads, installs, and starts the new version')
 
         (served / 'latest.txt').write_text('v0.1.16-beta')
+        start('Update.cmd', 'ok 9')
+        shown = step('New version 0.1.16-beta', key='N')
+        assert 'Update  (Enter)' in shown['text'] and shown['focus'] == ['update'], shown
+        window.wait('Update cancelled.')
+        window.close()
+        assert installed().endswith('15-beta')
+        done('Update.cmd: Enter is Update, and N cancels')
+
         start('Update.cmd', 'slow 7')
         assert step('New version 0.1.16-beta', 'update')['buttons'] == ['cancel', 'update']
         step('MB/s', 'cancel')

@@ -28,7 +28,11 @@ function Test-SaveBackup([object[]]$Files, [string]$Backup) {
   return $true
 }
 
-function Stop-SaveBackup($Record) { throw "Your saves could not be backed up, so nothing was updated. $($Record.Exception.Message)" }
+function Stop-SaveBackup($Record) {
+  # A link is never followed: what it leads to isn't the Player's.
+  if ($Record.Exception.Data['link']) { Stop-Update 'savesLink' @($Record.Exception.Data['link']) -NoManual }
+  throw "Your saves could not be backed up, so nothing was updated. $($Record.Exception.Message)"
+}
 
 # Target stays empty when there is nothing to copy: no saves, or the newest backup already holds exactly these.
 function Get-SaveBackupPlan([string]$Root, [string]$Control, [string]$FromRelease) {
@@ -49,17 +53,29 @@ function Get-SaveBackupPlan([string]$Root, [string]$Control, [string]$FromReleas
   return $plan
 }
 
-# Copied and checked in the upgrade's work folder first, so a backup under its final name is always complete.
-function Save-SaveBackup($Plan, [string]$Control, [string]$Work) {
+# Copied and checked in a work folder first, so a backup under its final name is always complete. The paths in the work folder must
+# not be longer than the final ones: Windows allows 260 characters, and long names of saves in a long install folder come close.
+function Save-SaveBackup($Plan, [string]$Control) {
   if (!$Plan.Target) { return }
+  $scratch = $null
   try {
-    $scratch = Get-Member $Work 'save-backup'
+    $scratch = Get-Member $Control ('upgrade-work/s' + [Guid]::NewGuid().ToString('N').Substring(0,8))
     [void][IO.Directory]::CreateDirectory($scratch)
-    Copy-SaveFiles $Plan.Files $scratch
+    foreach ($file in $Plan.Files) {
+      $copy = Get-Member $scratch $file.path
+      [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($copy))
+      [IO.File]::Copy($file.source,$copy)
+      # The attributes of a save, read-only for example, are not part of the backup.
+      [IO.File]::SetAttributes($copy,[IO.FileAttributes]::Normal)
+      $written = [IO.File]::Open($copy,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+      try { $written.Flush($true) } finally { $written.Dispose() }
+      if ((Get-Sha $copy) -cne (Get-Sha $file.source)) { throw "Save copy failed: $copy" }
+    }
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Plan.Target))
     [IO.Directory]::Move($scratch,$Plan.Target)
     if ($Plan.Later) { Write-SaveBackupRecord $Control (@($Plan.Target) + @(Get-SaveBackups $Control)) }
   } catch { Stop-SaveBackup $_ }
+  finally { if ($scratch) { try { Remove-ControlTree $scratch } catch { } } }
   Write-Host "Backed up saves: $($Plan.Target)"
 }
 
@@ -84,7 +100,9 @@ function Remove-OldSaveBackups([string]$Control, $Plan) {
 
 function Show-KeptSaveBackups([string]$Control) {
   foreach ($name in 'saves-before-first-upgrade','save-backups') {
-    $folder = Get-Member $Control $name
-    if (@(Get-SaveFiles $folder).Count) { Write-Host "Save backups were kept in: $folder" }
+    $folder = Join-Path $Control $name
+    # The uninstall is complete by now. A link among the backups is no reason to report an error.
+    try { $any = @(Get-SaveFiles (Get-Member $Control $name)).Count -gt 0 } catch { $any = $true }
+    if ($any) { Write-Host "Save backups were kept in: $folder" }
   }
 }

@@ -41,6 +41,13 @@ function Stop-Update([string]$Key, [object[]]$Values = @(), [switch]$NoManual) {
 # What went wrong, as lines for the player.
 function Get-UpdateReason($Exception) { $Exception.Message -split "`n" }
 
+# The same for the window. The new installer has already said its reason in the text window, but not here.
+function Get-UpdateProblem($Exception) {
+  $reason = $Exception.Data['reason']
+  if ($reason) { return (Get-UpdateReason $reason) }
+  return (Get-UpdateReason $Exception)
+}
+
 # What's new since the installed version, or the one-line summary when the release has no usable list.
 function Get-UpdateNewsText($Manifest, [version]$Installed) {
   $languages = @(Get-UpdateLanguages)
@@ -63,6 +70,27 @@ function Get-Megabytes([long]$Bytes) { [Math]::Max(1,[int][Math]::Round($Bytes /
 function Test-UpdateReader {
   if ($env:LOD_HD_UNATTENDED -eq '1' -or ![Environment]::UserInteractive) { return $false }
   try { return !([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) } catch { return $false }
+}
+
+# The question of Update.cmd as text. Enter updates, because the player opened it for that. N with Enter, or Esc, cancels.
+function Read-UpdateNow {
+  # Without someone there, an empty answer is no answer.
+  if (!(Test-UpdateReader)) { return (([string](Read-Host ((Get-UpdateText 'ask') -join "`n"))).Trim() -ieq 'Y') }
+  # Keys pressed while it was still looking for an update are not an answer to a question that wasn't there yet.
+  while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+  Show-Update 'ask'
+  $typed = ''
+  while ($true) {
+    $key = [Console]::ReadKey($true)
+    if ($key.Key -eq 'Escape') { $Host.UI.WriteLine(); return $false }
+    if ($key.Key -eq 'Enter') { break }
+    if ($key.Key -eq 'Backspace') {
+      if ($typed) { $typed = $typed.Substring(0,$typed.Length - 1); $Host.UI.Write("`b `b") }
+    } elseif (![char]::IsControl($key.KeyChar)) { $typed += $key.KeyChar; $Host.UI.Write([string]$key.KeyChar) }
+  }
+  $Host.UI.WriteLine()
+  # A Chinese keyboard may type full-width letters.
+  return $typed.Normalize([Text.NormalizationForm]::FormKC).Trim() -iin '','Y'
 }
 
 # The reason a lookup failed, for Update.cmd: no answer from GitHub, or an answer without usable update information.
@@ -141,7 +169,7 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     Show-Update 'newVersion' @($manifest.version,(Get-Megabytes $manifest.bytes))
     Show-UpdateLines @(Get-UpdateNewsText $manifest $current)
     $choice = if (Open-UpdateWindow) { Read-UpdateChoice $current $manifest 'cancel' } else { '' }
-    if (!$choice) { $choice = if ((Read-Host ((Get-UpdateText 'ask') -join "`n")).Trim() -ieq 'Y') { 'update' } else { 'cancel' } }
+    if (!$choice) { $choice = if (Read-UpdateNow) { 'update' } else { 'cancel' } }
     elseif ($choice -cne 'update') { $updateWindow.Told = $true }
     if ($choice -cne 'update') { Show-Update 'cancelled'; Read-PartialChoice $Control $manifest; return }
   }
@@ -157,7 +185,7 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     else {
       # Room for the rest of the ZIP and for the save backup. The installer checks again for the files themselves.
       [long]$saves = 0
-      foreach ($save in @(Get-SaveFiles (Get-Member $Root 'state/saves'))) { $saves += $save.bytes }
+      try { foreach ($save in @(Get-SaveFiles (Get-Member $Root 'state/saves'))) { $saves += $save.bytes } } catch { Stop-SaveBackup $_ }
       Assert-Free $Root ([Math]::Max([long]0,$manifest.bytes - (Get-FileLength $partial)) + $saves + 64MB)
       [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($partial))
       if (Get-FileLength $partial) { Show-Update 'resuming' @((Get-Megabytes (Get-FileLength $partial))) }
@@ -187,16 +215,27 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     # The new manager runs under the same operation lock. It verifies its own index
     # pin again and handles all writes to the managed installation.
     $global:LASTEXITCODE = 0
+    $global:lodUpdateProblem = $null
     & $newManager -Action Upgrade -InstallRoot $Root -Archive $archive -OperationLock $lock
-    if ($LASTEXITCODE -ne 0) { throw "The new Player installer exited $LASTEXITCODE." }
+    # What counts is the installed version. An error after the switch to the new one is not a failed update.
+    if ($LASTEXITCODE -ne 0 -and (Read-Active (Get-Member $Control 'active.json')).release -cne $manifest.release_id) {
+      $failure = [InvalidOperationException]::new("The new Player installer exited $LASTEXITCODE.")
+      if ($global:lodUpdateProblem) { $failure.Data['reason'] = $global:lodUpdateProblem }
+      throw $failure
+    }
+    $script:installedUpdate = $manifest
   } finally {
     if ($pinnedZip) { $pinnedZip.Dispose() }
-    Remove-ControlTree $scratch
-    Remove-EmptyDirectory ([IO.Path]::GetDirectoryName($scratch))
+    # Another program, an antivirus for example, may hold one of these files for a moment. The next update removes what is left.
+    try {
+      Remove-ControlTree $scratch
+      Remove-EmptyDirectory ([IO.Path]::GetDirectoryName($scratch))
+    } catch { }
   }
-  Remove-PartialDownloads $Control
-  Clear-UpgradeScratch $Control 'downloads'
-  $script:installedUpdate = $manifest
+  try {
+    Remove-PartialDownloads $Control
+    Clear-UpgradeScratch $Control 'downloads'
+  } catch { }
 }
 
 # ---- "A new version is available" message when Play HD starts ----
@@ -244,13 +283,15 @@ function Get-UpdateRecord([string]$Control) {
   return $record
 }
 
+# Says whether it could be written.
 function Save-UpdateRecord([string]$Control, $Record) {
   try {
     $data = [ordered]@{ schemaVersion = 1; lastCheckUtc = ''; declinedVersion = $Record.declinedVersion; declinedUtc = '' }
     if ($Record.lastCheck) { $data.lastCheckUtc = $Record.lastCheck.ToString('o') }
     if ($Record.declinedAt) { $data.declinedUtc = $Record.declinedAt.ToString('o') }
     Write-Atomic (Join-Path $Control 'update-check.json') ($utf8.GetBytes(($data | ConvertTo-Json)))
-  } catch { }
+    return $true
+  } catch { return $false }
 }
 
 # The check script of the installed release, or nothing if it isn't exactly the released one.
@@ -352,7 +393,8 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
     if ($record.lastCheck -and $record.lastCheck -le $now -and ($now - $record.lastCheck).TotalHours -lt $updateCheckEveryHours) { return 'Skipped' }
     # The attempt counts, successful or not: a slow or offline start is not repeated on the next launch
     $record.lastCheck = $now
-    Save-UpdateRecord $Control $record
+    # Without a record this would look online at every start, so then it doesn't look at all. Update.cmd still does.
+    if (!(Save-UpdateRecord $Control $record)) { return 'Skipped' }
     $offer = & $Fetch $Receipt
     if (!$offer) { return 'Skipped' }
     $manifest = $offer.Manifest
@@ -365,7 +407,7 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
   if (!(& $Ask $current $manifest)) {
     $record.declinedVersion = $manifest.version
     $record.declinedAt = $now
-    Save-UpdateRecord $Control $record
+    [void](Save-UpdateRecord $Control $record)
     return 'Played'
   }
   try {
@@ -391,7 +433,7 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
     & $Say (Get-UpdateReason $failure)
     & $Say (Get-UpdateText 'failedPlay')
     # A player who stopped it knows.
-    if ($failure.Data['update'] -cne 'stopped') { Show-UpdateProblem @(Get-UpdateReason $failure) 'play' }
+    if ($failure.Data['update'] -cne 'stopped') { Show-UpdateProblem @(Get-UpdateProblem $failure) 'play' }
     return 'Failed'
   }
   & $Say (Format-Updated (Get-ReleaseVersion $Receipt.release) $manifest)

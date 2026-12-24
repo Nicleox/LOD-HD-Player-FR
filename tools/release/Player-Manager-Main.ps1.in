@@ -289,7 +289,7 @@ try {
       $updateWindow.Files = Get-UpdateWindowFiles $prior.Index $root
       try { Invoke-PlayerUpdate $root $control $receipt $ManifestUrl $LocalManifest }
       catch {
-        if ($_.Exception.Data['update'] -cne 'stopped') { Show-UpdateProblem @(Get-UpdateReason $_.Exception) 'close' }
+        if ($_.Exception.Data['update'] -cne 'stopped') { Show-UpdateProblem @(Get-UpdateProblem $_.Exception) 'close' }
         throw
       }
       if ($installedUpdate) {
@@ -303,13 +303,16 @@ try {
       Write-Atomic $marker ([Text.Encoding]::ASCII.GetBytes($uninstalledIdentity))
       [IO.File]::Delete($activePath)
       Write-Host 'Removed verified managed files. External prerequisites and player-owned data were preserved.'
-      Remove-PartialDownloads $control
+      # From here on the uninstall is complete, whatever happens to leftovers.
+      try { Remove-PartialDownloads $control } catch { }
       Show-KeptSaveBackups $control
     }
     'ImportSave' { Copy-Save $root $SaveSource $SaveDestination $true }
     'ExportSave' { Copy-Save $root $SaveSource $SaveDestination $false }
   }
 } catch {
+  # For the window of the version that started this one
+  if ($OperationLock) { $global:lodUpdateProblem = $_.Exception }
   [Console]::Error.WriteLine("LOD HD Player: $($_.Exception.Message)")
   exit 2
 } finally {
