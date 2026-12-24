@@ -978,6 +978,8 @@ function Complete-Player([int]$Code, [string]$Root) {
   if ($OperationLock) { return }
   # Uninstall.cmd holds its own window after a failure.
   $wait = if ($Code) { $Action -ne 'Uninstall' } else { $Action -in 'Setup','Verify','Repair','Uninstall' -or ($Action -eq 'Update' -and !$installedUpdate) }
+  # The updater's window has already told the player and been closed.
+  if ($updateWindow.Told) { $wait = $false }
   if ($wait -and !$playerUnattended -and [Environment]::UserInteractive -and ![Console]::IsInputRedirected) {
     Show-PlayerGap
     Show-Player 'pressEnterToClose'

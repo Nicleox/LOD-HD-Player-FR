@@ -140,7 +140,10 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     Show-Update 'yourVersion' @("$current-beta")
     Show-Update 'newVersion' @($manifest.version,(Get-Megabytes $manifest.bytes))
     Show-UpdateLines @(Get-UpdateNewsText $manifest $current)
-    if ((Read-Host ((Get-UpdateText 'ask') -join "`n")).Trim() -ine 'Y') { Show-Update 'cancelled'; Read-PartialChoice $Control $manifest; return }
+    $choice = if (Open-UpdateWindow) { Read-UpdateChoice $current $manifest 'cancel' } else { '' }
+    if (!$choice) { $choice = if ((Read-Host ((Get-UpdateText 'ask') -join "`n")).Trim() -ieq 'Y') { 'update' } else { 'cancel' } }
+    elseif ($choice -cne 'update') { $updateWindow.Told = $true }
+    if ($choice -cne 'update') { Show-Update 'cancelled'; Read-PartialChoice $Control $manifest; return }
   }
   $guard = Open-GameGuard $Root
   if ($guard) { $guard.Dispose() }
@@ -159,7 +162,8 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
       [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($partial))
       if (Get-FileLength $partial) { Show-Update 'resuming' @((Get-Megabytes (Get-FileLength $partial))) }
       Show-Update 'downloading'
-      try { Receive-ReleaseZip $manifest $partial { param($step) Show-DownloadProgress $step } { Test-DownloadStopped } }
+      Show-UpdateDownloadPage @{ State='downloading'; Received=(Get-FileLength $partial); Total=$manifest.bytes; Speed=0; SecondsLeft=-1; Wait=0 } $manifest.version
+      try { Receive-ReleaseZip $manifest $partial { param($step) Show-DownloadProgress $step; Show-UpdateDownloadPage $step } { Test-DownloadStopped } }
       catch {
         if (Test-UpdateReader) { [Console]::WriteLine() }
         if ($_.Exception.Data['update'] -ceq 'stopped') { Read-PartialChoice $Control $manifest }
@@ -170,6 +174,7 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     }
   }
   Show-Update 'installing'
+  Show-UpdateInstallPage $manifest.version
   $scratch = Get-Member $Control ('downloads/' + [Guid]::NewGuid().ToString('N'))
   [void][IO.Directory]::CreateDirectory($scratch)
   $pinnedZip = $null
@@ -301,14 +306,15 @@ function Read-UpdateAnswer([string]$Text, [string]$Installed) {
   return @{ Manifest = $manifest; Url = $parts[1] }
 }
 
-function Format-UpdateOffer([version]$Current, $Manifest) {
+# Without $Ask the window has the question.
+function Format-UpdateOffer([version]$Current, $Manifest, [bool]$Ask = $true) {
   Get-UpdateText 'available' @($updateSettings.product)
   ''
   Get-UpdateText 'yourVersion' @("$Current-beta")
   Get-UpdateText 'newVersion' @($Manifest.version,(Get-Megabytes $Manifest.bytes))
   Get-UpdateNewsText $Manifest $Current
   ''
-  Get-UpdateText 'askPlay'
+  if ($Ask) { Get-UpdateText 'askPlay' }
   Get-UpdateText 'turnOff'
   ''
 }
@@ -321,8 +327,14 @@ function Format-Updated([version]$From, $Manifest) {
 }
 
 # After an update: start the new version now? Only asked when someone is there.
-function Read-UpdateStart {
+function Read-UpdateStart([version]$From, $Manifest) {
   if (!(Test-UpdateReader)) { return $false }
+  if ($updateWindow.Process) {
+    $page = New-UpdatePage 'winUpdated' @($Manifest.version) @((New-UpdateButton 'close' 'winLater'),(New-UpdateButton 'play' 'winPlay' -Main)) 'close'
+    Add-UpdateNews $page $From $Manifest
+    $choice = Read-UpdatePage $page
+    if ($choice) { return ($choice -ceq 'play') }
+  }
   return ([string](Read-Host ((Get-UpdateText 'askStart') -join "`n"))).Trim() -ine 'N'
 }
 
@@ -347,8 +359,10 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
     if ($record.declinedVersion -ceq $manifest.version -and $record.declinedAt -and $record.declinedAt -le $now -and
         ($now - $record.declinedAt).TotalDays -lt $updateQuietDays) { return 'Skipped' }
   } catch { return 'Skipped' }
-  & $Say (Format-UpdateOffer (Get-ReleaseVersion $Receipt.release) $manifest)
-  if (!(& $Ask)) {
+  $script:offeredUpdate = $manifest
+  $current = Get-ReleaseVersion $Receipt.release
+  & $Say (Format-UpdateOffer $current $manifest (!(Open-UpdateWindow)))
+  if (!(& $Ask $current $manifest)) {
     $record.declinedVersion = $manifest.version
     $record.declinedAt = $now
     Save-UpdateRecord $Control $record
@@ -371,10 +385,13 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
     $pending = [IO.File]::Exists((Join-Path $Control 'upgrade-v1.json'))
     if ($pending) {
       & $Say (Get-UpdateText 'interrupted')
+      Show-UpdateProblem (Get-UpdateText 'interrupted') 'close'
       return 'FailedPending'
     }
     & $Say (Get-UpdateReason $failure)
     & $Say (Get-UpdateText 'failedPlay')
+    # A player who stopped it knows.
+    if ($failure.Data['update'] -cne 'stopped') { Show-UpdateProblem @(Get-UpdateReason $failure) 'play' }
     return 'Failed'
   }
   & $Say (Format-Updated (Get-ReleaseVersion $Receipt.release) $manifest)

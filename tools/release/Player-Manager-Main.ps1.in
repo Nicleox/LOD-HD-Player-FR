@@ -256,17 +256,29 @@ try {
       $mode = @{RetailFiles=$native; VerifyOnly=($VerifyOnly -or $Action -eq 'Verify'); Native=($Action -eq 'PlayNative')}
       if ($SceneryPack) { $mode.SceneryPack = $SceneryPack }
       if (Test-UpdateOfferAllowed $Action $VerifyOnly.IsPresent) {
+        $updateWindow.Files = Get-UpdateWindowFiles $prior.Index $root
         $outcome = Invoke-UpdateOffer $root $control $receipt ([datetime]::UtcNow) `
           { param($known) Get-LatestUpdateOffer $known (Get-UpdateCheckScript $prior.Index $root) } `
-          { ([string](Read-Host '[Y/Enter]')).Trim() -ieq 'Y' } `
+          {
+            param($current,$manifest)
+            $choice = if ($updateWindow.Process) { Read-UpdateChoice $current $manifest 'play' } else { '' }
+            if (!$choice) {
+              if ($updateWindow.Files -and !$updateWindow.Process) { Show-Update 'askPlay' }
+              $choice = if (([string](Read-Host '[Y/Enter]')).Trim() -ieq 'Y') { 'update' } else { 'play' }
+            }
+            $choice -ceq 'update'
+          } `
           { param($manifestUrl) Assert-NoPendingSetup $control; Invoke-PlayerUpdate $root $control $receipt $manifestUrl '' -Confirmed } `
           { param($lines) Show-UpdateLines $lines } `
           { (Read-Active $activePath).release }
         if ($outcome -ceq 'Updated') {
-          $startUpdated = Read-UpdateStart
+          $startUpdated = Read-UpdateStart (Get-ReleaseVersion $receipt.release) $offeredUpdate
           break
         }
+        Close-UpdateWindow
         if ($outcome -ceq 'FailedPending') { throw 'The update must finish first. Start Play HD again.' }
+        # What the window told was about the update, not about the game that starts now.
+        $updateWindow.Told = $false
         if ($outcome -ceq 'Skipped') { Show-StartTip $root }
       }
       Invoke-Release $prior.Index $root $jdk $mode
@@ -274,10 +286,15 @@ try {
     }
     'Update' {
       Assert-NoPendingSetup $control
-      Invoke-PlayerUpdate $root $control $receipt $ManifestUrl $LocalManifest
+      $updateWindow.Files = Get-UpdateWindowFiles $prior.Index $root
+      try { Invoke-PlayerUpdate $root $control $receipt $ManifestUrl $LocalManifest }
+      catch {
+        if ($_.Exception.Data['update'] -cne 'stopped') { Show-UpdateProblem @(Get-UpdateReason $_.Exception) 'close' }
+        throw
+      }
       if ($installedUpdate) {
         Show-UpdateLines (Format-Updated (Get-ReleaseVersion $receipt.release) $installedUpdate)
-        $startUpdated = Read-UpdateStart
+        $startUpdated = Read-UpdateStart (Get-ReleaseVersion $receipt.release) $installedUpdate
       }
     }
     'Uninstall' {
@@ -296,6 +313,7 @@ try {
   [Console]::Error.WriteLine("LOD HD Player: $($_.Exception.Message)")
   exit 2
 } finally {
+  Close-UpdateWindow
   if ($guard) { $guard.Dispose() }
   if ($lock -and !$OperationLock) { $lock.Dispose() }
   if ($zip) { $zip.Dispose() }

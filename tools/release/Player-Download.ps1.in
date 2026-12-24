@@ -215,6 +215,7 @@ function Show-DownloadProgress($Step) {
 
 function Test-DownloadStopped {
   if (!(Test-UpdateReader)) { return $false }
+  if ((Read-UpdateButton) -ceq 'cancel') { return $true }
   while ([Console]::KeyAvailable) { if ([Console]::ReadKey($true).Key -eq 'Escape') { return $true } }
   return $false
 }
@@ -224,6 +225,16 @@ function Read-PartialChoice([string]$Control, $Manifest) {
   $partial = Get-PartialDownload $Control $Manifest
   $length = Get-FileLength $partial
   if (!$length -or !(Test-UpdateReader)) { return }
+  if ($updateWindow.Process) {
+    $page = New-UpdatePage 'winStopped' @() @((New-UpdateButton 'delete' 'winDelete'),(New-UpdateButton 'keep' 'winKeep' -Main)) 'keep'
+    $page.lines = @(foreach ($line in (Get-UpdateText 'winPart' @((Get-Megabytes $length)))) { @{ text=$line; sub='' } })
+    $choice = Read-UpdatePage $page
+    if ($choice) {
+      $updateWindow.Told = $true
+      if ($choice -ceq 'delete') { Remove-PartialDownloads $Control; Show-Update 'partDeleted' }
+      return
+    }
+  }
   if (([string](Read-Host ((Get-UpdateText 'askKeep' @((Get-Megabytes $length))) -join "`n"))).Trim() -ieq 'D') {
     Remove-PartialDownloads $Control
     Show-Update 'partDeleted'

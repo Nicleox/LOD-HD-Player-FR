@@ -82,7 +82,7 @@ def update_check():
 
 
 MANAGER_PARTS = ('Player-SaveBackup.ps1.in', 'Player-Release.ps1.in', 'Player-News.ps1.in', 'Player-Download.ps1.in',
-                 'Player-Upgrade.ps1.in', 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in')
+                 'Player-Upgrade.ps1.in', 'Player-Update.ps1.in', 'Player-UpdateWindow.ps1.in', 'Player-Manager-Main.ps1.in')
 
 
 def render_manager(index_bytes, release):
@@ -152,9 +152,9 @@ def write_release(output, index, sources, base, version, summary,
         digest = sha(data)
         rows.append(dict(path=name, bytes=len(data), kind='object', sha256=digest))
         sources[digest] = data
-    check = update_check()
-    rows.append(dict(path='runtime/Update-Check.ps1', bytes=len(check), kind='object', sha256=sha(check)))
-    sources[sha(check)] = check
+    for name, data in (('Update-Check.ps1', update_check()), *((name, (TOOL / name).read_bytes()) for name in ('Player-Window.ps1', 'Style.xaml'))):
+        rows.append(dict(path=f'runtime/{name}', bytes=len(data), kind='object', sha256=sha(data)))
+        sources[sha(data)] = data
     rows.sort(key=lambda row: row['path'].encode('utf-8'))
     require(len({row['path'].casefold() for row in rows}) == len(rows), 'Case-colliding distribution files')
     index_bytes = encoded(index)

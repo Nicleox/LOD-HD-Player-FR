@@ -3,6 +3,8 @@
     python test_update_console.py <new folder>            the English build
     python test_update_console.py <new folder> <JDK 25>   the Chinese-disc build
 
+These use the text window only (LOD_HD_TEXT_UPDATER=1), as when the updater's own window can't open. test_update_window.py is for that one.
+
 The questions only appear in a real window, so the other updater tests can't reach them. This types keys into the window's
 own input and reads its text. It uses the fixtures of render_updater.py and the server on this PC, and never the desktop.
 """
@@ -81,8 +83,8 @@ class Window:
         subprocess.run(['taskkill', '/t', '/f', '/pid', str(self.child.pid)], capture_output=True)
 
 
-def chinese(scratch, server, jdk):
-    """The same for the Chinese-disc build, with the fixture game of Test-ChineseSetup.ps1. Every message is there in English too."""
+def chinese_player(scratch, server, jdk):
+    """Installs the Chinese-disc build with the fixture game of Test-ChineseSetup.ps1. The server offers a newer version."""
     import chinese_setup_fixtures as fixtures
     import render_updater
     os.chdir(scratch)  # With another USERPROFILE, PowerShell may put its module cache in the current folder.
@@ -102,27 +104,33 @@ def chinese(scratch, server, jdk):
         (scratch / name).mkdir()
     env = {key: value for key, value in os.environ.items() if key != 'LOD_HD_UNATTENDED'}
     env.update(LOCALAPPDATA=str(scratch / 'AppData'), LOD_HD_TEST_PLACES=str(scratch / 'places'), LOD_HD_TEST_DESKTOP=str(scratch / 'desktop'),
-               LOD_HD_LANGUAGE='zh-CN', USERPROFILE=str(scratch), TEMP=str(scratch / 'temp'), TMP=str(scratch / 'temp'))
+               LOD_HD_LANGUAGE='zh-CN', LOD_HD_TEXT_UPDATER='1', USERPROFILE=str(scratch), TEMP=str(scratch / 'temp'), TMP=str(scratch / 'temp'))
     folders = ('-LocalSupport', scratch / 'support/good', '-JavaHome', jdk, '-DiscFolder', scratch / 'discs/one folder')
     command = ' '.join(f'"{part}"' for part in (scratch / 'media-new' / 'Setup.cmd', *folders))
     setup = subprocess.run(f'cmd /d /s /c "{command}"', env=env, input=b'\r\nN\r\n', capture_output=True)
     assert not setup.returncode, setup.stdout.decode('utf-8', 'replace')
     root = scratch / 'AppData/LOD HD Player Chinese'
     (scratch / 'served/latest.txt').write_text(new)
-    started = 'The game will open shortly'
 
     def installed():
         return json.loads((root / '.hd-control/active.json').read_text(encoding='utf-8-sig'))['release']
-
-    def steps(window, *pairs):
-        for text, keys in pairs:
-            window.wait(text)
-            window.call(keys)
 
     def play(serve):
         (scratch / 'served/mode.txt').write_text(serve)
         (root / '.hd-control/update-check.json').unlink(missing_ok=True)
         return Window(root / 'Play HD.cmd', env)
+    return root, env, old, new, installed, play
+
+
+def chinese(scratch, server, jdk):
+    """The same for the Chinese-disc build. Every message is there in English too."""
+    root, env, old, new, installed, play = chinese_player(scratch, server, jdk)
+    started = 'The game will open shortly'
+
+    def steps(window, *pairs):
+        for text, keys in pairs:
+            window.wait(text)
+            window.call(keys)
 
     window = play('slow 1')
     try:
@@ -176,6 +184,7 @@ def main(scratch, jdk=None):
             path.write_text(text, newline='\n')
         env = {key: value for key, value in os.environ.items() if key != 'LOD_HD_UNATTENDED'}
         env['LOCALAPPDATA'] = str(scratch / 'AppData')
+        env['LOD_HD_TEXT_UPDATER'] = '1'
         command = ' '.join(f'"{part}"' for part in (scratch / 'site-14' / 'Setup.cmd', '-JavaHome', java, '-RetailFiles', retail, '-LocalSupport', support))
         setup = subprocess.run(f'cmd /d /s /c "{command}"', env=env, input=b'N\r\n', capture_output=True)
         assert not setup.returncode, setup
