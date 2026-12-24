@@ -93,13 +93,16 @@ def render_manager(index_bytes, release):
         + '    $selection = $null\n' + setup
         + '    return @{ Jdk=$jdk; Retail=$RetailFiles; Support=$support; Discs=$selection }\n}\n'
     )
-    parts = (TOOL / name for name in ('Player-SaveBackup.ps1.in', 'Player-Upgrade.ps1.in', 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in'))
+    parts = (TOOL / name for name in ('Player-SaveBackup.ps1.in', 'Player-News.ps1.in', 'Player-Upgrade.ps1.in', 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in'))
     return '\n'.join([common, prerequisite_helper, *(part.read_text(encoding='utf-8') for part in parts)]).encode('utf-8')
 
 
 def write_release(output, index, sources, base, version, summary,
-                  name='sc-hd-player', title='LOD-HD-Player', readme='PLAYER-README.md', edit=lambda manager: manager):
-    """Write and independently verify all deduplicated objects and release metadata."""
+                  name='sc-hd-player', title='LOD-HD-Player', readme='PLAYER-README.md', edit=lambda manager: manager, news=None):
+    """Write and independently verify all deduplicated objects and release metadata.
+
+    news is the checked list from whats_new.read. The limits below are those of every updater since v0.1.4.
+    """
     release = f'{name}-v{version}'
     tag = f'v{version}'
     asset = f'{title}-{tag}-win64.zip'
@@ -149,11 +152,16 @@ def write_release(output, index, sources, base, version, summary,
                 require(hashlib.file_digest(stream, 'sha256').hexdigest() == digest, f'Corrupt object {name}')
         require(bundle.read('distribution-index.json') == index_bytes, 'Distribution index changed')
     digest = sha(target_path)
-    manifest_path.write_bytes(encoded(dict(
+    require(len(front['Release-Manager.ps1']) <= 512 << 10, 'The installer is too large for the updaters')
+    require(len(summary) <= 4096, 'The summary is too long for the updaters')
+    manifest = encoded(dict(
         schema_version=1, release_id=release, version=version, tag=tag, asset_name=asset,
         download_url=f'{REPOSITORY}/releases/download/{tag}/{asset}',
         bytes=target_path.stat().st_size, sha256=digest, summary=summary,
-    )))
+        **({'whats_new': news} if news else {}),
+    ))
+    require(len(manifest) <= 64 << 10, 'latest.json is too large for the updaters')
+    manifest_path.write_bytes(manifest)
     sums.write_text(f'{digest}  {asset}\n{sha(manifest_path)}  latest.json\n', encoding='ascii', newline='\n')
     return target_path
 

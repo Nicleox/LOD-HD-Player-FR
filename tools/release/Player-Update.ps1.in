@@ -167,6 +167,10 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
   Write-Host "New version: $($manifest.version)"
   Write-Host "ZIP size: $($manifest.bytes) bytes"
   Write-Host $manifest.summary
+  $news = Select-UpdateNews $manifest $current @('en')
+  if ($news.Lines.en.Count) { Write-Host "What's new:" }
+  foreach ($line in $news.Lines.en) { Write-Host "- $line" }
+  if ($news.More) { Write-Host "More: $repository/releases" }
   if ((Read-Host 'Update now? [Y/N]').Trim() -ine 'Y') { Write-Host 'Update cancelled.'; return }
   $guard = Open-GameGuard $Root
   if ($guard) { $guard.Dispose() }

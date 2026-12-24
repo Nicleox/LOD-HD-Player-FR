@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_player_v014 import object_name, write_release
 from build_player_v013 import encoded, sha
+import whats_new
 
 LAUNCHER = b"""#requires -Version 5.1
 param($JavaHome, $State, $TrustedRuntimeLockSha256, $RetailFiles, [switch]$VerifyOnly, [switch]$Native)
@@ -40,7 +41,7 @@ def fixtures(output):
     del upgrade['runtime/removed.bin']
     del upgrade['runtime/removed-edited.bin']
 
-    def write(folder, version, mapping):
+    def write(folder, version, mapping, news=None):
         rows = [
             dict(path=path, bytes=len(data), sha256=sha(data),
                  kind='local' if path == 'state/gfx/intro.mp4' else 'object')
@@ -49,10 +50,11 @@ def fixtures(output):
         index = dict(schema='sc-hd-content-addressed-v1',
                      runtime_lock_sha256=sha(mapping['runtime/runtime-lock.json']), files=rows)
         return write_release(output / folder, index, {sha(data): data for data in mapping.values()},
-                             None, version, 'Offline upgrade fixture')
+                             None, version, 'Offline upgrade fixture', news=news)
 
     v14 = write('v14', '0.1.4-beta', initial)
-    v15 = write('v15', '0.1.5-beta', upgrade)
+    lines = ['Update shows what is new', 'Play HD starts faster', 'Small fixes']
+    v15 = write('v15', '0.1.5-beta', upgrade, whats_new.check([dict(version='0.1.5-beta', en=lines)], '0.1.5-beta', ['en']))
     write('v16', '0.1.6-beta', dict(upgrade, **{'runtime/new/deep/added.bin': b'v16 content'}))
     for number in range(17, 22):
         write(f'v{number}', f'0.1.{number}-beta', dict(upgrade, **{'runtime/new/deep/added.bin': f'v{number} content'.encode()}))

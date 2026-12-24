@@ -64,4 +64,4 @@ The exit code is the audit's.
 
 ## Setup tests (offline, Windows PowerShell 5.1)
 
-`tests\Test-PlayerUpdater.ps1` and `tests\Test-SetupResume.ps1` build small fixture releases and fake disc folders with Python 3.11 or later and run Setup, Update and Uninstall against a test `LOCALAPPDATA`. They need no retail data and no JDK. Pass `-Python <python.exe> -Scratch <new folder>`; `Test-SetupResume.ps1 -Record` lists every failing case instead of stopping at the first.
+`tests\Test-UpdateNews.ps1` checks the what's-new list of an update; it needs only Python. `tests\Test-PlayerUpdater.ps1` and `tests\Test-SetupResume.ps1` build small fixture releases and fake disc folders with Python 3.11 or later and run Setup, Update and Uninstall against a test `LOCALAPPDATA`. They need no retail data and no JDK. Pass `-Python <python.exe> -Scratch <new folder>`; `Test-SetupResume.ps1 -Record` lists every failing case instead of stopping at the first.

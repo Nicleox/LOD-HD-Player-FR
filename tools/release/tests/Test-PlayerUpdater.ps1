@@ -221,6 +221,7 @@ Check ($log.Contains($held)) 'Update.cmd closed without holding its result on sc
 Check ($log.Contains('Already up to date')) 'Missing current-release message'
 $log = Update 'cancelled' 'v15' 0 'N'
 Check ($log.Contains('Update cancelled')) 'Missing cancellation message'
+Check ($log -match "(?s)Offline upgrade fixture\s+What's new:\s+- Update shows what is new\s+- Play HD starts faster\s+- Small fixes\s") "Missing list of new things: $log"
 Check (!(Compare-Object $complete @(Snapshot $root))) 'Checking or cancelling changed the install'
 Pass 'Already up to date and update declined'
 
