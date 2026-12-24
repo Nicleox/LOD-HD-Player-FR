@@ -62,6 +62,8 @@ function Start-Command([string]$Program, [string[]]$Arguments, [hashtable]$Envir
   # The answers contain Chinese paths. A real window takes them in any code page; a redirected one needs UTF-8.
   $start.Arguments = '/d /s /c "chcp 65001 >nul & "' + $Program + '" ' + $quoted + '"'
   $start.UseShellExecute = $false
+  # With another USERPROFILE, PowerShell may put its module cache in the current folder.
+  $start.WorkingDirectory = $Scratch
   $start.CreateNoWindow = $true
   $start.RedirectStandardInput = $start.RedirectStandardOutput = $start.RedirectStandardError = $true
   $start.StandardOutputEncoding = $start.StandardErrorEncoding = [Text.Encoding]::UTF8

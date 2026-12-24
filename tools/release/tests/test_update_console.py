@@ -85,6 +85,7 @@ def chinese(scratch, server, jdk):
     """The same for the Chinese-disc build, with the fixture game of Test-ChineseSetup.ps1. Every message is there in English too."""
     import chinese_setup_fixtures as fixtures
     import render_updater
+    os.chdir(scratch)  # With another USERPROFILE, PowerShell may put its module cache in the current folder.
     port = server.stdout.readline().strip()
     render_updater.use_local_server(port)
     # Random, so that the ZIP is large enough to stop its download
