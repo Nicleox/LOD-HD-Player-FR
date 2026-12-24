@@ -157,7 +157,7 @@ foreach ($entry in @(
   @('bad-hash',2,'failed size or SHA-256'),
   @('bad-host',2,'outside the pinned Player release'),
   @('bad-index',2,'Untrusted distribution index'),
-  @('no-manifest',0,'manifest is unavailable')
+  @('no-manifest',0,'No update information was found')
 )) {
   $log = Update $entry[0] $entry[0] $entry[1]
   Check ($log.Contains($entry[2])) "Missing refusal reason for $($entry[0]): $log"
@@ -179,11 +179,10 @@ $closedPort = $probe.LocalEndpoint.Port
 $probe.Stop()
 $log = Invoke-Case 'unreachable-manifest' $winps @('-NoProfile','-ExecutionPolicy','Bypass','-File',$offlineScript,
   (Join-Path $Scratch 'media14/Release-Manager.ps1'),$root,$closedPort)
-Check ($log -match 'Could not (reach|read) the Player update manifest') $log
+Check ($log -match 'Could not reach GitHub[\s\S]+download the ZIP from this page') $log
 Check (!(Compare-Object $complete @(Snapshot $root))) 'Unreachable manifest changed files'
 Pass 'Network manifest failure via a closed loopback proxy'
 
-# Release discovery, run from the installed manager's own functions with the download replaced by fixtures.
 $tree = [Management.Automation.Language.Parser]::ParseFile((Join-Path $Scratch 'media14/Release-Manager.ps1'),[ref]$null,[ref]$null)
 & {
   $installedFront = @()
@@ -196,44 +195,12 @@ $tree = [Management.Automation.Language.Parser]::ParseFile((Join-Path $Scratch '
   }
 }
 Pass 'Manager excludes only player-owned scenery paths'
-$discovery = & {
-  param($Tree, $Root)
-  $utf8 = [Text.UTF8Encoding]::new($false, $true)
-  $repository = 'https://github.com/daemon2007/LOD-HD-Player'
-  $releaseList = 'https://api.github.com/repos/daemon2007/LOD-HD-Player/releases?per_page=100'
-  foreach ($name in 'Assert-ManifestUrl','Select-ManifestUrl','Invoke-PlayerUpdate') {
-    . ([ScriptBlock]::Create($Tree.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name }, $true).Extent.Text))
-  }
-  function Release($Tag, [bool]$Draft = $false, $Asset = 'latest.json') {
-    @{ tag_name=$Tag; draft=$Draft; prerelease=$true; assets=@(@{name=$Asset}) }
-  }
-  function Json($Items) { $utf8.GetBytes((ConvertTo-Json -InputObject @($Items) -Depth 5)) }
-  $mixed = Json @((Release 'v0.1.4-beta'), (Release 'v0.1.10-beta'), (Release 'v0.1.9-beta'),
-      (Release 'v9.0.0-beta' $true), (Release 'v8.0.0-beta' $false 'other.zip'), (Release 'studio-v0.3.2-beta-live-engine'))
-  Check ((Select-ManifestUrl $mixed) -ceq "$repository/releases/download/v0.1.10-beta/latest.json") 'Discovery did not pick the newest eligible prerelease'
-  Check ($null -eq (Select-ManifestUrl (Json @()))) 'An empty release list offered an update'
-  Check ((Select-ManifestUrl (Json @((Release 'v0.1.4-beta')))) -ceq "$repository/releases/download/v0.1.4-beta/latest.json") 'A single release was not read'
-  $script:requested = @()
-  function Receive-ReleaseFile($Url, $Asset, $Output, $Limit) {
-    $script:requested += $Url
-    $Output.Write($listing,0,$listing.Length)
-  }
-  $listing = Json @((Release 'v8.0.0-beta' $false 'other.zip'))
-  $message = Invoke-PlayerUpdate $Root $null $null '' '' 6>&1 | Out-String
-  Check ($message.Contains('No published Player release offers an update manifest')) $message
-  Check ($script:requested.Count -eq 1 -and $script:requested[0] -ceq $releaseList) 'Discovery used another address'
-  'ok'
-} $tree $root
-Check ($discovery -eq 'ok') 'Discovery checks did not run'
-Check (!(Compare-Object $complete @(Snapshot $root))) 'Discovery changed files'
-Pass 'Prerelease discovery picks the newest eligible release and reports none'
-
 $log = Update 'current-release' 'v14'
 Check ($log.Contains($held)) 'Update.cmd closed without holding its result on screen'
 Check ($log.Contains('Already up to date')) 'Missing current-release message'
 $log = Update 'cancelled' 'v15' 0 'N'
 Check ($log.Contains('Update cancelled')) 'Missing cancellation message'
-Check ($log -match "(?s)Offline upgrade fixture\s+What's new:\s+- Update shows what is new\s+- Play HD starts faster\s+- Small fixes\s") "Missing list of new things: $log"
+Check ($log -match "(?s)What's new:\s+- Update shows what is new\s+- Play HD starts faster\s+- Small fixes\s") "Missing list of new things: $log"
 Check (!(Compare-Object $complete @(Snapshot $root))) 'Checking or cancelling changed the install'
 Pass 'Already up to date and update declined'
 

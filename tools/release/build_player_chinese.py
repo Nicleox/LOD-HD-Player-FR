@@ -25,7 +25,6 @@ BASE_RELEASE = 'sc-hd-player-v0.1.9-beta'
 VERSION = '0.1.9-beta'
 # Setup takes these from the player's own Severed Chains 3.0.0 folder.
 HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
-NAME = 'sc-hd-player-chinese'
 # Pictures and tables made for this build, and the licences of what they were made from
 RESOURCES = ('chinese/title_menu.png', 'chinese/title_menu-tw.png', 'chinese/title_languages.png', 'chinese/font.png',
              'chinese/font-tw.png', 'chinese/labels.png', 'chinese/labels-tw.png', 'chinese/labels.tsv',
@@ -42,7 +41,7 @@ MANAGER_CHANGES = (
     ("@{ SCUS94491='Disc 1'; SCUS94584='Disc 2'; SCUS94585='Disc 3'; SCUS94586='Disc 4' }",
      "@{ SCPS10119='Disc 1'; SCPS10120='Disc 2'; SCPS10121='Disc 3'; SCPS10122='Disc 4' }", 1),
     ("'Uninstall.cmd','Update.cmd')", "'Uninstall.cmd')", 1),
-    ('^sc-hd-player-v', '^sc-hd-player-chinese-v', 2),
+    ('^sc-hd-player-v', '^sc-hd-player-chinese-v', 1),
     ("'sc-hd-player-'.Length", "'sc-hd-player-chinese-'.Length", 2),
     # An uninstalled normal Player keeps its saves, so its folder must not be reused, and the other way round.
     ("'sc-hd-player-uninstalled-v1'", "'sc-hd-player-chinese-uninstalled-v1'", 1),
@@ -167,6 +166,7 @@ def configure():
     """Make build_player_v014 write this build's commands. Also used by the test fixtures."""
     release.ACTIONS = {name: action for name, action in release.ACTIONS.items() if action != 'Update'}
     release.wrapper = wrapper
+    release.UPDATE_SETTINGS = CHINESE / 'update-settings.json'
     release.installed_front = lambda: {'Release-Manager.ps1': edit_dispatcher((TOOL / 'Installed-Player.ps1').read_bytes()),
                                        **{name: wrapper(action) for name, action in release.ACTIONS.items()}}
 
@@ -182,8 +182,8 @@ def runtime_files():
 
 
 def write(output, index, sources, base, version=VERSION):
-    return release.write_release(output, index, sources, base, version, '', name=NAME,
-                                 title='LOD-HD-Player-Chinese', readme='CHINESE-README.md', edit=edit_manager)
+    return release.write_release(output, index, sources, base, version, '',
+                                 readme='CHINESE-README.md', edit=edit_manager)
 
 
 def build(jdk, base_path, output):

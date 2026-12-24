@@ -1,109 +1,81 @@
-$repository = 'https://github.com/daemon2007/LOD-HD-Player'
-# GitHub leaves prereleases out of /releases/latest, so discovery reads the pinned repository's release list.
-# Only a validated tag name is taken from that list; every download address is built from the pinned repository.
-$releaseList = 'https://api.github.com/repos/daemon2007/LOD-HD-Player/releases?per_page=100'
+# Updating this Player: the questions, the download and the hand-over to the new release's installer.
+$updateTexts = @'
+@UPDATE_TEXTS@
+'@ | ConvertFrom-Json
+$releasePage = "$repository/releases/latest"
 
-function Get-ReleaseVersion([string]$Id) {
-  if ($Id -cnotmatch '^sc-hd-player-v([0-9]+\.[0-9]+\.[0-9]+)-beta$') { throw "Unknown Player release: $Id" }
-  return [version]$Matches[1]
+# The player's language first. Players who chose one of several get theirs and English.
+function Get-UpdateLanguages {
+  $chosen = @($script:playerLanguages | Where-Object { $_ -cin $updateSettings.languages })
+  if ($chosen.Count) { return $chosen }
+  return @($updateSettings.languages)
 }
 
-function Assert-ManifestUrl([string]$Url) {
-  if ($Url -cnotmatch ('^' + [regex]::Escape($repository) + '/releases/download/v[0-9]+\.[0-9]+\.[0-9]+-beta/latest\.json$')) {
-    throw 'Manifest URL must point to latest.json in the pinned LOD HD Player GitHub repository.'
-  }
-}
-
-function Select-ManifestUrl([byte[]]$Bytes) {
-  $releases = $utf8.GetString($Bytes) | ConvertFrom-Json
-  $best = $null
-  $url = $null
-  foreach ($release in @($releases)) {
-    if ($release.draft -or $release.tag_name -isnot [string] -or $release.tag_name -cnotmatch '^v([0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6})-beta$') { continue }
-    $version = [version]$Matches[1]
-    if (@($release.assets | Where-Object { $_.name -ceq 'latest.json' }).Count -eq 0) { continue }
-    if ($null -eq $best -or $version -gt $best) {
-      $best = $version
-      $url = "$repository/releases/download/$($release.tag_name)/latest.json"
+function Get-UpdateText([string]$Key, [object[]]$Values = @()) {
+  $entry = $updateTexts.$Key
+  if (!$entry) { throw "Missing update text: $Key" }
+  foreach ($language in (Get-UpdateLanguages)) {
+    $line = [string]$entry.$language
+    for ($i = 0; $i -lt $Values.Count; $i++) {
+      $value = $Values[$i]
+      # A value may itself come in several languages.
+      if ($value -is [Management.Automation.PSCustomObject]) { $value = $value.$language }
+      $line = $line.Replace("{$i}",[string]$value)
     }
+    $line -split "`n"
   }
-  return $url
 }
 
-function Read-UpdateManifest([byte[]]$Bytes) {
-  if ($Bytes.Length -gt 64KB) { throw 'Update manifest is too large.' }
-  $value = $utf8.GetString($Bytes) | ConvertFrom-Json
-  if ($value.schema_version -isnot [int] -or $value.schema_version -ne 1 -or
-      $value.version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-beta$' -or
-      $value.release_id -cne "sc-hd-player-v$($value.version)" -or
-      $value.tag -cne "v$($value.version)" -or
-      $value.asset_name -cne "LOD-HD-Player-$($value.tag)-win64.zip" -or
-      $value.sha256 -cnotmatch '^[0-9a-f]{64}$' -or
-      ($value.bytes -isnot [int] -and $value.bytes -isnot [long]) -or $value.bytes -le 0 -or
-      $value.summary -isnot [string] -or $value.summary.Length -gt 4096) { throw 'Invalid Player update manifest.' }
-  $url = "$repository/releases/download/$($value.tag)/$($value.asset_name)"
-  if ($value.download_url -cne $url) { throw 'ZIP download URL is outside the pinned Player release or does not match the asset.' }
-  return $value
+function Show-UpdateLines([string[]]$Lines) { foreach ($line in $Lines) { Write-Host $line } }
+function Show-Update([string]$Key, [object[]]$Values = @()) { Show-UpdateLines (Get-UpdateText $Key $Values) }
+
+# A problem with a text for the player. The message holds it in every language shown.
+function Stop-Update([string]$Key, [object[]]$Values = @()) {
+  $failure = [InvalidOperationException]::new((@(Get-UpdateText $Key $Values) + @(Get-UpdateText 'manual' @($releasePage))) -join "`n")
+  $failure.Data['update'] = $Key
+  throw $failure
 }
 
-# With -DeadlineMs the transfer is held to that time on the given clock (hops, response wait and reads). That does NOT cover everything:
-# Windows looks up the proxy (script download, automatic detection, DNS) before the request returns, and that lookup can take a minute.
-# The Play HD check therefore never calls this directly on the main path: Get-LatestUpdateOffer runs it in a child process that is killed
-# at the deadline. Without -DeadlineMs the waits are the long ones used for downloads.
-function Receive-ReleaseFile([string]$Url, [string]$Asset, [IO.Stream]$Output, [long]$Limit, [int]$DeadlineMs = 0, [Diagnostics.Stopwatch]$Clock = $null) {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  if ($DeadlineMs -and !$Clock) { $Clock = [Diagnostics.Stopwatch]::StartNew() }
-  $uri = [uri]$Url
-  for ($hop = 0; $hop -lt 6; $hop++) {
-    $request = [Net.HttpWebRequest]::CreateHttp($uri)
-    $request.AllowAutoRedirect = $false
-    $request.Timeout = 15000
-    $request.ReadWriteTimeout = 30000
-    $request.UserAgent = 'LOD-HD-Player'
-    if ($DeadlineMs) {
-      $left = $DeadlineMs - [int]$Clock.ElapsedMilliseconds
-      if ($left -le 0) { throw 'The release check ran out of time.' }
-      $request.Timeout = $left
-      $request.ReadWriteTimeout = $left
-      $pending = $request.GetResponseAsync()
-      if (!$pending.Wait($left)) { $request.Abort(); throw 'The release check ran out of time.' }
-      $response = $pending.GetAwaiter().GetResult()
-    } else { $response = $request.GetResponse() }
-    try {
-      if ([int]$response.StatusCode -in 301,302,303,307,308) {
-        if (!$response.Headers['Location']) { throw 'Release server returned an empty redirect.' }
-        $next = [uri]::new($uri,$response.Headers['Location'])
-        $pinnedPath = '/daemon2007/LOD-HD-Player/releases/download/v[0-9]+\.[0-9]+\.[0-9]+-beta/' + [regex]::Escape($Asset)
-        $cdn = $uri.Host -ceq 'github.com' -and $uri.AbsolutePath -cmatch ('^' + $pinnedPath + '$') -and
-            $next.Host -cin 'release-assets.githubusercontent.com','objects.githubusercontent.com'
-        if ($next.Scheme -cne 'https' -or !$next.IsDefaultPort -or $next.UserInfo -or $next.Fragment -or !$cdn) {
-          throw 'Release server redirected outside the pinned GitHub asset endpoints.'
-        }
-        $uri = $next
-        continue
-      }
-      if ([int]$response.StatusCode -ne 200 -or $response.ContentLength -gt $Limit) { throw 'Unexpected release asset response.' }
-      $incoming = $response.GetResponseStream()
-      try {
-        $buffer = [byte[]]::new(128KB)
-        [long]$received = 0
-        while ($true) {
-          if ($DeadlineMs) {
-            $left = $DeadlineMs - [int]$Clock.ElapsedMilliseconds
-            $chunk = $incoming.ReadAsync($buffer,0,$buffer.Length)
-            if ($left -le 0 -or !$chunk.Wait($left)) { throw 'The release check ran out of time.' }
-            $count = $chunk.Result
-          } else { $count = $incoming.Read($buffer,0,$buffer.Length) }
-          if ($count -le 0) { break }
-          $received += $count
-          if ($received -gt $Limit) { throw 'Received more bytes than expected for the release asset.' }
-          $Output.Write($buffer,0,$count)
-        }
-      } finally { $incoming.Dispose() }
-      return
-    } finally { $response.Dispose() }
+# What went wrong, as lines for the player.
+function Get-UpdateReason($Exception) { $Exception.Message -split "`n" }
+
+# What's new since the installed version, or the one-line summary when the release has no usable list.
+function Get-UpdateNewsText($Manifest, [version]$Installed) {
+  $languages = @(Get-UpdateLanguages)
+  $news = Select-UpdateNews $Manifest $Installed $languages
+  if (!$news.Lines[$languages[0]].Count) {
+    $summary = ConvertTo-PlainLine $Manifest.summary 400
+    if ($summary) { "  $summary" }
+    return
   }
-  throw 'Release server returned too many redirects.'
+  foreach ($language in $languages) {
+    "  $($updateTexts.news.$language)"
+    foreach ($line in $news.Lines[$language]) { "  - $line" }
+  }
+  if ($news.More) { Get-UpdateText 'newsMore' @($releasePage) | ForEach-Object { "  $_" } | Select-Object -Unique }
+}
+
+function Get-Megabytes([long]$Bytes) { [Math]::Max(1,[int][Math]::Round($Bytes / 1MB)) }
+
+# Someone is there to read and answer: a normal window, not a test or a script.
+function Test-UpdateReader {
+  if ($env:LOD_HD_UNATTENDED -eq '1' -or ![Environment]::UserInteractive) { return $false }
+  try { return !([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) } catch { return $false }
+}
+
+# The reason a lookup failed, for Update.cmd: no answer from GitHub, or an answer without usable update information.
+function Get-LookupProblem($Exception) {
+  for ($problem = $Exception; $problem; $problem = $problem.InnerException) {
+    if ($problem -is [Net.WebException]) {
+      if (!$problem.Response) { return 'offline' }
+      $status = [int]([Net.HttpWebResponse]$problem.Response).StatusCode
+      $problem.Response.Dispose()
+      if ($status -ge 500 -or $status -in 408,429) { return 'offline' }
+      return 'noInformation'
+    }
+    if ($problem -is [IO.IOException]) { return 'offline' }
+  }
+  return 'noInformation'
 }
 
 function Read-VerifiedBootstrap([string]$ArchivePath, $Manifest, [string]$Target) {
@@ -138,60 +110,33 @@ function Read-VerifiedBootstrap([string]$ArchivePath, $Manifest, [string]$Target
   }
 }
 
+$installedUpdate = $null
 function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]$Url, [string]$Fixture, [switch]$Confirmed) {
   if ($Url -and $Fixture) { throw 'Use ManifestUrl or LocalManifest by itself.' }
   if ($Url) { Assert-ManifestUrl $Url }
   if ($Fixture) {
     $localPath = Get-Ordinary $Fixture -MayBeMissing
     Assert-Separate $Root $localPath
-    if (![IO.File]::Exists($localPath)) {
-      Write-Host 'Update manifest is unavailable. The current Player is unchanged.'
-      return
-    }
+    if (![IO.File]::Exists($localPath)) { Show-Update 'noInformation'; return }
     if (([IO.FileInfo]::new($localPath)).Length -gt 64KB) { throw 'Update manifest is too large.' }
     $manifest = Read-UpdateManifest ([IO.File]::ReadAllBytes($localPath))
   } else {
-    $data = [IO.MemoryStream]::new()
-    try {
-      try {
-        if (!$Url) {
-          $list = [IO.MemoryStream]::new()
-          try {
-            Receive-ReleaseFile $releaseList 'releases' $list 4MB
-            $Url = Select-ManifestUrl $list.ToArray()
-          } finally { $list.Dispose() }
-          if (!$Url) {
-            Write-Host 'No published Player release offers an update manifest. The current Player is unchanged.'
-            return
-          }
-          Assert-ManifestUrl $Url
-        }
-        Receive-ReleaseFile $Url 'latest.json' $data 64KB
-      }
-      catch [Net.WebException] {
-        if ($_.Exception.Response) { $_.Exception.Response.Dispose() }
-        Write-Host 'Could not reach the Player update manifest. The current Player is unchanged.'
-        return
-      }
-      catch [IO.IOException] {
-        Write-Host 'Could not read the Player update manifest. The current Player is unchanged.'
-        return
-      }
-      $manifest = Read-UpdateManifest $data.ToArray()
-    } finally { $data.Dispose() }
+    try { $manifest = (Receive-UpdateManifest $Url).Manifest }
+    catch {
+      Show-Update (Get-LookupProblem $_.Exception)
+      Show-Update 'manual' @($releasePage)
+      return
+    }
   }
-  if ($Receipt.release -ceq $manifest.release_id) { Write-Host 'Already up to date'; return }
+  if ($Receipt.release -ceq $manifest.release_id) { Show-Update 'upToDate'; return }
   $current = Get-ReleaseVersion $Receipt.release
-  if ((Get-ReleaseVersion $manifest.release_id) -le $current) { throw 'The manifest does not offer a newer Player release.' }
-  Write-Host "Current version: $current-beta"
-  Write-Host "New version: $($manifest.version)"
-  Write-Host "ZIP size: $($manifest.bytes) bytes"
-  Write-Host $manifest.summary
-  $news = Select-UpdateNews $manifest $current @('en')
-  if ($news.Lines.en.Count) { Write-Host "What's new:" }
-  foreach ($line in $news.Lines.en) { Write-Host "- $line" }
-  if ($news.More) { Write-Host "More: $repository/releases" }
-  if (!$Confirmed -and (Read-Host 'Update now? [Y/N]').Trim() -ine 'Y') { Write-Host 'Update cancelled.'; return }
+  if ((Get-ReleaseVersion $manifest.release_id) -lt $current) { Show-Update 'upToDate'; return }
+  if (!$Confirmed) {
+    Show-Update 'yourVersion' @("$current-beta")
+    Show-Update 'newVersion' @($manifest.version,(Get-Megabytes $manifest.bytes))
+    Show-UpdateLines @(Get-UpdateNewsText $manifest $current)
+    if ((Read-Host ((Get-UpdateText 'ask') -join "`n")).Trim() -ine 'Y') { Show-Update 'cancelled'; return }
+  }
   $guard = Open-GameGuard $Root
   if ($guard) { $guard.Dispose() }
   Assert-Free $Root ($manifest.bytes + 64MB)
@@ -202,15 +147,15 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     $archive = Get-Member $scratch $manifest.asset_name
     if ($Fixture) {
       $source = Get-Member ([IO.Path]::GetDirectoryName($localPath)) $manifest.asset_name
-      if (!(Test-Exact $source $manifest)) { throw 'Player ZIP failed size or SHA-256 verification.' }
+      if (!(Test-Exact $source $manifest)) { Stop-Update 'wrongFile' }
       [IO.File]::Copy($source,$archive,$false)
     } else {
       $download = [IO.File]::Open($archive,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-      try { Receive-ReleaseFile $manifest.download_url $manifest.asset_name $download $manifest.bytes; $download.Flush($true) }
+      try { [void](Receive-ReleaseFile $manifest.download_url $manifest.asset_name $download $manifest.bytes); $download.Flush($true) }
       finally { $download.Dispose() }
     }
     $pinnedZip = [IO.File]::OpenRead($archive)
-    if (!(Test-Exact $archive $manifest)) { throw 'Player ZIP failed size or SHA-256 verification.' }
+    if (!(Test-Exact $archive $manifest)) { Stop-Update 'wrongFile' }
     $newManager = Get-Member $scratch 'Release-Manager.ps1'
     Read-VerifiedBootstrap $archive $manifest $newManager
     # The new manager runs under the same operation lock. It verifies its own index
@@ -224,6 +169,7 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     Remove-EmptyDirectory ([IO.Path]::GetDirectoryName($scratch))
   }
   Clear-UpgradeScratch $Control 'downloads'
+  $script:installedUpdate = $manifest
 }
 
 # ---- "A new version is available" message when Play HD starts ----
@@ -248,9 +194,7 @@ function Get-UpdateCheckEnabled([string]$Root) {
 
 function Test-UpdateOfferAllowed([string]$ActionName, [bool]$VerifyOnlyRun) {
   if ($ActionName -cne 'PlayHD' -or $VerifyOnlyRun) { return $false }
-  if ($env:LOD_HD_UNATTENDED -eq '1' -or ![Environment]::UserInteractive) { return $false }
-  try { if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return $false } } catch { return $false }
-  return $true
+  return (Test-UpdateReader)
 }
 
 function Get-UpdateRecord([string]$Control) {
@@ -282,50 +226,26 @@ function Save-UpdateRecord([string]$Control, $Record) {
   } catch { }
 }
 
-# The newest published release and its checked manifest, within the time budget; $null for any problem at all. Same pinned
-# addresses, tag check and manifest check as the Update command.
-function Get-LatestUpdateOfferCore($Receipt) {
-  try {
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    $list = [IO.MemoryStream]::new()
-    $data = [IO.MemoryStream]::new()
-    try {
-      Receive-ReleaseFile $releaseList 'releases' $list 4MB $updateCheckBudgetMs $clock
-      $url = Select-ManifestUrl $list.ToArray()
-      if (!$url) { return $null }
-      Assert-ManifestUrl $url
-      Receive-ReleaseFile $url 'latest.json' $data 64KB $updateCheckBudgetMs $clock
-      $manifestBytes = $data.ToArray()
-      $manifest = Read-UpdateManifest $manifestBytes
-    } finally { $list.Dispose(); $data.Dispose() }
-    if ((Get-ReleaseVersion $manifest.release_id) -le (Get-ReleaseVersion $Receipt.release)) { return $null }
-    return @{ Manifest = $manifest; Url = $url; Bytes = $manifestBytes }
-  } catch { return $null }
+# The check script of the installed release, or nothing if it isn't exactly the released one.
+function Get-UpdateCheckScript($Index, [string]$Root) {
+  $row = @($Index.files | Where-Object path -CEQ 'runtime/Update-Check.ps1')
+  if ($row.Count -ne 1) { return '' }
+  $path = Get-Member $Root $row[0].path
+  if (Test-Exact $path $row[0]) { return $path }
+  return ''
 }
 
 # The whole check, proxy lookup included, runs in a child Windows PowerShell that is killed when the budget is spent, so nothing it waits
 # on (proxy script server, DNS, TLS) can hold up Play HD, its window or its exit. A hung thread inside this process could not be abandoned: it
-# would keep the process alive. -ChildPrelude is code run in the child before the check; only the tests use it (to stand in for a slow
-# proxy or a local fixture). The parent trusts nothing from the child: the address and manifest it returns are checked again here.
-function Get-LatestUpdateOffer($Receipt, [string]$ChildPrelude = '', [int]$BudgetMs = 0) {
+# would keep the process alive. The parent trusts nothing from the child: the address and manifest it returns are checked again here.
+function Get-LatestUpdateOffer($Receipt, [string]$Script, [int]$BudgetMs = $updateCheckBudgetMs) {
   $child = $null
+  if (!$Script) { return $null }
   try {
-    if (!$BudgetMs) { $BudgetMs = $updateCheckBudgetMs }
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    $names = 'Get-ReleaseVersion','Assert-ManifestUrl','Select-ManifestUrl','Read-UpdateManifest','Receive-ReleaseFile','Get-LatestUpdateOfferCore'
-    $code = [Text.StringBuilder]::new()
-    [void]$code.AppendLine('$ErrorActionPreference = ''Stop''')
-    [void]$code.AppendLine('$repository = ''' + $repository + '''')
-    [void]$code.AppendLine('$releaseList = ''' + $releaseList + '''')
-    [void]$code.AppendLine('$utf8 = [Text.UTF8Encoding]::new($false, $true)')
-    [void]$code.AppendLine('$updateCheckBudgetMs = ' + [int]($BudgetMs - 300))
-    foreach ($name in $names) { [void]$code.AppendLine("function $name {`r`n$((Get-Item "function:$name").ScriptBlock.ToString())`r`n}") }
-    if ($ChildPrelude) { [void]$code.AppendLine($ChildPrelude) }
-    [void]$code.AppendLine('$known = [pscustomobject]@{ release = ''' + $Receipt.release + ''' }')
-    [void]$code.AppendLine('$found = Get-LatestUpdateOfferCore $known')
-    [void]$code.AppendLine('if ($found) { [Console]::Out.WriteLine(''OFFER|'' + $found.Url + ''|'' + [Convert]::ToBase64String($found.Bytes)) }')
+    [void](Get-ReleaseVersion $Receipt.release)
     $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'powershell.exe'))
-    $start.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code.ToString()))
+    $start.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$Script`" -Installed $($Receipt.release) -BudgetMs $($BudgetMs - 300)"
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.RedirectStandardInput = $true
@@ -337,16 +257,7 @@ function Get-LatestUpdateOffer($Receipt, [string]$ChildPrelude = '', [int]$Budge
     $null = $child.StandardError.ReadToEndAsync()
     $left = $BudgetMs - [int]$clock.ElapsedMilliseconds
     if ($left -lt 1 -or !$child.WaitForExit($left) -or !$out.Wait([Math]::Max(1,$BudgetMs - [int]$clock.ElapsedMilliseconds))) { return $null }
-    $line = @($out.Result -split "`r?`n" | Where-Object { $_ -clike 'OFFER|*' })
-    if ($line.Count -ne 1) { return $null }
-    $parts = $line[0] -split '\|'
-    if ($parts.Count -ne 3) { return $null }
-    Assert-ManifestUrl $parts[1]
-    $bytes = [Convert]::FromBase64String($parts[2])
-    $manifest = Read-UpdateManifest $bytes
-    if ($parts[1] -cne "$repository/releases/download/$($manifest.tag)/latest.json") { return $null }
-    if ((Get-ReleaseVersion $manifest.release_id) -le (Get-ReleaseVersion $Receipt.release)) { return $null }
-    return @{ Manifest = $manifest; Url = $parts[1] }
+    return (Read-UpdateAnswer $out.Result $Receipt.release)
   } catch { return $null }
   finally {
     if ($child) {
@@ -356,19 +267,46 @@ function Get-LatestUpdateOffer($Receipt, [string]$ChildPrelude = '', [int]$Budge
   }
 }
 
-function Format-UpdateOffer([string]$Current, $Manifest) {
-  $megabytes = [Math]::Max(1,[int][Math]::Round($Manifest.bytes / 1MB))
-  return @(
-    'A new version of LOD HD Player is available.',
-    '',
-    "  Your version:  $Current",
-    "  New version:   $($Manifest.version)  ($megabytes MB download)",
-    "  $($Manifest.summary)",
-    '',
-    'Type Y and press Enter to update now, or just press Enter to play.',
-    'You can turn this message off in HD Backgrounds.',
-    '')
+function Read-UpdateAnswer([string]$Text, [string]$Installed) {
+  $line = @($Text -split "`r?`n" | Where-Object { $_ -clike 'OFFER|*' })
+  if ($line.Count -ne 1) { return $null }
+  $parts = $line[0] -split '\|'
+  if ($parts.Count -ne 3) { return $null }
+  Assert-ManifestUrl $parts[1]
+  $manifest = Read-UpdateManifest ([Convert]::FromBase64String($parts[2]))
+  if ($parts[1] -cne "$repository/releases/download/$($manifest.tag)/latest.json") { return $null }
+  if ((Get-ReleaseVersion $manifest.release_id) -le (Get-ReleaseVersion $Installed)) { return $null }
+  return @{ Manifest = $manifest; Url = $parts[1] }
 }
+
+function Format-UpdateOffer([version]$Current, $Manifest) {
+  Get-UpdateText 'available' @($updateSettings.product)
+  ''
+  Get-UpdateText 'yourVersion' @("$Current-beta")
+  Get-UpdateText 'newVersion' @($Manifest.version,(Get-Megabytes $Manifest.bytes))
+  Get-UpdateNewsText $Manifest $Current
+  ''
+  Get-UpdateText 'askPlay'
+  Get-UpdateText 'turnOff'
+  ''
+}
+
+function Format-Updated([version]$From, $Manifest) {
+  ''
+  Get-UpdateText 'updated' @($updateSettings.product,$Manifest.version)
+  Get-UpdateNewsText $Manifest $From
+  ''
+}
+
+# After an update: start the new version now? Only asked when someone is there.
+function Read-UpdateStart {
+  if (!(Test-UpdateReader)) { return $false }
+  return ([string](Read-Host ((Get-UpdateText 'askStart') -join "`n"))).Trim() -ine 'N'
+}
+
+# Play HD shows at most one message per start, and the new-version message comes first. This runs only when that one had nothing to
+# show and someone is there to read. The one-time tip about the 4K pack belongs here.
+function Show-StartTip([string]$Root) { }
 
 # Returns Skipped (nothing shown), Played (declined), Updated (stop: the old files are gone), Failed (nothing was changed, play on)
 # or FailedPending (an upgrade was started and must finish by itself: do not play).
@@ -387,7 +325,7 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
     if ($record.declinedVersion -ceq $manifest.version -and $record.declinedAt -and $record.declinedAt -le $now -and
         ($now - $record.declinedAt).TotalDays -lt $updateQuietDays) { return 'Skipped' }
   } catch { return 'Skipped' }
-  & $Say (Format-UpdateOffer ((Get-ReleaseVersion $Receipt.release).ToString() + '-beta') $manifest)
+  & $Say (Format-UpdateOffer (Get-ReleaseVersion $Receipt.release) $manifest)
   if (!(& $Ask)) {
     $record.declinedVersion = $manifest.version
     $record.declinedAt = $now
@@ -397,24 +335,26 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
   try {
     & $Apply $offer.Url
     # The update path reports an unreachable server or a refusal by returning quietly, so look at what is installed now
-    if ((& $ActiveRelease) -cne $manifest.release_id) { throw 'the new version was not installed' }
+    if ((& $ActiveRelease) -cne $manifest.release_id) { Stop-Update 'notInstalled' }
   } catch {
+    $failure = $_.Exception
     # An error after the switch (for example, antivirus holding the downloaded ZIP while it is cleaned up) must not be reported as an
     # unchanged install: look at what is installed first, and only then say what went wrong.
     $installed = $null
     try { $installed = & $ActiveRelease } catch { }
     if ($installed -ceq $manifest.release_id) {
-      & $Say @('', "LOD HD Player is now version $($manifest.version). Start Play HD again to play it.")
+      & $Say (Format-Updated (Get-ReleaseVersion $Receipt.release) $manifest)
       return 'Updated'
     }
     $pending = [IO.File]::Exists((Join-Path $Control 'upgrade-v1.json'))
     if ($pending) {
-      & $Say @('The update was interrupted part of the way. Nothing is lost. Start Play HD again to finish it.')
+      & $Say (Get-UpdateText 'interrupted')
       return 'FailedPending'
     }
-    & $Say @("The update did not go through ($($_.Exception.Message.TrimEnd('.'))). Your current version is unchanged and starts now.")
+    & $Say (Get-UpdateReason $failure)
+    & $Say (Get-UpdateText 'failedPlay')
     return 'Failed'
   }
-  & $Say @('', "LOD HD Player is now version $($manifest.version). Start Play HD again to play it.")
+  & $Say (Format-Updated (Get-ReleaseVersion $Receipt.release) $manifest)
   return 'Updated'
 }

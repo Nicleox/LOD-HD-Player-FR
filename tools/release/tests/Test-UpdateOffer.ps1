@@ -14,7 +14,9 @@ function Check([bool]$Condition, [string]$Message) { if (!$Condition) { throw $M
 function Pass([string]$Name) { $script:passed++; Write-Host "PASS $Name" }
 
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
-$updateSource = Join-Path $tool 'Player-Update.ps1.in'
+& $Python -B (Join-Path $PSScriptRoot 'render_updater.py') $Scratch
+if ($LASTEXITCODE) { throw 'Could not render the updater.' }
+$updateSource = Join-Path $Scratch 'english.ps1'
 $winps = Join-Path $PSHOME 'powershell.exe'
 function Write-Atomic([string]$Path, [byte[]]$Bytes) { [IO.File]::WriteAllBytes($Path, $Bytes) }
 . ([scriptblock]::Create([IO.File]::ReadAllText($updateSource, [Text.Encoding]::UTF8)))
@@ -32,37 +34,34 @@ function New-Manifest([string]$Version, [hashtable]$Change = @{}) {
   foreach ($key in $Change.Keys) { $value[$key] = $Change[$key] }
   return ($value | ConvertTo-Json)
 }
-function New-ReleaseList([string[]]$Tags, [bool]$WithManifest = $true) {
-  $list = foreach ($tag in $Tags) {
-    $assets = if ($WithManifest) { @(@{ name = 'latest.json' }) } else { @(@{ name = 'other.txt' }) }
-    @{ tag_name = $tag; draft = $false; assets = $assets }
-  }
-  return (@($list) | ConvertTo-Json -Depth 5)
-}
 $script:serve = @{}
 # Replaces the real download for the manifest cases
 function Receive-ReleaseFile([string]$Url, [string]$Asset, [IO.Stream]$Output, [long]$Limit, [int]$DeadlineMs = 0, [Diagnostics.Stopwatch]$Clock = $null) {
   $script:received += ,@($Url, $Asset, $DeadlineMs)
   $item = $script:serve[$Asset]
+  if ($script:named) { $script:named } elseif ($Url -cne $latestManifestUrl) { $Url }
+  else { try { "$repository/releases/download/$(($item | ConvertFrom-Json).tag)/latest.json" } catch { "$repository/releases/download/v0.2.0-beta/latest.json" } }
   if ($item -is [scriptblock]) { & $item }
   elseif ($null -eq $item) { throw [Net.WebException]::new('offline') }
   else { $bytes = if ($item -is [byte[]]) { $item } else { [Text.Encoding]::UTF8.GetBytes([string]$item) }; $Output.Write($bytes, 0, $bytes.Length) }
 }
-function Serve([string]$List, $Manifest) { $script:serve = @{ releases = $List; 'latest.json' = $Manifest }; $script:received = @() }
+Copy-Item function:Receive-ReleaseFile function:Receive-Fixture
+function Serve($Manifest, [string]$Named = '') { $script:serve = @{ 'latest.json' = $Manifest }; $script:received = @(); $script:named = $Named }
+function Find-Offer { Get-LatestUpdateOfferCore $receipt.release $updateCheckBudgetMs }
 
 # ---- the check: which manifests count ----
-Serve (New-ReleaseList @('v0.1.9-beta','v0.2.0-beta')) (New-Manifest '0.2.0-beta')
-$offer = Get-LatestUpdateOfferCore $receipt
+Serve (New-Manifest '0.2.0-beta')
+$offer = Find-Offer
 Check ($null -ne $offer -and $offer.Manifest.version -ceq '0.2.0-beta') 'A newer release was not offered.'
 Check ($offer.Url -ceq 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json') 'The manifest address is not the pinned one.'
-Check (@($script:received | Where-Object { $_[2] -gt 0 -and $_[2] -le 3000 }).Count -eq 2) 'Both requests must carry the 3 second budget.'
+Check ($script:received.Count -eq 1 -and $script:received[0][0] -ceq 'https://github.com/daemon2007/LOD-HD-Player/releases/latest/download/latest.json' -and $script:received[0][2] -gt 0 -and $script:received[0][2] -le 3000) 'There must be one request, to the Latest address, with the 3 second budget.'
 Pass 'a newer release is offered, from the pinned address, within a 3 second budget'
 
-Serve (New-ReleaseList @('v0.1.9-beta')) (New-Manifest '0.1.9-beta')
-Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'The same version was offered.'
+Serve (New-Manifest '0.1.9-beta')
+Check ($null -eq (Find-Offer)) 'The same version was offered.'
 Pass 'the same version is not offered'
-Serve (New-ReleaseList @('v0.1.8-beta')) (New-Manifest '0.1.8-beta')
-Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'An older version was offered.'
+Serve (New-Manifest '0.1.8-beta')
+Check ($null -eq (Find-Offer)) 'An older version was offered.'
 Pass 'an older version is not offered'
 
 $bad = @{
@@ -75,22 +74,19 @@ $bad = @{
   'too large' = ('x' * 70000)
 }
 foreach ($name in $bad.Keys) {
-  Serve (New-ReleaseList @('v0.2.0-beta')) $bad[$name]
-  Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) "A malformed manifest was offered: $name"
+  Serve $bad[$name]
+  Check ($null -eq (Find-Offer)) "A malformed manifest was offered: $name"
 }
 Pass 'malformed manifests are not offered and raise no error'
-Serve (New-ReleaseList @('v0.2.0-beta') $false) (New-Manifest '0.2.0-beta')
-Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'A release without a manifest asset was offered.'
-Serve '[{"tag_name":"v0.2.0-beta; evil","draft":false,"assets":[{"name":"latest.json"}]}]' (New-Manifest '0.2.0-beta')
-Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'A tag outside the pinned form was offered.'
-Serve 'garbage' (New-Manifest '0.2.0-beta')
-Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'A broken release list was offered.'
-Pass 'bad release lists are ignored'
-Serve (New-ReleaseList @('v0.2.0-beta')) (New-Manifest '0.2.0-beta')
+Serve (New-Manifest '0.2.0-beta') 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.3.0-beta/latest.json'
+Check ($null -eq (Find-Offer)) 'A manifest from another release was offered.'
+Pass 'a manifest must belong to the release it came from'
+
+Serve (New-Manifest '0.2.0-beta')
 $script:serve['latest.json'] = { throw 'The release check ran out of time.' }
-Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'A timeout was not swallowed.'
-$script:serve['releases'] = $null
-Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'Offline was not swallowed.'
+Check ($null -eq (Find-Offer)) 'A timeout was not swallowed.'
+Serve $null
+Check ($null -eq (Find-Offer)) 'Offline was not swallowed.'
 Pass 'timeout and offline end quietly'
 Check ($updateCheckBudgetMs -le 3000 -and $updateCheckEveryHours -eq 24 -and $updateQuietDays -eq 7) 'The limits changed.'
 Pass 'limits: 3 seconds, once a day, 7 quiet days'
@@ -169,9 +165,18 @@ public class SilentScriptServerProxy : IWebProxy {
   $load = "Add-Type -Path '$($dll -replace "'","''")'`n"
   $slowProxy = $load + "[Net.WebRequest]::DefaultWebProxy = [SlowProxy]::new(60000)"
   $scriptServer = $load + "[Net.WebRequest]::DefaultWebProxy = [SilentScriptServerProxy]::new($port)"
+  # The shipped script with one line added before the check
+  function New-CheckScript([string]$Name, [string]$Prelude, [string]$Edition = 'english') {
+    $path = Join-Path $Scratch "$Name.ps1"
+    $text = [IO.File]::ReadAllText((Join-Path $Scratch "$Edition-check.ps1"))
+    $call = '$found = Get-LatestUpdateOfferCore'
+    Check (([regex]::Matches($text,[regex]::Escape($call))).Count -eq 1) 'The check script changed.'
+    [IO.File]::WriteAllText($path,$text.Replace($call,$Prelude + "`n" + $call))
+    return $path
+  }
   foreach ($case in @(@('a proxy lookup that takes a minute', $slowProxy), @('a proxy script server that never answers', $scriptServer))) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    $result = Get-LatestUpdateOffer $receipt $case[1]
+    $result = Get-LatestUpdateOffer $receipt (New-CheckScript 'slow' $case[1])
     Check ($null -eq $result -and $watch.ElapsedMilliseconds -le 3600) "$($case[0]): the check took $($watch.ElapsedMilliseconds) ms."
   }
   Pass 'a hung proxy lookup or proxy script server ends the check at 3 seconds, quietly'
@@ -180,7 +185,7 @@ public class SilentScriptServerProxy : IWebProxy {
   $control = Join-Path $Scratch 'control.ps1'
   [IO.File]::WriteAllText($control, ($load + '[Net.WebRequest]::DefaultWebProxy = [SlowProxy]::new(6000)') + "`n" + @'
 $sw = [Diagnostics.Stopwatch]::StartNew()
-try { Receive-ReleaseFile 'https://api.github.com/repos/daemon2007/LOD-HD-Player/releases' 'releases' ([IO.MemoryStream]::new()) 4MB 1000 } catch { }
+try { Receive-ReleaseFile 'https://github.com/daemon2007/LOD-HD-Player/releases/latest/download/latest.json' 'latest.json' ([IO.MemoryStream]::new()) 4MB 1000 } catch { }
 [Console]::Out.WriteLine('MS=' + $sw.ElapsedMilliseconds)
 '@)
   $before = & $winps -NoProfile -ExecutionPolicy Bypass -Command ". ([scriptblock]::Create([IO.File]::ReadAllText('$($updateSource -replace "'","''")'))); . '$($control -replace "'","''")'"
@@ -190,13 +195,11 @@ try { Receive-ReleaseFile 'https://api.github.com/repos/daemon2007/LOD-HD-Player
   # The process must also be able to end: a check abandoned inside this process would keep it alive.
   $host1 = Join-Path $Scratch 'host.ps1'
   $pidFile = Join-Path $Scratch 'child.pid'
+  $stuck = New-CheckScript 'stuck' ("[IO.File]::WriteAllText('$($pidFile -replace "'","''")', [string]`$PID)`n" + $slowProxy)
   [IO.File]::WriteAllText($host1, @"
 `$utf8 = [Text.UTF8Encoding]::new(`$false, `$true)
 . ([scriptblock]::Create([IO.File]::ReadAllText('$($updateSource -replace "'","''")')))
-`$prelude = "[IO.File]::WriteAllText('$($pidFile -replace "'","''")', [string]```$PID)`n" + @'
-$slowProxy
-'@
-`$offer = Get-LatestUpdateOffer ([pscustomobject]@{ release = 'sc-hd-player-v0.1.9-beta' }) `$prelude
+`$offer = Get-LatestUpdateOffer ([pscustomobject]@{ release = 'sc-hd-player-v0.1.9-beta' }) '$($stuck -replace "'","''")'
 [Console]::Out.WriteLine('OFFER=' + [bool]`$offer)
 "@)
   $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -208,25 +211,112 @@ $slowProxy
 
   # The child's answer is not trusted: the parent checks the address and the manifest again.
   $goodManifest = New-Manifest '0.2.0-beta'
-  $goodList = New-ReleaseList @('v0.2.0-beta')
-  function Child-Fixture([string]$ListText, [string]$ManifestText) {
-    $listB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($ListText)); $manB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($ManifestText))
+  function Child-Fixture([string]$ManifestText, [string]$Named = 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json') {
+    $manB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($ManifestText))
     return @"
 function Receive-ReleaseFile([string]`$Url, [string]`$Asset, [IO.Stream]`$Output, [long]`$Limit, [int]`$DeadlineMs = 0, [Diagnostics.Stopwatch]`$Clock = `$null) {
-  `$b = if (`$Asset -ceq 'releases') { [Convert]::FromBase64String('$listB64') } else { [Convert]::FromBase64String('$manB64') }
+  `$b = [Convert]::FromBase64String('$manB64')
   `$Output.Write(`$b, 0, `$b.Length)
+  return '$Named'
 }
 "@
   }
-  $found = Get-LatestUpdateOffer $receipt (Child-Fixture $goodList $goodManifest)
+  function Ask-Child([string]$Prelude) { Get-LatestUpdateOffer $receipt (New-CheckScript 'child' $Prelude) }
+  $found = Ask-Child (Child-Fixture $goodManifest)
   Check ($found -and $found.Manifest.version -ceq '0.2.0-beta' -and $found.Url -ceq 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json') 'The separate-process check did not return a newer release.'
-  Check ($null -eq (Get-LatestUpdateOffer $receipt (Child-Fixture (New-ReleaseList @('v0.1.9-beta')) (New-Manifest '0.1.9-beta')))) 'The separate-process check offered the same version.'
-  Check ($null -eq (Get-LatestUpdateOffer $receipt (Child-Fixture $goodList (New-Manifest '0.2.0-beta' @{ download_url = 'https://evil.example/x.zip' })))) 'The separate-process check offered an unpinned download.'
-  Check ($null -eq (Get-LatestUpdateOffer $receipt (Child-Fixture 'garbage' $goodManifest))) 'The separate-process check offered a release from a bad list.'
-  Check ($null -eq (Get-LatestUpdateOffer $receipt 'throw "child failed"')) 'A failing child must end quietly.'
-  Check ($null -eq (Get-LatestUpdateOffer $receipt '[Console]::Out.WriteLine(''OFFER|https://evil.example/latest.json|AAAA'')')) 'A child cannot name its own address.'
+  Check ($null -eq (Ask-Child (Child-Fixture (New-Manifest '0.1.9-beta') 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.1.9-beta/latest.json'))) 'The separate-process check offered the same version.'
+  Check ($null -eq (Ask-Child 'throw "child failed"')) 'A failing child must end quietly.'
+  Check ($null -eq (Get-LatestUpdateOffer $receipt '')) 'A missing or changed check script must end quietly.'
   Pass 'the separate-process check returns the same answers as before, and its output is checked again by the parent'
 } finally { if (!$listener.HasExited) { $listener.Kill() }; $listener.Dispose() }
+
+# ---- the parent's own check of the answer, whatever the child says ----
+function Answer([string]$ManifestText, [string]$Url = 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json') {
+  $text = "OFFER|$Url|" + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($ManifestText))
+  try { return (Read-UpdateAnswer $text $receipt.release) } catch { return $null }
+}
+Check ((Answer (New-Manifest '0.2.0-beta')).Manifest.version -ceq '0.2.0-beta') 'A good answer was refused.'
+Check ($null -eq (Answer (New-Manifest '0.2.0-beta') 'https://evil.example/latest.json')) 'A foreign address was accepted.'
+Check ($null -eq (Answer (New-Manifest '0.2.0-beta') 'https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.2.0-beta/latest.json')) 'Another repository was accepted.'
+Check ($null -eq (Answer (New-Manifest '0.2.0-beta') 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.3.0-beta/latest.json')) 'An address of another release was accepted.'
+Check ($null -eq (Answer (New-Manifest '0.1.9-beta') 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.1.9-beta/latest.json')) 'The installed version was accepted.'
+foreach ($name in $bad.Keys) { Check ($null -eq (Answer $bad[$name])) "The parent accepted a bad manifest: $name" }
+foreach ($text in '','OFFER|a','OFFER|a|b|c',"OFFER|x|y`nOFFER|x|y") { Check ($null -eq $(try { Read-UpdateAnswer $text $receipt.release } catch { })) "The parent accepted: $text" }
+Pass 'the parent checks address, tag, version and manifest itself'
+
+# ---- redirects: from Latest to a release of the same repository, then to the file servers, and nowhere else ----
+$cdn = 'https://release-assets.githubusercontent.com/x?sig=1'
+$tagged = "$repository/releases/download/v0.2.0-beta/latest.json"
+Check (Test-ReleaseRedirect $latestManifestUrl $tagged 'latest.json') 'The Latest redirect was refused.'
+Check (Test-ReleaseRedirect $tagged $cdn 'latest.json') 'The file server was refused.'
+foreach ($pair in @(
+  @($latestManifestUrl,$cdn),
+  @($latestManifestUrl,'https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.2.0-beta/latest.json'),
+  @($latestManifestUrl,"$repository/releases/download/studio-v0.3.2-beta-live-engine/latest.json"),
+  @($latestManifestUrl,"$repository/releases/download/v0.2.0-beta/other.json"),
+  @($latestManifestUrl,"$repository/releases/download/v0.2.0-beta/latest.json?x=1"),
+  @($latestManifestUrl,($tagged -creplace '^https','http')),
+  @($latestManifestUrl,($tagged -creplace 'github\.com','github.com:444')),
+  @($latestManifestUrl,($tagged -creplace 'github\.com','github.com.evil.example')),
+  @($latestManifestUrl,($tagged -creplace 'github\.com','me@github.com')),
+  @($tagged,$tagged),
+  @($tagged,'https://evil.example/latest.json'),
+  @($cdn,$cdn))) {
+  Check (!(Test-ReleaseRedirect $pair[0] $pair[1] 'latest.json')) "A redirect was followed: $($pair -join ' -> ')"
+}
+Check (!(Test-ReleaseRedirect $latestManifestUrl "$repository/releases/download/v0.2.0-beta/a.zip" 'a.zip')) 'The Latest address served something else.'
+Pass 'only the two expected redirects are followed'
+
+# ---- Update.cmd: what it says when it finds nothing ----
+$script:lines = @()
+function Write-Host($Text) { $script:lines += [string]$Text }
+foreach ($case in @(
+  @('offline',{ throw [Net.WebException]::new('no network') },'Could not reach GitHub'),
+  @('timeout',{ throw [IO.IOException]::new('stopped') },'Could not reach GitHub'),
+  @('foreign redirect',{ throw 'Release server redirected outside the pinned GitHub asset endpoints.' },'No update information was found'),
+  @('damaged file',{ throw 'Invalid Player update manifest.' },'No update information was found'))) {
+  $problem = $null
+  try { & $case[1] } catch { $problem = $_.Exception }
+  Check (((Get-UpdateText (Get-LookupProblem $problem)) -join ' ').Contains($case[2])) "Wrong reason for: $($case[0])"
+}
+foreach ($case in @(@($null,'Could not reach GitHub'),@('not json','No update information was found'))) {
+  Serve $case[0]; $script:lines = @()
+  . ([scriptblock]::Create("function Receive-ReleaseFile { $((Get-Item function:Receive-Fixture).ScriptBlock) }"))
+  Invoke-PlayerUpdate 'x' 'x' $receipt '' ''
+  $text = $script:lines -join "`n"
+  Check ($text.Contains($case[1]) -and $text.Contains('https://github.com/daemon2007/LOD-HD-Player/releases/latest') -and !$text.Contains('up to date')) "Wrong message: $text"
+}
+Remove-Item function:Write-Host
+Pass 'Update.cmd says why it found nothing, and never calls that up to date'
+
+# ---- the Chinese and the English Player never take each other's update, and both languages are shown ----
+$zh = & {
+  . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $Scratch 'chinese.ps1'))))
+  $tag = 'v0.2.0-beta'
+  $own = @{ schema_version=1; version='0.2.0-beta'; release_id="sc-hd-player-chinese-$tag"; tag=$tag; asset_name="LOD-HD-Player-Chinese-$tag-win64.zip"; sha256=('ab' * 32); bytes=5000000
+    download_url="https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/$tag/LOD-HD-Player-Chinese-$tag-win64.zip"; summary='Summary'
+    whats_new=@(,@{ version='0.2.0-beta'; zh=@('zh-line'); tw=@('tw-line'); en=@('en-line') }) } | ConvertTo-Json -Depth 5
+  $manifest = Read-UpdateManifest ([Text.Encoding]::UTF8.GetBytes($own))
+  Check ($latestManifestUrl -ceq 'https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/latest/download/latest.json') 'Wrong Chinese address'
+  foreach ($probe in { Read-UpdateManifest ([Text.Encoding]::UTF8.GetBytes((New-Manifest '0.2.0-beta'))) },{ Get-ReleaseVersion 'sc-hd-player-v0.2.0-beta' },
+      { Assert-ManifestUrl 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json' }) {
+    $refused = $false; try { $null = & $probe } catch { $refused = $true }
+    Check $refused "The Chinese Player accepted something English: $probe"
+  }
+  foreach ($language in 'zh','tw') {
+    $script:playerLanguages = @($language,'en')
+    $text = (Format-UpdateOffer ([version]'0.1.9') $manifest) -join "`n"
+    Check ($text.Contains("- $language-line") -and $text.Contains('- en-line') -and !$text.Contains("- $(if ($language -ceq 'zh') { 'tw' } else { 'zh' })-line") -and
+      $text.Contains('A new version of LOD HD Player Chinese is available.') -and $text.Contains([string][char]0x7248)) "Wrong languages: $text"
+  }
+  $script:playerLanguages = $null
+  $own
+}
+$refused = $false; try { $null = Read-UpdateManifest ([Text.Encoding]::UTF8.GetBytes($zh)) } catch { $refused = $true }
+Check $refused 'The English Player accepted a Chinese release.'
+$refused = $false; try { $null = Get-ReleaseVersion 'sc-hd-player-chinese-v0.2.0-beta' } catch { $refused = $true }
+Check $refused 'The English Player accepted a Chinese release id.'
+Pass 'the two Players refuse each other, also with equal version numbers'
 
 # ---- the decision: once a day, quiet days, off switch, every way out ----
 function New-Install([string]$Name, [string]$Settings = '') {
@@ -293,8 +383,8 @@ Pass 'switched off by "updateCheck": false; everything else is on'
 $g = New-Install 'accepted'
 Check ((Run-Offer $g $t0 (Offer-Of '0.2.0-beta') 'Y' 'ok') -ceq 'Updated') 'Accepting did not report an update.'
 Check ($script:calls.apply -eq 1 -and $script:calls.applyUrl -ceq 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json') 'Accepting did not run the update with the pinned address.'
-Check (($script:calls.said -join "`n") -match 'Start Play HD again to play it\.') 'No instruction to start Play HD again.'
-Pass 'accepting runs the update and says to start Play HD again'
+Check (($script:calls.said -join "`n") -match 'LOD HD Player is now version 0\.2\.0-beta') 'No word that the update is done.'
+Pass 'accepting runs the update and says it is done'
 $h = New-Install 'quiet-refusal'
 Check ((Run-Offer $h $t0 (Offer-Of '0.2.0-beta') 'Y' 'unchanged') -ceq 'Failed') 'An update that changed nothing was reported as done.'
 Check (($script:calls.said -join "`n") -match 'unchanged and starts now') 'No playable-install message.'
@@ -314,7 +404,7 @@ function Run-LateError($Install, [string]$InstalledAfter) {
   return (Invoke-UpdateOffer $Install.Root $Install.Control $receipt $t0 { param($known) Offer-Of '0.2.0-beta' } { $true } $apply $say { $script:installedNow })
 }
 Check ((Run-LateError $m 'sc-hd-player-v0.2.0-beta') -ceq 'Updated') 'An update that switched, then failed while cleaning up, was reported as unchanged.'
-Check (($script:calls.said -join "`n") -match 'Start Play HD again to play it' -and ($script:calls.said -join "`n") -notmatch 'unchanged') 'The late-error message is wrong.'
+Check (($script:calls.said -join "`n") -match 'is now version' -and ($script:calls.said -join "`n") -notmatch 'unchanged') 'The late-error message is wrong.'
 $m2 = New-Install 'early-error'
 Check ((Run-LateError $m2 'sc-hd-player-v0.1.9-beta') -ceq 'Failed') 'An error before the switch must still leave the old version playable.'
 Pass 'an error after the switch is reported as updated; an error before it as unchanged'

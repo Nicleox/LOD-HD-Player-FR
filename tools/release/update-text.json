@@ -1,0 +1,21 @@
+{
+  "available": { "zh": "{0}有新版本。", "tw": "{0}有新版本。", "en": "A new version of {0} is available." },
+  "yourVersion": { "zh": "  你的版本：{0}", "tw": "  你的版本：{0}", "en": "  Your version:  {0}" },
+  "newVersion": { "zh": "  新版本：{0}（需要下载 {1} MB）", "tw": "  新版本：{0}（需要下載 {1} MB）", "en": "  New version:   {0}  ({1} MB download)" },
+  "news": { "zh": "新内容：", "tw": "新內容：", "en": "What's new:" },
+  "newsMore": { "zh": "更多内容：{0}", "tw": "更多內容：{0}", "en": "More: {0}" },
+  "askPlay": { "zh": "输入 Y 再按回车键，现在更新；直接按回车键，开始游戏。", "tw": "輸入 Y 再按 Enter 鍵，現在更新；直接按 Enter 鍵，開始遊戲。", "en": "Type Y and press Enter to update now, or just press Enter to play." },
+  "turnOff": { "zh": "可以在 HD Backgrounds 里关闭这个提示。", "tw": "可以在 HD Backgrounds 裡關閉這個提示。", "en": "You can turn this message off in HD Backgrounds." },
+  "ask": { "zh": "现在更新吗？输入 Y = 要，N = 不要", "tw": "現在更新嗎？輸入 Y = 要，N = 不要", "en": "Update now? [Y/N]" },
+  "cancelled": { "zh": "已取消更新。", "tw": "已取消更新。", "en": "Update cancelled." },
+  "upToDate": { "zh": "已经是最新版本。", "tw": "已經是最新版本。", "en": "Already up to date" },
+  "offline": { "zh": "连不上 GitHub，没能检查更新。现在的版本没有改动。", "tw": "連不上 GitHub，無法檢查更新。現在的版本沒有更動。", "en": "Could not reach GitHub to look for an update. Your current version is unchanged." },
+  "noInformation": { "zh": "没有找到更新信息，所以不知道有没有新版本。现在的版本没有改动。", "tw": "沒有找到更新資訊，所以不知道有沒有新版本。現在的版本沒有更動。", "en": "No update information was found, so it is not known whether a newer version exists. Your current version is unchanged." },
+  "manual": { "zh": "也可以自己更新：从下面的网页下载压缩包，解压后打开里面的 Setup。\n{0}", "tw": "也可以自己更新：從下面的網頁下載壓縮檔，解壓縮後開啟裡面的 Setup。\n{0}", "en": "You can also update by hand: download the ZIP from this page, extract it and open Setup in it.\n{0}" },
+  "wrongFile": { "zh": "下载的文件和发布的不一样，所以没有使用。", "tw": "下載的檔案和發布的不一樣，所以沒有使用。", "en": "The downloaded ZIP failed size or SHA-256 verification, so it was not used." },
+  "updated": { "zh": "更新完成，现在是 {0} {1} 版。", "tw": "更新完成，現在是 {0} {1} 版。", "en": "{0} is now version {1}." },
+  "askStart": { "zh": "按回车键开始游戏；输入 N 再按回车键，关闭窗口。", "tw": "按 Enter 鍵開始遊戲；輸入 N 再按 Enter 鍵，關閉視窗。", "en": "Press Enter to start the game, or type N and press Enter to close." },
+  "interrupted": { "zh": "更新中途停止了，什么都没有丢失。请重新打开 Play HD，它会自动处理好。", "tw": "更新中途停止了，什麼都沒有遺失。請重新開啟 Play HD，它會自動處理好。", "en": "The update was interrupted part of the way. Nothing is lost. Start Play HD again to finish it." },
+  "failedPlay": { "zh": "没有更新成功。现在的版本没有改动，马上开始游戏。", "tw": "沒有更新成功。現在的版本沒有更動，馬上開始遊戲。", "en": "The update did not go through. Your current version is unchanged and starts now." },
+  "notInstalled": { "zh": "新版本没有装上。", "tw": "新版本沒有裝上。", "en": "The new version was not installed." }
+}

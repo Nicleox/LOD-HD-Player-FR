@@ -47,6 +47,7 @@ $mediaStream = $null
 $lock = $null
 $guard = $null
 $asideNote = $null
+$startUpdated = $false
 try {
   if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or
       [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64' -or ![Environment]::Is64BitProcess) {
@@ -254,16 +255,17 @@ try {
       if ($SceneryPack) { $mode.SceneryPack = $SceneryPack }
       if (Test-UpdateOfferAllowed $Action $VerifyOnly.IsPresent) {
         $outcome = Invoke-UpdateOffer $root $control $receipt ([datetime]::UtcNow) `
-          { param($known) Get-LatestUpdateOffer $known } `
-          { ([string](Read-Host 'Update now? [Y/N]')).Trim() -ieq 'Y' } `
+          { param($known) Get-LatestUpdateOffer $known (Get-UpdateCheckScript $prior.Index $root) } `
+          { ([string](Read-Host '[Y/Enter]')).Trim() -ieq 'Y' } `
           { param($manifestUrl) Assert-NoPendingSetup $control; Invoke-PlayerUpdate $root $control $receipt $manifestUrl '' -Confirmed } `
-          { param($lines) $lines | ForEach-Object { Write-Host $_ } } `
+          { param($lines) Show-UpdateLines $lines } `
           { (Read-Active $activePath).release }
         if ($outcome -ceq 'Updated') {
-          $null = Read-Host 'Press Enter to close'
+          $startUpdated = Read-UpdateStart
           break
         }
         if ($outcome -ceq 'FailedPending') { throw 'The update must finish first. Start Play HD again.' }
+        if ($outcome -ceq 'Skipped') { Show-StartTip $root }
       }
       Invoke-Release $prior.Index $root $jdk $mode
       break
@@ -271,6 +273,10 @@ try {
     'Update' {
       Assert-NoPendingSetup $control
       Invoke-PlayerUpdate $root $control $receipt $ManifestUrl $LocalManifest
+      if ($installedUpdate) {
+        Show-UpdateLines (Format-Updated (Get-ReleaseVersion $receipt.release) $installedUpdate)
+        $startUpdated = Read-UpdateStart
+      }
     }
     'Uninstall' {
       if ([IO.File]::Exists($journalPath)) { throw 'Finish the pending setup or repair before uninstalling.' }
@@ -291,6 +297,11 @@ try {
   if ($lock -and !$OperationLock) { $lock.Dispose() }
   if ($zip) { $zip.Dispose() }
   if ($mediaStream) { $mediaStream.Dispose() }
+}
+# The new version is started by its own files, after every lock of this one is released.
+if ($startUpdated) {
+  & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Release-Manager.ps1') -Action PlayHD
+  exit $LASTEXITCODE
 }
 # A user can immediately open the advertised command while Setup is still visible.
 # Release the operation and game locks before waiting for input.

@@ -15,7 +15,8 @@ from build_player_v013 import CATALOG, REPO, TOOL, encoded, require, sha, zip_in
 from build_private_distribution import wrapper as legacy_wrapper
 
 BASE_SHA = '9140a8759e39c8febcb4829765867f968639c9ef37191b96dd8144a078e12ddb'
-REPOSITORY = 'https://github.com/daemon2007/LOD-HD-Player'
+# The updater's repository, release names and languages. The Chinese build sets its own file here.
+UPDATE_SETTINGS = TOOL / 'update-settings.json'
 VERSION = '0.1.5-beta'
 ACTIONS = {
     'Setup.cmd': 'Setup',
@@ -49,6 +50,39 @@ def wrapper(action):
 def installed_front():
     dispatcher = (TOOL / 'Installed-Player.ps1').read_bytes()
     return {'Release-Manager.ps1': dispatcher, **{name: wrapper(action) for name, action in ACTIONS.items()}}
+
+
+def update_settings():
+    return json.loads(UPDATE_SETTINGS.read_bytes())
+
+
+def script_json(data):
+    """ASCII only, because Windows PowerShell 5.1 reads scripts in the system code page."""
+    text = json.dumps(data, indent=1)
+    require("\n'@" not in text, 'The data would end the script string')
+    return text
+
+
+def part(name):
+    text = (TOOL / name).read_text(encoding='utf-8')
+    if '@UPDATE_SETTINGS@' in text:
+        text = text.replace('@UPDATE_SETTINGS@', script_json(update_settings()))
+    if '@UPDATE_TEXTS@' in text:
+        languages = update_settings()['languages']
+        texts = json.loads((TOOL / 'update-text.json').read_bytes())
+        require(all(entry[language].strip() for entry in texts.values() for language in languages), 'An update text is missing')
+        text = text.replace('@UPDATE_TEXTS@', script_json({key: {language: entry[language] for language in languages}
+                                                           for key, entry in texts.items()}))
+    return text
+
+
+def update_check():
+    """runtime/Update-Check.ps1, built from the same functions as the manager."""
+    return part('Update-Check.ps1.in').replace('@RELEASE_FUNCTIONS@', part('Player-Release.ps1.in')).encode('ascii')
+
+
+MANAGER_PARTS = ('Player-SaveBackup.ps1.in', 'Player-Release.ps1.in', 'Player-News.ps1.in', 'Player-Upgrade.ps1.in',
+                 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in')
 
 
 def render_manager(index_bytes, release):
@@ -93,19 +127,19 @@ def render_manager(index_bytes, release):
         + '    $selection = $null\n' + setup
         + '    return @{ Jdk=$jdk; Retail=$RetailFiles; Support=$support; Discs=$selection }\n}\n'
     )
-    parts = (TOOL / name for name in ('Player-SaveBackup.ps1.in', 'Player-News.ps1.in', 'Player-Upgrade.ps1.in', 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in'))
-    return '\n'.join([common, prerequisite_helper, *(part.read_text(encoding='utf-8') for part in parts)]).encode('utf-8')
+    return '\n'.join([common, prerequisite_helper, *map(part, MANAGER_PARTS)]).encode('utf-8')
 
 
 def write_release(output, index, sources, base, version, summary,
-                  name='sc-hd-player', title='LOD-HD-Player', readme='PLAYER-README.md', edit=lambda manager: manager, news=None):
+                  readme='PLAYER-README.md', edit=lambda manager: manager, news=None):
     """Write and independently verify all deduplicated objects and release metadata.
 
     news is the checked list from whats_new.read. The limits below are those of every updater since v0.1.4.
     """
-    release = f'{name}-v{version}'
+    settings = update_settings()
+    release = f"{settings['releasePrefix']}{version}"
     tag = f'v{version}'
-    asset = f'{title}-{tag}-win64.zip'
+    asset = f"{settings['assetPrefix']}{version}-win64.zip"
     index = dict(index, release=release)
     rows = index['files']
     if any(row['path'] == 'runtime/HD Backgrounds.cmd' for row in rows):
@@ -118,6 +152,9 @@ def write_release(output, index, sources, base, version, summary,
         digest = sha(data)
         rows.append(dict(path=name, bytes=len(data), kind='object', sha256=digest))
         sources[digest] = data
+    check = update_check()
+    rows.append(dict(path='runtime/Update-Check.ps1', bytes=len(check), kind='object', sha256=sha(check)))
+    sources[sha(check)] = check
     rows.sort(key=lambda row: row['path'].encode('utf-8'))
     require(len({row['path'].casefold() for row in rows}) == len(rows), 'Case-colliding distribution files')
     index_bytes = encoded(index)
@@ -156,7 +193,7 @@ def write_release(output, index, sources, base, version, summary,
     require(len(summary) <= 4096, 'The summary is too long for the updaters')
     manifest = encoded(dict(
         schema_version=1, release_id=release, version=version, tag=tag, asset_name=asset,
-        download_url=f'{REPOSITORY}/releases/download/{tag}/{asset}',
+        download_url=f"https://github.com/{settings['repository']}/releases/download/{tag}/{asset}",
         bytes=target_path.stat().st_size, sha256=digest, summary=summary,
         **({'whats_new': news} if news else {}),
     ))
