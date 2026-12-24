@@ -87,7 +87,8 @@ try {
     if ($Archive) {
       $archivePath = Get-Ordinary $Archive
       if ($OperationLock) {
-        if ([IO.Path]::GetDirectoryName($archivePath) -ine $media) { throw 'The updater archive escaped staging.' }
+        # Next to this file (every updater before 0.2.0), in the updater's own download folder, or the player's own ZIP elsewhere.
+        if ([IO.Path]::GetDirectoryName($archivePath) -inotin $media,$downloads) { Assert-Separate $root $archivePath }
       } else { Assert-Separate $root $archivePath }
       $mediaStream = [IO.File]::OpenRead($archivePath)
       $zip = [IO.Compression.ZipArchive]::new($mediaStream,[IO.Compression.ZipArchiveMode]::Read,$true)
@@ -225,6 +226,7 @@ try {
       if (!$selection) { $selection = Initialize-PlayerSetup $receipt $root $media $archivePath }
       if ($upgrading) {
         Install-Upgrade $index $indexBytes $root $control $media $members $receipt $prior $selection.Jdk $selection.Retail
+        if (!$OperationLock) { Remove-PartialDownloads $control }
         break
       }
 
@@ -284,6 +286,7 @@ try {
       Write-Atomic $marker ([Text.Encoding]::ASCII.GetBytes($uninstalledIdentity))
       [IO.File]::Delete($activePath)
       Write-Host 'Removed verified managed files. External prerequisites and player-owned data were preserved.'
+      Remove-PartialDownloads $control
       Show-KeptSaveBackups $control
     }
     'ImportSave' { Copy-Save $root $SaveSource $SaveDestination $true }

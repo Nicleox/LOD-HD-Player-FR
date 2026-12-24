@@ -30,8 +30,10 @@ function Show-UpdateLines([string[]]$Lines) { foreach ($line in $Lines) { Write-
 function Show-Update([string]$Key, [object[]]$Values = @()) { Show-UpdateLines (Get-UpdateText $Key $Values) }
 
 # A problem with a text for the player. The message holds it in every language shown.
-function Stop-Update([string]$Key, [object[]]$Values = @()) {
-  $failure = [InvalidOperationException]::new((@(Get-UpdateText $Key $Values) + @(Get-UpdateText 'manual' @($releasePage))) -join "`n")
+function Stop-Update([string]$Key, [object[]]$Values = @(), [switch]$NoManual) {
+  $lines = @(Get-UpdateText $Key $Values)
+  if (!$NoManual) { $lines += Get-UpdateText 'manual' @($releasePage) }
+  $failure = [InvalidOperationException]::new($lines -join "`n")
   $failure.Data['update'] = $Key
   throw $failure
 }
@@ -131,29 +133,47 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
   if ($Receipt.release -ceq $manifest.release_id) { Show-Update 'upToDate'; return }
   $current = Get-ReleaseVersion $Receipt.release
   if ((Get-ReleaseVersion $manifest.release_id) -lt $current) { Show-Update 'upToDate'; return }
+  # What is left of a download of another version is of no use any more.
+  Remove-PartialDownloads $Control (Get-PartialDownload $Control $manifest)
   if (!$Confirmed) {
     Show-Update 'yourVersion' @("$current-beta")
     Show-Update 'newVersion' @($manifest.version,(Get-Megabytes $manifest.bytes))
     Show-UpdateLines @(Get-UpdateNewsText $manifest $current)
-    if ((Read-Host ((Get-UpdateText 'ask') -join "`n")).Trim() -ine 'Y') { Show-Update 'cancelled'; return }
+    if ((Read-Host ((Get-UpdateText 'ask') -join "`n")).Trim() -ine 'Y') { Show-Update 'cancelled'; Read-PartialChoice $Control $manifest; return }
   }
   $guard = Open-GameGuard $Root
   if ($guard) { $guard.Dispose() }
-  Assert-Free $Root ($manifest.bytes + 64MB)
+  $partial = Get-PartialDownload $Control $manifest
+  if ($Fixture) {
+    $archive = Get-Member ([IO.Path]::GetDirectoryName($localPath)) $manifest.asset_name
+    if (!(Test-Exact $archive $manifest)) { Stop-Update 'wrongFile' }
+  } else {
+    $archive = Find-ReleaseZip $manifest $Root (Get-ReleaseZipFolders $Root)
+    if ($archive) { Show-Update 'foundZip' @($archive) }
+    else {
+      # Room for the rest of the ZIP and for the save backup. The installer checks again for the files themselves.
+      [long]$saves = 0
+      foreach ($save in @(Get-SaveFiles (Get-Member $Root 'state/saves'))) { $saves += $save.bytes }
+      Assert-Free $Root ([Math]::Max([long]0,$manifest.bytes - (Get-FileLength $partial)) + $saves + 64MB)
+      [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($partial))
+      if (Get-FileLength $partial) { Show-Update 'resuming' @((Get-Megabytes (Get-FileLength $partial))) }
+      Show-Update 'downloading'
+      try { Receive-ReleaseZip $manifest $partial { param($step) Show-DownloadProgress $step } { Test-DownloadStopped } }
+      catch {
+        if (Test-UpdateReader) { [Console]::WriteLine() }
+        if ($_.Exception.Data['update'] -ceq 'stopped') { Read-PartialChoice $Control $manifest }
+        throw
+      }
+      if (Test-UpdateReader) { [Console]::WriteLine() }
+      $archive = $partial
+    }
+  }
+  Show-Update 'installing'
   $scratch = Get-Member $Control ('downloads/' + [Guid]::NewGuid().ToString('N'))
   [void][IO.Directory]::CreateDirectory($scratch)
   $pinnedZip = $null
   try {
-    $archive = Get-Member $scratch $manifest.asset_name
-    if ($Fixture) {
-      $source = Get-Member ([IO.Path]::GetDirectoryName($localPath)) $manifest.asset_name
-      if (!(Test-Exact $source $manifest)) { Stop-Update 'wrongFile' }
-      [IO.File]::Copy($source,$archive,$false)
-    } else {
-      $download = [IO.File]::Open($archive,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-      try { [void](Receive-ReleaseFile $manifest.download_url $manifest.asset_name $download $manifest.bytes); $download.Flush($true) }
-      finally { $download.Dispose() }
-    }
+    # Held open from here on, so nothing can exchange it between this check and the installation.
     $pinnedZip = [IO.File]::OpenRead($archive)
     if (!(Test-Exact $archive $manifest)) { Stop-Update 'wrongFile' }
     $newManager = Get-Member $scratch 'Release-Manager.ps1'
@@ -168,6 +188,7 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
     Remove-ControlTree $scratch
     Remove-EmptyDirectory ([IO.Path]::GetDirectoryName($scratch))
   }
+  Remove-PartialDownloads $Control
   Clear-UpgradeScratch $Control 'downloads'
   $script:installedUpdate = $manifest
 }

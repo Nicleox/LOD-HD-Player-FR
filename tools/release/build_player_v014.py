@@ -81,8 +81,8 @@ def update_check():
     return part('Update-Check.ps1.in').replace('@RELEASE_FUNCTIONS@', part('Player-Release.ps1.in')).encode('ascii')
 
 
-MANAGER_PARTS = ('Player-SaveBackup.ps1.in', 'Player-Release.ps1.in', 'Player-News.ps1.in', 'Player-Upgrade.ps1.in',
-                 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in')
+MANAGER_PARTS = ('Player-SaveBackup.ps1.in', 'Player-Release.ps1.in', 'Player-News.ps1.in', 'Player-Download.ps1.in',
+                 'Player-Upgrade.ps1.in', 'Player-Update.ps1.in', 'Player-Manager-Main.ps1.in')
 
 
 def render_manager(index_bytes, release):
