@@ -77,9 +77,9 @@ def labels():
     add((0, 176, 32, 8), '魔攻')
     add((32, 176, 32, 8), '魔防')
     add((184, 168, 32, 8), '速度')
-    add((0, 184, 40, 8), '攻击命中', '攻擊命中', size=SMALL)
+    add((0, 184, 40, 8), '物理命中', size=SMALL)
     add((128, 128, 40, 8), '魔法命中', size=SMALL)
-    add((40, 184, 32, 8), '攻击回避', '攻擊迴避', size=SMALL)
+    add((40, 184, 32, 8), '物理回避', '物理迴避', size=SMALL)
     add((168, 128, 32, 8), '魔法回避', '魔法迴避', size=SMALL)
 
     # Characters, saves, main menu, shops
