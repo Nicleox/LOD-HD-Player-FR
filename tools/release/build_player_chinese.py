@@ -28,7 +28,8 @@ HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
 NAME = 'sc-hd-player-chinese'
 # Pictures and tables made for this build, and the licences of what they were made from
 RESOURCES = ('chinese/title_menu.png', 'chinese/title_menu-tw.png', 'chinese/title_languages.png', 'chinese/font.png',
-             'chinese/font-tw.png', 'chinese/font-OFL.txt', 'chinese/traditional.tsv', 'chinese/opencc-LICENSE.txt')
+             'chinese/font-tw.png', 'chinese/labels.png', 'chinese/labels-tw.png', 'chinese/labels.tsv',
+             'chinese/font-OFL.txt', 'chinese/traditional.tsv', 'chinese/opencc-LICENSE.txt')
 CHINESE = TOOL / 'chinese'
 BOM = b'\xef\xbb\xbf'  # Windows PowerShell 5.1 reads scripts in the system code page without it.
 SCENERY_TOOLS = "'Scenery-Configuration.ps1','scenery-seed.json','Scenery-Configurator.ps1'"

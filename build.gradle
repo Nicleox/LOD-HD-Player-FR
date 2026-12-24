@@ -1180,6 +1180,7 @@ tasks.register('releaseInfrastructureTest', Test) {
   include '**/UndeffTest.class'
   include '**/ChineseMenusTest.class'
   include '**/ChineseScriptTest.class'
+  include '**/ChineseLabelsTest.class'
   include '**/TraditionalTextTest.class'
   include '**/ChineseFontTest.class'
   include '**/AdditionNameTextEffect1cTest.class'

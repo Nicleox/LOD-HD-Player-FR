@@ -20,6 +20,8 @@ The words in `title_menu.png`, `title_menu-tw.png` and `title_languages.png` in 
 
 The characters in `src/main/resources/chinese/font.png` and `font-tw.png` were drawn with [LXGW WenKai GB Medium 1.530](https://github.com/lxgw/LxgwWenKaiGB) (落霞孤鹜文楷 GB), Copyright 2022-2026 LXGW and 2020 The Klee Project Authors, SIL Open Font License 1.1, by `tools/lang/chinese_font.py`. The pictures are under the same licence, which is in `src/main/resources/chinese/font-OFL.txt` and, in the Chinese Player, `runtime/notices/chinese-font-OFL.txt`. The TrueType font itself is not included. "LXGW" and "落霞孤鹜" are reserved font names and are only used here to say where the characters come from.
 
+The numbers and labels in `src/main/resources/chinese/labels.png` and `labels-tw.png` were drawn with both of these fonts, by `tools/lang/menu_labels.py`.
+
 ## Traditional Chinese conversion
 
 `src/main/resources/chinese/traditional.tsv` was made from the dictionaries of [OpenCC 1.4.2](https://github.com/BYVoid/OpenCC) (`STCharacters.txt`, `STPhrases.txt`, `TWVariants.txt`), Copyright Carbo Kuo and the OpenCC contributors, Apache License 2.0, by `tools/lang/traditional_table.py`. It was changed: entries the game can't need were left out, only the first of several forms was kept, and Taiwan's variants were applied. The licence is in `src/main/resources/chinese/opencc-LICENSE.txt` and, in the Chinese Player, `runtime/notices/chinese-opencc-LICENSE.txt`.

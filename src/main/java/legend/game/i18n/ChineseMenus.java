@@ -95,7 +95,7 @@ public final class ChineseMenus {
     return resource("title_languages.png");
   }
 
-  static byte[] resource(final String name) throws IOException {
+  public static byte[] resource(final String name) throws IOException {
     try(final InputStream stream = ChineseMenus.class.getResourceAsStream(RESOURCES + name)) {
       if(stream == null) {
         throw new FileNotFoundException(RESOURCES + name);

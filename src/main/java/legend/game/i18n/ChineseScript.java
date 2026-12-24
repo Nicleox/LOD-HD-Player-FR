@@ -36,7 +36,7 @@ public enum ChineseScript {
   }
 
   /** Files in the chinese resource folder that differ, "menus.lang" and "menus-tw.lang" for example */
-  String fileName(final String name) {
+  public String fileName(final String name) {
     final int dot = name.lastIndexOf('.');
     return name.substring(0, dot) + this.suffix + name.substring(dot);
   }
