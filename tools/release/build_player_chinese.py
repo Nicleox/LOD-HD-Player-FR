@@ -26,8 +26,9 @@ VERSION = '0.1.9-beta'
 # Setup takes these from the player's own Severed Chains 3.0.0 folder.
 HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
 NAME = 'sc-hd-player-chinese'
-# Pictures drawn for this build and the licence of the font one of them was drawn with
-RESOURCES = ('chinese/title_menu.png', 'chinese/font.png', 'chinese/font-OFL.txt')
+# Pictures and tables made for this build, and the licences of what they were made from
+RESOURCES = ('chinese/title_menu.png', 'chinese/title_menu-tw.png', 'chinese/title_languages.png', 'chinese/font.png',
+             'chinese/font-tw.png', 'chinese/font-OFL.txt', 'chinese/traditional.tsv', 'chinese/opencc-LICENSE.txt')
 CHINESE = TOOL / 'chinese'
 BOM = b'\xef\xbb\xbf'  # Windows PowerShell 5.1 reads scripts in the system code page without it.
 SCENERY_TOOLS = "'Scenery-Configuration.ps1','scenery-seed.json','Scenery-Configurator.ps1'"
@@ -220,7 +221,8 @@ def build(jdk, base_path, output):
         add('runtime/runtime-lock.json', json.dumps(lock, indent=2).encode('utf-8'))
         for path, data in runtime_files().items():
             add('runtime/' + path, data)
-        add('runtime/notices/chinese-font-OFL.txt', (REPO / 'src/main/resources/chinese/font-OFL.txt').read_bytes())
+        for notice in ('font-OFL.txt', 'opencc-LICENSE.txt'):
+            add(f'runtime/notices/chinese-{notice}', (REPO / 'src/main/resources/chinese' / notice).read_bytes())
         catalog = json.loads(CATALOG.read_bytes())
         for prefix, files in (('runtime/', catalog['assets']), ('state/', catalog['state_files'])):
             for path, digest in files.items():

@@ -112,6 +112,10 @@ class TraditionalTextTest {
     }
 
     // Loads without falling back to an empty table
-    assertEquals("皇后以後發現頭髮", TraditionalText.instance().convert("皇后以后发现头发"));
+    final TraditionalText text = TraditionalText.instance();
+    assertEquals("皇后以後發現頭髮", text.convert("皇后以后发现头发"));
+    assertEquals("乾淨的麵粉和一隻鳥", text.convert("干净的面粉和一只鸟"));
+    // The project's own table wins, for names too
+    assertEquals("亞格里斯的岩石好像在心裡", text.convert("亚格里斯的岩石好象在心里"));
   }
 }

@@ -53,8 +53,11 @@ def draw(font_path, cells):
         shape = image.crop(box)
         width, height = shape.size
         limit = SIZE * OVERSAMPLE
-        if max(width, height) > limit:
+        if max(width, height) > limit * 1.1:
             raise SystemExit(f'{character!r} is too large')
+        if max(width, height) > limit:  # A tiny bit wider than its cell, like \u885d
+            width, height = min(width, limit), min(height, limit)
+            shape = shape.resize((width, height), Image.Resampling.LANCZOS)
         # A few stick out of their cell on one side. Move them in.
         left, top = (min(max(low - edge, 0), limit - size) for low, size in ((box[0], width), (box[1], height)))
         if character in QUOTES:
