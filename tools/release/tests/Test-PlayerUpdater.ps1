@@ -1,6 +1,8 @@
 #requires -Version 5.1
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Scratch)
+param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Scratch,
+  # The parts don't depend on each other, so they can run side by side, each with its own Scratch folder.
+  [ValidateSet('All','Refusals','Upgrades','Folders')][string]$Part = 'All')
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion -lt [version]'5.1') {
   throw 'Run with Windows PowerShell 5.1.'
@@ -94,6 +96,15 @@ function Installed([string]$Target) {
   (Read-Text $Target '.hd-control/active.json' | ConvertFrom-Json).release
 }
 
+function Add-SceneryFixture([string]$Base) {
+  Put $Base 'state/scenery.json' '{"schemaVersion":2,"enabled":false}'
+  Put $Base 'state/scenery-trust/consent/example.json' '{"revision":7}'
+}
+function Assert-SceneryFixture([string]$Base) {
+  Check ((Read-Text $Base 'state/scenery.json') -ceq '{"schemaVersion":2,"enabled":false}') 'Scenery preferences changed'
+  Check ((Read-Text $Base 'state/scenery-trust/consent/example.json') -ceq '{"revision":7}') 'Scenery trust data changed'
+}
+
 $psFiles = @(Get-ChildItem -LiteralPath $Scratch -Filter '*.ps1' -File -Recurse)
 # Parse the indexed dispatcher and runtime launcher, whose ZIP names are SHA-256 hashes.
 foreach ($media in 'media14','media15') {
@@ -137,6 +148,7 @@ Put $root 'state/mods/custom/mod.bin' 'keep mod'
 Put $root 'state/corrections/add.animcorr.json' 'keep correction'
 Put $root 'state/user-packages/imported/package.json' 'keep package'
 Put $root 'runtime/custom.bin' 'unowned content'
+if ($Part -in 'All','Refusals') {
 $complete = @(Snapshot $root)
 
 $held = (& $env:ComSpec /d /c 'pause<nul' | Out-String).Trim()
@@ -247,6 +259,8 @@ foreach ($lockRel in '.hd-control/operation.lock','state/.launch/session.lock') 
 }
 Pass 'Player operation and runtime session locks refuse updates'
 
+}
+if ($Part -in 'All','Upgrades') {
 $log = Update 'bad-destination' 'bad-destination' 2
 Check ($log.Contains('Destination verification failed') -and $log.Contains('Rolled back')) $log
 Check ((Installed $root) -eq 'sc-hd-player-v0.1.4-beta') 'Rollback changed the receipt'
@@ -275,14 +289,6 @@ function PlayerData {
 }
 $data = @(PlayerData)
 Check ($data.Count -ge 5) 'Player data fixture missing'
-function Add-SceneryFixture([string]$Base) {
-  Put $Base 'state/scenery.json' '{"schemaVersion":2,"enabled":false}'
-  Put $Base 'state/scenery-trust/consent/example.json' '{"revision":7}'
-}
-function Assert-SceneryFixture([string]$Base) {
-  Check ((Read-Text $Base 'state/scenery.json') -ceq '{"schemaVersion":2,"enabled":false}') 'Scenery preferences changed'
-  Check ((Read-Text $Base 'state/scenery-trust/consent/example.json') -ceq '{"revision":7}') 'Scenery trust data changed'
-}
 Add-SceneryFixture $root
 $log = Update 'upgrade-through-wrapper' 'v15'
 Assert-SceneryFixture $root
@@ -370,6 +376,8 @@ Check ($log.Contains("Save backups were kept in: $([IO.Path]::GetFullPath($backu
 Check (!(Compare-Object $keptBefore (@(Snapshot $backups) + @(Snapshot $backup)))) 'Uninstall changed the save backups'
 Pass 'Uninstall keeps the save backups and says where they are'
 
+}
+if ($Part -in 'All','Folders') {
 $oldCustom = Join-Path $lad 'Prior managed custom root'
 $legacyManager = Join-Path $Scratch 'legacy-media/Release-Manager.ps1'
 $null = Invoke-Case 'legacy-custom-setup' $winps (@('-NoProfile','-ExecutionPolicy','Bypass','-File',$legacyManager,'-Action','Setup',
@@ -409,5 +417,6 @@ Check ((Get-FileHash -LiteralPath $commandPath).Hash -ceq $original.Hash) 'Repai
 $null = Invoke-Case 'uninstall-backgrounds' (Join-Path $fresh 'Uninstall.cmd') @()
 Check (!(Test-Path -LiteralPath $commandPath) -and !(Test-Path -LiteralPath (Join-Path $fresh 'runtime/HD Backgrounds.cmd'))) 'Uninstall left commands behind'
 Pass 'Background commands registered for fresh install, Update, Repair and Uninstall'
+}
 
 Write-Host "UPDATER_LIFECYCLE=$script:passed passed, 0 failed, 0 skipped"
