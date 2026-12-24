@@ -152,7 +152,8 @@ $save = Add-Control Button 'Save' (574 + $dx) (612 + $shift) 122 34
 $cancel = Add-Control Button 'Cancel' (446 + $dx) (612 + $shift) 120 34
 $cancel.DialogResult = 'Cancel'
 $form.CancelButton = $cancel
-$ui=@{dirty=$false; loading=$false; root=''; scanned=$false; changed=$false}
+# root is the checked folder that may be saved, and typing in the folder box clears it. lastRoot is the folder the ticks on screen belong to.
+$ui=@{dirty=$false; loading=$false; root=''; lastRoot=''; scanned=$false; changed=$false}
 # The picture check's progress line, used by Rescan and by Save. The window ignores input meanwhile.
 $progress = { param($done,$total) $status.Text = "Checking battle arena pictures: $done of $total files..."; $status.Refresh(); [Windows.Forms.Application]::DoEvents() }
 # Save needs a checked pack folder only when a pack box is ticked. 60 FPS and "everything off" need no folder.
@@ -210,12 +211,16 @@ function Show-Inventory {
     param($question)
     [Windows.Forms.MessageBox]::Show($form,$question,'Discard changes?','YesNo','Question','Button2') -eq 'Yes'
   })) {
-    $ui.loading=$true
-    $folder.Text=$ui.root
-    $ui.loading=$false
-    Set-Choices ([bool]$ui.root)
-    $ui.scanned=[bool]$ui.root
-    $ui.changed=$false
+    # Put the folder of the last check back with its ticks. Without one, the box keeps what was typed and stays unchecked.
+    if ($ui.lastRoot) {
+      $ui.loading=$true
+      $folder.Text=$ui.lastRoot
+      $ui.loading=$false
+      $ui.root=$ui.lastRoot
+      $ui.scanned=$true
+      $ui.changed=$false
+      Set-Choices $true
+    }
     Update-SaveEnabled
     $status.Text='Your selections were kept.'
     Update-Summary
@@ -224,6 +229,7 @@ function Show-Inventory {
   $ui.loading=$true
   $ui.dirty=$false
   $ui.root=''
+  $ui.lastRoot=''
   Set-Choices $false
   $summary.Text=''
   foreach ($box in $boxes) { $box.Checked=$false; $box.Enabled=$false; $box.Tag=$null; $box.Text='' }
@@ -256,6 +262,7 @@ function Show-Inventory {
     Update-Summary
     $status.Text='Verified files match the versions checked with Player. Experimental files need your approval. Missing files cannot be selected.'
     $ui.scanned=$true
+    $ui.lastRoot=$candidate
     $ui.changed=$false
     Update-SaveEnabled
   } catch { $status.Text=$_.Exception.Message } finally { $form.Enabled=$true; $form.UseWaitCursor=$false; $ui.loading=$false }

@@ -307,6 +307,7 @@ $classicSource = $classicSource.Substring(0,$classicCut).Replace('$PSScriptRoot'
 $classicSource = $classicSource.Replace("Join-Path '$($tool.Replace("'","''"))' 'scenery-seed.json'","'$($narrowSeedPath.Replace("'","''"))'")
 $classicSource = $classicSource.Replace('Get-SceneryInventory $candidate $State $JavaHome',"Get-SceneryInventory `$candidate `$State `$JavaHome `$null `$null '$($insp.Replace("'","''"))' '$($narrowSeedPath.Replace("'","''"))'")
 $classicBlock = [scriptblock]::Create($classicSource)
+$paritySeedPath = $narrowSeedPath
 $env:LOD_HD_CLASSIC_WINDOW = '1'   # the classic script opens the new window first unless told not to
 function Invoke-ClassicClick($Button) { $Button.GetType().GetMethod('OnClick',[Reflection.BindingFlags]'NonPublic,Instance').Invoke($Button,@([EventArgs]::Empty)) | Out-Null }
 function Write-ParityProfile([string]$Dir,[string[]]$Ids) {
@@ -322,7 +323,7 @@ function Invoke-Parity([string]$Kind,[string]$Case,[string[]]$Ids,[string]$Actio
   foreach ($round in 1,2) {
     if ($Kind -ceq 'new') {
       & {
-        . $windowBlock -State $dir -JavaHome $JavaHome -CatalogPath $narrowSeedPath -InspectorClasspath $insp
+        . $windowBlock -State $dir -JavaHome $JavaHome -CatalogPath $paritySeedPath -InspectorClasspath $insp
         function Show-ThanksCard([bool]$AfterSave) { }
         function Show-Info([string]$Text,[string]$Title) { }
         function Show-Question([string]$Title,[string]$Text,[string]$Kind) { return $true }
@@ -368,6 +369,63 @@ foreach ($case in $parityCases) {
     Assert-Case ($r.ids -ceq $case.expect -and $r.smooth -eq $case.smooth -and $r.update -eq $case.update) "parity $($case.name), $kind window: saved choices that are still available stay ($($r.ids)), 60 FPS $($r.smooth), update box $($r.update)"
     Assert-Case $r.stable "parity $($case.name), $kind window: saving again without a click writes the same bytes"
   }
+}
+# ---------- the same saved choices with a catalog that has grouped boxes (both windows) ----------
+$narrowBlock = $classicBlock
+$classicSource = [IO.File]::ReadAllText((Join-Path $tool 'Scenery-Configurator.ps1'))
+$classicSource = $classicSource.Substring(0,$classicCut).Replace('$PSScriptRoot',("'" + $tool.Replace("'","''") + "'"))
+$classicSource = $classicSource.Replace("Join-Path '$($tool.Replace("'","''"))' 'scenery-seed.json'","'$($seedPath.Replace("'","''"))'")
+$classicSource = $classicSource.Replace('Get-SceneryInventory $candidate $State $JavaHome',"Get-SceneryInventory `$candidate `$State `$JavaHome `$null `$null '$($insp.Replace("'","''"))' '$($seedPath.Replace("'","''"))'")
+$classicBlock = [scriptblock]::Create($classicSource)
+$paritySeedPath = $seedPath
+$boxCases = @(
+  @{ name='box-partly'; ids=@('bg1','box_a'); action='none'; expect='bg1,box_a'; smooth=$false; update=$true },
+  @{ name='box-whole';  ids=@('box_a','box_b','ui_a'); action='none'; expect='box_a,box_b,ui_a'; smooth=$false; update=$true },
+  @{ name='box-fps';    ids=@('bg1','box_b'); action='fps'; expect='bg1,box_b'; smooth=$true; update=$true }
+)
+foreach ($case in $boxCases) {
+  foreach ($kind in 'new','classic') {
+    $r = Invoke-Parity $kind $case.name $case.ids $case.action
+    Assert-Case ($r.ids -ceq $case.expect -and $r.smooth -eq $case.smooth -and $r.update -eq $case.update) "grouped boxes $($case.name), $kind window: saved choices stay ($($r.ids)), 60 FPS $($r.smooth)"
+    Assert-Case $r.stable "grouped boxes $($case.name), $kind window: saving again without a click writes the same bytes"
+  }
+}
+# ---------- classic window: answering No to "Discard changes?" keeps the folder and the ticks ----------
+$classicBlock = $narrowBlock
+$paritySeedPath = $narrowSeedPath
+$noDir = Join-Path $Scratch 'discard'
+Write-ParityProfile $noDir @('bg1','ui_a')
+& {
+  . $classicBlock -State $noDir -JavaHome $JavaHome
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-SavedMessage { }
+  function Confirm-SceneryRescan([bool]$Dirty,[scriptblock]$Ask) { if (!$Dirty) { return $true }; $script:asked++; return $script:answer }
+  function Get-Ticked { (@($boxes | Where-Object Checked | ForEach-Object Name | Sort-Object) -join ',') }
+  function Set-Tick([string]$Name) { @($boxes | Where-Object Name -ceq $Name)[0].Checked = $true }
+  $script:asked = 0
+  $folder.Text = $pack; Show-Inventory
+  Set-Tick 'bg2'
+  $folder.Text = Join-Path $Scratch 'another folder'
+  Assert-Case (!$save.Enabled -and $ui.root -ceq '') 'discard: an edited, unchecked folder turns Save off'
+  $script:answer = $false; Show-Inventory
+  Assert-Case ($script:asked -eq 1 -and $folder.Text -ceq $pack -and (Get-Ticked) -ceq 'bg1,bg2,ui_a') "discard: No puts the folder and the ticks back (folder '$($folder.Text)', ticks $(Get-Ticked))"
+  Assert-Case ($save.Enabled -and $ui.scanned -and $ui.root -ceq $pack -and @($boxes | Where-Object Name -ceq 'bg2')[0].Enabled -and $status.Text -ceq 'Your selections were kept.') 'discard: after No the choices can be changed and saved'
+  Invoke-ClassicClick $save
+  $kept = Read-SceneryJson (Join-Path $noDir 'scenery.json')
+  Assert-Case ($kept.packRoot -ceq $pack -and (@($kept.modules | Where-Object enabled | ForEach-Object id | Sort-Object) -join ',') -ceq 'bg1,bg2,ui_a') 'discard: Save works after No and writes the kept ticks and folder'
+  # Yes still discards: the scan reads the saved choices again.
+  Set-Tick 'bg3'; Set-Tick 'ui_b'
+  $script:answer = $true; Show-Inventory
+  Assert-Case ($script:asked -eq 2 -and $ui.scanned -and (Get-Ticked) -ceq 'bg1,ui_a') "discard: Yes still discards unsaved ticks ($(Get-Ticked))"
+  # A check that fails leaves nothing to put back, and the unchecked folder stays unsaveable.
+  Set-Tick 'bg2'
+  $missingFolder = Join-Path $Scratch 'no such folder'
+  $folder.Text = $missingFolder
+  $script:answer = $true; Show-Inventory
+  Assert-Case (!$ui.scanned -and !$save.Enabled) 'discard: a failed check leaves Save off'
+  Invoke-ClassicClick $off
+  $script:answer = $false; Show-Inventory
+  Assert-Case ($script:asked -eq 4 -and $folder.Text -ceq $missingFolder -and !$save.Enabled -and !$ui.scanned -and $ui.root -ceq '') 'discard: with no checked folder to return to, No keeps the typed folder and Save stays off'
 }
 # ---------- texts, links, files ----------
 $textFile = Join-Path $tool 'scenery-window-text.json'
