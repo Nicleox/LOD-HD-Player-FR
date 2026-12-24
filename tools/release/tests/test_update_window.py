@@ -236,6 +236,10 @@ def main(scratch, pictures=None):
             path.write_text(text, newline='\n')
         env = {key: value for key, value in os.environ.items() if key not in ('LOD_HD_UNATTENDED', 'LOD_HD_TEXT_UPDATER')}
         env['LOCALAPPDATA'] = str(scratch / 'AppData')
+        # Never the real Desktop or Start menu.
+        env['LOD_HD_TEST_DESKTOP'] = str(scratch / 'desktop')
+        env['LOD_HD_TEST_STARTMENU'] = str(scratch / 'menu')
+        (scratch / 'menu').mkdir()
         command = ' '.join(f'"{part}"' for part in (scratch / 'site-14' / 'Setup.cmd', '-JavaHome', java, '-RetailFiles', retail, '-LocalSupport', support))
         setup = subprocess.run(f'cmd /d /s /c "{command}"', env=env, input=b'N\r\n', capture_output=True)
         assert not setup.returncode, setup
@@ -364,11 +368,27 @@ def main(scratch, pictures=None):
         start('Update.cmd', 'slow 8')
         step('New version', 'update')
         step('MB/s', kill=True)
+        # Without the window, the one question about shortcuts is asked in the text window too.
+        window.wait('Just press Enter for no.', 90)
+        window.call('\r')
         window.wait('Press Enter to start the game', 90)
         window.call('N\r')
         window.close()
         assert installed().endswith('16-beta')
         done('Update.cmd: the update finishes when the window is lost')
+        restore(keep, root)
+
+        start('Update.cmd', 'ok 10')
+        step('New version 0.1.16-beta', 'update')
+        shown = step('Add shortcuts?')
+        assert shown['buttons'] == ['desktop', 'startmenu', 'both', 'no'] and shown['focus'] == ['no'], shown
+        step('Add shortcuts?', 'startmenu')
+        step('Updated to version 0.1.16-beta', 'close')
+        window.close()
+        assert installed().endswith('16-beta')
+        assert len(list((scratch / 'menu').rglob('*.lnk'))) and not (scratch / 'desktop').exists()
+        assert json.loads((control / 'shortcut.json').read_text(encoding='utf-8-sig'))['shortcut'] == 'startmenu'
+        done('Update.cmd: an install that was never asked gets the shortcut question in the window')
 
     finally:
         if window:
