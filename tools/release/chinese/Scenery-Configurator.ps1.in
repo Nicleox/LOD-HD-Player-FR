@@ -68,7 +68,11 @@ $cancel = Add-Control Button (Join-Label 'bgCancel') 514 726 132 34
 $cancel.DialogResult = 'Cancel'
 $form.CancelButton = $cancel
 
-$ui=@{dirty=$false; loading=$false; root=''}
+$updates = Add-Control CheckBox (Join-Label 'bgUpdates') 18 730 480 26
+$updates.Name = 'update_check'
+$updates.Checked = $true
+
+$ui=@{dirty=$false; loading=$false; root=''; off=$false}
 function Update-Summary {
   $count=@($boxes | Where-Object Checked).Count
   $summary.Text=if ($count) { Join-Text 'bgSummary' @($count) } else { Join-Text 'bgSummaryNone' }
@@ -102,7 +106,10 @@ if (Test-Path -LiteralPath $path) {
     return
   }
   $folder.Text = $saved.packRoot
+  $updates.Checked = Get-UpdateCheck $saved
 }
+# This choice can be saved without a pack.
+$updates.Add_CheckedChanged({ $save.Enabled=$true })
 Show-Choices $false
 function Show-Inventory {
   if (!(Confirm-SceneryRescan $ui.dirty {
@@ -176,7 +183,7 @@ $browse.Add_Click({
 $scan.Add_Click({ Show-Inventory })
 $off.Add_Click({
   foreach ($box in $boxes) { $box.Checked=$false }
-  $ui.dirty=$true
+  $ui.dirty=$ui.off=$true
   $save.Enabled=$true
   Update-Summary
   # Without the pack the summary is hidden.
@@ -187,6 +194,14 @@ $all.Add_Click({ foreach ($box in $boxes) { $box.Checked=($box.Tag.status -eq 'V
 $save.Add_Click({
   try {
     $selection=@($boxes | Where-Object Checked | ForEach-Object { $_.Tag })
+    if ($saved -and !$ui.root -and !$ui.off) {
+      # No pack was checked, for example because its drive is not connected: the saved backgrounds stay as they are.
+      $saved | Add-Member -NotePropertyName updateCheck -NotePropertyValue $updates.Checked -Force
+      Write-SceneryJson $path $saved
+      $null=[Windows.Forms.MessageBox]::Show($form,(Join-Text 'bgSaved'),(Join-Text 'bgTitle' @() ' / '),'OK','Information')
+      $form.DialogResult = 'OK'
+      return
+    }
     $approved=@()
     if ($selection.Count -and (!$ui.root -or (Resolve-SceneryPackInput $folder.Text) -cne $ui.root)) {
       $status.Text=Join-Text 'bgCheckAgain'
@@ -203,7 +218,7 @@ $save.Add_Click({
     }
     $preset = if (!$selection.Count) { 'off' } elseif ($selection.Count -eq 10) { 'complete' }
       elseif ($selection.Count -eq 2 -and !($selection | Where-Object group -ne 'General')) { 'essentials' } else { 'custom' }
-    Save-SceneryProfile $State $ui.root $selection $approved $preset
+    Save-SceneryProfile $State $ui.root $selection $approved $preset $updates.Checked
     $null=[Windows.Forms.MessageBox]::Show($form,(Join-Text 'bgSaved'),(Join-Text 'bgTitle' @() ' / '),'OK','Information')
     $form.DialogResult = 'OK'
   } catch { $status.Text=Join-Problem $_.Exception.Message }

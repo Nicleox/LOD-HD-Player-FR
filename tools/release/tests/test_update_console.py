@@ -1,6 +1,7 @@
 """Play HD's new-version message, a stopped download and the start of the new version, in a real console window that stays hidden.
 
-    python test_update_console.py <new folder>
+    python test_update_console.py <new folder>            the English build
+    python test_update_console.py <new folder> <JDK 25>   the Chinese-disc build
 
 The questions only appear in a real window, so the other updater tests can't reach them. This types keys into the window's
 own input and reads its text. It uses the fixtures of render_updater.py and the server on this PC, and never the desktop.
@@ -8,6 +9,7 @@ own input and reads its text. It uses the fixtures of render_updater.py and the 
 import ctypes
 import json
 import os
+import random
 import subprocess
 import sys
 import time
@@ -79,7 +81,78 @@ class Window:
         subprocess.run(['taskkill', '/t', '/f', '/pid', str(self.child.pid)], capture_output=True)
 
 
-def main(scratch):
+def chinese(scratch, server, jdk):
+    """The same for the Chinese-disc build, with the fixture game of Test-ChineseSetup.ps1. Every message is there in English too."""
+    import chinese_setup_fixtures as fixtures
+    import render_updater
+    port = server.stdout.readline().strip()
+    render_updater.use_local_server(port)
+    # Random, so that the ZIP is large enough to stop its download
+    fixtures.EXTRA['runtime/large.bin'] = random.Random(1).randbytes(3 << 20)
+    fixtures.new_release(scratch, jdk)
+    fixtures.folders(scratch)
+    for name in ('new', 'next'):
+        manifest = json.loads((scratch / f'zip-{name}/latest.json').read_bytes())
+        manifest['download_url'] = manifest['download_url'].replace('https://github.com/', f'http://127.0.0.1:{port}/')
+        (scratch / f'zip-{name}/latest.json').write_text(json.dumps(manifest, ensure_ascii=False), encoding='utf-8')
+        (scratch / f'zip-{name}').rename(scratch / 'served' / manifest['tag'])
+    old, new = 'v0.2.0-beta', manifest['tag']
+    for name in ('places', 'desktop', 'temp', 'AppData'):
+        (scratch / name).mkdir()
+    env = {key: value for key, value in os.environ.items() if key != 'LOD_HD_UNATTENDED'}
+    env.update(LOCALAPPDATA=str(scratch / 'AppData'), LOD_HD_TEST_PLACES=str(scratch / 'places'), LOD_HD_TEST_DESKTOP=str(scratch / 'desktop'),
+               LOD_HD_LANGUAGE='zh-CN', USERPROFILE=str(scratch), TEMP=str(scratch / 'temp'), TMP=str(scratch / 'temp'))
+    folders = ('-LocalSupport', scratch / 'support/good', '-JavaHome', jdk, '-DiscFolder', scratch / 'discs/one folder')
+    command = ' '.join(f'"{part}"' for part in (scratch / 'media-new' / 'Setup.cmd', *folders))
+    setup = subprocess.run(f'cmd /d /s /c "{command}"', env=env, input=b'\r\nN\r\n', capture_output=True)
+    assert not setup.returncode, setup.stdout.decode('utf-8', 'replace')
+    root = scratch / 'AppData/LOD HD Player Chinese'
+    (scratch / 'served/latest.txt').write_text(new)
+    started = 'The game will open shortly'
+
+    def installed():
+        return json.loads((root / '.hd-control/active.json').read_text(encoding='utf-8-sig'))['release']
+
+    def steps(window, *pairs):
+        for text, keys in pairs:
+            window.wait(text)
+            window.call(keys)
+
+    def play(serve):
+        (scratch / 'served/mode.txt').write_text(serve)
+        (root / '.hd-control/update-check.json').unlink(missing_ok=True)
+        return Window(root / 'Play HD.cmd', env)
+
+    window = play('slow 1')
+    try:
+        steps(window, ('just press Enter to play', 'Y\r'), ('MB  ', '\x1b'), ('type D', '\r'), (started, ''))
+        assert 'The download was stopped.' in window.text and "- News three" in window.text and installed().endswith(old), window.text
+        window.close()
+        print('PASS Chinese: the message, a stopped download, and the game starts', flush=True)
+        window = play('dead 2')
+        steps(window, ('just press Enter to play', 'Y\r'))
+        window.wait(started, 60)
+        assert 'The connection kept dropping' in window.text and 'LOD-HD-Player-Chinese/releases/latest' in window.text, window.text
+        window.close()
+        print('PASS Chinese: a failed download is explained, and the game starts', flush=True)
+        window = play('ok 3')
+        steps(window, ('just press Enter to play', 'Y\r'), ('Press Enter to start the game', '\r'))
+        window.wait(started)
+        window.close()
+        assert installed().endswith(new), window.text
+        for part in ('Continuing the earlier download', f'is now version {new[1:]}.'):
+            assert part in window.text, window.text
+        print('PASS Chinese: the update continues, installs, and starts the new version', flush=True)
+        window = Window(root / 'Update.cmd', env)
+        steps(window, ('Already up to date', ''), ('press Enter to close it', '\r'))
+        window.child.wait(20)
+        print('PASS Chinese: Update waits for Enter, then its window closes', flush=True)
+        print(f'UPDATE_CONSOLE=4 passed, 0 failed, 0 skipped')
+    finally:
+        window.close()
+
+
+def main(scratch, jdk=None):
     scratch.mkdir(parents=True)
     served = scratch / 'served'
     served.mkdir()
@@ -92,6 +165,8 @@ def main(scratch):
         passed += 1
         print(f'PASS {name}', flush=True)
     try:
+        if jdk:
+            return chinese(scratch, server, jdk)
         subprocess.run([sys.executable, '-B', HERE / 'render_updater.py', scratch, server.stdout.readline().strip()], check=True)
         java, retail, support = scratch / 'Java 25', scratch / 'retail/files', scratch / 'support'
         for path, text in ((java / 'release', 'JAVA_VERSION="25"\nOS_ARCH="amd64"\n'), (java / 'bin/java.exe', 'x'), (retail / 'version', '5'),
@@ -185,4 +260,4 @@ if __name__ == '__main__':
     if sys.argv[1] == '--attached':
         attached(int(sys.argv[2]), sys.argv[3])
     else:
-        main(Path(sys.argv[1]).resolve())
+        main(Path(sys.argv[1]).resolve(), *map(Path, sys.argv[2:]))

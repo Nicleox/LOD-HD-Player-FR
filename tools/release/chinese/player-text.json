@@ -78,7 +78,7 @@
     "installed": { "zh": "安装完成！", "tw": "安裝完成！", "en": "Finished! The game is installed." },
     "updated": { "zh": "更新完成！存档已保留。", "tw": "更新完成！存檔已保留。", "en": "Finished! The game is updated and your saves were kept." },
     "howToPlay": { "zh": "开始游戏：打开这个文件夹，双击 Play HD：{0}", "tw": "開始遊戲：開啟這個資料夾，按兩下 Play HD：{0}", "en": "To play, open this folder and double-click Play HD: {0}" },
-    "otherFiles": { "zh": "   Play HD：开始游戏（高清人物）\n   Play Native：开始游戏（原版人物）\n   HD Backgrounds：设置 4K 背景\n   Repair or Verify：检查文件\n   Uninstall：卸载，保留存档", "tw": "   Play HD：開始遊戲（高畫質人物）\n   Play Native：開始遊戲（原版人物）\n   HD Backgrounds：設定 4K 背景\n   Repair or Verify：檢查檔案\n   Uninstall：解除安裝，保留存檔", "en": "   Play HD: play with HD characters. Play Native: original characters. HD Backgrounds: set up 4K backgrounds.\n   Repair or Verify: check the files. Uninstall: remove the game and keep your saves." },
+    "otherFiles": { "zh": "   Play HD：开始游戏（高清人物）\n   Play Native：开始游戏（原版人物）\n   HD Backgrounds：设置 4K 背景\n   Update：检查并安装新版本\n   Repair or Verify：检查文件\n   Uninstall：卸载，保留存档", "tw": "   Play HD：開始遊戲（高畫質人物）\n   Play Native：開始遊戲（原版人物）\n   HD Backgrounds：設定 4K 背景\n   Update：檢查並安裝新版本\n   Repair or Verify：檢查檔案\n   Uninstall：解除安裝，保留存檔", "en": "   Play HD: play with HD characters. Play Native: original characters. HD Backgrounds: set up 4K backgrounds.\n   Update: look for a new version. Repair or Verify: check the files. Uninstall: remove the game and keep your saves." },
     "backgroundsHint": { "zh": "qmqz 的 4K 背景（可选）需要另外下载：", "tw": "qmqz 的 4K 背景（選用）需要另外下載：", "en": "qmqz's 4K backgrounds (optional) are a separate download:" },
     "backgroundsLinks": { "zh": "   Google Drive: {0}\n   OneDrive: {1}", "tw": "   Google Drive: {0}\n   OneDrive: {1}", "en": "" },
 
@@ -129,6 +129,7 @@
     "bgConsentTitle": { "zh": "未验证的模组", "tw": "未驗證的模組", "en": "Unverified mod" },
     "bgConsent": { "zh": "“{0}”没有经过验证。它会运行 Java 程序，能做你的 Windows 账户能做的任何事，也不一定能正常使用。\n\n文件指纹（SHA-256）：\n{1}\n\n你信任这个文件，要使用它吗？", "tw": "「{0}」沒有經過驗證。它會執行 Java 程式，能做你的 Windows 帳戶能做的任何事，也不一定能正常使用。\n\n檔案指紋（SHA-256）：\n{1}\n\n你信任這個檔案，要使用它嗎？", "en": "\"{0}\" is unverified. It can run Java code with your Windows account's permissions, and may not work.\n\nTrust this exact file?" },
     "bgSaved": { "zh": "设置已保存。打开 Play HD 开始游戏。", "tw": "設定已儲存。開啟 Play HD 開始遊戲。", "en": "Settings saved. Open Play HD to start the game." },
+    "bgUpdates": { "zh": "有新版本时提示我", "tw": "有新版本時提醒我", "en": "Tell me about new versions" },
     "bgPick": { "zh": "选择整个 4K 背景包文件夹（看到 mods 就停）", "tw": "選擇整個 4K 背景包資料夾（看到 mods 就停）", "en": "Choose the whole 4K pack folder (stop where you see mods)" },
     "bgOldProfile": { "zh": "这里有旧格式的背景设置，没有动它：{0}", "tw": "這裡有舊格式的背景設定，沒有更動它：{0}", "en": "There is an old settings file here. It was left alone: {0}" },
     "bgVerified": { "zh": "已验证", "tw": "已驗證", "en": "Verified" },
@@ -169,6 +170,9 @@
     { "when": "^Backed up saves: (.+)$", "zh": "已备份存档：{1}", "tw": "已備份存檔：{1}", "en": "Backed up your saves: {1}" },
     { "when": "^Your saves could not be backed up, so nothing was updated\\. (.+)$", "zh": "没能备份存档，所以没有更新，什么都没有改动。原因：{1}", "tw": "無法備份存檔，所以沒有更新，什麼都沒有更動。原因：{1}", "en": "Your saves could not be backed up, so nothing was updated or changed. Reason: {1}" },
     { "when": "^Save backups were kept in: (.+)$", "zh": "存档备份也保留了，不需要时可以自己删除：{1}", "tw": "存檔備份也保留了，不需要時可以自己刪除：{1}", "en": "Your save backups were kept too. Delete them yourself if you don't need them: {1}" },
+    { "when": "^The new Player installer exited ", "zh": "新版本没有装上，原因在上面。", "tw": "新版本沒有裝上，原因在上面。", "en": "The new version was not installed. The reason is shown above." },
+    { "when": "^The update must finish first", "zh": "更新还没有完成。请重新打开 Play HD，它会自动处理好。", "tw": "更新還沒有完成。請重新開啟 Play HD，它會自動處理好。", "en": "The update isn't finished yet. Start Play HD again to finish it." },
+    { "when": "^(Invalid Player update manifest|ZIP download URL is outside|The update manifest belongs to another)", "zh": "更新信息不是这个程序的，所以没有使用。", "tw": "更新資訊不是這個程式的，所以沒有使用。", "en": "The update information doesn't belong to this program, so it was not used." },
     { "when": "^Preserved modified file: (.+)$", "zh": "这个文件被改过，已保留：{1}", "tw": "這個檔案已變更，所以保留下來：{1}", "en": "This file had been changed, so it was kept: {1}" },
     { "when": "^Rolled back interrupted or failed Player upgrade", "zh": "上次更新没有完成，已恢复原来的版本。", "tw": "上次更新沒有完成，已還原原來的版本。", "en": "The last update didn't finish. The earlier version was restored." },
 

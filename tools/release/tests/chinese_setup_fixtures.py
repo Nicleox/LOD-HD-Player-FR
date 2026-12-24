@@ -156,19 +156,34 @@ def release(files, launchers, output, name, version, write):
         bundle.extractall(output / ('media-' + name))
 
 
+NEXT = '0.3.0-beta'
+EXTRA = {}  # more files for the new and the next version
+
+
 def new_release(output, jdk):
     sys.path.insert(0, str(HERE.parent))
     import build_player_chinese as chinese
+    import whats_new
     chinese.configure()
-    release(initial_files(engine(output, jdk)), chinese.runtime_files(), output, 'new', chinese.VERSION,
-            lambda folder, index, sources, number: chinese.write(folder, index, sources, None, number))
+    files = initial_files(engine(output, jdk))
+    # The next version, to update to.
+    for name, version in (('new', chinese.VERSION), ('next', NEXT)):
+        news = whats_new.check([dict(version=version, zh=['新一', '新二', '新三'], tw=['繁一', '繁二', '繁三'], en=['News one', 'News two', 'News three'])],
+                               version, chinese.release.update_settings()['languages'])
+        release(dict(files, **EXTRA, **{'runtime/version.txt': version.encode()}), chinese.runtime_files(), output, name, version,
+                lambda folder, index, sources, number: chinese.write(folder, index, sources, None, number, news=news))
+
+
+def chinese_version():
+    import build_player_chinese
+    return build_player_chinese.VERSION
 
 
 def english_release(output, jdk):
     sys.path.insert(0, str(HERE.parent))
     import build_player_v019 as player
     release(initial_files(engine(output, jdk)), {name: (HERE.parent / name).read_bytes() for name in player.LAUNCHERS},
-            output, 'english', player.VERSION,
+            output, 'english', chinese_version(),
             lambda folder, index, sources, number: player.release.write_release(folder, index, sources, None, number, ''))
 
 

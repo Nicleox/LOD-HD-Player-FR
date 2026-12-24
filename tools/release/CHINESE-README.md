@@ -6,7 +6,7 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 - **这是非官方的测试版。**它与索尼、Severed Chains 和汉化组都没有关系，请不要向他们报告问题，请到下载本程序的地方反馈。/ **This is an unofficial beta.** It isn't connected with Sony, Severed Chains or the translators. Please don't report its problems to them, but where you downloaded it.
 - **需要你自己的四张中文光盘镜像。**这里不包含游戏数据，也不提供下载链接。/ **You need your own four Chinese disc images.** No game files are included or linked here.
-- **没有自动更新。**/ **There are no automatic updates.**
+- **更新：**有新版本时 `Play HD` 会告诉你，不会自己安装。0.1.9 版还没有这个功能，请按“更新旧版”最后更新一次。/ **Updates:** `Play HD` tells you about a new version and never installs one by itself. Version 0.1.9 can't do this yet, so update it once with `Setup`, as described under "Updating an older build".
 - **与英文版是两个独立的程序。**即使版本号相同，也不能互相更新或共用存档。/ **It is separate from the English version.** Even with the same version number, one can't update the other, and saves aren't shared.
 - **没有从头到尾通关测试过。**请经常存档，并看看下面的“测试情况”。/ **Nobody has played it from start to finish.** Save often, and see "What has been tested" below.
 
@@ -39,6 +39,12 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 ## 更新旧版 / Updating an older build
 
+**0.2.0 或更新的版本：**`Play HD` 每天最多检查一次有没有新版本。有的话，它会显示新内容和下载大小：输入 `Y` 更新，直接按回车开始游戏。同一个版本七天内不会再问。也可以随时打开 `Update`。/ **Version 0.2.0 or newer:** `Play HD` looks for a new version at most once a day. If there is one, it shows what is new and the download size. Enter `Y` to update, or just press Enter to play. It doesn't ask about the same version again for seven days. You can also open `Update` at any time.
+
+下载时断线会自动重试，下次也会接着下载；按 `Esc` 停止。如果下载文件夹或安装文件夹旁边已经有这个版本的压缩包，会直接使用它，不会删除它。不想要提示的话，在 `HD Backgrounds` 里取消“有新版本时提示我”。/ If the connection drops, the download tries again and continues where it stopped, also the next time. Press `Esc` to stop. If the ZIP of that version is already in Downloads or beside the install folder, it is used and not deleted. To turn the message off, untick "Tell me about new versions" in `HD Backgrounds`.
+
+**0.1.9 或更旧的版本，或者想自己更新：**按下面的步骤。/ **Version 0.1.9 or older, or to update by hand:** follow these steps.
+
 **不要先卸载。**不需要光盘镜像，存档会保留。/ **Don't uninstall first.** You don't need the disc images, and your saves are kept.
 
 更新前会自动备份存档，备份在安装位置的 `.hd-control` 文件夹里：第一次更新前的备份（`saves-before-first-upgrade`）一直保留，之后的备份（`save-backups`）保留最新三份。卸载不会删除备份。/ Your saves are backed up before every update, in the `.hd-control` folder of the install: the backup from the first update (`saves-before-first-upgrade`) always stays, and of the later ones (`save-backups`) the newest three stay. Uninstalling doesn't delete them.
@@ -56,6 +62,7 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 - `Play HD`：开始游戏，高清人物。/ Play with HD characters.
 - `Play Native`：开始游戏，原版人物。/ Play with the original characters.
 - `HD Backgrounds`：可选，设置 qmqz 的 4K 背景包（需另外下载）。/ Optional: sets up qmqz's 4K background pack, a separate download.
+- `Update`：检查并安装新版本。/ Looks for a new version and installs it if you agree.
 - `Repair or Verify`：检查文件是否完整。/ Checks that the files are complete.
 - `Uninstall`：卸载，保留存档。/ Removes the game and keeps your saves.
 

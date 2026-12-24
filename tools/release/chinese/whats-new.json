@@ -1,0 +1,23 @@
+[
+  {
+    "version": "0.2.0-beta",
+    "zh": [
+      "菜单里的数字更清晰，图片文字换成了中文。",
+      "游戏里可以显示繁体中文：在标题画面最下面选择。",
+      "有新版本时，Play HD 会告诉你，并且可以直接更新。",
+      "每次更新前都会自动备份存档。"
+    ],
+    "tw": [
+      "選單裡的數字更清晰，圖片文字換成了中文。",
+      "遊戲裡可以顯示繁體中文：在標題畫面最下面選擇。",
+      "有新版本時，Play HD 會告訴你，並且可以直接更新。",
+      "每次更新前都會自動備份存檔。"
+    ],
+    "en": [
+      "Sharper numbers in the menus, and Chinese labels in place of the English pictures.",
+      "The game can use Traditional Chinese: choose it at the bottom of the title screen.",
+      "Play HD tells you about a new version and can install it.",
+      "Your saves are backed up before every update."
+    ]
+  }
+]

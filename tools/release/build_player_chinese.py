@@ -1,8 +1,8 @@
 """Build the experimental LOD HD Player package for the Chinese fan-translated discs.
 
 The base is an exact published Player ZIP. The engine is a clean offline build of HEAD. The installer is the normal one,
-changed to take the Chinese discs, install to its own folder under its own identity, never update, and talk to players in
-Chinese and English. The texts are in chinese/player-text.json and the questions in chinese/Chinese-Player.ps1.in.
+changed to take the Chinese discs, install to its own folder under its own identity, update only from its own
+releases (chinese/update-settings.json), and talk to players in Chinese and English. The texts are in chinese/player-text.json and the questions in chinese/Chinese-Player.ps1.in.
 
     python -I build_player_chinese.py <Windows x64 Java 25 folder> <v0.1.9 ZIP> <new output folder>
 """
@@ -16,13 +16,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_player_v014 as release
+import whats_new
 from build_player_v013 import CATALOG, REPO, TOOL, require, sha
 from build_player_v019 import LAUNCHERS, check_state_files
 from stage_player_v016 import build_jar
 
 BASE_SHA = '49710099511ba8f512232bd81d22f84e06b5b3fd31f524e474fc310edf68d5cd'
 BASE_RELEASE = 'sc-hd-player-v0.1.9-beta'
-VERSION = '0.1.9-beta'
+VERSION = '0.2.0-beta'
+SUMMARY = 'Sharper menu numbers, Chinese labels, Traditional Chinese in the game, updates from Play HD, and save backups.'
 # Setup takes these from the player's own Severed Chains 3.0.0 folder.
 HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
 # Pictures and tables made for this build, and the licences of what they were made from
@@ -40,7 +42,6 @@ MANAGER_CHANGES = (
     ("@('SCUS94491','SCUS94584','SCUS94585','SCUS94586')", "@('SCPS10119','SCPS10120','SCPS10121','SCPS10122')", 1),
     ("@{ SCUS94491='Disc 1'; SCUS94584='Disc 2'; SCUS94585='Disc 3'; SCUS94586='Disc 4' }",
      "@{ SCPS10119='Disc 1'; SCPS10120='Disc 2'; SCPS10121='Disc 3'; SCPS10122='Disc 4' }", 1),
-    ("'Uninstall.cmd','Update.cmd')", "'Uninstall.cmd')", 1),
     ('^sc-hd-player-v', '^sc-hd-player-chinese-v', 1),
     ("'sc-hd-player-'.Length", "'sc-hd-player-chinese-'.Length", 2),
     # An uninstalled normal Player keeps its saves, so its folder must not be reused, and the other way round.
@@ -50,7 +51,6 @@ MANAGER_CHANGES = (
      '  if ($identity -cne $uninstalledIdentity) {\n    try {', 1),
     # Saves of the normal Player are never offered, only those of an unfinished older install of this build.
     ("$candidates = @('LOD HD Player Beta 0.1.3','LOD HD Player Beta 0.1.2','LOD HD Player Beta')", '$candidates = @()', 1),
-    ("    'Update' {\n", "    'Update' {\n      throw 'This experimental package has no updates.'\n", 1),
     ('NTSC-U', 'Chinese', None),
     # The hooks for chinese/Chinese-Player.ps1.in.
     ('  $media = Get-Ordinary $PSScriptRoot\n',
@@ -62,6 +62,7 @@ MANAGER_CHANGES = (
     ('$zip = $null\n$mediaStream = $null\n', '$playerExit = 0\n$zip = $null\n$mediaStream = $null\n', 1),
     ('  [Console]::Error.WriteLine("LOD HD Player: $($_.Exception.Message)")\n  exit 2\n}',
      '  $playerExit = 2\n  Show-PlayerFailure $_\n}', 1),
+    ('if ($startUpdated) {\n', 'if ($startUpdated) {\n  Close-Player\n', 1),
     ("if ($Action -eq 'Setup') { Show-BackgroundsHint $index $root }\nexit 0", 'Complete-Player $playerExit $root\nexit $playerExit', 1),
 )
 # Shared functions this build has no use for. The ones Chinese-Player.ps1.in defines again are removed too.
@@ -93,7 +94,7 @@ def functions(text):
 
 def without(text, names):
     for name in names:
-        text, count = re.subn(rf'^function {name}\b.*?^}}\n', '', text, flags=re.M | re.S)
+        text, count = re.subn(rf'^function {name}\b(?:[^\n]*}}\n|.*?^}}\n)', '', text, flags=re.M | re.S)
         require(count == 1, f'Expected one shared function {name}, found {count}')
     return text
 
@@ -150,9 +151,11 @@ def wrapper(action):
               'set "PS51=%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"\n'
               'if defined PROCESSOR_ARCHITEW6432 set "PS51=%SystemRoot%\\SysNative\\WindowsPowerShell\\v1.0\\powershell.exe"\n')
     run = f'"%PS51%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0Release-Manager.ps1" -Action {action} %*'
-    if action == 'Uninstall':
-        # End the batch context before the manager removes this file.
-        script += f'(goto) 2>nul & {run} || (pause & "%ComSpec%" /d /c exit 2)\n'
+    if action in ('Uninstall', 'Update', 'PlayHD'):
+        # End the batch context first: the manager may remove or replace this file while it runs. Uninstall always holds the
+        # window here after a failure. The others wait by themselves, with exit code 2.
+        hold = 'pause' if action == 'Uninstall' else '(if not errorlevel 2 pause)'
+        script += f'(goto) 2>nul & {run} || ({hold} & "%ComSpec%" /d /c exit 2)\n'
     else:
         script += (f'{run}\n'
                    'set "PLAYER_EXIT=%ERRORLEVEL%"\n'
@@ -164,7 +167,6 @@ def wrapper(action):
 
 def configure():
     """Make build_player_v014 write this build's commands. Also used by the test fixtures."""
-    release.ACTIONS = {name: action for name, action in release.ACTIONS.items() if action != 'Update'}
     release.wrapper = wrapper
     release.UPDATE_SETTINGS = CHINESE / 'update-settings.json'
     release.installed_front = lambda: {'Release-Manager.ps1': edit_dispatcher((TOOL / 'Installed-Player.ps1').read_bytes()),
@@ -181,9 +183,9 @@ def runtime_files():
     return files
 
 
-def write(output, index, sources, base, version=VERSION):
-    return release.write_release(output, index, sources, base, version, '',
-                                 readme='CHINESE-README.md', edit=edit_manager)
+def write(output, index, sources, base, version=VERSION, news=None):
+    return release.write_release(output, index, sources, base, version, SUMMARY,
+                                 readme='CHINESE-README.md', edit=edit_manager, news=news)
 
 
 def build(jdk, base_path, output):
@@ -191,8 +193,9 @@ def build(jdk, base_path, output):
     require('severed_chains_windows' not in str(output.resolve()).casefold(), 'Refusing the protected installation')
     require(not release.git('status', '--porcelain'), 'Commit every change before packaging')
     commit = release.git('rev-parse', 'HEAD')
-    jar = build_jar(jdk, commit)
     configure()
+    news = whats_new.read(CHINESE / 'whats-new.json', VERSION, release.update_settings()['languages'])
+    jar = build_jar(jdk, commit)
     sources = {}
 
     with zipfile.ZipFile(base_path) as base:
@@ -232,14 +235,13 @@ def build(jdk, base_path, output):
                           lambda digest: sources[digest] if digest in sources else base.read(release.object_name(digest)))
         index.update(built_commit=commit, runtime_lock_sha256=rows['runtime/runtime-lock.json']['sha256'],
                      catalog_sha256=sha(CATALOG), files=list(rows.values()))
-        package = write(output, index, sources, base)
-    (output / 'latest.json').unlink()  # Never offered as an update.
+        package = write(output, index, sources, base, news=news)
     source = output / f'LOD-HD-Player-Chinese-v{VERSION}-engine-source.zip'
     subprocess.run(['git', '-C', str(REPO), 'archive', '--format=zip', f'--output={source.resolve()}', commit,
                     '--', '.', *(f':(exclude){path}' for path in HELD)], check=True)
     with zipfile.ZipFile(source) as archive:
         require(not set(HELD) & set(archive.namelist()), 'The source ZIP contains files that are not ours to share')
-    (output / 'SHA256SUMS.txt').write_text(''.join(f'{sha(path)}  {path.name}\n' for path in (package, source)),
+    (output / 'SHA256SUMS.txt').write_text(''.join(f'{sha(path)}  {path.name}\n' for path in (package, output / 'latest.json', source)),
                                            encoding='ascii', newline='\n')
     return package
 
