@@ -157,9 +157,16 @@ function Test-SceneryConsent([string]$State,$Entry) {
     $receipt.sha256 -is [string] -and $receipt.sha256 -ceq $Entry.sha256)
 }
 
-function Save-SceneryProfile([string]$State,[string]$Pack,[object[]]$Selection,[string[]]$Approved,[string]$Preset='custom') {
+# The saved "tell me about new versions" choice. Missing, or anything that is not exactly false, is on.
+function Get-UpdateCheck($Settings) {
+  if ($null -eq $Settings) { return $true }
+  $flag = $Settings.PSObject.Properties['updateCheck']
+  return !($null -ne $flag -and $flag.Value -is [bool] -and !$flag.Value)
+}
+
+function Save-SceneryProfile([string]$State,[string]$Pack,[object[]]$Selection,[string[]]$Approved,[string]$Preset='custom',[bool]$UpdateCheck=$true) {
   $statePath = Resolve-SceneryPath $State $true
-  $settings = [ordered]@{schemaVersion=2;enabled=($Selection.Count -gt 0);packRoot=$Pack;preset=$Preset;modules=@()}
+  $settings = [ordered]@{schemaVersion=2;enabled=($Selection.Count -gt 0);packRoot=$Pack;preset=$Preset;updateCheck=$UpdateCheck;modules=@()}
   $seen = @{}
   foreach ($entry in $Selection) {
     if ($entry.status -cnotin 'Verified','Experimental' -or $entry.id -cnotmatch '\A[a-z][a-z0-9_]*\z' -or

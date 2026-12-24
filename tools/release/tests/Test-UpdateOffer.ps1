@@ -1,0 +1,350 @@
+#requires -Version 5.1
+# The "new version available" message at Play HD: the check, its limits and every way out. Local fixtures only, no real network:
+# the release download function is replaced by a fixture for the manifest cases, and the real one runs against a local listener for the time limit.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Scratch)
+$ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion -lt [version]'5.1') { throw 'Run with Windows PowerShell 5.1.' }
+$Scratch = [IO.Path]::GetFullPath($Scratch)
+if (Test-Path -LiteralPath $Scratch) { throw 'Select a new fixture directory.' }
+[void][IO.Directory]::CreateDirectory($Scratch)
+$tool = Split-Path -Parent $PSScriptRoot
+$script:passed = 0
+function Check([bool]$Condition, [string]$Message) { if (!$Condition) { throw $Message } }
+function Pass([string]$Name) { $script:passed++; Write-Host "PASS $Name" }
+
+$utf8 = [Text.UTF8Encoding]::new($false, $true)
+$updateSource = Join-Path $tool 'Player-Update.ps1.in'
+$winps = Join-Path $PSHOME 'powershell.exe'
+function Write-Atomic([string]$Path, [byte[]]$Bytes) { [IO.File]::WriteAllBytes($Path, $Bytes) }
+. ([scriptblock]::Create([IO.File]::ReadAllText($updateSource, [Text.Encoding]::UTF8)))
+
+# ---- fixtures ----
+$receipt = [pscustomobject]@{ release = 'sc-hd-player-v0.1.9-beta' }
+function New-Manifest([string]$Version, [hashtable]$Change = @{}) {
+  $tag = "v$Version"
+  $value = [ordered]@{
+    schema_version = 1; version = $Version; release_id = "sc-hd-player-$tag"; tag = $tag
+    asset_name = "LOD-HD-Player-$tag-win64.zip"; sha256 = ('ab' * 32); bytes = 885356326
+    download_url = "https://github.com/daemon2007/LOD-HD-Player/releases/download/$tag/LOD-HD-Player-$tag-win64.zip"
+    summary = 'Optional HD menus and a newer example summary.'
+  }
+  foreach ($key in $Change.Keys) { $value[$key] = $Change[$key] }
+  return ($value | ConvertTo-Json)
+}
+function New-ReleaseList([string[]]$Tags, [bool]$WithManifest = $true) {
+  $list = foreach ($tag in $Tags) {
+    $assets = if ($WithManifest) { @(@{ name = 'latest.json' }) } else { @(@{ name = 'other.txt' }) }
+    @{ tag_name = $tag; draft = $false; assets = $assets }
+  }
+  return (@($list) | ConvertTo-Json -Depth 5)
+}
+$script:serve = @{}
+# Replaces the real download for the manifest cases
+function Receive-ReleaseFile([string]$Url, [string]$Asset, [IO.Stream]$Output, [long]$Limit, [int]$DeadlineMs = 0, [Diagnostics.Stopwatch]$Clock = $null) {
+  $script:received += ,@($Url, $Asset, $DeadlineMs)
+  $item = $script:serve[$Asset]
+  if ($item -is [scriptblock]) { & $item }
+  elseif ($null -eq $item) { throw [Net.WebException]::new('offline') }
+  else { $bytes = if ($item -is [byte[]]) { $item } else { [Text.Encoding]::UTF8.GetBytes([string]$item) }; $Output.Write($bytes, 0, $bytes.Length) }
+}
+function Serve([string]$List, $Manifest) { $script:serve = @{ releases = $List; 'latest.json' = $Manifest }; $script:received = @() }
+
+# ---- the check: which manifests count ----
+Serve (New-ReleaseList @('v0.1.9-beta','v0.2.0-beta')) (New-Manifest '0.2.0-beta')
+$offer = Get-LatestUpdateOfferCore $receipt
+Check ($null -ne $offer -and $offer.Manifest.version -ceq '0.2.0-beta') 'A newer release was not offered.'
+Check ($offer.Url -ceq 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json') 'The manifest address is not the pinned one.'
+Check (@($script:received | Where-Object { $_[2] -gt 0 -and $_[2] -le 3000 }).Count -eq 2) 'Both requests must carry the 3 second budget.'
+Pass 'a newer release is offered, from the pinned address, within a 3 second budget'
+
+Serve (New-ReleaseList @('v0.1.9-beta')) (New-Manifest '0.1.9-beta')
+Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'The same version was offered.'
+Pass 'the same version is not offered'
+Serve (New-ReleaseList @('v0.1.8-beta')) (New-Manifest '0.1.8-beta')
+Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'An older version was offered.'
+Pass 'an older version is not offered'
+
+$bad = @{
+  'not json' = 'this is not json'
+  'wrong schema' = (New-Manifest '0.2.0-beta' @{ schema_version = 2 })
+  'bad sha' = (New-Manifest '0.2.0-beta' @{ sha256 = 'xyz' })
+  'bad id' = (New-Manifest '0.2.0-beta' @{ release_id = 'sc-hd-player-v9.9.9-beta' })
+  'outside address' = (New-Manifest '0.2.0-beta' @{ download_url = 'https://evil.example/LOD-HD-Player-v0.2.0-beta-win64.zip' })
+  'zero size' = (New-Manifest '0.2.0-beta' @{ bytes = 0 })
+  'too large' = ('x' * 70000)
+}
+foreach ($name in $bad.Keys) {
+  Serve (New-ReleaseList @('v0.2.0-beta')) $bad[$name]
+  Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) "A malformed manifest was offered: $name"
+}
+Pass 'malformed manifests are not offered and raise no error'
+Serve (New-ReleaseList @('v0.2.0-beta') $false) (New-Manifest '0.2.0-beta')
+Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'A release without a manifest asset was offered.'
+Serve '[{"tag_name":"v0.2.0-beta; evil","draft":false,"assets":[{"name":"latest.json"}]}]' (New-Manifest '0.2.0-beta')
+Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'A tag outside the pinned form was offered.'
+Serve 'garbage' (New-Manifest '0.2.0-beta')
+Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'A broken release list was offered.'
+Pass 'bad release lists are ignored'
+Serve (New-ReleaseList @('v0.2.0-beta')) (New-Manifest '0.2.0-beta')
+$script:serve['latest.json'] = { throw 'The release check ran out of time.' }
+Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'A timeout was not swallowed.'
+$script:serve['releases'] = $null
+Check ($null -eq (Get-LatestUpdateOfferCore $receipt)) 'Offline was not swallowed.'
+Pass 'timeout and offline end quietly'
+Check ($updateCheckBudgetMs -le 3000 -and $updateCheckEveryHours -eq 24 -and $updateQuietDays -eq 7) 'The limits changed.'
+Pass 'limits: 3 seconds, once a day, 7 quiet days'
+
+# ---- the real download against a local listener: the time limit and the pinned redirects ----
+$server = Join-Path $Scratch 'server.py'
+[IO.File]::WriteAllText($server, @'
+import socket, sys, threading, time
+srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+srv.bind(('127.0.0.1', 0)); srv.listen(8)
+print(srv.getsockname()[1], flush=True)
+def handle(conn):
+    try:
+        data = b''
+        while b'\r\n\r\n' not in data:
+            chunk = conn.recv(4096)
+            if not chunk: return
+            data += chunk
+        path = data.split(b' ')[1]
+        if path == b'/stall': time.sleep(30)
+        elif path == b'/body': conn.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nabc'); time.sleep(30)
+        elif path == b'/redirect': conn.sendall(b'HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/x\r\nContent-Length: 0\r\n\r\n')
+        else: conn.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello')
+    except Exception: pass
+    finally: conn.close()
+while True:
+    conn, _ = srv.accept()
+    threading.Thread(target=handle, args=(conn,), daemon=True).start()
+'@)
+$start = [Diagnostics.ProcessStartInfo]::new($Python, "-I `"$server`"")
+$start.UseShellExecute = $false; $start.RedirectStandardOutput = $true; $start.CreateNoWindow = $true
+$listener = [Diagnostics.Process]::Start($start)
+try {
+  $port = [int]$listener.StandardOutput.ReadLine()
+  [Net.WebRequest]::DefaultWebProxy = $null
+  Remove-Item function:Receive-ReleaseFile
+  . ([scriptblock]::Create([IO.File]::ReadAllText($updateSource, [Text.Encoding]::UTF8)))
+  function Fetch([string]$Path, [int]$Deadline) {
+    $out = [IO.MemoryStream]::new(); $watch = [Diagnostics.Stopwatch]::StartNew(); $failed = $null
+    try { Receive-ReleaseFile "http://127.0.0.1:$port$Path" 'x' $out 64KB $Deadline } catch { $failed = $_.Exception.Message }
+    return @{ Ms = $watch.ElapsedMilliseconds; Error = $failed; Text = [Text.Encoding]::ASCII.GetString($out.ToArray()) }
+  }
+  $ok = Fetch '/ok' 1500
+  Check ($ok.Text -ceq 'hello' -and !$ok.Error) 'A prompt answer was not received within the deadline.'
+  Pass 'a prompt answer is received within the deadline'
+  $stalled = Fetch '/stall' 1000
+  Check ($stalled.Error -and $stalled.Ms -ge 800 -and $stalled.Ms -le 2500) "A silent server did not stop at the deadline ($($stalled.Ms) ms)."
+  Pass 'a server that never answers stops at the deadline'
+  $slowBody = Fetch '/body' 1000
+  Check ($slowBody.Error -and $slowBody.Ms -ge 800 -and $slowBody.Ms -le 2500) "A stalled body did not stop at the deadline ($($slowBody.Ms) ms)."
+  Pass 'an answer that stalls part way stops at the deadline'
+  $moved = Fetch '/redirect' 3000
+  Check ($moved.Error -match 'outside the pinned' -and $moved.Ms -lt 2500) 'A redirect outside the pinned endpoints was followed.'
+  Pass 'redirects outside the pinned GitHub endpoints are still refused'
+
+  # ---- F1: the whole check, proxy lookup included, is cut off at 3 seconds ----
+  # The proxy lookup runs before the request returns, so a deadline inside the download function cannot cover it. The stand-ins below are
+  # code run inside the check's own process only; the PC's real proxy settings are never touched.
+  $dll = Join-Path $Scratch 'proxies.dll'
+  Add-Type -OutputAssembly $dll -TypeDefinition @'
+using System; using System.Net; using System.Net.Sockets; using System.Threading;
+public class SlowProxy : IWebProxy {
+  int ms; public SlowProxy(int ms) { this.ms = ms; }
+  public ICredentials Credentials { get; set; }
+  public Uri GetProxy(Uri destination) { Thread.Sleep(ms); return destination; }
+  public bool IsBypassed(Uri host) { return false; }
+}
+// A proxy script server that accepts the connection and never answers
+public class SilentScriptServerProxy : IWebProxy {
+  int port; public SilentScriptServerProxy(int port) { this.port = port; }
+  public ICredentials Credentials { get; set; }
+  public Uri GetProxy(Uri destination) { using (var c = new TcpClient("127.0.0.1", port)) { c.GetStream().ReadByte(); } return destination; }
+  public bool IsBypassed(Uri host) { return false; }
+}
+'@
+  $load = "Add-Type -Path '$($dll -replace "'","''")'`n"
+  $slowProxy = $load + "[Net.WebRequest]::DefaultWebProxy = [SlowProxy]::new(60000)"
+  $scriptServer = $load + "[Net.WebRequest]::DefaultWebProxy = [SilentScriptServerProxy]::new($port)"
+  foreach ($case in @(@('a proxy lookup that takes a minute', $slowProxy), @('a proxy script server that never answers', $scriptServer))) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $result = Get-LatestUpdateOffer $receipt $case[1]
+    Check ($null -eq $result -and $watch.ElapsedMilliseconds -le 3600) "$($case[0]): the check took $($watch.ElapsedMilliseconds) ms."
+  }
+  Pass 'a hung proxy lookup or proxy script server ends the check at 3 seconds, quietly'
+
+  # What was broken: the download function alone, with its own deadline, waits for the proxy lookup first.
+  $control = Join-Path $Scratch 'control.ps1'
+  [IO.File]::WriteAllText($control, ($load + '[Net.WebRequest]::DefaultWebProxy = [SlowProxy]::new(6000)') + "`n" + @'
+$sw = [Diagnostics.Stopwatch]::StartNew()
+try { Receive-ReleaseFile 'https://api.github.com/repos/daemon2007/LOD-HD-Player/releases' 'releases' ([IO.MemoryStream]::new()) 4MB 1000 } catch { }
+[Console]::Out.WriteLine('MS=' + $sw.ElapsedMilliseconds)
+'@)
+  $before = & $winps -NoProfile -ExecutionPolicy Bypass -Command ". ([scriptblock]::Create([IO.File]::ReadAllText('$($updateSource -replace "'","''")'))); . '$($control -replace "'","''")'"
+  Check ((($before -join '') -match 'MS=(\d+)') -and [int]$Matches[1] -ge 5500) "The control did not reproduce the slow proxy lookup: $before"
+  Pass 'control: without the separate process the same 1 second deadline waited for the proxy lookup'
+
+  # The process must also be able to end: a check abandoned inside this process would keep it alive.
+  $host1 = Join-Path $Scratch 'host.ps1'
+  $pidFile = Join-Path $Scratch 'child.pid'
+  [IO.File]::WriteAllText($host1, @"
+`$utf8 = [Text.UTF8Encoding]::new(`$false, `$true)
+. ([scriptblock]::Create([IO.File]::ReadAllText('$($updateSource -replace "'","''")')))
+`$prelude = "[IO.File]::WriteAllText('$($pidFile -replace "'","''")', [string]```$PID)`n" + @'
+$slowProxy
+'@
+`$offer = Get-LatestUpdateOffer ([pscustomobject]@{ release = 'sc-hd-player-v0.1.9-beta' }) `$prelude
+[Console]::Out.WriteLine('OFFER=' + [bool]`$offer)
+"@)
+  $watch = [Diagnostics.Stopwatch]::StartNew()
+  $hostOut = & $winps -NoProfile -ExecutionPolicy Bypass -File $host1
+  Check ($watch.ElapsedMilliseconds -le 8000 -and ($hostOut -join '') -match 'OFFER=False') "The process did not end promptly after a stuck check: $($watch.ElapsedMilliseconds) ms, $hostOut"
+  Start-Sleep -Milliseconds 700
+  Check ([IO.File]::Exists($pidFile) -and !(Get-Process -Id ([int][IO.File]::ReadAllText($pidFile)) -ErrorAction SilentlyContinue)) 'A stuck check process was left running.'
+  Pass 'a stuck check does not hold the process open, and its process is gone'
+
+  # The child's answer is not trusted: the parent checks the address and the manifest again.
+  $goodManifest = New-Manifest '0.2.0-beta'
+  $goodList = New-ReleaseList @('v0.2.0-beta')
+  function Child-Fixture([string]$ListText, [string]$ManifestText) {
+    $listB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($ListText)); $manB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($ManifestText))
+    return @"
+function Receive-ReleaseFile([string]`$Url, [string]`$Asset, [IO.Stream]`$Output, [long]`$Limit, [int]`$DeadlineMs = 0, [Diagnostics.Stopwatch]`$Clock = `$null) {
+  `$b = if (`$Asset -ceq 'releases') { [Convert]::FromBase64String('$listB64') } else { [Convert]::FromBase64String('$manB64') }
+  `$Output.Write(`$b, 0, `$b.Length)
+}
+"@
+  }
+  $found = Get-LatestUpdateOffer $receipt (Child-Fixture $goodList $goodManifest)
+  Check ($found -and $found.Manifest.version -ceq '0.2.0-beta' -and $found.Url -ceq 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json') 'The separate-process check did not return a newer release.'
+  Check ($null -eq (Get-LatestUpdateOffer $receipt (Child-Fixture (New-ReleaseList @('v0.1.9-beta')) (New-Manifest '0.1.9-beta')))) 'The separate-process check offered the same version.'
+  Check ($null -eq (Get-LatestUpdateOffer $receipt (Child-Fixture $goodList (New-Manifest '0.2.0-beta' @{ download_url = 'https://evil.example/x.zip' })))) 'The separate-process check offered an unpinned download.'
+  Check ($null -eq (Get-LatestUpdateOffer $receipt (Child-Fixture 'garbage' $goodManifest))) 'The separate-process check offered a release from a bad list.'
+  Check ($null -eq (Get-LatestUpdateOffer $receipt 'throw "child failed"')) 'A failing child must end quietly.'
+  Check ($null -eq (Get-LatestUpdateOffer $receipt '[Console]::Out.WriteLine(''OFFER|https://evil.example/latest.json|AAAA'')')) 'A child cannot name its own address.'
+  Pass 'the separate-process check returns the same answers as before, and its output is checked again by the parent'
+} finally { if (!$listener.HasExited) { $listener.Kill() }; $listener.Dispose() }
+
+# ---- the decision: once a day, quiet days, off switch, every way out ----
+function New-Install([string]$Name, [string]$Settings = '') {
+  $root = Join-Path $Scratch $Name
+  $control = Join-Path $root '.hd-control'
+  [void][IO.Directory]::CreateDirectory($control)
+  [void][IO.Directory]::CreateDirectory((Join-Path $root 'state'))
+  if ($Settings) { [IO.File]::WriteAllText((Join-Path $root 'state/scenery.json'), $Settings) }
+  return @{ Root = $root; Control = $control }
+}
+function Offer-Of([string]$Version) { @{ Manifest = ((New-Manifest $Version) | ConvertFrom-Json); Url = "https://github.com/daemon2007/LOD-HD-Player/releases/download/v$Version/latest.json" } }
+$script:calls = @{}
+function Run-Offer($Install, [datetime]$Now, $Offer, [string]$Answer = 'N', $ApplyBehavior = 'ok', [string]$Installed = 'sc-hd-player-v0.1.9-beta') {
+  $script:calls = @{ fetch = 0; apply = 0; said = @() }
+  $fetch = { param($known) $script:calls.fetch++; if ($Offer -is [scriptblock]) { & $Offer } else { $Offer } }
+  $ask = { $Answer -ceq 'Y' }
+  $apply = { param($url)
+    $script:calls.apply++; $script:calls.applyUrl = $url
+    if ($ApplyBehavior -ceq 'throw') { throw 'The new Player installer exited 1.' }
+    if ($ApplyBehavior -ceq 'journal') { [IO.File]::WriteAllText((Join-Path $Install.Control 'upgrade-v1.json'), '{}'); throw 'interrupted' }
+  }
+  $say = { param($lines) $script:calls.said += @($lines) }
+  $active = { if ($ApplyBehavior -ceq 'ok') { 'sc-hd-player-v0.2.0-beta' } else { $Installed } }
+  return (Invoke-UpdateOffer $Install.Root $Install.Control $receipt $Now $fetch $ask $apply $say $active)
+}
+$t0 = [datetime]::new(2026, 12, 23, 12, 0, 0, [DateTimeKind]::Utc)
+
+$a = New-Install 'declined'
+Check ((Run-Offer $a $t0 (Offer-Of '0.2.0-beta') 'N') -ceq 'Played') 'Declining did not play.'
+Check ($script:calls.fetch -eq 1 -and $script:calls.apply -eq 0) 'Declining must not update.'
+$text = $script:calls.said -join "`n"
+Check ($text -match 'Your version:  0\.1\.9-beta' -and $text -match 'New version:   0\.2\.0-beta  \(844 MB download\)' -and $text -match 'Optional HD menus and a newer example summary\.' -and
+       $text -match 'Type Y and press Enter to update now, or just press Enter to play\.') "The message text is wrong:`n$text"
+Pass 'the message shows both versions, the summary and the size, and declining plays'
+Check ((Run-Offer $a $t0.AddHours(3) (Offer-Of '0.2.0-beta')) -ceq 'Skipped' -and $script:calls.fetch -eq 0) 'Looked online twice in one day.'
+Check ((Run-Offer $a $t0.AddHours(23.5) (Offer-Of '0.2.0-beta')) -ceq 'Skipped' -and $script:calls.fetch -eq 0) 'Looked online twice in one day (23.5 h).'
+Pass 'at most one look online a day'
+Check ((Run-Offer $a $t0.AddHours(25) (Offer-Of '0.2.0-beta')) -ceq 'Skipped' -and $script:calls.fetch -eq 1 -and $script:calls.said.Count -eq 0) 'The declined version was offered again within 7 days.'
+Check ((Run-Offer $a $t0.AddDays(6).AddHours(23) (Offer-Of '0.2.0-beta')) -ceq 'Skipped') 'The declined version was offered again at 6 days 23 hours.'
+Pass 'a declined version is not offered again for seven days'
+Check ((Run-Offer $a $t0.AddDays(8) (Offer-Of '0.2.0-beta') 'N') -ceq 'Played' -and $script:calls.said.Count -gt 0) 'The declined version was not offered after seven days.'
+$b = New-Install 'newer-version'
+[void](Run-Offer $b $t0 (Offer-Of '0.2.0-beta') 'N')
+Check ((Run-Offer $b $t0.AddDays(2) (Offer-Of '0.2.1-beta') 'N') -ceq 'Played') 'A different newer version was not offered during the quiet days.'
+Pass 'after seven days, or for a newer version, it asks again'
+
+$c = New-Install 'offline'
+Check ((Run-Offer $c $t0 $null) -ceq 'Skipped' -and $script:calls.said.Count -eq 0) 'Offline showed something.'
+Check ((Run-Offer $c $t0.AddHours(1) (Offer-Of '0.2.0-beta')) -ceq 'Skipped' -and $script:calls.fetch -eq 0) 'A failed look was repeated at the next start.'
+$d = New-Install 'throws'
+Check ((Run-Offer $d $t0 { throw 'boom' }) -ceq 'Skipped' -and $script:calls.said.Count -eq 0) 'A failing check showed something.'
+Pass 'no internet or any error in the check: no message, and the game starts'
+
+$e = New-Install 'off' '{"schemaVersion":2,"enabled":false,"updateCheck":false,"modules":[]}'
+Check ((Run-Offer $e $t0 (Offer-Of '0.2.0-beta')) -ceq 'Skipped' -and $script:calls.fetch -eq 0) 'The switch is off but the check ran.'
+Check (!(Test-Path (Join-Path $e.Control 'update-check.json'))) 'A switched-off check wrote a record.'
+foreach ($setting in '{"schemaVersion":2,"updateCheck":true}', '{"schemaVersion":2}', '{"updateCheck":"false"}', 'not json', '[1]') {
+  $f = New-Install ('on-' + [Guid]::NewGuid().ToString('N')) $setting
+  Check ((Run-Offer $f $t0 (Offer-Of '0.2.0-beta')) -ceq 'Played') "The check is off for $setting."
+}
+Check (Get-UpdateCheckEnabled (Join-Path $Scratch 'nowhere')) 'No settings file must mean on.'
+Pass 'switched off by "updateCheck": false; everything else is on'
+
+$g = New-Install 'accepted'
+Check ((Run-Offer $g $t0 (Offer-Of '0.2.0-beta') 'Y' 'ok') -ceq 'Updated') 'Accepting did not report an update.'
+Check ($script:calls.apply -eq 1 -and $script:calls.applyUrl -ceq 'https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.2.0-beta/latest.json') 'Accepting did not run the update with the pinned address.'
+Check (($script:calls.said -join "`n") -match 'Start Play HD again to play it\.') 'No instruction to start Play HD again.'
+Pass 'accepting runs the update and says to start Play HD again'
+$h = New-Install 'quiet-refusal'
+Check ((Run-Offer $h $t0 (Offer-Of '0.2.0-beta') 'Y' 'unchanged') -ceq 'Failed') 'An update that changed nothing was reported as done.'
+Check (($script:calls.said -join "`n") -match 'unchanged and starts now') 'No playable-install message.'
+$i = New-Install 'failed'
+Check ((Run-Offer $i $t0 (Offer-Of '0.2.0-beta') 'Y' 'throw') -ceq 'Failed' -and ($script:calls.said -join "`n") -match 'unchanged and starts now') 'A failed update did not leave a playable install.'
+$j = New-Install 'interrupted'
+Check ((Run-Offer $j $t0 (Offer-Of '0.2.0-beta') 'Y' 'journal') -ceq 'FailedPending') 'An interrupted upgrade did not stop play.'
+Check (($script:calls.said -join "`n") -match 'Start Play HD again to finish it') 'No instruction after an interrupted upgrade.'
+Pass 'a refused or failed update still leaves a playable install; an interrupted one finishes on the next start'
+
+$m = New-Install 'late-error'
+$script:installedNow = 'sc-hd-player-v0.1.9-beta'
+function Run-LateError($Install, [string]$InstalledAfter) {
+  $script:calls = @{ said = @() }
+  $apply = { param($url) $script:installedNow = $InstalledAfter; throw 'The process cannot access the file because it is being used by another process.' }
+  $say = { param($lines) $script:calls.said += @($lines) }
+  return (Invoke-UpdateOffer $Install.Root $Install.Control $receipt $t0 { param($known) Offer-Of '0.2.0-beta' } { $true } $apply $say { $script:installedNow })
+}
+Check ((Run-LateError $m 'sc-hd-player-v0.2.0-beta') -ceq 'Updated') 'An update that switched, then failed while cleaning up, was reported as unchanged.'
+Check (($script:calls.said -join "`n") -match 'Start Play HD again to play it' -and ($script:calls.said -join "`n") -notmatch 'unchanged') 'The late-error message is wrong.'
+$m2 = New-Install 'early-error'
+Check ((Run-LateError $m2 'sc-hd-player-v0.1.9-beta') -ceq 'Failed') 'An error before the switch must still leave the old version playable.'
+Pass 'an error after the switch is reported as updated; an error before it as unchanged'
+
+$k = New-Install 'records'
+[IO.File]::WriteAllText((Join-Path $k.Control 'update-check.json'), '{"lastCheckUtc": 7, "declinedVersion": "evil", "declinedUtc": "nope"}')
+Check ((Run-Offer $k $t0 (Offer-Of '0.2.0-beta')) -ceq 'Played') 'A damaged record stopped the check.'
+$l = New-Install 'future'
+[IO.File]::WriteAllText((Join-Path $l.Control 'update-check.json'), '{"schemaVersion":1,"lastCheckUtc":"2030-01-01T00:00:00.0000000Z","declinedVersion":"","declinedUtc":""}')
+Check ((Run-Offer $l $t0 (Offer-Of '0.2.0-beta')) -ceq 'Played') 'A last check dated in the future blocked the check for good.'
+$record = [IO.File]::ReadAllText((Join-Path $k.Control 'update-check.json')) | ConvertFrom-Json
+Check ($record.declinedVersion -ceq '0.2.0-beta' -and $record.lastCheckUtc -match '^2026-12-23') 'The record is not what it should be.'
+Pass 'a damaged or future-dated record cannot block the check'
+
+# ---- who may see it ----
+$before = $env:LOD_HD_UNATTENDED
+try {
+  $env:LOD_HD_UNATTENDED = '1'
+  Check (!(Test-UpdateOfferAllowed 'PlayHD' $false)) 'The message appeared with LOD_HD_UNATTENDED set.'
+} finally { $env:LOD_HD_UNATTENDED = $before }
+Check (!(Test-UpdateOfferAllowed 'PlayNative' $false)) 'Play Native checked for updates.'
+foreach ($other in 'Verify','Setup','Repair','Update','Upgrade','Uninstall') { Check (!(Test-UpdateOfferAllowed $other $false)) "$other checked for updates." }
+Check (!(Test-UpdateOfferAllowed 'PlayHD' $true)) 'A verify-only run checked for updates.'
+# This harness has redirected input and output, so nobody is there to answer: no message, no waiting for a key
+Check (!(Test-UpdateOfferAllowed 'PlayHD' $false)) 'The message appeared with no console to answer it.'
+Pass 'only an interactive Play HD; never unattended, Native, verify or a redirected console'
+
+$main = [IO.File]::ReadAllText((Join-Path $tool 'Player-Manager-Main.ps1.in'))
+Check (([regex]::Matches($main, 'Invoke-UpdateOffer')).Count -eq 1 -and $main -match "(?s)'PlayHD','PlayNative','Verify' \}.*?Test-UpdateOfferAllowed \`$Action.*?Invoke-Release") 'The message is not wired into Play HD only, before the game starts.'
+Check ($main -match '-Confirmed') 'The accepted update must go through Invoke-PlayerUpdate.'
+Pass 'wired into the Play HD action, before the game, through the existing update path'
+
+Write-Host "UPDATE_OFFER=$script:passed passed, 0 failed, 0 skipped"

@@ -252,6 +252,19 @@ try {
       if ($Action -eq 'Verify') { Assert-Destinations $prior.Index $root }
       $mode = @{RetailFiles=$native; VerifyOnly=($VerifyOnly -or $Action -eq 'Verify'); Native=($Action -eq 'PlayNative')}
       if ($SceneryPack) { $mode.SceneryPack = $SceneryPack }
+      if (Test-UpdateOfferAllowed $Action $VerifyOnly.IsPresent) {
+        $outcome = Invoke-UpdateOffer $root $control $receipt ([datetime]::UtcNow) `
+          { param($known) Get-LatestUpdateOffer $known } `
+          { ([string](Read-Host 'Update now? [Y/N]')).Trim() -ieq 'Y' } `
+          { param($manifestUrl) Assert-NoPendingSetup $control; Invoke-PlayerUpdate $root $control $receipt $manifestUrl '' -Confirmed } `
+          { param($lines) $lines | ForEach-Object { Write-Host $_ } } `
+          { (Read-Active $activePath).release }
+        if ($outcome -ceq 'Updated') {
+          $null = Read-Host 'Press Enter to close'
+          break
+        }
+        if ($outcome -ceq 'FailedPending') { throw 'The update must finish first. Start Play HD again.' }
+      }
       Invoke-Release $prior.Index $root $jdk $mode
       break
     }
