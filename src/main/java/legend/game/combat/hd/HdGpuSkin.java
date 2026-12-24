@@ -10,6 +10,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import javax.annotation.Nullable;
+import java.util.function.Supplier;
 
 import static legend.core.GameEngine.RENDERER;
 
@@ -28,6 +29,8 @@ public final class HdGpuSkin {
   private static final String SCOPE = System.getProperty("hdbattle.gpuskin", "").trim().toLowerCase();
   /** Floats per vertex of the card mesh: the 16 of the CPU mesh, 4 joint indices and 4 weights */
   static final int STRIDE = 24;
+  /** {@link #STRIDE} plus a tangent with its handedness, for the surface shader */
+  static final int STRIDE_TANGENT = 28;
 
   final Mesh mesh;
   final MeshObj object;
@@ -110,25 +113,114 @@ public final class HdGpuSkin {
       }
     }
 
+    return upload(label, () -> build(baseVertices, skin.sourceCopy(), count, influences, weights), STRIDE, indices, count, skin.joints());
+  }
+
+  /**
+   * The card mesh of any skinned body (not only the party rigs): position and normal come from {@code restSource16}, the other 16-float vertex
+   * fields from {@code baseVertices16}, with four joint indices and weights per vertex and optionally a tangent (xyz and handedness w) at location 9,
+   * which makes the stride 28 floats instead of 24. Unlike {@link #create} it does not read {@code -Dhdbattle.gpuskin}: the caller decides.
+   * Null if disabled, if the input is not usable, or if the card cannot skin.
+   */
+  @Nullable
+  static HdGpuSkin createGeneric(final String label, final int joints, final float[] baseVertices16, final float[] restSource16, final int[] indices,
+      final int[] influences4, final float[] weights4, @Nullable final float[] tangents4, final boolean enabled) {
+    final String reason = genericReason(joints, baseVertices16, restSource16, indices, influences4, weights4, tangents4);
+
+    if(reason != null) {
+      LOGGER.info("{}: graphics card skinning not used: {}", label, reason);
+      return null;
+    }
+
+    if(!enabled || !RENDERER.enableSkinning()) {
+      return null;
+    }
+
+    final int count = baseVertices16.length / 16;
+    return upload(label, () -> buildGeneric(baseVertices16, restSource16, count, influences4, weights4, tangents4), tangents4 == null ? STRIDE : STRIDE_TANGENT, indices, count, joints);
+  }
+
+  /** Why {@link #createGeneric} refuses this input, or null if it is usable */
+  @Nullable
+  static String genericReason(final int joints, final float[] baseVertices16, final float[] restSource16, final int[] indices,
+      final int[] influences4, final float[] weights4, @Nullable final float[] tangents4) {
+    if(joints < 1 || joints > QueuedModelSkinned.MAX_JOINTS) {
+      return "the model has " + joints + " joints, the shader takes 1 to " + QueuedModelSkinned.MAX_JOINTS;
+    }
+
+    if(baseVertices16.length != restSource16.length || baseVertices16.length == 0 || baseVertices16.length % 16 != 0) {
+      return "the vertex arrays do not match";
+    }
+
+    final int count = baseVertices16.length / 16;
+
+    if(influences4.length != count * 4 || weights4.length != count * 4) {
+      return "the joint arrays do not match the vertices";
+    }
+
+    if(tangents4 != null && tangents4.length != count * 4) {
+      return "the tangents do not match the vertices";
+    }
+
+    for(final int influence : influences4) {
+      if(influence < 0 || influence >= joints) {
+        return "a joint index is outside the model";
+      }
+    }
+
+    for(final int index : indices) {
+      if(index < 0 || index >= count) {
+        return "a vertex index is outside the mesh";
+      }
+    }
+
+    return null;
+  }
+
+  /** {@link #build} with the tangents appended when there are any */
+  static float[] buildGeneric(final float[] base, final float[] source, final int count, final int[] influences, final float[] weights, @Nullable final float[] tangents) {
+    final float[] card = build(base, source, count, influences, weights);
+
+    if(tangents == null) {
+      return card;
+    }
+
+    final float[] out = new float[count * STRIDE_TANGENT];
+
+    for(int v = 0; v < count; v++) {
+      System.arraycopy(card, v * STRIDE, out, v * STRIDE_TANGENT, STRIDE);
+      System.arraycopy(tangents, v * 4, out, v * STRIDE_TANGENT + STRIDE, 4);
+    }
+
+    return out;
+  }
+
+  /** Uploads the static card mesh, releasing whatever was made if any step fails */
+  @Nullable
+  private static HdGpuSkin upload(final String label, final Supplier<float[]> data, final int stride, final int[] indices, final int count, final int joints) {
     Mesh mesh = null;
     MeshObj object = null;
 
     try {
-      final float[] data = build(baseVertices, skin.sourceCopy(), count, influences, weights);
-      mesh = RENDERER.api().makeMesh("Battle " + label + " HD (card skinned)", VertexOrder.TRIANGLES, data, indices, true, false, null, BufferUsage.STATIC);
+      mesh = RENDERER.api().makeMesh("Battle " + label + " HD (card skinned)", VertexOrder.TRIANGLES, data.get(), indices, true, false, null, BufferUsage.STATIC);
       int offset = 0;
       final int[] sizes = {4, 3, 2, 1, 1, 4, 1};
 
       for(int i = 0; i < sizes.length; i++) {
-        mesh.attribute(i, offset, sizes[i], STRIDE);
+        mesh.attribute(i, offset, sizes[i], stride);
         offset += sizes[i];
       }
 
-      mesh.attribute(7, 16, 4, STRIDE);
-      mesh.attribute(8, 20, 4, STRIDE);
+      mesh.attribute(7, 16, 4, stride);
+      mesh.attribute(8, 20, 4, stride);
+
+      if(stride == STRIDE_TANGENT) {
+        mesh.attribute(9, STRIDE, 4, stride);
+      }
+
       object = new MeshObj("Battle " + label + " HD (card skinned)", new Mesh[] {mesh}, false);
-      LOGGER.info("{}: graphics card skinning prepared ({} vertices, {} joints)", label, count, skin.joints());
-      return new HdGpuSkin(mesh, object, skin.joints());
+      LOGGER.info("{}: graphics card skinning prepared ({} vertices, {} joints)", label, count, joints);
+      return new HdGpuSkin(mesh, object, joints);
     } catch(final Throwable t) {
       LOGGER.warn("{}: graphics card skinning could not be prepared, using CPU skinning", label, t);
 

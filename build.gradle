@@ -1727,7 +1727,7 @@ def studioUnitClasses = ['QualityGateFailureInjectionTest', 'StudioDualQuaternio
    '**/combat/hd/HdBattleRenderHooksTest.class', '**/renderer/HdRenderContextTest.class', '**/renderer/RenderEngineHooksTest.class',
    '**/renderer/RenderHookWiringTest.class', '**/renderer/LitShaderAlphaTest.class', '**/submap/PendingLoadTest.class', '**/submap/PlayerFacingOriginTest.class', '**/inventory/screens/OverflowListCursorTest.class', '**/types/NewRootStructTest.class', '**/audio/opus/OpusTagsTest.class',
    '**/renderer/ResourceLifetimeTest.class', '**/saves/AtomicFileWriterTest.class', '**/textures/ImageLoadTest.class', '**/submap/SobjTexturesTest.class',
-   '**/renderer/FrameInterpolatorTest.class', '**/combat/hd/HdPoseBlendTest.class', '**/platform/FrameTimingTest.class', '**/combat/hd/HdGpuSkinTest.class', '**/combat/hd/ConstructionScopeTest.class', '**/renderer/ShaderBuildStatusTest.class',
+   '**/renderer/FrameInterpolatorTest.class', '**/combat/hd/HdPoseBlendTest.class', '**/platform/FrameTimingTest.class', '**/combat/hd/HdGpuSkinTest.class', '**/combat/hd/HdGpuSkinGenericTest.class', '**/combat/hd/ConstructionScopeTest.class', '**/renderer/ShaderBuildStatusTest.class',
    '**/platform/ActionLateAllowanceTest.class', '**/renderer/VsyncClockTest.class', '**/combat/hd/WrappedBodiesBlendTest.class', '**/renderer/SmoothTimingWiringTest.class']
 def studioPackagedClasses = ['PackagedClosureGateTest', 'StudioPackagedAppGuiTest', 'M5F1PackagedStudioTest',
                             'WeightOptimizerV2PackagedTest', 'WeightOptimizerV3PackagedTest', 'TdB2PackagedUiTest'].collect { "**/posestudio/${it}.class" }
