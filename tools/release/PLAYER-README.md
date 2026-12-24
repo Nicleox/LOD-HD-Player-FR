@@ -12,6 +12,14 @@ If an earlier Setup stopped before finishing, it leaves an unfinished folder beh
 
 If a folder named `LOD HD Player Retail Data` is already there from an earlier attempt, Setup does not reuse or delete it: it extracts the game files to the next free name (`LOD HD Player Retail Data 2`) and says so. When you choose the extraction folder yourself, it must not exist yet.
 
+## Shortcuts and opening the folder
+
+At the end of Setup, Player asks once whether to add shortcuts for Play HD, Play Native and HD Backgrounds: on the Desktop, in the Start menu (a folder named `LOD HD Player`), both, or not at all. Just pressing Enter means no. It then asks whether to open the Player folder. If you installed an earlier version and were never asked, `Update.cmd` asks once at its end.
+
+To add shortcuts later, run `Repair or Verify.cmd -Shortcuts Desktop` (or `StartMenu` or `Both`) from a command prompt in the Player folder. The same option works with `Setup.cmd` and `Update.cmd`, and it is the only way an unattended run creates shortcuts.
+
+Player only changes or removes shortcuts that start its own files in this folder, whatever you named them. It never writes over another file with the same name. Repair and updates keep your shortcuts working and do not bring back one you deleted. Uninstall removes them.
+
 ## Update the installed Player
 
 Close the game, then run `Update.cmd` from the installed Player folder. It shows the available release, its download size and what is new, then asks whether to download the full ZIP: press Enter to update, or Esc to cancel. If the connection drops, it tries again and continues where it stopped, also the next time you run it; press Esc to stop. If the exact ZIP is already in your Downloads folder or beside the Player folder, it uses that one and leaves it there. The updater checks the ZIP and its distribution index before applying the release. You can also extract a newer release to a separate folder and run its `Setup.cmd` against your managed install.

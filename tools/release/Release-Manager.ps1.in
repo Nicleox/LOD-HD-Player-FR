@@ -13,10 +13,12 @@ param(
   [string]$SaveSource,
   [string]$SaveDestination,
   [ValidateNotNullOrEmpty()][string]$SceneryPack,
+  [ValidateSet('Desktop','StartMenu','Both')][string]$Shortcuts,
   [switch]$VerifyOnly
 )
 $ErrorActionPreference = 'Stop'
 if ($SceneryPack -and $Action -ne 'PlayHD') { throw '-SceneryPack requires HD mode.' }
+if ($Shortcuts -and $Action -cin 'PlayHD','PlayNative','Uninstall','ImportSave','ExportSave','Backgrounds') { throw '-Shortcuts works with Setup, Update and Repair or Verify.' }
 Add-Type -AssemblyName System.IO.Compression
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $indexPin = '@INDEX_SHA256@'
