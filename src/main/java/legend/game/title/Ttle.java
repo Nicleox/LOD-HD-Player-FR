@@ -129,6 +129,8 @@ public class Ttle extends EngineState<Ttle> {
   private static final int LANGUAGE_OPTION = MENU_OPTIONS;
   /** From the middle of the menu to the middle of each name */
   private static final float LANGUAGE_OFFSET = 38.0f;
+  /** A little apart from the others */
+  private static final float LANGUAGE_GAP = 4.0f;
 
   private TmdRenderingStruct _800c66d0;
   private final FireAnimationData20[] fireAnimation_800c66d4 = new FireAnimationData20[4];
@@ -498,6 +500,10 @@ public class Ttle extends EngineState<Ttle> {
     this.menuOptions = MENU_OPTIONS + 1;
   }
 
+  private static float optionY(final int option) {
+    return option * 16.0f + (option == LANGUAGE_OPTION ? LANGUAGE_GAP : 0.0f);
+  }
+
   private void selectScript(final ChineseScript script) {
     if(script != ChineseScript.current()) {
       playMenuSound(2);
@@ -523,7 +529,7 @@ public class Ttle extends EngineState<Ttle> {
     for(final ChineseScript script : ChineseScript.values()) {
       final int name = script.ordinal();
       final float x = 184.0f + (name * 2 - 1) * LANGUAGE_OFFSET - ChineseMenus.TITLE_LANGUAGE_WIDTH * scale / 2.0f + RENDERER.getWidescreenOrthoOffsetX();
-      final float y = 130.0f + LANGUAGE_OPTION * 16.0f;
+      final float y = 130.0f + optionY(LANGUAGE_OPTION);
       final float brightness = script == ChineseScript.current() ? 1.0f : 0.4f;
 
       this.optionTransforms.translation(x, y, 100.0f).scale(scale, scale, 1.0f);
@@ -881,7 +887,7 @@ public class Ttle extends EngineState<Ttle> {
             final int menuWidth = (int)(155 * scaleX);
             final int menuHeight = (int)(16 * scaleY);
             final int menuX = (int)(left + (RENDERER.getNativeWidth() * scaleX - menuWidth) / 2.0f);
-            final int menuY = (int)(top + (134.0f + i * 16.0f) * scaleY);
+            final int menuY = (int)(top + (134.0f + optionY(i)) * scaleY);
 
             if(MathHelper.inBox((int)x, (int)y, menuX, menuY, menuWidth, menuHeight)) {
               if(this.selectedMenuOption != i) {
@@ -969,7 +975,7 @@ public class Ttle extends EngineState<Ttle> {
             final int menuWidth = (int)(155 * scaleX);
             final int menuHeight = (int)(16 * scaleY);
             final int menuX = (int)(left + (RENDERER.getNativeWidth() * scaleX - menuWidth) / 2.0f);
-            final int menuY = (int)(top + (134.0f + i * 16.0f) * scaleY);
+            final int menuY = (int)(top + (134.0f + optionY(i)) * scaleY);
 
             if(MathHelper.inBox((int)x, (int)y, menuX, menuY, menuWidth, menuHeight)) {
               this.selectedMenuOption = i;
