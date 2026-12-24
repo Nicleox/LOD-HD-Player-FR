@@ -30,6 +30,7 @@ import legend.core.renderer.Translucency;
 import legend.core.tags.Tag;
 import legend.game.EngineState;
 import legend.game.i18n.ChineseMenus;
+import legend.game.i18n.ChineseScript;
 import legend.game.i18n.I18n;
 import legend.game.inventory.WhichMenu;
 import legend.game.inventory.screens.AboutScreen;
@@ -79,6 +80,7 @@ import static legend.core.GameEngine.RENDERER;
 import static legend.core.GameEngine.SAVES;
 import static legend.core.GameEngine.bootMods;
 import static legend.core.GameEngine.getUpdate;
+import static legend.core.GameEngine.setChineseScript;
 import static legend.core.gpu.VramTextureLoader.palettesFromTim;
 import static legend.core.gpu.VramTextureLoader.stitchHorizontal;
 import static legend.core.gpu.VramTextureLoader.stitchVertical;
@@ -106,6 +108,8 @@ import static legend.game.Scus94491BpeSegment_800b.loadingNewGameState_800bdc34;
 import static legend.game.Text.renderText;
 import static legend.game.modding.coremod.CoreMod.INPUT_ACTION_MENU_CONFIRM;
 import static legend.game.modding.coremod.CoreMod.INPUT_ACTION_MENU_DOWN;
+import static legend.game.modding.coremod.CoreMod.INPUT_ACTION_MENU_LEFT;
+import static legend.game.modding.coremod.CoreMod.INPUT_ACTION_MENU_RIGHT;
 import static legend.game.modding.coremod.CoreMod.INPUT_ACTION_MENU_UP;
 import static legend.game.modding.coremod.CoreMod.INPUT_ACTION_TITLE_CONVERT_MEMCARD;
 import static legend.game.modding.coremod.CoreMod.INPUT_ACTION_TITLE_UPDATE;
@@ -121,6 +125,10 @@ public class Ttle extends EngineState<Ttle> {
   private static final Logger LOGGER = LogManager.getFormatterLogger(Ttle.class);
 
   private static final int MENU_OPTIONS = 5;
+  /** Only in the Chinese version, below the others: the names of both languages, with the one in use lit up */
+  private static final int LANGUAGE_OPTION = MENU_OPTIONS;
+  /** From the middle of the menu to the middle of each name */
+  private static final float LANGUAGE_OFFSET = 38.0f;
 
   private TmdRenderingStruct _800c66d0;
   private final FireAnimationData20[] fireAnimation_800c66d4 = new FireAnimationData20[4];
@@ -138,8 +146,12 @@ public class Ttle extends EngineState<Ttle> {
 
   private int menuTransitionState_800c6728;
   private int menuState_800c672c;
-  private final int[] menuOptionTransparency = new int[MENU_OPTIONS];
+  private final int[] menuOptionTransparency = new int[MENU_OPTIONS + 1];
   private int menuUpdateTransparency;
+  /** One more with the language option */
+  private int menuOptions = MENU_OPTIONS;
+  /** Changed at the start of the next frame, since the pictures may still be in use */
+  private volatile ChineseScript newScript;
 
   private int fadeOutTimer_800c6754;
 
@@ -159,11 +171,13 @@ public class Ttle extends EngineState<Ttle> {
   private Texture logoTex;
   private Texture trademarkTex;
   private Texture menuTextTex;
+  private Texture languageTex;
   private Texture copyrightTex;
   private Obj backgroundObj;
   private Obj logoObj;
   private Obj trademarkObj;
   private Obj menuTextObj;
+  private Obj languageObj;
   private int updateAvailableIndex;
   private int updateAvailableShadowIndex;
   private int updateAvailableIconIndex;
@@ -424,6 +438,7 @@ public class Ttle extends EngineState<Ttle> {
     ;
 
     this.menuTextObj = menuTextBuilder.build();
+    this.loadLanguageOption();
 
     this.copyrightTex = ((VramTextureSingle)this.copyrightTexture).createOpenglTexture("Copyright", (VramTextureSingle)this.copyrightPalettes[0]);
     this.copyrightObj = new QuadBuilder("Title Screen Copyright")
@@ -441,7 +456,7 @@ public class Ttle extends EngineState<Ttle> {
     if(ChineseDiscs.enabled()) {
       try {
         this.menuTextTex = Texture.filteredPngBytes("Menu", ChineseMenus.titleMenu());
-        this.menuTextWidth = ChineseMenus.TITLE_MENU_WIDTHS;
+        this.menuTextWidth = ChineseMenus.titleMenuWidths();
         this.updateHotkeyX = ChineseMenus.TITLE_HOTKEY_X;
         this.memcardHotkeyX = ChineseMenus.TITLE_HOTKEY_X;
         return;
@@ -451,6 +466,86 @@ public class Ttle extends EngineState<Ttle> {
     }
 
     this.menuTextTex = Texture.filteredPng("Menu", Path.of("gfx/ui/title_menu.png"));
+  }
+
+  private void loadLanguageOption() {
+    this.menuOptions = MENU_OPTIONS;
+
+    if(!ChineseDiscs.enabled()) {
+      return;
+    }
+
+    try {
+      this.languageTex = Texture.filteredPngBytes("Languages", ChineseMenus.titleLanguages());
+    } catch(final IOException | RuntimeException e) {
+      LOGGER.error("Failed to load the names of the languages, they can't be changed", e);
+      return;
+    }
+
+    // Two names, then their blurred backgrounds
+    final QuadBuilder builder = new QuadBuilder("Title Screen Languages");
+    for(int i = 0; i < 4; i++) {
+      builder
+        .add()
+        .bpp(Bpp.BITS_24)
+        .posSize(512.0f, 64.0f)
+        .uvSize(0.5f, 0.5f)
+        .uv(i / 2 * 0.5f, i % 2 * 0.5f)
+      ;
+    }
+
+    this.languageObj = builder.build();
+    this.menuOptions = MENU_OPTIONS + 1;
+  }
+
+  private void selectScript(final ChineseScript script) {
+    if(script != ChineseScript.current()) {
+      playMenuSound(2);
+      this.newScript = script;
+    }
+  }
+
+  private void changeScript() {
+    final ChineseScript script = this.newScript;
+
+    if(script != null) {
+      this.newScript = null;
+      setChineseScript(script);
+      this.menuTextTex.delete();
+      this.loadMenuText();
+    }
+  }
+
+  private void renderLanguageOption() {
+    final int alpha = this.menuOptionTransparency[LANGUAGE_OPTION];
+    final float scale = 1.0f / 3.0f;
+
+    for(final ChineseScript script : ChineseScript.values()) {
+      final int name = script.ordinal();
+      final float x = 184.0f + (name * 2 - 1) * LANGUAGE_OFFSET - ChineseMenus.TITLE_LANGUAGE_WIDTH * scale / 2.0f + RENDERER.getWidescreenOrthoOffsetX();
+      final float y = 130.0f + LANGUAGE_OPTION * 16.0f;
+      final float brightness = script == ChineseScript.current() ? 1.0f : 0.4f;
+
+      this.optionTransforms.translation(x, y, 100.0f).scale(scale, scale, 1.0f);
+      RENDERER
+        .queueOrthoModel(this.languageObj, this.optionTransforms, QueuedModelStandard.class)
+        .translucency(Translucency.B_PLUS_F)
+        .colour(0xf8 / 255.0f, 0x80 / 255.0f, 0x10 / 255.0f)
+        .alpha(alpha / 128.0f * brightness)
+        .texture(this.languageTex)
+        .useTextureAlpha()
+        .vertices((name + 2) * 4, 4);
+
+      this.optionTransforms.translation(x, y, 100.1f).scale(scale, scale, 1.0f);
+      RENDERER
+        .queueOrthoModel(this.languageObj, this.optionTransforms, QueuedModelStandard.class)
+        .translucency(Translucency.B_PLUS_F)
+        .colour(this.normalColour.lerp(this.highlightColour, (alpha - 0x40) / (float)0x60, this.tempColour))
+        .alpha(alpha / 128.0f * brightness)
+        .texture(this.languageTex)
+        .useTextureAlpha()
+        .vertices(name * 4, 4);
+    }
   }
 
   /**
@@ -778,7 +873,7 @@ public class Ttle extends EngineState<Ttle> {
 
       if(this.menuLoadingStage == 3) {
         if(this.menuState_800c672c < 3) {
-          for(int i = 0; i < MENU_OPTIONS; i++) {
+          for(int i = 0; i < this.menuOptions; i++) {
             if(i == 1 && !this.hasCampaigns) {
               continue;
             }
@@ -866,7 +961,7 @@ public class Ttle extends EngineState<Ttle> {
         }
 
         if(this.menuState_800c672c < 3) {
-          for(int i = 0; i < MENU_OPTIONS; i++) {
+          for(int i = 0; i < this.menuOptions; i++) {
             if(i == 1 && !this.hasCampaigns) {
               continue;
             }
@@ -877,9 +972,15 @@ public class Ttle extends EngineState<Ttle> {
             final int menuY = (int)(top + (134.0f + i * 16.0f) * scaleY);
 
             if(MathHelper.inBox((int)x, (int)y, menuX, menuY, menuWidth, menuHeight)) {
-              playMenuSound(2);
               this.selectedMenuOption = i;
 
+              if(i == LANGUAGE_OPTION) {
+                this.selectScript(x < menuX + menuWidth / 2.0f ? ChineseScript.SIMPLIFIED : ChineseScript.TRADITIONAL);
+                this.menuState_800c672c = 2;
+                break;
+              }
+
+              playMenuSound(2);
               this.menuState_800c672c = 3;
               break;
             }
@@ -954,7 +1055,15 @@ public class Ttle extends EngineState<Ttle> {
   private void handleMainInput(final Window window, final InputAction action, final boolean repeat) {
     if(this.menuLoadingStage == 3) {
       if(this.menuState_800c672c < 3) {
-        if(action == INPUT_ACTION_MENU_CONFIRM.get() && !repeat) {
+        if(this.selectedMenuOption == LANGUAGE_OPTION && action == INPUT_ACTION_MENU_CONFIRM.get()) {
+          if(!repeat) {
+            this.selectScript(ChineseScript.current().other());
+          }
+        } else if(this.selectedMenuOption == LANGUAGE_OPTION && action == INPUT_ACTION_MENU_LEFT.get()) {
+          this.selectScript(ChineseScript.SIMPLIFIED);
+        } else if(this.selectedMenuOption == LANGUAGE_OPTION && action == INPUT_ACTION_MENU_RIGHT.get()) {
+          this.selectScript(ChineseScript.TRADITIONAL);
+        } else if(action == INPUT_ACTION_MENU_CONFIRM.get() && !repeat) {
           playMenuSound(2);
 
           this.menuState_800c672c = 3;
@@ -963,7 +1072,7 @@ public class Ttle extends EngineState<Ttle> {
 
           this.selectedMenuOption--;
           if(this.selectedMenuOption < 0) {
-            this.selectedMenuOption = MENU_OPTIONS - 1;
+            this.selectedMenuOption = this.menuOptions - 1;
           }
 
           if(this.selectedMenuOption == 1 && !this.hasCampaigns) {
@@ -975,7 +1084,7 @@ public class Ttle extends EngineState<Ttle> {
           playMenuSound(1);
 
           this.selectedMenuOption++;
-          if(this.selectedMenuOption >= MENU_OPTIONS) {
+          if(this.selectedMenuOption >= this.menuOptions) {
             this.selectedMenuOption = 0;
           }
 
@@ -1002,6 +1111,8 @@ public class Ttle extends EngineState<Ttle> {
 
   @Method(0x800c8634L)
   private void renderMenuOptions() {
+    this.changeScript();
+
     //LAB_800c868c
     switch(this.menuState_800c672c) {
       case 0 -> {
@@ -1017,7 +1128,7 @@ public class Ttle extends EngineState<Ttle> {
       case 1 -> {
         //LAB_800c8740
         //LAB_800c886c
-        for(int i = 0; i < MENU_OPTIONS; i++) {
+        for(int i = 0; i < this.menuOptions; i++) {
           //LAB_800c875c
           this.menuOptionTransparency[i] += 4;
           if(this.selectedMenuOption == i) {
@@ -1043,7 +1154,7 @@ public class Ttle extends EngineState<Ttle> {
       case 2 -> {
         //LAB_800c8878
         //LAB_800c89e4
-        for(int i = 0; i < MENU_OPTIONS; i++) {
+        for(int i = 0; i < this.menuOptions; i++) {
           //LAB_800c8894
           if(this.selectedMenuOption == i) {
             // Fade in selected item
@@ -1134,6 +1245,10 @@ public class Ttle extends EngineState<Ttle> {
         .texture(this.menuTextTex)
         .useTextureAlpha()
         .vertices(i * 4, 4);
+    }
+
+    if(this.menuOptions > LANGUAGE_OPTION) {
+      this.renderLanguageOption();
     }
 
     float y = 5.0f;
@@ -1347,12 +1462,20 @@ public class Ttle extends EngineState<Ttle> {
     this.logoObj.delete();
     this.trademarkObj.delete();
     this.menuTextObj.delete();
+    if(this.languageObj != null) {
+      this.languageObj.delete();
+      this.languageObj = null;
+    }
     this.copyrightObj.delete();
 
     this.backgroundTex.delete();
     this.logoTex.delete();
     this.trademarkTex.delete();
     this.menuTextTex.delete();
+    if(this.languageTex != null) {
+      this.languageTex.delete();
+      this.languageTex = null;
+    }
     this.copyrightTex.delete();
   }
 

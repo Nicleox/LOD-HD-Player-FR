@@ -1,6 +1,8 @@
 package legend.game.types;
 
 import legend.core.platform.input.InputCodepoints;
+import legend.game.i18n.ChineseScript;
+import legend.game.i18n.TraditionalText;
 import legend.game.scripting.Param;
 import legend.game.unpacker.ChineseDiscs;
 
@@ -40,6 +42,10 @@ public class LodString {
     for(int charIndex = 0; charIndex < charCount; charIndex++) {
       final Param p = param.array(charIndex / 2);
       chars[charIndex] = p.get() >>> ((charIndex & 1) * 16) & 0xffff;
+    }
+
+    if(ChineseScript.traditional()) {
+      TraditionalText.instance().convert(chars);
     }
 
     return new LodString(chars);

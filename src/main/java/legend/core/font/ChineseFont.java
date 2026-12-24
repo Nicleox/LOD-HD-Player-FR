@@ -16,27 +16,56 @@ import java.io.InputStream;
 import java.nio.file.Path;
 
 /**
- * Smooth characters for the Chinese discs and menus, from an image made by tools/lang/chinese_font.py. They take up the same space on
- * screen as the characters of the disc font, which is used instead if the image can't be loaded.
+ * Smooth characters for the Chinese discs and menus, from images made by tools/lang/chinese_font.py. They take up the same space on
+ * screen as the characters of the disc font, which is used instead if the image can't be loaded. One image has the characters of the
+ * discs, and another one those that only Traditional Chinese needs. They're only loaded when one of their characters is drawn.
  */
 class ChineseFont extends Font {
   private static final Logger LOGGER = LogManager.getFormatterLogger(ChineseFont.class);
 
   static final String IMAGE = "/chinese/font.png";
+  static final String TRADITIONAL_IMAGE = "/chinese/font-tw.png";
   // Same as in chinese_font.py
   static final int COLUMNS = 56;
   static final int SIZE = 64;
   static final int SPACING = 72;
   static final int IMAGE_WIDTH = COLUMNS * SPACING;
-  static final int IMAGE_HEIGHT = Math.ceilDiv(ChineseDiscs.ROWS * ChineseDiscs.COLUMNS, COLUMNS) * SPACING;
+  static final int IMAGE_HEIGHT = imageHeight(ChineseDiscs.ROWS * ChineseDiscs.COLUMNS);
 
+  private final String image;
+  private final int imageHeight;
   private final Font discFont;
   private boolean failed;
 
   /** @param characters see {@link ChineseDiscs#characters()} */
   ChineseFont(final char[] characters, final Font discFont) {
-    super(Path.of("chinese-font.png"), new I18nText("lod_core.font.invalid.name"), glyphs(characters));
+    this(IMAGE, IMAGE_HEIGHT, glyphs(characters), discFont);
+  }
+
+  private ChineseFont(final String image, final int imageHeight, final Char2ObjectMap<Glyph> glyphs, final Font discFont) {
+    super(Path.of(image.substring(1).replace('/', '-')), new I18nText("lod_core.font.invalid.name"), glyphs);
+    this.image = image;
+    this.imageHeight = imageHeight;
     this.discFont = discFont;
+  }
+
+  /** @param characters see {@link ChineseDiscs#traditionalCharacters()}. The disc font doesn't have them, so they'd be empty boxes. */
+  static ChineseFont traditional(final String characters, final Font discFont) {
+    return new ChineseFont(TRADITIONAL_IMAGE, imageHeight(characters.length()), traditionalGlyphs(characters), discFont);
+  }
+
+  static int imageHeight(final int cells) {
+    return Math.ceilDiv(cells, COLUMNS) * SPACING;
+  }
+
+  static Char2ObjectMap<Glyph> traditionalGlyphs(final String characters) {
+    final Char2ObjectMap<Glyph> glyphs = new Char2ObjectOpenHashMap<>();
+
+    for(int i = 0; i < characters.length(); i++) {
+      FontManager.addChineseGlyph(glyphs, characters.charAt(i), i % COLUMNS * SPACING, i / COLUMNS * SPACING, SIZE);
+    }
+
+    return glyphs;
   }
 
   static Char2ObjectMap<Glyph> glyphs(final char[] characters) {
@@ -58,10 +87,10 @@ class ChineseFont extends Font {
     return glyphs;
   }
 
-  static byte[] image() throws IOException {
-    try(final InputStream stream = ChineseFont.class.getResourceAsStream(IMAGE)) {
+  static byte[] image(final String image) throws IOException {
+    try(final InputStream stream = ChineseFont.class.getResourceAsStream(image)) {
       if(stream == null) {
-        throw new IOException(IMAGE + " is missing");
+        throw new IOException(image + " is missing");
       }
 
       return stream.readAllBytes();
@@ -72,14 +101,14 @@ class ChineseFont extends Font {
   protected Texture loadTexture(final String textureName, final String fontName) {
     final Texture texture;
     try {
-      texture = Texture.filteredPngBytes(textureName, image());
+      texture = Texture.filteredPngBytes(textureName, image(this.image));
     } catch(final IOException e) {
       throw new RuntimeException(e);
     }
 
-    if(texture.width != IMAGE_WIDTH || texture.height != IMAGE_HEIGHT) {
+    if(texture.width != IMAGE_WIDTH || texture.height != this.imageHeight) {
       texture.delete();
-      throw new RuntimeException(IMAGE + " has the wrong size");
+      throw new RuntimeException(this.image + " has the wrong size");
     }
 
     texture.generateMipmaps();

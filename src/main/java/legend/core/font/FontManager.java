@@ -23,6 +23,7 @@ public class FontManager {
 
   private Font discFont;
   private Font chineseFont;
+  private Font traditionalFont;
 
   private final Map<Path, Font> fonts = new HashMap<>();
 
@@ -78,6 +79,7 @@ public class FontManager {
           font.addMissing(chineseFont);
         }
         font.addMissing(this.discFont());
+        font.addMissing(this.traditionalFont());
       }
 
       this.fonts.put(path, font);
@@ -100,6 +102,14 @@ public class FontManager {
     }
 
     return this.chineseFont;
+  }
+
+  private Font traditionalFont() {
+    if(this.traditionalFont == null) {
+      this.traditionalFont = ChineseFont.traditional(ChineseDiscs.traditionalCharacters(), this.discFont());
+    }
+
+    return this.traditionalFont;
   }
 
   /** The image is only read when a character is first drawn, since the location of the unpacked files isn't known yet */

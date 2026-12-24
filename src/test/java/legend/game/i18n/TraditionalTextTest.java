@@ -1,0 +1,117 @@
+package legend.game.i18n;
+
+import legend.game.unpacker.ChineseDiscs;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Made-up sentences and codes, nothing from the discs */
+class TraditionalTextTest {
+  private static final int END = 0xa0ff;
+  private static final int LINE = 0xa1ff;
+
+  private static final char[] CHARACTERS = {'头', '发', '后', '出', '王', '甲', ChineseDiscs.NO_CHARACTER};
+  private static final TraditionalText TEXT = new TraditionalText(List.of(
+    row("头", "頭"), row("发", "發"), row("后", "後"), row("头发", "頭髮"), row("王后", "王后")
+  ), CHARACTERS, "頭發髮後");
+  private static final int HEAD = ChineseDiscs.traditionalCode(0);
+  private static final int SEND = ChineseDiscs.traditionalCode(1);
+  private static final int HAIR = ChineseDiscs.traditionalCode(2);
+  private static final int AFTER = ChineseDiscs.traditionalCode(3);
+
+  private static String[] row(final String simplified, final String traditional) {
+    return new String[] {simplified, traditional};
+  }
+
+  private static int[] convert(final int... codes) {
+    TEXT.convert(codes);
+    return codes;
+  }
+
+  @Test
+  void wordsComeBeforeCharacters() {
+    assertEquals("頭髮", TEXT.convert("头发"));
+    assertEquals("出發後", TEXT.convert("出发后"));
+    assertEquals("王后後", TEXT.convert("王后后"));
+    assertEquals("Lv 3\n", TEXT.convert("Lv 3\n"));
+    assertEquals("", TEXT.convert(""));
+  }
+
+  @Test
+  void convertsCodesInPlace() {
+    assertArrayEquals(new int[] {HEAD, HAIR, 5, END}, convert(0, 1, 5, END));
+    assertArrayEquals(new int[] {3, SEND, AFTER, END}, convert(3, 1, 2, END));
+    assertArrayEquals(new int[] {4, 2, END}, convert(4, 2, END));
+  }
+
+  @Test
+  void wordsGoOnInTheNextLineButNotInTheNextBox() {
+    assertArrayEquals(new int[] {HEAD, LINE, HAIR, END}, convert(0, LINE, 1, END));
+    assertArrayEquals(new int[] {HEAD, 0xa703, HAIR, END}, convert(0, 0xa703, 1, END));
+    assertArrayEquals(new int[] {HEAD, 0xa300, SEND, END}, convert(0, 0xa300, 1, END));
+    assertArrayEquals(new int[] {HEAD, 0xa800, SEND, END}, convert(0, 0xa800, 1, END));
+  }
+
+  @Test
+  void leavesEverythingElseAlone() {
+    // Engine text, input actions with their names, a gap in the character table, and what comes after the end
+    assertArrayEquals(new int[] {0x9001, SEND, END}, convert(0x9001, 1, END));
+    assertArrayEquals(new int[] {0xc003, 0x0001, 0x0000, SEND, END}, convert(0xc003, 0x0001, 0x0000, 1, END));
+    assertArrayEquals(new int[] {6, 0x20, END, 1}, convert(6, 0x20, END, 1));
+  }
+
+  @Test
+  void keepsTheOldCharacterIfTheNewOneCannotBeDrawn() {
+    final TraditionalText text = new TraditionalText(List.<String[]>of(row("头", "頭")), CHARACTERS, "");
+    final int[] codes = {0, END};
+    text.convert(codes);
+    assertArrayEquals(new int[] {0, END}, codes);
+  }
+
+  @Test
+  void newCharactersCanBeDrawn() {
+    final String extra = ChineseDiscs.traditionalCharacters();
+    assertTrue(extra.length() > 0);
+    for(int i = 0; i < extra.length(); i++) {
+      assertEquals(extra.charAt(i), ChineseDiscs.toChar(ChineseDiscs.traditionalCode(i)));
+    }
+    assertEquals('\ue3ff', ChineseDiscs.toChar(ChineseDiscs.traditionalCode(extra.length())));
+    assertEquals(ChineseDiscs.FIRST_CHAR, ChineseDiscs.toChar(0));
+  }
+
+  @Test
+  void aChangedLengthIsRefused() {
+    assertThrows(IllegalArgumentException.class, () -> new TraditionalText(List.<String[]>of(row("头", "頭髮")), CHARACTERS, ""));
+  }
+
+  @Test
+  void theTablesAreCompleteAndHaveEveryCharacter() throws IOException {
+    final Set<Character> drawable = new HashSet<>();
+    for(final char chr : (new String(ChineseDiscs.characters()) + ChineseDiscs.traditionalCharacters()).toCharArray()) {
+      drawable.add(chr);
+    }
+
+    for(final String name : List.of("traditional.tsv", "traditional-own.tsv")) {
+      final Set<String> words = new HashSet<>();
+      for(final String[] row : ChineseMenus.table(name)) {
+        assertEquals(2, row.length, row[0]);
+        assertEquals(row[0].length(), row[1].length(), row[0]);
+        assertTrue(words.add(row[0]), "Listed twice in " + name + ": " + row[0]);
+        for(final char chr : row[1].toCharArray()) {
+          assertTrue(drawable.contains(chr), "No character " + chr + " for " + row[0]);
+        }
+      }
+    }
+
+    // Loads without falling back to an empty table
+    assertEquals("皇后以後發現頭髮", TraditionalText.instance().convert("皇后以后发现头发"));
+  }
+}

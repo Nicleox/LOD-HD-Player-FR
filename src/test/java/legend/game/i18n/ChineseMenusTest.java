@@ -31,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ChineseMenusTest {
   private static final Pattern FORMAT_CODE = Pattern.compile("%(?:%|[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z])");
 
+  private static final List<String> OWN = List.of("/chinese/menus.lang", "/chinese/menus-tw.lang");
+
   private static Properties lang(final BufferedReader reader) throws IOException {
     final Properties out = new Properties();
     try(reader) {
@@ -79,11 +81,23 @@ class ChineseMenusTest {
   @Test
   void valuesInsertedIntoTextAreKept() throws IOException {
     final Properties english = english();
-    final Properties own = lang(resource("/chinese/menus.lang"));
-    for(final String key : own.stringPropertyNames()) {
-      if(english.containsKey(key)) {
-        assertEquals(codes(english.getProperty(key)), codes(own.getProperty(key)), key);
+    for(final String name : OWN) {
+      final Properties own = lang(resource(name));
+      for(final String key : own.stringPropertyNames()) {
+        if(english.containsKey(key)) {
+          assertEquals(codes(english.getProperty(key)), codes(own.getProperty(key)), key);
+        }
       }
+    }
+  }
+
+  @Test
+  void bothLanguagesHaveTheSameTexts() throws IOException {
+    final Properties simplified = lang(resource(OWN.get(0)));
+    final Properties traditional = lang(resource(OWN.get(1)));
+    assertEquals(simplified.stringPropertyNames(), traditional.stringPropertyNames());
+    for(final String key : simplified.stringPropertyNames()) {
+      assertEquals(simplified.getProperty(key).split("\n", -1).length, traditional.getProperty(key).split("\n", -1).length, "Lines of " + key);
     }
   }
 
@@ -106,6 +120,15 @@ class ChineseMenusTest {
     final Properties own = lang(resource("/chinese/menus.lang"));
     for(final String key : own.stringPropertyNames()) {
       for(final char chr : own.getProperty(key).toCharArray()) {
+        assertTrue(drawable.contains(chr), "No character " + chr + " for " + key);
+      }
+    }
+    for(final char chr : ChineseDiscs.traditionalCharacters().toCharArray()) {
+      drawable.add(chr);
+    }
+    final Properties traditional = lang(resource("/chinese/menus-tw.lang"));
+    for(final String key : traditional.stringPropertyNames()) {
+      for(final char chr : traditional.getProperty(key).toCharArray()) {
         assertTrue(drawable.contains(chr), "No character " + chr + " for " + key);
       }
     }
@@ -133,8 +156,24 @@ class ChineseMenusTest {
   }
 
   @Test
-  void titleMenuHasTheLayoutOfTheEnglishOne() throws IOException {
-    final BufferedImage chinese = ImageIO.read(new ByteArrayInputStream(ChineseMenus.titleMenu()));
+  void titleMenusHaveTheLayoutOfTheEnglishOne() throws IOException {
+    checkTitleMenu("title_menu.png", ChineseMenus.TITLE_MENU_WIDTHS);
+    checkTitleMenu("title_menu-tw.png", ChineseMenus.TITLE_MENU_WIDTHS_TW);
+  }
+
+  @Test
+  void titleHasTheNamesOfBothLanguages() throws IOException {
+    final BufferedImage names = ImageIO.read(new ByteArrayInputStream(ChineseMenus.titleLanguages()));
+    assertEquals(1024, names.getWidth());
+    assertEquals(128, names.getHeight());
+    for(int row = 0; row < 2; row++) {
+      assertEquals(ChineseMenus.TITLE_LANGUAGE_WIDTH, lastColumn(names, 0, row) + 16);
+      assertTrue(lastColumn(names, 512, row) > 0);
+    }
+  }
+
+  private static void checkTitleMenu(final String name, final int[] widths) throws IOException {
+    final BufferedImage chinese = ImageIO.read(new ByteArrayInputStream(ChineseMenus.resource(name)));
     final BufferedImage english = ImageIO.read(Path.of("gfx/ui/title_menu.png").toFile());
     assertEquals(english.getWidth(), chinese.getWidth());
     assertEquals(english.getHeight(), chinese.getHeight());
@@ -144,8 +183,8 @@ class ChineseMenusTest {
       assertTrue(right > 0, "No words in row " + row);
       assertTrue(lastColumn(chinese, 512, row) > right, "No shadow in row " + row);
 
-      if(row < ChineseMenus.TITLE_MENU_WIDTHS.length) {
-        assertEquals(right + 16, ChineseMenus.TITLE_MENU_WIDTHS[row], "Width of row " + row);
+      if(row < widths.length) {
+        assertEquals(right + 16, widths[row], "Width of row " + row);
       } else {
         // Ttle draws these two from x = 20 at a fifth of their size, with the key after them
         final float gap = ChineseMenus.TITLE_HOTKEY_X - (20.0f + right * 0.2f);
@@ -211,9 +250,12 @@ class ChineseMenusTest {
 
   @Test
   void unreadableDiscsStillGiveOurOwnTexts(@TempDir final Path empty) {
-    final Map<String, String> menus = ChineseMenus.load(empty);
-    assertTrue(menus.containsKey("lod_core.ui.save_game.saved"));
-    assertFalse(menus.containsKey("monster.0"));
+    for(final ChineseScript script : ChineseScript.values()) {
+      final Map<String, String> menus = ChineseMenus.load(empty, script);
+      assertTrue(menus.containsKey("lod_core.ui.save_game.saved"));
+      assertFalse(menus.containsKey("monster.0"));
+    }
+    assertEquals("設定", ChineseMenus.load(empty, ChineseScript.TRADITIONAL).get("lod_core.config.category.configure"));
   }
 
   @Test

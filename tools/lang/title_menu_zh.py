@@ -1,7 +1,8 @@
-"""Draw the Chinese title screen menu, src/main/resources/chinese/title_menu.png, in the layout of gfx/ui/title_menu.png.
+"""Draw the Chinese title screen menus, title_menu.png (Simplified) and title_menu-tw.png (Traditional) in
+src/main/resources/chinese, in the layout of gfx/ui/title_menu.png. Also title_languages.png, the names of both languages.
 
 Words are on the left, blurred copies on the right, and the icons in the last row are copied. Prints the word widths
-that Ttle needs. The picture was made with Noto Serif SC Bold (SIL Open Font License 1.1,
+that Ttle needs. The pictures were made with Noto Serif SC Bold (SIL Open Font License 1.1,
 https://github.com/notofonts/noto-cjk). The font itself is not part of this project.
 
     python title_menu_zh.py <NotoSerifSC-Bold.otf>
@@ -13,7 +14,11 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 # New Campaign, Continue, Options, About, Quit, Convert Memcard, Update Available
-WORDS = ('新的游戏', '继续游戏', '设定', '关于', '退出游戏', '转换记忆卡', '有可用更新')
+WORDS = {
+    '': ('新的游戏', '继续游戏', '设定', '关于', '退出游戏', '转换记忆卡', '有可用更新'),
+    '-tw': ('新的遊戲', '繼續遊戲', '設定', '關於', '退出遊戲', '轉換記憶卡', '有可用更新'),
+}
+LANGUAGES = ('简体中文', '繁體中文')
 ROW = 64
 HALF = 512
 MARGIN = 16
@@ -25,16 +30,14 @@ BLUR = 5
 SHADOW_STRENGTH = 1.25
 
 
-def draw(font_path):
-    english = Image.open(ROOT / 'gfx/ui/title_menu.png').convert('RGBA')
-    menu = Image.new('RGBA', english.size, COLOUR + (0,))
-    menu.paste(english.crop((0, 7 * ROW, english.width, 8 * ROW)), (0, 7 * ROW))
+def draw(font_path, words, size):
+    menu = Image.new('RGBA', size, COLOUR + (0,))
     font = ImageFont.truetype(str(font_path), SIZE)
     # The same middle for every row, so that the words don't move up and down
     _, top, _, bottom = font.getbbox('国')
     widths = []
 
-    for row, word in enumerate(WORDS):
+    for row, word in enumerate(words):
         alpha = Image.new('L', (HALF, ROW))
         x = MARGIN
         for character in word:
@@ -51,6 +54,13 @@ def draw(font_path):
 
 
 if __name__ == '__main__':
-    picture, word_widths = draw(Path(sys.argv[1]))
-    picture.save(ROOT / 'src/main/resources/chinese/title_menu.png', optimize=True)
-    print('Widths:', word_widths)
+    resources = ROOT / 'src/main/resources/chinese'
+    english = Image.open(ROOT / 'gfx/ui/title_menu.png').convert('RGBA')
+    for suffix, words in WORDS.items():
+        picture, word_widths = draw(Path(sys.argv[1]), words, english.size)
+        picture.paste(english.crop((0, 7 * ROW, english.width, 8 * ROW)), (0, 7 * ROW))
+        picture.save(resources / f'title_menu{suffix}.png', optimize=True)
+        print('Widths:', word_widths)
+    picture, word_widths = draw(Path(sys.argv[1]), LANGUAGES, (2 * HALF, len(LANGUAGES) * ROW))
+    picture.save(resources / 'title_languages.png', optimize=True)
+    print('Language widths:', word_widths)

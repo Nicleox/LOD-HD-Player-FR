@@ -28,6 +28,7 @@ import legend.game.Scus94491BpeSegment;
 import legend.game.fmv.Fmv;
 import legend.game.fmv.VideoPlayer;
 import legend.game.i18n.ChineseMenus;
+import legend.game.i18n.ChineseScript;
 import legend.game.i18n.I18n;
 import legend.game.inventory.ItemIcon;
 import legend.game.inventory.screens.FontOptions;
@@ -380,6 +381,12 @@ public final class GameEngine {
     LANG_ACCESS.initialize(MODS, locale);
     loadLangOverrides(locale);
     LANG_ACCESS.addLangOverrides(ChineseMenus.menus());
+  }
+
+  /** Changes everything that's displayed from now on. Texts that are already on screen stay as they are. */
+  public static void setChineseScript(final ChineseScript script) {
+    ChineseScript.select(script);
+    loadLang();
   }
 
   public static void bootRegistries() {

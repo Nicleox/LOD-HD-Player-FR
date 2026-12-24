@@ -38,13 +38,23 @@ class ChineseFontTest {
 
   @Test
   void imageHasEveryCharacterAndNothingBetweenThem() throws IOException {
-    final BufferedImage image = ImageIO.read(new ByteArrayInputStream(ChineseFont.image()));
+    final char[] characters = ChineseDiscs.characters();
+    final StringBuilder cells = new StringBuilder();
+    for(int i = 0; i < CELLS; i++) {
+      cells.append(characters[ChineseDiscs.code(i)]);
+    }
+
+    checkImage(ChineseFont.IMAGE, cells.toString());
+    checkImage(ChineseFont.TRADITIONAL_IMAGE, ChineseDiscs.traditionalCharacters());
+  }
+
+  private static void checkImage(final String name, final String cells) throws IOException {
+    final BufferedImage image = ImageIO.read(new ByteArrayInputStream(ChineseFont.image(name)));
     assertEquals(ChineseFont.IMAGE_WIDTH, image.getWidth());
-    assertEquals(ChineseFont.IMAGE_HEIGHT, image.getHeight());
+    assertEquals(ChineseFont.imageHeight(cells.length()), image.getHeight());
     assertTrue(Math.max(image.getWidth(), image.getHeight()) <= 4096);
 
-    final char[] characters = ChineseDiscs.characters();
-    final boolean[] drawn = new boolean[CELLS];
+    final boolean[] drawn = new boolean[Math.ceilDiv(cells.length(), ChineseFont.COLUMNS) * ChineseFont.COLUMNS];
     boolean smooth = false;
     final Raster alpha = image.getAlphaRaster();
     for(int y = 0; y < image.getHeight(); y++) {
@@ -60,22 +70,27 @@ class ChineseFontTest {
     }
     assertTrue(smooth);
 
-    for(int i = 0; i < CELLS; i++) {
-      final char character = characters[ChineseDiscs.code(i)];
+    for(int i = 0; i < drawn.length; i++) {
+      final char character = i < cells.length() ? cells.charAt(i) : ChineseDiscs.NO_CHARACTER;
       assertEquals(character != ChineseDiscs.NO_CHARACTER && character != '\u3000', drawn[i], "Cell " + i + " " + character);
     }
   }
 
-  /** The cells are in the order of characters.txt, so the image has to be made again when that changes */
+  /** The cells are in the order of the character tables, so the images have to be made again when those change */
   @Test
-  void imageWasMadeFromTheCurrentCharacterTable() throws Exception {
+  void imagesWereMadeFromTheCurrentCharacterTables() throws Exception {
+    checkTable(ChineseFont.IMAGE, "/chinese/characters.txt");
+    checkTable(ChineseFont.TRADITIONAL_IMAGE, "/chinese/characters-tw.txt");
+  }
+
+  private static void checkTable(final String image, final String characters) throws Exception {
     final byte[] table;
-    try(final var stream = ChineseFontTest.class.getResourceAsStream("/chinese/characters.txt")) {
+    try(final var stream = ChineseFontTest.class.getResourceAsStream(characters)) {
       table = new String(stream.readAllBytes(), StandardCharsets.UTF_8).replaceAll("[\r\n]", "").getBytes(StandardCharsets.UTF_8);
     }
 
     final String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(table));
-    assertTrue(new String(ChineseFont.image(), StandardCharsets.ISO_8859_1).contains("characters\0" + hash), "Run tools/lang/chinese_font.py");
+    assertTrue(new String(ChineseFont.image(image), StandardCharsets.ISO_8859_1).contains("characters\0" + hash), "Run tools/lang/chinese_font.py");
   }
 
   @Test
@@ -134,6 +149,27 @@ class ChineseFontTest {
       }
     }
     assertTrue(gaps > 0);
+  }
+
+  @Test
+  void traditionalCharactersAreAddedAndNothingElseChanges() throws IOException {
+    final String extra = ChineseDiscs.traditionalCharacters();
+    final Font discFont = new FontManager().discFont();
+    final Font traditional = ChineseFont.traditional(extra, discFont);
+
+    final Char2ObjectMap<Glyph> glyphs = new Char2ObjectOpenHashMap<>();
+    final Font main = font(glyphs);
+    main.addMissing(new ChineseFont(ChineseDiscs.characters(), discFont));
+    main.addMissing(discFont);
+    final Char2ObjectMap<Glyph> before = new Char2ObjectOpenHashMap<>(glyphs);
+    main.addMissing(traditional);
+
+    before.forEach((chr, glyph) -> assertSame(glyph, glyphs.get(chr.charValue())));
+    assertEquals(before.size() + extra.length(), glyphs.size(), "A character is in both tables, or twice in one");
+    for(final char chr : extra.toCharArray()) {
+      assertSame(traditional, glyphs.get(chr).source);
+      assertEquals(ChineseDiscs.SPACING - 1, main.charWidth(chr));
+    }
   }
 
   @Test

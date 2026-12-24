@@ -69,6 +69,15 @@ public final class Config {
     properties.setProperty("last_config_preset", preset);
   }
 
+  /** What the player chose on the title screen of the Chinese version, or an empty string. Not written until then. */
+  public static String getChineseScript() {
+    return properties.getProperty("chinese_script", "");
+  }
+
+  public static void setChineseScript(final String script) {
+    properties.setProperty("chinese_script", script);
+  }
+
   public static int windowWidth() {
     return readInt("window_width", 640, 1, Integer.MAX_VALUE);
   }

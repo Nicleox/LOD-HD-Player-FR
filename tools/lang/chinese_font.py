@@ -1,13 +1,14 @@
-"""Draw the font for Chinese text, src/main/resources/chinese/font.png, from a TrueType font.
+"""Draw the fonts for Chinese text, font.png and font-tw.png in src/main/resources/chinese, from a TrueType font.
 
-One cell for every place in characters.txt, in the same order, 56 to a row. FontManager reads it with the same numbers.
+font.png has one cell for every place in characters.txt, in the same order, 56 to a row. ChineseFont reads it with the same numbers.
+font-tw.png is the same for characters-tw.txt, the characters that only Traditional Chinese needs.
 Characters are white with smooth edges in the alpha channel. Each is 64 pixels for the 13 it takes up on screen, with 8 empty
 pixels to the next one, so that neighbours never mix, even in the smaller copies the graphics card makes (up to 1/8 size).
 
-The picture was made with LXGW WenKai GB Medium 1.530 (SIL Open Font License 1.1, https://github.com/lxgw/LxgwWenKaiGB) and
-Pillow 13. The TrueType font itself is not part of this project. The licence reserves the name "LXGW", so the picture must not use it.
+The pictures were made with LXGW WenKai GB Medium 1.530 (SIL Open Font License 1.1, https://github.com/lxgw/LxgwWenKaiGB) and
+Pillow 13. The TrueType font itself is not part of this project. The licence reserves the name "LXGW", so the pictures must not use it.
 
-    python chinese_font.py <LXGWWenKaiGB-Medium.ttf> [output.png]
+    python chinese_font.py <LXGWWenKaiGB-Medium.ttf> [tw]
 """
 import hashlib
 import sys
@@ -16,7 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from PIL.PngImagePlugin import PngInfo
 
-ROOT = Path(__file__).resolve().parents[2]
+RESOURCES = Path(__file__).resolve().parents[2] / 'src/main/resources/chinese'
 SHA256 = '6d30174e433f33c582f6dc2e221aea0d53ca70f2f6ee12929bb60577bb24cc73'
 NO_CHARACTER = '\ufffd'
 COLUMNS = 56
@@ -28,8 +29,8 @@ MARGIN = 16
 QUOTES = {'\u201c': 60, '\u201d': 4}
 
 
-def characters():
-    return (ROOT / 'src/main/resources/chinese/characters.txt').read_text(encoding='utf-8').replace('\n', '')
+def characters(suffix=''):
+    return (RESOURCES / f'characters{suffix}.txt').read_text(encoding='utf-8').replace('\n', '')
 
 
 def draw(font_path, cells):
@@ -70,11 +71,12 @@ if __name__ == '__main__':
     source = Path(sys.argv[1])
     if hashlib.sha256(source.read_bytes()).hexdigest() != SHA256:
         raise SystemExit('Not the font this picture is made with')
-    text = characters()
+    file_suffix = '-tw' if sys.argv[2:] == ['tw'] else ''
+    text = characters(file_suffix)
     picture = draw(source, text)
     white = Image.merge('LA', (Image.new('L', picture.size, 255), picture))
     info = PngInfo()
-    info.add_text('characters', hashlib.sha256(text.encode('utf-8')).hexdigest())  # A test compares it with characters.txt
-    output = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / 'src/main/resources/chinese/font.png'
+    info.add_text('characters', hashlib.sha256(text.encode('utf-8')).hexdigest())  # A test compares it with the table
+    output = RESOURCES / f'font{file_suffix}.png'
     white.save(output, optimize=True, pnginfo=info)
     print(white.size, output.stat().st_size, 'bytes')
