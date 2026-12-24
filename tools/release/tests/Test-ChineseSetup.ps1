@@ -222,7 +222,7 @@ Case 'Update installs the next version, keeps the saves, and says everything in 
   $bad = "$($pc.base)\bad"; Copy-Item -LiteralPath "$Scratch\zip-next" -Destination $bad -Recurse
   $stream = [IO.File]::OpenWrite((Get-ChildItem -LiteralPath $bad -Filter '*.zip').FullName); $stream.WriteByte(0); $stream.Dispose()
   $text = Run $update @('-LocalManifest',"$bad\latest.json") @('Y') 2
-  Has $text 'failed size or SHA-256'; Has $text 'LOD-HD-Player-Chinese/releases/latest'; Has $text 'Log file: '
+  Has $text 'not the same as the released one'; Has $text 'LOD-HD-Player-Chinese/releases/latest'; Has $text 'Log file: '
   Check (!(Compare-Object $before @(Snapshot $pc.root))) 'A declined or refused update changed files'
   # A link among the saves: what is wrong and what to do, in both languages
   $null = New-Item -ItemType Junction -Path "$($pc.root)\state\saves\linked" -Target "$Scratch\zip-new"
