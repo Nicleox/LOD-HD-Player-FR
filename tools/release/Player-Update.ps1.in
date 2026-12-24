@@ -93,7 +93,8 @@ function Read-VerifiedBootstrap([string]$ArchivePath, $Manifest, [string]$Target
     $buffer = [IO.MemoryStream]::new()
     try { $stream.CopyTo($buffer); $bootstrap = $buffer.ToArray() }
     finally { $buffer.Dispose(); $stream.Dispose() }
-    $source = $utf8.GetString($bootstrap)
+    # The manager of the Chinese-disc build starts with a byte order mark, which the parser below doesn't take.
+    $source = $utf8.GetString($bootstrap).TrimStart([char]0xFEFF)
     $pins = [regex]::Matches($source, '(?m)^\$indexPin = ''([0-9a-f]{64})''\r?$')
     $releases = [regex]::Matches($source, '(?m)^\$releaseId = ''([^'']+)''\r?$')
     if ($pins.Count -ne 1 -or $releases.Count -ne 1 -or $releases[0].Groups[1].Value -cne $Manifest.release_id) {

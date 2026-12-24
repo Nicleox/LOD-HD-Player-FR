@@ -209,7 +209,8 @@ function Show-DownloadProgress($Step) {
   $text = Format-DownloadProgress $Step
   $width = 0
   foreach ($letter in $text.ToCharArray()) { $width += $(if ([int]$letter -ge 0x1100) { 2 } else { 1 }) }
-  try { [Console]::Write("`r" + $text + (' ' * [Math]::Max(0,[Console]::WindowWidth - 1 - $width))) } catch { }
+  # Not [Console]::Write, which turns Chinese letters into question marks on a Windows in another language.
+  try { $Host.UI.Write("`r" + $text + (' ' * [Math]::Max(0,[Console]::WindowWidth - 1 - $width))) } catch { }
 }
 
 function Test-DownloadStopped {
