@@ -37,6 +37,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if (root / 'mode.txt').exists() and (root / 'mode.txt').read_text().startswith('offline'):
+            return self.close_now()
         path = self.path.split('?')[0]
         github = self.headers['Host'].startswith('127.0.0.1')
         latest = root / 'latest.txt'

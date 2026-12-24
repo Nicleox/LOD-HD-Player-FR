@@ -205,7 +205,7 @@ Receive-ReleaseZip (Read-UpdateManifest ([IO.File]::ReadAllBytes('$served\v0.1.1
 
   [IO.File]::WriteAllText("$served\latest.txt",'v0.1.15-beta')
   $text = Update 'bad' 'Y' 2
-  Check ($text.Contains('failed size or SHA-256') -and (Installed) -ceq 'sc-hd-player-v0.1.14-beta') "Bad file: $text"
+  Check ($text.Contains('not the same as the released one') -and (Installed) -ceq 'sc-hd-player-v0.1.14-beta') "Bad file: $text"
   Check (!(Compare-Object $complete @(Snapshot $root))) 'A refused download changed files'
   # An old part of another version goes, a part of this version is used.
   Put "$root\.hd-control\downloads\$('0' * 64).partial" 'old'

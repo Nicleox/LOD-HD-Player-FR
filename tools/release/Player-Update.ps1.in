@@ -38,14 +38,33 @@ function Stop-Update([string]$Key, [object[]]$Values = @(), [switch]$NoManual) {
   throw $failure
 }
 
-# What went wrong, as lines for the player.
-function Get-UpdateReason($Exception) { $Exception.Message -split "`n" }
+# What the shared code says when it refuses, and the text for the player. The parts in brackets are {0} and {1} of the text.
+$updateProblems = @(
+  @('^(?:Close the game and any other Player operation|The game is running)','gameRunning'),
+  @('^Finish the pending setup or repair','pendingSetup'),
+  @('^Free at least ([0-9]+) bytes on (.+?)\\? before retrying','noSpace'),
+  @('^Your saves could not be backed up','savesNotBackedUp'),
+  @('^(?:Unowned destination conflicts with the new release|Owned file was replaced with a directory): (.+)$','inTheWay')
+)
 
-# The same for the window. The new installer has already said its reason in the text window, but not here.
-function Get-UpdateProblem($Exception) {
-  $reason = $Exception.Data['reason']
-  if ($reason) { return (Get-UpdateReason $reason) }
-  return (Get-UpdateReason $Exception)
+# Why an update stopped after the player had chosen it, in plain words: @{ Lines; Known }. Every text also says that nothing was changed.
+# An error of Windows or of a check inside the updater is no help to a player, so it only gets a general text.
+function Get-UpdateProblem($Exception, [string]$Control) {
+  # Half way: the next start undoes it.
+  if ([IO.File]::Exists((Join-Path $Control 'upgrade-v1.json'))) { return @{ Lines=@(Get-UpdateText 'interrupted'); Known=$true } }
+  # The new installer has its reason with it.
+  $reason = if ($Exception.Data['reason']) { $Exception.Data['reason'] } else { $Exception }
+  # Already a text for the player: of the updater, or of the Chinese-disc build.
+  if ($reason.Data['update'] -or $reason.Data['player']) { return @{ Lines=@($reason.Message -split "`n"); Known=$true } }
+  foreach ($problem in $updateProblems) {
+    if ($reason.Message -cnotmatch $problem[0]) { continue }
+    $values = @(if ($Matches[1]) { $Matches[1] }; if ($Matches[2]) { $Matches[2] })
+    if ($problem[1] -ceq 'noSpace') { $values[0] = [long][Math]::Ceiling([double]$values[0] / 1MB) }
+    return @{ Lines=@(Get-UpdateText $problem[1] $values); Known=$true }
+  }
+  $file = Find-InnerException $reason ([IO.IOException])
+  if ($file -and ($file.HResult -band 0xFFFF) -in 32,33) { return @{ Lines=@(Get-UpdateText 'fileBusy'); Known=$true } }
+  return @{ Lines=@(Get-UpdateText 'notInstalled') + @(Get-UpdateText 'manual' @($releasePage)); Known=$false }
 }
 
 # What's new since the installed version, or the one-line summary when the release has no usable list.
@@ -154,7 +173,10 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
   } else {
     try { $manifest = (Receive-UpdateManifest $Url).Manifest }
     catch {
-      Show-Update (Get-LookupProblem $_.Exception)
+      $problem = Get-LookupProblem $_.Exception
+      # The player has already chosen to update, so this is a failed update, with its reason in the window too.
+      if ($Confirmed) { Stop-Update "${problem}Now" }
+      Show-Update $problem
       Show-Update 'manual' @($releasePage)
       return
     }
@@ -412,7 +434,7 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
   }
   try {
     & $Apply $offer.Url
-    # The update path reports an unreachable server or a refusal by returning quietly, so look at what is installed now
+    # Look at what is installed now, in case it returned without an update and without a reason
     if ((& $ActiveRelease) -cne $manifest.release_id) { Stop-Update 'notInstalled' }
   } catch {
     $failure = $_.Exception
@@ -430,10 +452,13 @@ function Invoke-UpdateOffer([string]$Root, [string]$Control, $Receipt, [datetime
       Show-UpdateProblem (Get-UpdateText 'interrupted') 'close'
       return 'FailedPending'
     }
-    & $Say (Get-UpdateReason $failure)
+    $problem = Get-UpdateProblem $failure $Control
+    # For a bug report. The new installer has already said its own.
+    if (!$problem.Known -and !$failure.Data['reason']) { Write-Host $failure.Message }
+    & $Say $problem.Lines
     & $Say (Get-UpdateText 'failedPlay')
     # A player who stopped it knows.
-    if ($failure.Data['update'] -cne 'stopped') { Show-UpdateProblem @(Get-UpdateProblem $failure) 'play' }
+    if ($failure.Data['update'] -cne 'stopped') { Show-UpdateProblem $problem.Lines 'play' }
     return 'Failed'
   }
   & $Say (Format-Updated (Get-ReleaseVersion $Receipt.release) $manifest)

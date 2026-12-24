@@ -141,6 +141,17 @@ def chinese(jdk, scratch, pictures=None):
         assert installed().endswith(old)
         done('Chinese Play HD: a failed download is explained in two languages, and the game starts')
 
+        window = play('ok 1')
+        step('Your saves are backed up first.')
+        (served / 'mode.txt').write_text('offline')
+        step('Your saves are backed up first.', 'update')
+        shown = step('Could not reach GitHub', key='Enter')
+        assert '\u8fde\u4e0d\u4e0a GitHub' in shown['text'] and '\u6ca1\u6709\u6539\u52a8' in shown['text'] and 'unchanged' in shown['text'], shown
+        window.wait(game, 60)
+        window.close()
+        assert installed().endswith(old)
+        done('Chinese Play HD: the connection is lost before Update: the window says so in two languages, and Enter plays')
+
         window = play('ok 2')
         step('Your saves are backed up first.', 'update')
         step('Updated to version', 'play')
@@ -226,6 +237,17 @@ def main(scratch, pictures=None):
         window.close()
         assert installed().endswith('14-beta')
         done('Play HD: a failed download is explained, and the game starts')
+
+        start('Play HD.cmd', 'ok 4')
+        step('New version')
+        (served / 'mode.txt').write_text('offline')
+        step('New version', 'update')
+        shown = step('Could not reach GitHub, so the new version was not downloaded.', key='Enter')
+        assert 'Your current version is unchanged.' in shown['text'] and shown['focus'] == ['play'], shown
+        window.wait(game)
+        window.close()
+        assert installed().endswith('14-beta')
+        done('Play HD: the connection is lost before Update: the window says so, and Enter plays')
 
         style = root / 'runtime/Style.xaml'
         released = style.read_bytes()

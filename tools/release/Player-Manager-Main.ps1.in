@@ -289,7 +289,7 @@ try {
       $updateWindow.Files = Get-UpdateWindowFiles $prior.Index $root
       try { Invoke-PlayerUpdate $root $control $receipt $ManifestUrl $LocalManifest }
       catch {
-        if ($_.Exception.Data['update'] -cne 'stopped') { Show-UpdateProblem @(Get-UpdateProblem $_.Exception) 'close' }
+        if ($_.Exception.Data['update'] -cne 'stopped') { Show-UpdateProblem (Get-UpdateProblem $_.Exception $control).Lines 'close' }
         throw
       }
       if ($installedUpdate) {

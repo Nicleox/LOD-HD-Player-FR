@@ -154,7 +154,7 @@ $complete = @(Snapshot $root)
 $held = (& $env:ComSpec /d /c 'pause<nul' | Out-String).Trim()
 Check ($held.Length -gt 0) 'Could not read the pause message'
 foreach ($entry in @(
-  @('bad-hash',2,'failed size or SHA-256'),
+  @('bad-hash',2,'not the same as the released one'),
   @('bad-host',2,'outside the pinned Player release'),
   @('bad-index',2,'Untrusted distribution index'),
   @('no-manifest',0,'No update information was found')

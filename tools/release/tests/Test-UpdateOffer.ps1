@@ -409,6 +409,87 @@ $m2 = New-Install 'early-error'
 Check ((Run-LateError $m2 'sc-hd-player-v0.1.9-beta') -ceq 'Failed') 'An error before the switch must still leave the old version playable.'
 Pass 'an error after the switch is reported as updated; an error before it as unchanged'
 
+# ---- every way an update can stop after the player chose it: the reason is in the window, in plain words and in every language ----
+$real = @{}
+foreach ($pair in @(@('Release-Manager.ps1.in',@('Get-Ordinary','Assert-Relative','Get-Member','Assert-Free')),
+    @('Player-Upgrade.ps1.in',@('Assert-NoPendingSetup','Open-Operation','Open-GameGuard','Install-Upgrade')))) {
+  $tree = [Management.Automation.Language.Parser]::ParseInput([IO.File]::ReadAllText((Join-Path $tool $pair[0])),[ref]$null,[ref]$null)
+  foreach ($name in $pair[1]) { $real[$name] = $tree.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name },$true).Extent.Text }
+}
+foreach ($edition in @(@('english',''),@('chinese','zh'),@('chinese','tw'))) {
+  & {
+    . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $Scratch "$($edition[0]).ps1"))))
+    foreach ($name in $real.Keys) { . ([scriptblock]::Create($real[$name])) }
+    $script:playerLanguages = if ($edition[1]) { @($edition[1],'en') } else { $null }
+    $unchanged = @{ zh=[regex]::Unescape('\u6ca1\u6709\u6539\u52a8'); tw=[regex]::Unescape('\u6c92\u6709\u66f4\u52d5'); en='unchanged' }
+    # A window that keeps its pages and presses Enter
+    $updateWindow.Process = [pscustomobject]@{}
+    function Read-UpdatePage($Page) { $script:pages += ,$Page; return $Page.buttons[0].id }
+    function Write-Host($Text) { }
+    function Receive-ReleaseFile { & $script:receive }
+    $text = New-Manifest '0.2.0-beta'
+    if ($edition[1]) { $text = $text -creplace 'sc-hd-player-v','sc-hd-player-chinese-v' -creplace 'LOD-HD-Player','LOD-HD-Player-Chinese' }
+    $offer = @{ Manifest=($text | ConvertFrom-Json); Url="$repository/releases/download/v0.2.0-beta/latest.json" }
+    $mine = [pscustomobject]@{ release="$($updateSettings.releasePrefix)0.1.9-beta" }
+    $run = 0
+    $online = { param($Url) $script:receive = $network; Invoke-PlayerUpdate $place.Root $place.Control $mine $Url '' -Confirmed }
+    $cases = @(
+      @{ Name='no connection'; Key='offlineNow'; Link=$true; Network={ throw [Net.WebException]::new('The remote name could not be resolved') }; Do=$online },
+      @{ Name='unusable answer'; Key='noInformationNow'; Link=$true; Network={ throw 'Invalid Player update manifest.' }; Do=$online },
+      @{ Name='game running'; Key='gameRunning'; Do={
+        [void][IO.Directory]::CreateDirectory("$($place.Root)\state\.launch")
+        $held = [IO.File]::Open("$($place.Root)\state\.launch\session.lock",'Create','ReadWrite','None')
+        try { Open-GameGuard $place.Root } finally { $held.Dispose() } } },
+      @{ Name='other Setup'; Key='gameRunning'; Do={
+        $held = [IO.File]::Open("$($place.Control)\operation.lock",'Create','ReadWrite','None')
+        try { Open-Operation $place.Control } finally { $held.Dispose() } } },
+      @{ Name='unfinished repair'; Key='pendingSetup'; Do={ [IO.File]::WriteAllText("$($place.Control)\pending.json",'{}'); Assert-NoPendingSetup $place.Control } },
+      @{ Name='disk space'; Key='noSpace'; Values=@(1GB,[IO.Path]::GetPathRoot($Scratch).TrimEnd('\')); Do={ Assert-Free $place.Root 1PB } },
+      @{ Name='save backup'; Key='savesNotBackedUp'; Do={ try { throw 'Access to X:\secret is denied.' } catch { Stop-SaveBackup $_ } } },
+      @{ Name='file of the player'; Key='inTheWay'; Values=@('D:\Games\runtime\mine.bin'); Do={
+        # The message as it is in the installer
+        $dest = 'D:\Games\runtime\mine.bin'
+        if ($real['Install-Upgrade'] -cnotmatch 'throw ("Unowned destination[^"]+")') { throw 'The message is gone.' }
+        throw (Invoke-Expression $Matches[1]) } },
+      @{ Name='busy file'; Key='fileBusy'; Do={
+        $held = [IO.File]::Open("$($place.Root)\busy",'Create','ReadWrite','None')
+        try { [void][IO.File]::OpenRead("$($place.Root)\busy") } finally { $held.Dispose() } } },
+      @{ Name='unwritable download'; Key='notWritten'; Link=$true; Do={ Stop-Update 'notWritten' } },
+      @{ Name='wrong file'; Key='wrongFile'; Link=$true; Do={ Stop-Update 'wrongFile' } },
+      @{ Name='anything else'; Key='notInstalled'; Link=$true; Do={ throw 'ZIP entry X:\secret failed with 0x80070005.' } },
+      @{ Name='no reason at all'; Key='notInstalled'; Link=$true; Do={ } },
+      @{ Name='reason of the new installer'; Key='gameRunning'; Do={
+        $failure = [InvalidOperationException]::new('The new Player installer exited 2.')
+        $failure.Data['reason'] = [InvalidOperationException]::new('The game is running. Close it before upgrading the Player.')
+        throw $failure } },
+      @{ Name='new installer without a reason'; Key='notInstalled'; Link=$true; Do={ throw 'The new Player installer exited 2.' } })
+    foreach ($case in $cases) {
+      $place = New-Install "stop-$($edition -join '')-$((++$run))"
+      $network = $case.Network
+      $script:pages = @(); $script:told = @()
+      $outcome = Invoke-UpdateOffer $place.Root $place.Control $mine $t0 { $offer } { $true } $case.Do { param($lines) $script:told += @($lines) } { $mine.release }
+      $where = "$($edition -join ' '), $($case.Name)"
+      Check ($outcome -ceq 'Failed' -and $script:pages.Count -eq 1) "Not one page about the problem: $where, $outcome"
+      $page = $script:pages[0]
+      $shown = @($page.lines | ForEach-Object { $_.text }) -join "`n"
+      $values = @($case.Values | Where-Object { $_ })
+      $expected = @(Get-UpdateText $case.Key $values) -join "`n"
+      Check ($shown.StartsWith($expected)) "Wrong reason: $where`n$shown"
+      Check (($script:told -join "`n").Contains($expected)) "The text window has another reason: $where"
+      foreach ($language in (Get-UpdateLanguages)) { Check ($shown.Contains($unchanged[$language])) "Not said that nothing was changed: $where, $language" }
+      Check ($shown -cnotmatch 'secret|0x|exited|bytes|SHA-256|manifest|remote name') "Raw error text: $where`n$shown"
+      Check ([bool]$page.link -eq [bool]$case.Link -and !$shown.Contains('http')) "Wrong link: $where"
+      Check ($page.buttons.Count -eq 1 -and $page.buttons[0].id -ceq 'play' -and $page.buttons[0].main -and $page.close -ceq 'play') "Enter does not play: $where"
+    }
+    # Update.cmd takes its text from the same place.
+    [IO.File]::WriteAllText("$($place.Control)\upgrade-v1.json",'{}')
+    Check (((Get-UpdateProblem ([Exception]::new('x')) $place.Control).Lines -join "`n") -ceq ((Get-UpdateText 'interrupted') -join "`n")) 'An update stopped half way was called unchanged.'
+    $script:playerLanguages = $null
+  }
+  Pass "every reason an update stops is in the window, in plain words: $($edition -join ' ')"
+}
+Check ([IO.File]::ReadAllText((Join-Path $tool 'Player-Manager-Main.ps1.in')).Contains("Show-UpdateProblem (Get-UpdateProblem `$_.Exception `$control).Lines 'close'")) 'Update.cmd does not explain a failed update in its window.'
+
 $k = New-Install 'records'
 [IO.File]::WriteAllText((Join-Path $k.Control 'update-check.json'), '{"lastCheckUtc": 7, "declinedVersion": "evil", "declinedUtc": "nope"}')
 Check ((Run-Offer $k $t0 (Offer-Of '0.2.0-beta')) -ceq 'Played') 'A damaged record stopped the check.'

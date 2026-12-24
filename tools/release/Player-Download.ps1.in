@@ -108,7 +108,10 @@ function Receive-ZipPart($Manifest, [string]$Path, [scriptblock]$Progress, [scri
           } catch {
             $disk = Find-InnerException $_.Exception ([IO.IOException])
             if ($disk -and ($disk.HResult -band 0xFFFF) -in 39,112) { Stop-Update 'diskFull' }
-            Stop-Update 'notWritten' @($_.Exception.Message)
+            # For a bug report
+            if (Test-UpdateReader) { [Console]::WriteLine() }
+            Write-Host "Could not write the download: $($_.Exception.Message)"
+            Stop-Update 'notWritten'
           }
           $have += $count
           & $Progress $have
