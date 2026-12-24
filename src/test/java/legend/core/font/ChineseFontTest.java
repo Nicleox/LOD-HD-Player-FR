@@ -215,6 +215,35 @@ class ChineseFontTest {
     assertEquals(true, field(model, "useTextureAlpha"));
   }
 
+  /** Text must not move, so the numbers are as wide as those they replace */
+  @Test
+  void digitsKeepTheirWidth() throws java.io.IOException {
+    final var digits = ChineseFont.digitGlyphs();
+    assertEquals(10, digits.size());
+
+    for(final String name : List.of("default.json", "smooth.json")) {
+      final Font font = new FontManager().get(Path.of("gfx", "fonts", name));
+
+      for(final Glyph digit : digits.values()) {
+        assertEquals(font.charWidth(digit.chr), digit.w, name + ' ' + digit.chr);
+        assertEquals(Font.CHAR_HEIGHT + 4, digit.h);
+      }
+
+      final Font only = font.only(ChineseFont.DIGITS);
+      assertEquals(8, only.charWidth('0'));
+      assertEquals(0, only.lineWidth("A"));
+
+      font.replace(ChineseFont.digits(only));
+      assertEquals(4, font.charWidth('1'));
+      assertTrue(font.usesColour('1'));
+      assertEquals(0, only.lineWidth("A"));
+    }
+
+    final var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(ChineseFont.image(ChineseFont.DIGITS_IMAGE)));
+    assertEquals(10 * ChineseFont.SPACING, image.getWidth());
+    assertEquals(ChineseFont.DIGIT_HEIGHT * ChineseFont.DIGIT_SCALE, image.getHeight());
+  }
+
   @Test
   void nothingChangesWithoutTheChineseDiscs() {
     assertFalse(ChineseDiscs.enabled());

@@ -86,7 +86,7 @@ Windows 可能会在这些名字后面显示 `.cmd`。/ Windows may show `.cmd` 
 
 ## 已知问题 / Known limits
 
-- 对话、菜单、物品名和敌人名都是中文。画在图片里的文字（例如标题图案、GOLD、LV）仍是英文。/ Dialogue, menus, item names and enemy names are Chinese. Words drawn into pictures, such as the title logo, GOLD and LV, are still English.
+- 对话、菜单、物品名和敌人名都是中文。标题图案和战斗画面图片里的文字仍是英文；HP、MP、SP、LV、D'LV 和 EXP 到处都保留英文。/ Dialogue, menus, item names and enemy names are Chinese. The title logo and the words in the battle display's pictures are still English, and HP, MP, SP, LV, D'LV and EXP stay English everywhere.
 - 菜单里的部分文字是我们自己翻译的，可能有不自然的地方。/ Some of the menu text is our own translation and may read oddly.
 - 存档名和进度名只能用键盘输入英文字母、数字和符号。/ You can only type English letters, numbers and symbols in save and campaign names.
 - 如果标题画面要求给旧存档起一个进度名称，请使用英文名；中文名在列表里会显示为一串代码，但存档不受影响。中文的设定方案名也会显示为代码。/ If the title screen asks you to name a group of old saves, use an English name. A Chinese one shows as a code in the list, but the saves still work. Settings presets with Chinese names show as a code too.

@@ -80,6 +80,7 @@ public class FontManager {
         }
         font.addMissing(this.discFont());
         font.addMissing(this.traditionalFont());
+        font.replace(ChineseFont.digits(font.only(ChineseFont.DIGITS)));
       }
 
       this.fonts.put(path, font);

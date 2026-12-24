@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChineseLabelsTest {
   /** The second half of "Don't Select" */
-  private static final Piece EMPTY = new Piece(176, 80, 64, 16);
+  private static final Piece EMPTY = new Piece(176, 80, 64, 16, false);
 
   @Test
   void usesTheOriginalWithoutTheChineseDiscs() {
@@ -33,7 +33,8 @@ class ChineseLabelsTest {
     final Map<Piece, Integer> cells = ChineseLabels.readCells();
 
     for(int digit = 0; digit < 10; digit++) {
-      assertEquals(digit, cells.get(new Piece(128 + digit * 8, 176, 8, 8)));
+      assertEquals(digit, cells.get(new Piece(128 + digit * 8, 176, 8, 8, false)));
+      assertTrue(cells.containsKey(new Piece(digit == 0 ? 88 : 8 + digit * 8, 32, 8, 8, true)));
     }
   }
 
@@ -57,6 +58,8 @@ class ChineseLabelsTest {
     assertNotEquals(normal, ChineseLabels.colour(0x7cab));
     assertNotEquals(normal, ChineseLabels.colour(0x7c6b));
     assertEquals(-1, ChineseLabels.colour(0x1234));
+    assertEquals(0xff_ff_ff, ChineseLabels.resultsColour(0x7c6e));
+    assertEquals(-1, ChineseLabels.resultsColour(0x7c69));
   }
 
   /** Also checks that nothing touches the edge of its cell, where it would show up in the next one */

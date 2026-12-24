@@ -407,7 +407,7 @@ public final class Menus {
               .opaqueDepthComparator(DepthComparator.LESS_THAN_OR_EQUAL)
             ;
 
-            if(renderable.widthCut != 0 || renderable.heightCut != 0) {
+            if(label == null && (renderable.widthCut != 0 || renderable.heightCut != 0)) {
               final int y;
               final int h;
               if(renderable.heightCut == 0) {

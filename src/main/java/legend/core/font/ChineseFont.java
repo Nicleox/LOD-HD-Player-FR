@@ -32,26 +32,52 @@ class ChineseFont extends Font {
   static final int IMAGE_WIDTH = COLUMNS * SPACING;
   static final int IMAGE_HEIGHT = imageHeight(ChineseDiscs.ROWS * ChineseDiscs.COLUMNS);
 
+  /** The numbers in ordinary text, in the same style as those of the menus. Made by tools/lang/menu_labels.py. */
+  static final String DIGITS_IMAGE = "/chinese/digits.png";
+  static final String DIGITS = "0123456789";
+  // Same as in menu_labels.py
+  static final int DIGIT_SCALE = 8;
+  static final int DIGIT_HEIGHT = 16;
+
   private final String image;
+  private final int imageWidth;
   private final int imageHeight;
-  private final Font discFont;
+  private final Font fallback;
   private boolean failed;
 
   /** @param characters see {@link ChineseDiscs#characters()} */
   ChineseFont(final char[] characters, final Font discFont) {
-    this(IMAGE, IMAGE_HEIGHT, glyphs(characters), discFont);
+    this(IMAGE, IMAGE_WIDTH, IMAGE_HEIGHT, glyphs(characters), discFont);
   }
 
-  private ChineseFont(final String image, final int imageHeight, final Char2ObjectMap<Glyph> glyphs, final Font discFont) {
+  private ChineseFont(final String image, final int imageWidth, final int imageHeight, final Char2ObjectMap<Glyph> glyphs, final Font fallback) {
     super(Path.of(image.substring(1).replace('/', '-')), new I18nText("lod_core.font.invalid.name"), glyphs);
     this.image = image;
+    this.imageWidth = imageWidth;
     this.imageHeight = imageHeight;
-    this.discFont = discFont;
+    this.fallback = fallback;
   }
 
   /** @param characters see {@link ChineseDiscs#traditionalCharacters()}. The disc font doesn't have them, so they'd be empty boxes. */
   static ChineseFont traditional(final String characters, final Font discFont) {
-    return new ChineseFont(TRADITIONAL_IMAGE, imageHeight(characters.length()), traditionalGlyphs(characters), discFont);
+    return new ChineseFont(TRADITIONAL_IMAGE, IMAGE_WIDTH, imageHeight(characters.length()), traditionalGlyphs(characters), discFont);
+  }
+
+  /** @param fallback The font's own numbers */
+  static ChineseFont digits(final Font fallback) {
+    return new ChineseFont(DIGITS_IMAGE, DIGITS.length() * SPACING, DIGIT_HEIGHT * DIGIT_SCALE, digitGlyphs(), fallback);
+  }
+
+  static Char2ObjectMap<Glyph> digitGlyphs() {
+    final Char2ObjectMap<Glyph> glyphs = new Char2ObjectOpenHashMap<>();
+
+    for(int i = 0; i < DIGITS.length(); i++) {
+      final char chr = DIGITS.charAt(i);
+      final int width = chr == '1' ? 4 : 8;
+      glyphs.put(chr, new Glyph(chr, i * SPACING, 0, width * DIGIT_SCALE, DIGIT_HEIGHT * DIGIT_SCALE, 0, 0, width, DIGIT_HEIGHT, true));
+    }
+
+    return glyphs;
   }
 
   static int imageHeight(final int cells) {
@@ -106,7 +132,7 @@ class ChineseFont extends Font {
       throw new RuntimeException(e);
     }
 
-    if(texture.width != IMAGE_WIDTH || texture.height != this.imageHeight) {
+    if(texture.width != this.imageWidth || texture.height != this.imageHeight) {
       texture.delete();
       throw new RuntimeException(this.image + " has the wrong size");
     }
@@ -122,18 +148,19 @@ class ChineseFont extends Font {
         super.init();
         return;
       } catch(final RuntimeException e) {
-        LOGGER.error("Failed to load the Chinese font, using the one from the discs", e);
+        LOGGER.error("Failed to load %s, using the original characters", this.image);
+        LOGGER.error("", e);
         this.failed = true;
       }
     }
 
-    this.discFont.init();
+    this.fallback.init();
   }
 
   @Override
   public QueuedModelStandard queueChar(final char chr, final MV transforms) {
     if(this.failed) {
-      return this.discFont.queueChar(chr, transforms);
+      return this.fallback.queueChar(chr, transforms);
     }
 
     return smooth(super.queueChar(chr, transforms));

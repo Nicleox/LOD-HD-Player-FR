@@ -1,6 +1,7 @@
 package legend.core.font;
 
 import it.unimi.dsi.fastutil.chars.Char2ObjectMap;
+import it.unimi.dsi.fastutil.chars.Char2ObjectOpenHashMap;
 import legend.core.gpu.Bpp;
 import legend.core.gte.MV;
 import legend.core.lang.TextComponent;
@@ -39,6 +40,27 @@ public class Font {
       glyph.source = other;
       this.glyphs.putIfAbsent(glyph.chr, glyph);
     }
+  }
+
+  /** Uses the other font's characters instead of this font's own */
+  void replace(final Font other) {
+    for(final Glyph glyph : other.glyphs.values()) {
+      glyph.source = other;
+      this.glyphs.put(glyph.chr, glyph);
+    }
+  }
+
+  /** The same font with only some of its characters */
+  Font only(final String characters) {
+    final Char2ObjectMap<Glyph> glyphs = new Char2ObjectOpenHashMap<>();
+
+    for(final char chr : characters.toCharArray()) {
+      if(this.glyphs.containsKey(chr)) {
+        glyphs.put(chr, this.glyphs.get(chr));
+      }
+    }
+
+    return new Font(this.path, this.name, glyphs);
   }
 
   protected Path imagePath(final String fontName) {
