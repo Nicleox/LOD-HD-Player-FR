@@ -16,7 +16,7 @@ If a folder named `LOD HD Player Retail Data` is already there from an earlier a
 
 At the end of Setup, Player asks once whether to add shortcuts for Play HD, Play Native and HD Backgrounds: on the Desktop, in the Start menu (a folder named `LOD HD Player`), both, or not at all. Just pressing Enter means no. It then asks whether to open the Player folder. If you installed an earlier version and were never asked, `Update.cmd` asks once at its end.
 
-To add shortcuts later, run `Repair or Verify.cmd -Shortcuts Desktop` (or `StartMenu` or `Both`) from a command prompt in the Player folder. The same option works with `Setup.cmd` and `Update.cmd`, and it is the only way an unattended run creates shortcuts.
+To add shortcuts later, open a Command Prompt in the Player folder and type `"Repair or Verify.cmd" -Shortcuts Desktop`, with the quotes (or `StartMenu` or `Both` in place of `Desktop`). The same option works with `Setup.cmd` and `Update.cmd`, and it is the only way an unattended run creates shortcuts.
 
 Player only changes or removes shortcuts that start its own files in this folder, whatever you named them. It never writes over another file with the same name. Repair and updates keep your shortcuts working and do not bring back one you deleted. Uninstall removes them.
 
