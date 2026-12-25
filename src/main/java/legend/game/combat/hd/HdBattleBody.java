@@ -15,6 +15,16 @@ interface HdBattleBody {
   /** True when an HD prop is loaded; without one the native weapon parts stay drawn while the native weapon is visible. */
   boolean hasProp();
 
+  /** True if this body can stand in while the native scripts hide {@code invisibleMask}: by default only weapon parts may be hidden. */
+  default boolean supportsPartVisibility(final long invisibleMask) {
+    return (invisibleMask & ~this.propMask()) == 0;
+  }
+
+  /** Native part bits to keep drawing next to the HD body, given the parts the scripts had hidden: a weapon this body has no HD prop for. */
+  default long retainedNativeMask(final long savedVisibility) {
+    return this.hasProp() ? 0L : this.propMask() & ~savedVisibility;
+  }
+
   /** Configures temporary render offsets for native props carried by HD hands. */
   default void prepareNativeParts(final BattleEntity27c owner) { }
 

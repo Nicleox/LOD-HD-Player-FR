@@ -334,8 +334,7 @@ public final class HdBattleMod {
         final boolean dragoon = entry.owner instanceof PlayerBattleEntity player && player.isDragoon();
         final int unavailable = FLAG_MONSTER_SUB_PART | FLAG_HIDE | FLAG_1 | (entry.charId < 0 ? FLAG_CHILD_SCRIPT | FLAG_RENDERER_NOT_SET : 0);
         entry.replacing = entry.valid && state != null && state.innerStruct_00 == entry.owner && !state.hasAnyFlag(unavailable)
-          && !dragoon && ((model.partInvisible_f4 & ~propBits) == 0
-            || entry.body instanceof UrobolusBattleHdModel uro && uro.supportsCove(model.partInvisible_f4));
+          && !dragoon && entry.body.supportsPartVisibility(model.partInvisible_f4);
         if(entry.charId >= 0 && entry.valid && !entry.replacing) {
           NATIVE_FALLBACK[entry.charId]++;
           FALLBACK_PART_BITS[entry.charId] |= model.partInvisible_f4 & ~propBits;
@@ -369,7 +368,7 @@ public final class HdBattleMod {
           entry.savedVisibility = model.partInvisible_f4;
           entry.propVisible = (entry.savedVisibility & propBits) == 0;
           // Hide every native part. Without an HD prop the native weapon stays drawn wherever the native scripts show it.
-          model.partInvisible_f4 = entry.body.hasProp() ? -1L : ~(propBits & ~entry.savedVisibility);
+          model.partInvisible_f4 = ~entry.body.retainedNativeMask(entry.savedVisibility);
           entry.nativeMark = RENDERER.interpolationMark();
         }
       }
