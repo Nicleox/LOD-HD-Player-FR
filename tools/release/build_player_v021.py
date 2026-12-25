@@ -166,8 +166,9 @@ def build(jdk, base_path, output, npc_packages=None):
         add('runtime/runtime-lock.json', json.dumps(lock, indent=2).encode('utf-8'))
         for launcher in LAUNCHERS:
             add('runtime/' + launcher, (TOOL / launcher).read_bytes())
-        # write_release adds this release's copies of these.
-        for front in (*release.installed_front(), 'runtime/commands/backgrounds.cmd.txt'):
+        # write_release adds this release's copies of these. The 0.2.0 base already has the updater window files.
+        for front in (*release.installed_front(), 'runtime/commands/backgrounds.cmd.txt',
+                      'runtime/Update-Check.ps1', 'runtime/Player-Window.ps1', 'runtime/Style.xaml'):
             del rows[front]
         check_state_files(commit, catalog, rows, lambda digest: sources[digest] if digest in sources else base.read(release.object_name(digest)))
         index.update(built_commit=commit, runtime_lock_sha256=rows['runtime/runtime-lock.json']['sha256'],
