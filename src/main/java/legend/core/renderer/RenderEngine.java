@@ -204,6 +204,52 @@ public class RenderEngine {
     }
   );
 
+  /** A uniform the surface shader does not have (it never reads the PS1 texture page or palette); setting it does nothing. */
+  private static final ShaderUniformVec2 NO_UNIFORM_VEC2 = new ShaderUniformVec2() {
+    @Override
+    public void set(final FloatBuffer buffer) { }
+
+    @Override
+    public void set(final org.joml.Vector2fc vec) { }
+
+    @Override
+    public void set(final float x, final float y) { }
+  };
+
+  /** The surface shader for HD actors (skinned_pbr): card skinning with normal, metallic-roughness and emissive maps. Only made when a body asks for it. */
+  public static final ShaderType<ShaderOptionsStandard> SKINNED_PBR_SHADER = new ShaderType<>(
+    options -> loadShader("Skinned PBR", "skinned_pbr", "skinned_pbr", options),
+    shader -> {
+      // As the skinned shader: a failed program is never set up; enablePbrSkinning refuses and discards it
+      if(!shader.usable()) {
+        return () -> null;
+      }
+
+      shader.use();
+      shader.uniformInt("tex24").set(0);
+      shader.uniformInt("normalTex").set(2);
+      shader.uniformInt("mrTex").set(3);
+      shader.uniformInt("emissiveTex").set(4);
+      shader.bindUniformBlock("transforms", ShaderUniformBuffer.TRANSFORM);
+      shader.bindUniformBlock("transforms2", ShaderUniformBuffer.TRANSFORM2);
+      shader.bindUniformBlock("lighting", ShaderUniformBuffer.LIGHTING);
+      shader.bindUniformBlock("projectionInfo", ShaderUniformBuffer.PROJECTION_INFO);
+      shader.bindUniformBlock("scissor", ShaderUniformBuffer.SCISSOR);
+      final ShaderUniformFloat modelIndex = shader.uniformFloat("modelIndex");
+      final ShaderUniformVec3 recolour = shader.uniformVec3("recolour");
+      final ShaderUniformVec2 uvOffset = shader.uniformVec2("uvOffset");
+      final ShaderUniformFloat discardTranslucency = shader.uniformFloat("discardTranslucency");
+      final ShaderUniformFloat translucency = shader.uniformFloat("translucency");
+      final ShaderUniformFloat alpha = shader.uniformFloat("alpha");
+      final ShaderUniformFloat useTextureAlpha = shader.uniformFloat("useTextureAlpha");
+      final ShaderUniformVec4 jointPalette = shader.uniformVec4("jointPalette");
+      final ShaderUniformVec4 baseColorFactor = shader.uniformVec4("baseColorFactor");
+      final ShaderUniformVec4 pbrFactors = shader.uniformVec4("pbrFactors");
+      final ShaderUniformVec4 emissiveFactor = shader.uniformVec4("emissiveFactor");
+      return () -> new ShaderOptionsSkinnedPbr(modelIndex, recolour, uvOffset, NO_UNIFORM_VEC2, NO_UNIFORM_VEC2, discardTranslucency, translucency, alpha, useTextureAlpha, jointPalette, baseColorFactor, pbrFactors, emissiveFactor);
+    }
+  );
+
   public static final ShaderType<ShaderOptionsTmd> TMD_SHADER = new ShaderType<>(
     options -> loadShader("TMD", "tmd", "tmd", "tmd", options),
     shader -> {
@@ -292,6 +338,9 @@ public class RenderEngine {
   Shader<ShaderOptionsStandard> skinnedShader;
   ShaderOptionsStandard skinnedShaderOptions;
   private boolean skinningTried;
+  Shader<ShaderOptionsStandard> skinnedPbrShader;
+  ShaderOptionsStandard skinnedPbrShaderOptions;
+  private boolean pbrSkinningTried;
   Shader<ShaderOptionsTmd> tmdShader;
   ShaderOptionsTmd tmdShaderOptions;
   Shader<ShaderOptionsBattleTmd> battleTmdShader;
@@ -642,6 +691,103 @@ public class RenderEngine {
 
     this.skinnedShader = null;
     this.skinnedShaderOptions = null;
+  }
+
+  /** What skinned_pbr must have to draw correctly */
+  private static final java.util.List<String> PBR_SKINNING_REQUIRED = java.util.List.of("jointPalette", "modelIndex", "transforms", "transforms2", "lighting", "baseColorFactor", "pbrFactors", "emissiveFactor");
+
+  /**
+   * The surface shader, made the first time it is asked for. False on any backend other than desktop OpenGL, when the card has too few uniforms
+   * for the joint palette, or when the shader does not compile or link; the caller then uses {@link #enableSkinning()} or the native model.
+   */
+  public boolean enablePbrSkinning() {
+    if(this.pbrSkinningTried) {
+      return this.skinnedPbrShaderOptions != null;
+    }
+
+    this.pbrSkinningTried = true;
+    Shader<ShaderOptionsStandard> shader = null;
+
+    try {
+      if(!(this.api instanceof legend.core.renderer.opengl.GlApi)) {
+        LOGGER.info("The surface shader needs desktop OpenGL");
+        return false;
+      }
+
+      final int components = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL20C.GL_MAX_VERTEX_UNIFORM_COMPONENTS);
+      final int needed = QueuedModelSkinned.MAX_JOINTS * QueuedModelSkinned.VEC4_PER_JOINT * 4 + 512;
+
+      if(components < needed) {
+        LOGGER.warn("The surface shader needs %d vertex uniform components and this card has %d", needed, components);
+        return false;
+      }
+
+      shader = ShaderManager.addShader(SKINNED_PBR_SHADER);
+
+      if(!shader.usable()) {
+        LOGGER.warn("The surface shader is not usable");
+        this.discardSkinnedPbrShader(shader);
+        return false;
+      }
+
+      final java.util.List<String> lacking = new java.util.ArrayList<>();
+
+      for(final String required : PBR_SKINNING_REQUIRED) {
+        if(shader.missingUniforms().contains(required)) {
+          lacking.add(required);
+        }
+      }
+
+      if(!lacking.isEmpty()) {
+        LOGGER.warn("The surface shader lacks %s", lacking);
+        this.discardSkinnedPbrShader(shader);
+        return false;
+      }
+
+      final ShaderOptionsStandard options = shader.makeOptions();
+
+      if(!(options instanceof ShaderOptionsSkinnedPbr)) {
+        this.discardSkinnedPbrShader(shader);
+        return false;
+      }
+
+      while(org.lwjgl.opengl.GL11C.glGetError() != org.lwjgl.opengl.GL11C.GL_NO_ERROR) {
+        // Errors from creating it are not the game's
+      }
+
+      this.skinnedPbrShader = shader;
+      this.skinnedPbrShaderOptions = options;
+      LOGGER.info("The surface shader is available");
+      return true;
+    } catch(final Throwable t) {
+      LOGGER.warn("The surface shader is not available", t);
+
+      if(shader != null) {
+        this.discardSkinnedPbrShader(shader);
+      }
+
+      this.skinnedPbrShader = null;
+      this.skinnedPbrShaderOptions = null;
+      return false;
+    }
+  }
+
+  private void discardSkinnedPbrShader(final Shader<ShaderOptionsStandard> shader) {
+    try {
+      shader.delete();
+    } catch(final Throwable t) {
+      LOGGER.warn("Could not delete the unusable surface shader", t);
+    }
+
+    ShaderManager.removeShader(SKINNED_PBR_SHADER);
+
+    // Errors from the failed build are not the game's
+    while(org.lwjgl.opengl.GL11C.glGetError() != org.lwjgl.opengl.GL11C.GL_NO_ERROR) {
+      // drain
+    }
+
+    this.skinnedPbrShader = null;
+    this.skinnedPbrShaderOptions = null;
   }
 
   public void addPoseBlender(final FrameInterpolator.PoseBlender blender) {

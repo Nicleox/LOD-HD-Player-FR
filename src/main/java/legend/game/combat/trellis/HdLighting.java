@@ -90,6 +90,13 @@ public final class HdLighting {
     return queued;
   }
 
+  /** The surface shader: the same lighting again. Only for bodies for which {@link RenderEngine#enablePbrSkinning()} is true. */
+  public static legend.core.renderer.QueuedModelSkinnedPbr queueSkinnedPbr(final RenderEngine renderer, final Obj object, final Matrix4f world, final MV root) {
+    final legend.core.renderer.QueuedModelSkinnedPbr queued = renderer.queueModel(object, world, root, legend.core.renderer.QueuedModelSkinnedPbr.class);
+    queued.lightDirection(lightDirectionMatrix_800c34e8).lightColour(lightColourMatrix_800c3508).backgroundColour(GTE.backgroundColour);
+    return queued;
+  }
+
   /**
    * Smooth battles: the same light basis choice as {@link #queueStandardRigidProp}, applied to an entry that is already queued, for a blended world
    * and root. {@code propRotation} is scratch space.
