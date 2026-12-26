@@ -4,9 +4,13 @@ import legend.core.renderer.InterpolationMode;
 import legend.game.hdactor.HdActorRegistry;
 import legend.game.combat.bent.BattleEntity27c;
 import legend.game.combat.bent.PlayerBattleEntity;
+import legend.game.combat.effects.EffectManagerData6c;
+import legend.game.combat.effects.ModelEffect13c;
 import legend.game.modding.events.battle.BattleEndedEvent;
 import legend.game.modding.events.battle.CombatantModelLoadedEvent;
 import legend.game.scripting.ScriptLifecycleEvent;
+import legend.game.scripting.ScriptState;
+import legend.game.types.Model124;
 import legend.game.unpacker.DevelopmentAssetSource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -18,6 +22,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntFunction;
 
 import static legend.core.GameEngine.EVENTS;
 import static legend.core.GameEngine.RENDERER;
@@ -106,12 +111,76 @@ public final class HdBattleMod {
 
   /** Per enemy label: HD bodies created and released, and frames drawn (diagnostics and tests). */
   public static final Map<String, long[]> ENEMY_STATS = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Per enemy label: HD frames drawn via cloned ModelEffect13c scripts (diagnostics and tests). */
+  public static final Map<String, Long> CLONE_DRAWS = new java.util.concurrent.ConcurrentHashMap<>();
+
+  interface ScriptView {
+    Object innerStruct();
+    boolean hasAnyFlag(int mask);
+  }
+
+  interface CloneQueue {
+    int interpolationMark();
+    void tagInterpolation(int mark, Object key, InterpolationMode mode);
+    void renderInterpolated(Object key, InterpolationMode mode, Runnable action);
+  }
+
+  private static ScriptView liveScript(final int index) {
+    final var state = SCRIPTS.getState(index);
+    if(state == null) {
+      return null;
+    }
+    return new ScriptView() {
+      @Override public Object innerStruct() { return state.innerStruct_00; }
+      @Override public boolean hasAnyFlag(final int mask) { return state.hasAnyFlag(mask); }
+    };
+  }
+
+  private static final CloneQueue LIVE_CLONE_QUEUE = new CloneQueue() {
+    @Override public int interpolationMark() { return RENDERER.interpolationMark(); }
+    @Override public void tagInterpolation(final int mark, final Object key, final InterpolationMode mode) {
+      RENDERER.tagInterpolation(mark, key, mode);
+    }
+    @Override public void renderInterpolated(final Object key, final InterpolationMode mode, final Runnable action) {
+      RENDERER.renderInterpolated(key, mode, action);
+    }
+  };
+
+  private static final class CloneEntry {
+    final int sourceIndex;
+    final Entry source;
+    final Model124 model;
+    long savedVisibility;
+    boolean replacing, propVisible, failed;
+    int nativeMark;
+
+    CloneEntry(final int sourceIndex, final Entry source, final Model124 model) {
+      this.sourceIndex = sourceIndex;
+      this.source = source;
+      this.model = model;
+    }
+  }
 
   private static long[] enemyStats(final String label) {
     return ENEMY_STATS.computeIfAbsent(label, k -> new long[3]);
   }
 
+  private final IntFunction<ScriptView> scriptLookup;
+  private final CloneQueue cloneQueue;
   private final Map<Integer, Entry> entries = new HashMap<>();
+  private final Map<Integer, CloneEntry> clones = new HashMap<>();
+
+  HdBattleMod(final IntFunction<ScriptView> scriptLookup, final CloneQueue cloneQueue) {
+    this.scriptLookup = scriptLookup;
+    this.cloneQueue = cloneQueue;
+  }
+
+  void registerForTest(final int scriptIndex, final BattleEntity27c owner, final HdBattleBody body, final int charId, final String label) {
+    final Entry entry = new Entry(owner, body, charId, label);
+    entry.checked = true;
+    entry.valid = true;
+    this.entries.put(scriptIndex, entry);
+  }
   /** Per character id (0 Dart, 2 Shana): frames the HD body was drawn, and frames the native model was kept. */
   public static final long[] QUEUED = new long[9], NATIVE_FALLBACK = new long[9];
   /** Why the native model was kept (diagnostics): hidden part bits other than the prop's, and counts [state mismatch, sub-part, hide, flag 1, dragoon] per character id. */
@@ -173,6 +242,7 @@ public final class HdBattleMod {
   private final HdActorRegistry actors = HdActorRegistry.forLaunch();
 
   public HdBattleMod() {
+    this(HdBattleMod::liveScript, LIVE_CLONE_QUEUE);
     legend.game.devbridge.DevBridge.startIfEnabled();   // Phase 11A: opt-in read-only development bridge (no-op unless -Ddevbridge.enable=true)
     this.imported.forEach((charId, pkg) -> LOGGER.info("Battle HD: imported character package {} for character {} loaded and verified", pkg.packageId, charId));
     if(!this.imported.isEmpty() || BattleCharacters.ALL.stream().anyMatch(c -> System.getProperty(c.bodyProperty()) != null)
@@ -328,6 +398,7 @@ public final class HdBattleMod {
   @EventListener public void lifecycle(final ScriptLifecycleEvent event) {
     final Entry entry = this.entries.get(event.scriptIndex);
     if(entry == null) {
+      this.cloneLifecycle(event);
       return;
     }
     final var model = entry.owner.model_148;
@@ -423,7 +494,122 @@ public final class HdBattleMod {
     }
   }
 
+  private void cloneLifecycle(final ScriptLifecycleEvent event) {
+    switch(event.getLifecycle()) {
+      case PRE_RENDER_CALLBACK -> {
+        final var state = this.scriptLookup.apply(event.scriptIndex);
+        if(state == null || !(state.innerStruct() instanceof EffectManagerData6c<?> manager)) {
+          return;
+        }
+        if(!(manager.effect_44 instanceof ModelEffect13c effect)) {
+          return;
+        }
+        final Model124 model = effect.model_134;
+        if(model == null || model.modelParts_00 == null) {
+          return;
+        }
+        if(state.hasAnyFlag(FLAG_CHILD_SCRIPT | FLAG_RENDERER_NOT_SET)) {
+          return;
+        }
+        if(manager.params_10 == null || manager.params_10.flags_00 < 0 || (manager.params_10.flags_00 & 0x4000_0000) != 0) {
+          return;
+        }
+        CloneEntry clone = this.clones.get(event.scriptIndex);
+        if(clone != null) {
+          if(clone.failed) {
+            return;
+          }
+          if(clone.model != model || !clone.source.valid || this.entries.get(clone.sourceIndex) != clone.source) {
+            this.removeClone(event.scriptIndex);
+            clone = null;
+          }
+        }
+        if(clone == null) {
+          for(final var candidate : this.entries.entrySet()) {
+            final Entry source = candidate.getValue();
+            if(source.charId >= 0 || !source.valid) {
+              continue;
+            }
+            try {
+              if(source.body.matches(model)) {
+                clone = new CloneEntry(candidate.getKey(), source, model);
+                this.clones.put(event.scriptIndex, clone);
+                break;
+              }
+            } catch(final Exception e) {
+              LOGGER.error("Battle HD cloned-effect identity check failed for {}", source.enemyName(), e);
+            }
+          }
+          if(clone == null) {
+            return;
+          }
+        }
+        final Entry source = clone.source;
+        if(source.replacing) {
+          return;
+        }
+        final var sourceState = this.scriptLookup.apply(clone.sourceIndex);
+        if(sourceState != null && !sourceState.hasAnyFlag(FLAG_HIDE | FLAG_MONSTER_SUB_PART | FLAG_1)) {
+          return;
+        }
+        for(final var other : this.clones.values()) {
+          if(other != clone && other.replacing && other.source == source) {
+            return;
+          }
+        }
+        if(!source.body.supportsPartVisibility(model.partInvisible_f4)) {
+          return;
+        }
+        clone.savedVisibility = model.partInvisible_f4;
+        clone.propVisible = (clone.savedVisibility & source.body.propMask()) == 0;
+        model.partInvisible_f4 = ~source.body.retainedNativeMask(clone.savedVisibility);
+        clone.nativeMark = this.cloneQueue.interpolationMark();
+        clone.replacing = true;
+      }
+      case POST_RENDER_CALLBACK -> {
+        final CloneEntry clone = this.clones.get(event.scriptIndex);
+        if(clone == null || !clone.replacing) {
+          return;
+        }
+        clone.model.partInvisible_f4 = clone.savedVisibility;
+        clone.replacing = false;
+        final Entry source = clone.source;
+        this.cloneQueue.tagInterpolation(clone.nativeMark, source, source.body.blendsPose() ? InterpolationMode.INDIVIDUAL : InterpolationMode.NONE);
+        try {
+          final long profileEnemy = legend.core.renderer.BattleProfile.start();
+          this.cloneQueue.renderInterpolated(source, InterpolationMode.NONE,
+            () -> source.body.queue(clone.model, false, null, clone.propVisible));
+          legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.ENEMY_QUEUE, profileEnemy);
+          source.enemyBodyDraws++;
+          enemyStats(source.label)[2]++;
+          CLONE_DRAWS.merge(source.label, 1L, Long::sum);
+          source.enemyPropDraws += source.body.hasProp() ? (clone.propVisible ? 1 : 0)
+            : Long.bitCount(source.body.propMask() & ~clone.savedVisibility);
+        } catch(final Throwable e) {
+          clone.failed = true;
+          LOGGER.error("Battle HD cloned-effect draw failed for {}; native model restored", source.enemyName(), e);
+        }
+      }
+      case PRE_DEALLOCATE -> this.removeClone(event.scriptIndex);
+      default -> { }
+    }
+  }
+
+  private void removeClone(final int index) {
+    final CloneEntry old = this.clones.remove(index);
+    if(old != null && old.replacing) {
+      old.model.partInvisible_f4 = old.savedVisibility;
+      old.replacing = false;
+    }
+  }
+
   private void remove(final int index) {
+    for(final int cloneIndex : this.clones.keySet().toArray(Integer[]::new)) {
+      final CloneEntry clone = this.clones.get(cloneIndex);
+      if(clone != null && clone.sourceIndex == index) {
+        this.removeClone(cloneIndex);
+      }
+    }
     final Entry old = this.entries.remove(index);
     if(old != null) {
       if(old.replacing) {
@@ -441,6 +627,9 @@ public final class HdBattleMod {
   }
 
   @EventListener public void ended(final BattleEndedEvent event) {
+    for(final int cloneIndex : this.clones.keySet().toArray(Integer[]::new)) {
+      this.removeClone(cloneIndex);
+    }
     for(final int index : this.entries.keySet().toArray(Integer[]::new)) {
       this.remove(index);
     }

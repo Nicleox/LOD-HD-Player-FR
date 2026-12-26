@@ -1,0 +1,241 @@
+package legend.game.combat.hd;
+
+import legend.core.gpu.Rect4i;
+import legend.core.gte.ModelPart10;
+import legend.core.renderer.InterpolationMode;
+import legend.game.combat.effects.EffectManagerData6c;
+import legend.game.combat.effects.EffectManagerParams;
+import legend.game.combat.effects.ModelEffect13c;
+import legend.game.modding.events.battle.BattleEndedEvent;
+import legend.game.scripting.ScriptLifecycleEvent;
+import legend.game.types.Model124;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.util.HashMap;
+
+import static legend.game.combat.bent.BattleEntity27c.FLAG_HIDE;
+import static legend.game.scripting.ScriptState.FLAG_CHILD_SCRIPT;
+import static org.junit.jupiter.api.Assertions.*;
+
+class HdBattleCloneHookTest {
+  private static final class StubBody implements HdBattleBody {
+    final long propBit;
+    final boolean matches;
+    int queued, deleted;
+    boolean lastPropVisible;
+
+    StubBody(final long propBit, final boolean matches) {
+      this.propBit = propBit;
+      this.matches = matches;
+    }
+
+    @Override public boolean matches(final Model124 model) { return this.matches; }
+    @Override public long propMask() { return this.propBit; }
+    @Override public boolean hasProp() { return this.propBit != 0; }
+    @Override public boolean supportsPartVisibility(final long hidden) { return (hidden & ~this.propBit) == 0; }
+    @Override public boolean blendsPose() { return true; }
+    @Override public void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible) {
+      this.queued++;
+      this.lastPropVisible = propVisible;
+    }
+    @Override public void delete() { this.deleted++; }
+  }
+
+  private static final class StubQueue implements HdBattleMod.CloneQueue {
+    int renders, tags;
+    Object lastKey;
+    InterpolationMode lastTagMode;
+
+    @Override public int interpolationMark() { return 7; }
+    @Override public void tagInterpolation(final int mark, final Object key, final InterpolationMode mode) {
+      this.tags++;
+      this.lastKey = key;
+      this.lastTagMode = mode;
+    }
+    @Override public void renderInterpolated(final Object key, final InterpolationMode mode, final Runnable action) {
+      this.renders++;
+      this.lastKey = key;
+      action.run();
+    }
+  }
+
+  private static final class StubScript implements HdBattleMod.ScriptView {
+    final Object inner;
+    int flags;
+
+    StubScript(final Object inner, final int flags) {
+      this.inner = inner;
+      this.flags = flags;
+    }
+
+    @Override public Object innerStruct() { return this.inner; }
+    @Override public boolean hasAnyFlag(final int mask) { return (this.flags & mask) != 0; }
+  }
+
+  private static ScriptLifecycleEvent event(final int scriptIndex, final ScriptLifecycleEvent.Lifecycle lifecycle) {
+    try {
+      final var ev = new ScriptLifecycleEvent(scriptIndex);
+      final Field f = ScriptLifecycleEvent.class.getDeclaredField("lifecycle");
+      f.setAccessible(true);
+      f.set(ev, lifecycle);
+      return ev;
+    } catch(final ReflectiveOperationException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  private static StubScript cloneState(final int scriptIndex, final int flags00, final long invis) {
+    final var effect = new ModelEffect13c("clone-" + scriptIndex);
+    effect.model_134 = effect.model_10;
+    effect.model_134.modelParts_00 = new ModelPart10[26];
+    effect.model_134.partInvisible_f4 = invis;
+    final var params = new EffectManagerParams.AnimType();
+    params.flags_00 = flags00;
+    final var manager = new EffectManagerData6c<>(null, "Cloned bent model 11", params);
+    manager.effect_44 = effect;
+    return new StubScript(manager, 0);
+  }
+
+  private static StubScript dummySourceState(final int flags) {
+    return new StubScript(null, flags);
+  }
+
+  private static Model124 modelOf(final StubScript script) {
+    return ((ModelEffect13c)((EffectManagerData6c<?>)script.inner).effect_44).model_134;
+  }
+
+  @Test
+  void enemyCloneReplacesSuppressesRestoresVisibilityAndRespectsPropHide() {
+    final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
+    states.put(11, dummySourceState(FLAG_HIDE));
+    final var clone = cloneState(16, 0x1400_0040, 0L);
+    states.put(16, clone);
+
+    final var queue = new StubQueue();
+    final var mod = new HdBattleMod(states::get, queue);
+    final var body = new StubBody(1L << 3, true);
+    mod.registerForTest(11, null, body, -1, "TestFruegel262");
+
+    final var model = modelOf(clone);
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(~0L, model.partInvisible_f4, "all native parts suppressed during ModelEffect13c render");
+
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(0L, model.partInvisible_f4, "native visibility restored after render");
+    assertEquals(1, body.queued);
+    assertTrue(body.lastPropVisible);
+    assertEquals(1, queue.renders);
+    assertEquals(InterpolationMode.INDIVIDUAL, queue.lastTagMode);
+
+    // Prop bit hidden -> HD club hidden while body still draws
+    model.partInvisible_f4 = 1L << 3;
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(~0L, model.partInvisible_f4);
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(1L << 3, model.partInvisible_f4);
+    assertEquals(2, body.queued);
+    assertFalse(body.lastPropVisible);
+    assertEquals(0, body.deleted);
+  }
+
+  @Test
+  void refusesTranslucentNegativeFlagsAndChildScriptFlag() {
+    final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
+    states.put(11, dummySourceState(FLAG_HIDE));
+    final var translucent = cloneState(16, 0x5400_0040, 0L);
+    final var negative = cloneState(17, -1, 0L);
+    final var child = cloneState(18, 0x1400_0040, 0L);
+    child.flags |= FLAG_CHILD_SCRIPT;
+    states.put(16, translucent);
+    states.put(17, negative);
+    states.put(18, child);
+
+    final var queue = new StubQueue();
+    final var mod = new HdBattleMod(states::get, queue);
+    final var body = new StubBody(1L << 3, true);
+    mod.registerForTest(11, null, body, -1, "TestFlags");
+
+    for(final int idx : new int[]{16, 17, 18}) {
+      mod.lifecycle(event(idx, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+      mod.lifecycle(event(idx, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    }
+    assertEquals(0, body.queued);
+    assertEquals(0, queue.renders);
+  }
+
+  @Test
+  void refusesWhenSourceVisibleOrSecondCloneActiveSimultaneously() {
+    final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
+    final var source = dummySourceState(0); // NOT hidden!
+    states.put(11, source);
+    final var cloneA = cloneState(16, 0x1400_0040, 0L);
+    final var cloneB = cloneState(17, 0x1400_0040, 0L);
+    states.put(16, cloneA);
+    states.put(17, cloneB);
+
+    final var queue = new StubQueue();
+    final var mod = new HdBattleMod(states::get, queue);
+    final var body = new StubBody(1L << 3, true);
+    mod.registerForTest(11, null, body, -1, "TestGuard");
+
+    // Source visible -> refused
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(0, body.queued);
+
+    // Hide source -> cloneA accepted, concurrent cloneB refused while cloneA is mid-render
+    source.flags |= FLAG_HIDE;
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    mod.lifecycle(event(17, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(0L, modelOf(cloneB).partInvisible_f4, "second clone left native");
+    mod.lifecycle(event(17, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(1, body.queued);
+  }
+
+  @Test
+  void playerEntriesExcludedFromCloneHook() {
+    final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
+    states.put(3, dummySourceState(FLAG_HIDE));
+    states.put(16, cloneState(16, 0x1400_0040, 0L));
+
+    final var queue = new StubQueue();
+    final var mod = new HdBattleMod(states::get, queue);
+    final var playerBody = new StubBody(1L << 3, true);
+    mod.registerForTest(3, null, playerBody, 0, "Dart");
+
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(0, playerBody.queued);
+    assertEquals(0, queue.renders);
+  }
+
+  @Test
+  void deallocateAndBattleEndCleanUpWithoutDoubleFreeingBody() {
+    final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
+    states.put(11, dummySourceState(FLAG_HIDE));
+    final var clone = cloneState(16, 0x1400_0040, 1L << 3);
+    states.put(16, clone);
+
+    final var queue = new StubQueue();
+    final var mod = new HdBattleMod(states::get, queue);
+    final var body = new StubBody(1L << 3, true);
+    mod.registerForTest(11, null, body, -1, "TestCleanup");
+
+    final var model = modelOf(clone);
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(~0L, model.partInvisible_f4);
+
+    // Clone deallocates mid-render -> restores visibility, NEVER deletes borrowed body
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    assertEquals(1L << 3, model.partInvisible_f4);
+    assertEquals(0, body.deleted);
+
+    // Battle ends -> deletes main body exactly once
+    mod.ended(new BattleEndedEvent(null, null));
+    assertEquals(1, body.deleted);
+    mod.ended(new BattleEndedEvent(null, null));
+    assertEquals(1, body.deleted);
+  }
+}
