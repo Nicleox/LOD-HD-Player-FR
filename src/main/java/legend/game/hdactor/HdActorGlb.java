@@ -181,6 +181,9 @@ public final class HdActorGlb {
     private Matrix4d[] nodeWorld;
     private int[] jointOfNode;
     private int totalVertices;
+    private final java.util.Map<Integer, byte[]> imageCache = new java.util.HashMap<>();
+    private long imageBytes;
+    private long decodedBytes;
     private int totalIndices;
     private int animationFloats;
 
@@ -603,6 +606,10 @@ public final class HdActorGlb {
         throw this.fail(key + " refers to a missing image");
       }
 
+      final byte[] cached = this.imageCache.get(source);
+      if(cached != null) {
+        return cached;
+      }
       final JsonObject image = images.get(source).getAsJsonObject();
       final int view = image.has("bufferView") ? image.get("bufferView").getAsInt() : -1;
 
@@ -627,7 +634,15 @@ public final class HdActorGlb {
         throw this.fail(key + " image is " + size[0] + " x " + size[1] + "; the limit is " + MAX_TEXTURE_SIDE);
       }
 
-      return Arrays.copyOfRange(this.data, start, start + length);
+      // Different image indices can alias overlapping buffer views.
+      this.imageBytes += length;
+      this.decodedBytes += 4L * size[0] * size[1];
+      if(this.imageBytes > MAX_FILE_BYTES || this.decodedBytes > 256L * 1024 * 1024) {
+        throw this.fail("total image budget exceeded");
+      }
+      final byte[] bytes = Arrays.copyOfRange(this.data, start, start + length);
+      this.imageCache.put(source, bytes);
+      return bytes;
     }
 
     private float factor(@Nullable final JsonObject object, final String key, final float fallback) throws IOException {
@@ -880,7 +895,7 @@ public final class HdActorGlb {
       return this.floats(accessor, width, key);
     }
 
-    private List<Socket> sockets() {
+    private List<Socket> sockets() throws IOException {
       final List<Socket> sockets = new ArrayList<>();
 
       for(int node = 0; node < this.nodes.size(); node++) {
@@ -891,7 +906,13 @@ public final class HdActorGlb {
         }
 
         final int above = this.jointAbove(node);
+        if(above >= 0 && !(Math.abs(this.nodeWorld[above].determinant()) > 1e-15)) {
+          throw this.fail("singular socket parent: " + socket);
+        }
         final Matrix4d offset = above < 0 ? new Matrix4d(this.nodeWorld[node]) : new Matrix4d(this.nodeWorld[above]).invert().mul(this.nodeWorld[node]);
+        if(!offset.isFinite()) {
+          throw this.fail("non-finite socket: " + socket);
+        }
         sockets.add(new Socket(socket, above < 0 ? -1 : this.jointOfNode[above], offset.get(new double[16])));
       }
 

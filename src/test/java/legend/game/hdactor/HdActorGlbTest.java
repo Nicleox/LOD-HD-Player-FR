@@ -219,6 +219,28 @@ class HdActorGlbTest {
   }
 
   @Test
+  void sharedImageUsesOneAllocation() throws IOException {
+    final Glb glb = model(1);
+    final int texture = image(glb, png(8, 8));
+    for(int i = 0; i < 256; i++) {
+      glb.add("materials", object("normalTexture", object("index", texture)));
+    }
+    final var materials = read(glb).materials();
+    for(int i = 1; i < 256; i++) {
+      org.junit.jupiter.api.Assertions.assertSame(materials.get(0).normal(), materials.get(i).normal());
+    }
+  }
+
+  @Test
+  void singularSocketAncestorRefused() {
+    assertTrue(refused(2, glb -> {
+      glb.array("nodes").get(0).getAsJsonObject().add("scale", list(1, 0, 1));
+      final int socket = glb.add("nodes", object("name", "socket_weapon"));
+      glb.array("nodes").get(1).getAsJsonObject().add("children", list(socket));
+    }).contains("singular socket"));
+  }
+
+  @Test
   void zeroOneTwentyTwoAndNinetySixJointsAreAccepted() throws IOException {
     final var rigid = read(model(0));
     assertEquals(0, rigid.joints().size());
