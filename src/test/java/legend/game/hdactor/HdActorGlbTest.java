@@ -204,6 +204,10 @@ class HdActorGlbTest {
     return glb;
   }
 
+  static byte[] fixture() {
+    return model(1).bytes();
+  }
+
   private static HdActorGlb.Asset read(final Glb glb) throws IOException {
     return HdActorGlb.read(glb.bytes(), "test.glb");
   }

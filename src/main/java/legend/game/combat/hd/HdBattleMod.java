@@ -1,6 +1,7 @@
 package legend.game.combat.hd;
 
 import legend.core.renderer.InterpolationMode;
+import legend.game.hdactor.HdActorRegistry;
 import legend.game.combat.bent.BattleEntity27c;
 import legend.game.combat.bent.PlayerBattleEntity;
 import legend.game.modding.events.battle.BattleEndedEvent;
@@ -169,12 +170,13 @@ public final class HdBattleMod {
   }
 
   private final java.util.Map<Integer, ImportedBattlePackage> imported = ImportedBattlePackage.forLaunch();
+  private final HdActorRegistry actors = HdActorRegistry.forLaunch();
 
   public HdBattleMod() {
     legend.game.devbridge.DevBridge.startIfEnabled();   // Phase 11A: opt-in read-only development bridge (no-op unless -Ddevbridge.enable=true)
     this.imported.forEach((charId, pkg) -> LOGGER.info("Battle HD: imported character package {} for character {} loaded and verified", pkg.packageId, charId));
     if(!this.imported.isEmpty() || BattleCharacters.ALL.stream().anyMatch(c -> System.getProperty(c.bodyProperty()) != null)
-      || enemyHdConfigured()) {
+      || this.actors.hasBattleActors() || enemyHdConfigured()) {
       EVENTS.register(this);
     }
   }
@@ -248,7 +250,7 @@ public final class HdBattleMod {
 
   @EventListener public void loaded(final CombatantModelLoadedEvent event) {
     if(event.combatant.charSlot_19c < 0) {
-      if(enemyHdConfigured()) {
+      if(this.actors.hasBattleActors() || enemyHdConfigured()) {
         this.loadEnemy(event);
       }
       return;
@@ -282,8 +284,21 @@ public final class HdBattleMod {
         continue;
       }
       this.remove(state.index);
-      final EnemyHd enemy = enemy(owner.charId_272);
-      if(enemy == null || !enemy.configured() || event.combatant._1a4 >= 0 || event.combatant.mrg_00 == null) {
+      if(event.combatant._1a4 >= 0 || event.combatant.mrg_00 == null) {
+        return;
+      }
+      final EnemyHd enemy;
+      try {
+        final var actor = this.actors.battle(owner.charId_272);
+        if(actor != null) {
+          final var m = actor.manifest();
+          enemy = new EnemyHd(m.monsterId(), m.label(), m.archive(), m.archiveSha(), "", () -> null);
+        } else {
+          enemy = enemy(owner.charId_272);
+          if(enemy == null || !enemy.configured()) return;
+        }
+      } catch(final Exception error) {
+        LOGGER.warn("Invalid battle actor, keeping native", error);
         return;
       }
       final String label = enemy.label();

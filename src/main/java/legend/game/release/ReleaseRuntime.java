@@ -145,6 +145,16 @@ public final class ReleaseRuntime {
       final JsonObject assets = catalog.getAsJsonObject("assets");
       verifyFiles(root, assets);
       builtInNpcs = legend.game.npc.BuiltInNpcs.read(root, catalog);
+      if(catalog.has("hd_actors")) {
+        final var folders = new java.util.StringJoiner(java.io.File.pathSeparator);
+        for(final var folder : catalog.getAsJsonArray("hd_actors")) {
+          final String relative = folder.getAsString();
+          if(assets.has(relative + "/actor.json") && !relative.contains(java.io.File.pathSeparator)) {
+            folders.add(ReleaseFiles.member(root, relative).toString());
+          }
+        }
+        properties.put("hd.actors.catalog", folders.toString());
+      }
       System.out.println("Built-in HD NPC appearances: " + builtInNpcs.rules().size());
       for(final var entry : selectors.entrySet()) {
         final JsonObject option = entry.getValue().getAsJsonObject();
