@@ -53,11 +53,19 @@ try {
     </ScrollViewer>
     <Border Grid.Row="1" Background="#0D1017" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="28,6,28,8">
       <StackPanel>
-        <Border Style="{DynamicResource Panel}" Padding="14,4"><StackPanel>
-          <TextBlock x:Name="HelpTitle" Style="{DynamicResource Head}" FontSize="14"/>
-          <TextBlock x:Name="HelpText" Style="{DynamicResource Note}" Foreground="{DynamicResource Ink}" FontSize="13"/>
-          <TextBlock x:Name="HelpCost" Style="{DynamicResource Note}" Foreground="{DynamicResource Warn}" FontSize="13"/>
-        </StackPanel></Border>
+        <Border Style="{DynamicResource Panel}" Padding="14,4">
+          <Grid x:Name="HelpGrid">
+            <Grid.Resources>
+              <DataTemplate x:Key="HelpCard">
+                <StackPanel>
+                  <TextBlock Style="{DynamicResource Head}" FontSize="14"/>
+                  <TextBlock Style="{DynamicResource Note}" Foreground="{DynamicResource Ink}" FontSize="13"/>
+                  <TextBlock Style="{DynamicResource Note}" Foreground="{DynamicResource Warn}" FontSize="13"/>
+                </StackPanel>
+              </DataTemplate>
+            </Grid.Resources>
+          </Grid>
+        </Border>
         <Grid Margin="0,6,0,0">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel VerticalAlignment="Bottom">
@@ -90,7 +98,7 @@ try {
 
 $ctl = @{}
 foreach ($name in 'Scroll','FolderHint','Heading','Subtitle','Links','Lettering','Folder','Browse','Rescan','Status','Warn','Banner','BannerTitle','BannerSteps','SetupSteps','Switches','FpsHost',
-  'HelpTitle','HelpText','HelpCost','AllVerified','Off','Summary','ThanksHost','UpdateCheck','Cast','Cancel','Save') { $ctl[$name] = $window.FindName($name) }
+  'HelpGrid','AllVerified','Off','Summary','ThanksHost','UpdateCheck','Cast','Cancel','Save') { $ctl[$name] = $window.FindName($name) }
 $ui = @{ rows=$null; checked=@{}; root=''; saved=$null; dirty=$false; scanned=$false; changed=$false; loading=$false; items=@{}; result='cancelled' }
 $setupPage = Join-Path (Split-Path $PSScriptRoot) 'Set up the 4K pack.html'
 if (!(Test-Path -LiteralPath $setupPage)) { $setupPage = Join-Path $PSScriptRoot 'Set up the 4K pack.html' }
@@ -104,10 +112,12 @@ function Set-Access($Element,[string]$Name,[string]$Help) {
 
 # --- the help panel: one place for hover and keyboard focus; leaving restores the default text ---
 function Set-Help($Help) {
-  $ctl.HelpTitle.Text = $Help.title
-  $ctl.HelpText.Text = $Help.text
-  $ctl.HelpCost.Text = if ($Help.PSObject.Properties['cost']) { $Help.cost } else { '' }
-  $ctl.HelpCost.Visibility = if ($ctl.HelpCost.Text) { 'Visible' } else { 'Collapsed' }
+  $card = $helpCards[$Help]
+  if ($ctl.ActiveHelp -eq $card) { return }
+  if ($ctl.ActiveHelp) { $ctl.ActiveHelp.Visibility = 'Hidden' }
+  $card.Visibility = 'Visible'
+  $ctl.ActiveHelp = $card
+  $ctl.HelpTitle, $ctl.HelpText, $ctl.HelpCost = $card.Children
 }
 function Add-Help($Element,$Help) {
   $Element.Add_MouseEnter({ param($s,$e) Set-Help $s.Tag.help })
@@ -385,12 +395,20 @@ if (Test-Path -LiteralPath $path) {
   $ctl.UpdateCheck.IsChecked = Get-UpdateCheck $ui.saved
 } else { $ctl.UpdateCheck.IsChecked = $true; $fps.IsChecked = $false }
 $ui.dirty = $false
-# The help panel is as tall as the longest help text at the starting width, so it never jumps when the text changes.
-$ctl.HelpTitle.Parent.Parent.Measure([Windows.Size]::new(1100,[double]::PositiveInfinity))
-$tallest = 0.0
+# Hidden cards still take part in layout. The grid reserves the tallest at the current width.
+$helpCards = @{}
 $helpTexts = @($w.legend) + @($w.help.PSObject.Properties | ForEach-Object { $_.Value }) + @($w.switches.PSObject.Properties | ForEach-Object { $_.Value })
-foreach ($help in $helpTexts) { Set-Help $help; $ctl.HelpTitle.Parent.Parent.Measure([Windows.Size]::new(1100,[double]::PositiveInfinity)); $tallest = [Math]::Max($tallest,$ctl.HelpTitle.Parent.Parent.DesiredSize.Height) }
-$ctl.HelpTitle.Parent.Parent.MinHeight = $tallest
+foreach ($help in $helpTexts) {
+  $card = $ctl.HelpGrid.Resources['HelpCard'].LoadContent()
+  $card.Visibility = 'Hidden'
+  $title, $body, $cost = $card.Children
+  $title.Text = $help.title
+  $body.Text = $help.text
+  if ($help.PSObject.Properties['cost'] -and $help.cost) { $cost.Text = $help.cost }
+  else { $cost.Visibility = 'Collapsed' }
+  [void]$ctl.HelpGrid.Children.Add($card)
+  $helpCards[$help] = $card
+}
 Set-Help $w.legend
 if (!$ctl.Folder.Text) { $ctl.Status.Text = $w.notScannedStatus }
 Update-View

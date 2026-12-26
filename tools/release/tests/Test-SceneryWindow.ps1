@@ -240,6 +240,43 @@ $freshState = Join-Path $Scratch 'fresh'
   $panel = $ctl.HelpTitle.Parent.Parent
   $heights = @(); foreach ($h in @($w.legend) + @($w.switches.PSObject.Properties | ForEach-Object { $_.Value })) { Set-Help $h; $panel.Measure([Windows.Size]::new(1184,[double]::PositiveInfinity)); $heights += [Math]::Round($panel.DesiredSize.Height) }
   Assert-Case (@($heights | Select-Object -Unique).Count -eq 1) 'the help panel has the same height for every help text, so it never jumps'
+  # Lay out the whole window so changes propagate through the scroll viewer.
+  $texts = @($w.legend) + @($w.help.PSObject.Properties.Value) + @($w.switches.PSObject.Properties.Value)
+  $heightChanges = @()
+  $rowMoves = @()
+  foreach ($width in 1240,940,720,1080,1240) {
+    $size = [Windows.Size]::new($width,460)
+    $bounds = [Windows.Rect]::new(0,0,$width,460)
+    $first = $true
+    foreach ($info in $texts) {
+      Set-Help $info
+      $visible = @($ctl.HelpGrid.Children | Where-Object Visibility -eq 'Visible')
+      if ($visible.Count -ne 1 -or $visible[0].Children[1].Text -cne $info.text) { throw 'Wrong active help card' }
+      foreach ($card in $ctl.HelpGrid.Children) {
+        if ($card.Visibility -eq 'Hidden' -and ($card.Focusable -or $card.IsKeyboardFocusWithin)) { throw 'Inactive help took focus' }
+      }
+      Wait-Render
+      $window.Content.Measure($size)
+      $window.Content.Arrange($bounds)
+      $window.Content.UpdateLayout()
+      if ($first) {
+        $ctl.Scroll.ScrollToBottom()
+        $window.Content.UpdateLayout()
+        if ($ctl.Scroll.VerticalOffset -le 0) { throw 'Expected a scrolled window' }
+      }
+      $y = $fps.TranslatePoint([Windows.Point]::new(0,0),$window.Content).Y
+      if ($first) {
+        $initialHeight = $panel.ActualHeight
+        $initialY = $y
+        $first = $false
+      }
+      if ($panel.ActualHeight -ne $initialHeight) { $heightChanges += $width }
+      if ($y -ne $initialY) { $rowMoves += $width }
+    }
+  }
+  Write-Output "Height changes: $($heightChanges.Count), scrolled row movements: $($rowMoves.Count)"
+  Assert-Case (!$heightChanges.Count) 'all help texts reserve equal height at each width after resizing'
+  Assert-Case (!$rowMoves.Count) 'changing help leaves the bottom 60 FPS row in place'
 }
 # The Save rule: a folder that was typed and not checked cannot be saved; an emptied box can, after the question; 60 FPS alone needs no scan.
 $ruleState = Join-Path $Scratch 'rulestate'
