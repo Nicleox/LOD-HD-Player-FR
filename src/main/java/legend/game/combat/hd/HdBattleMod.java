@@ -292,7 +292,7 @@ public final class HdBattleMod {
         final var actor = this.actors.battle(owner.charId_272);
         if(actor != null) {
           final var m = actor.manifest();
-          enemy = new EnemyHd(m.monsterId(), m.label(), m.archive(), m.archiveSha(), "", () -> null);
+          enemy = new EnemyHd(m.monsterId(), m.label(), m.archive(), m.archiveSha(), "", () -> new GenericHdBattleBody(actor));
         } else {
           enemy = enemy(owner.charId_272);
           if(enemy == null || !enemy.configured()) return;

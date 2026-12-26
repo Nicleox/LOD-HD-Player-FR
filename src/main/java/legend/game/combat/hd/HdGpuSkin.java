@@ -125,6 +125,11 @@ public final class HdGpuSkin {
   @Nullable
   static HdGpuSkin createGeneric(final String label, final int joints, final float[] baseVertices16, final float[] restSource16, final int[] indices,
       final int[] influences4, final float[] weights4, @Nullable final float[] tangents4, final boolean enabled) {
+    return createGeneric(label, joints, baseVertices16, restSource16, indices, influences4, weights4, tangents4, enabled, false);
+  }
+
+  static HdGpuSkin createGeneric(final String label, final int joints, final float[] baseVertices16, final float[] restSource16, final int[] indices,
+      final int[] influences4, final float[] weights4, @Nullable final float[] tangents4, final boolean enabled, final boolean cull) {
     final String reason = genericReason(joints, baseVertices16, restSource16, indices, influences4, weights4, tangents4);
 
     if(reason != null) {
@@ -137,7 +142,7 @@ public final class HdGpuSkin {
     }
 
     final int count = baseVertices16.length / 16;
-    return upload(label, () -> buildGeneric(baseVertices16, restSource16, count, influences4, weights4, tangents4), tangents4 == null ? STRIDE : STRIDE_TANGENT, indices, count, joints);
+    return upload(label, () -> buildGeneric(baseVertices16, restSource16, count, influences4, weights4, tangents4), tangents4 == null ? STRIDE : STRIDE_TANGENT, indices, count, joints, cull);
   }
 
   /** Why {@link #createGeneric} refuses this input, or null if it is usable */
@@ -198,6 +203,10 @@ public final class HdGpuSkin {
   /** Uploads the static card mesh, releasing whatever was made if any step fails */
   @Nullable
   private static HdGpuSkin upload(final String label, final Supplier<float[]> data, final int stride, final int[] indices, final int count, final int joints) {
+    return upload(label, data, stride, indices, count, joints, false);
+  }
+
+  private static HdGpuSkin upload(final String label, final Supplier<float[]> data, final int stride, final int[] indices, final int count, final int joints, final boolean cull) {
     Mesh mesh = null;
     MeshObj object = null;
 
@@ -218,7 +227,7 @@ public final class HdGpuSkin {
         mesh.attribute(9, STRIDE, 4, stride);
       }
 
-      object = new MeshObj("Battle " + label + " HD (card skinned)", new Mesh[] {mesh}, false);
+      object = new MeshObj("Battle " + label + " HD (card skinned)", new Mesh[] {mesh}, cull);
       LOGGER.info("{}: graphics card skinning prepared ({} vertices, {} joints)", label, count, joints);
       return new HdGpuSkin(mesh, object, joints);
     } catch(final Throwable t) {
