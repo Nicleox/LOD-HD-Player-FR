@@ -986,6 +986,11 @@ public class RenderEngine {
         }
       }
 
+      // In battle, drain pending platform events immediately before a stepping frame so inputs do not wait for the 20 Hz input timer
+      if(shouldPollBattleEvents(this.interpolatedFrame, this.paused, this.togglePause, currentEngineState_8004dd04)) {
+        PLATFORM.pollEvents();
+      }
+
       if(this.resizeRenderBuffers) {
         this.resizeRenderBuffers = false;
         this.resizeRenderBuffers();
@@ -1273,6 +1278,10 @@ public class RenderEngine {
       this.handleMovement();
       this.frameTiming.commit(measurement);
     });
+  }
+
+  static boolean shouldPollBattleEvents(final boolean interpolatedFrame, final boolean paused, final boolean togglePause, final Object engineState) {
+    return !interpolatedFrame && !paused && !togglePause && engineState instanceof Battle;
   }
 
   /**
