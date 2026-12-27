@@ -562,7 +562,7 @@ Case 'Every known message still exists in the shared code' {
     Check ([bool]$entry.zh -and [bool]$entry.tw) "Missing Chinese text: $name"
     foreach ($number in 0..2) { Check ($entry.zh.Contains("{$number}") -eq $entry.tw.Contains("{$number}")) "Different values in $name" }
     Check (($entry.zh + $entry.en) -notmatch '\.cmd') "Players don't see .cmd: $name"
-    foreach ($number in 0..2) { if ($entry.en) { Check ($entry.zh.Contains("{$number}") -eq $entry.en.Contains("{$number}") -or $name -eq 'bgConsent') "Different values in $name" } }
+    foreach ($number in 0..2) { if ($entry.en) { Check ($entry.zh.Contains("{$number}") -eq $entry.en.Contains("{$number}")) "Different values in $name" } }
   }
 }
 

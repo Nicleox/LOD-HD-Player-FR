@@ -958,6 +958,8 @@ function Complete-Player([int]$Code, [string]$Root) {
       Show-Player 'otherFiles'
       Show-Player 'backgroundsHint'
       Show-Player 'backgroundsLinks' @($playerTexts.links.backgrounds,$playerTexts.links.backgroundsMirror)
+      Show-PlayerGap
+      Read-OpenFolder $Root
     } elseif ($Action -eq 'Uninstall') {
       Remove-PlayerShortcut $Root
       Show-PlayerGap

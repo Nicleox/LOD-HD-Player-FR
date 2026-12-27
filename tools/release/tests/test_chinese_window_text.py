@@ -112,6 +112,23 @@ class ChineseWindowText(unittest.TestCase):
             else:
                 self.assertNotRegex(text, '[「」]', where)
 
+    def test_the_texts_of_this_build_replace_real_ones(self):
+        english = load(WINDOW)['window']['switches']
+        parts = [('en', load(CHINESE / 'scenery-window-en.json')['switches'])]
+        mods = load(CHINESE / 'mods.json')
+        known = {module['id'] for module in load(TOOL / 'scenery-seed.json')['modules']}
+        self.assertLessEqual(set(mods['leaveOut']) | set(mods['texts']), known)
+        self.assertLessEqual(set(mods['leaveOut']), set(mods['texts']))
+        for texts in mods['texts'].values():
+            self.assertTrue(not texts or list(texts) == ['zh', 'tw', 'en'])
+            parts += texts.items()
+        for script, switches in parts:
+            current = english if script == 'en' else load(CHINESE / ('scenery-window-text.%s.json' % script))['window']['switches']
+            for switch, entry in switches.items():
+                for key, text in entry.items():
+                    self.assertNotEqual(current[switch][key], text, switch)
+                    self.assertFalse(script != 'en' and set(text) & (ONLY_SIMPLIFIED if script == 'tw' else ONLY_TRADITIONAL), switch)
+
     def test_the_package_texts_are_covered(self):
         for path in PACKAGE:
             found = list(entries(load(path)))

@@ -3,8 +3,9 @@
 The base is an exact published Player ZIP. The engine is a clean offline build of HEAD. The installer is the normal one,
 changed to take the Chinese discs, install to its own folder under its own identity, update only from its own
 releases (chinese/update-settings.json), and talk to players in Chinese and English. The texts are in chinese/player-text.json and the questions in chinese/Chinese-Player.ps1.in.
+The HD Backgrounds window is the shared one with the texts of this build, and chinese/mods.json can leave mods of the 4K pack out.
 
-    python -I build_player_chinese.py <Windows x64 Java 25 folder> <v0.1.9 ZIP> <new output folder>
+    python -I build_player_chinese.py <Windows x64 Java 25 folder> <English v0.2.1 ZIP> <new output folder>
 """
 import argparse
 import json
@@ -18,13 +19,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_player_v014 as release
 import whats_new
 from build_player_v013 import CATALOG, REPO, TOOL, require, sha
-from build_player_v019 import LAUNCHERS, check_state_files
+from build_player_v021 import LAUNCHERS, check_state_files
 from stage_player_v016 import build_jar
 
-BASE_SHA = '49710099511ba8f512232bd81d22f84e06b5b3fd31f524e474fc310edf68d5cd'
-BASE_RELEASE = 'sc-hd-player-v0.1.9-beta'
-VERSION = '0.2.0-beta'
-SUMMARY = 'Sharper menu numbers, Chinese labels, Traditional Chinese in the game, updates from Play HD, and save backups.'
+BASE_SHA = '9346edb5babe455414bd052896664828f570310489e5fc49fefa4bf2ff8341a6'
+BASE_RELEASE = 'sc-hd-player-v0.2.1-beta'
+VERSION = '0.2.1-beta'
+SUMMARY = 'HD Backgrounds window with the whole 4K pack, 60 FPS battles, sharper numbers, Traditional Chinese, updates from Play HD, save backups.'
 # Setup takes these from the player's own Severed Chains 3.0.0 folder.
 HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
 # Pictures and tables made for this build, and the licences of what they were made from
@@ -34,9 +35,10 @@ RESOURCES = ('chinese/title_menu.png', 'chinese/title_menu-tw.png', 'chinese/tit
              'chinese/font-OFL.txt', 'chinese/traditional.tsv', 'chinese/opencc-LICENSE.txt')
 CHINESE = TOOL / 'chinese'
 BOM = b'\xef\xbb\xbf'  # Windows PowerShell 5.1 reads scripts in the system code page without it.
-SCENERY_TOOLS = "'Scenery-Configuration.ps1','scenery-seed.json','Scenery-Configurator.ps1'"
-# The shared window this build's own HD Backgrounds window was written from. If it changes, compare both, then update this.
-CONFIGURATOR_SHA = '452cd37e73e3954363ef4f5e9f8dedd91f38c05c8613f230f42490f6fe2ec24b'
+SCENERY_TOOLS = ("'Scenery-Configuration.ps1','scenery-seed.json','Scenery-Configurator.ps1','Scenery-Window.ps1','Scenery-Window-Model.ps1',"
+                 "'scenery-window-text.json','Cast-Drawing.xaml','Style.xaml'")
+# The shared window that chinese/Scenery-Configurator.ps1 takes the place of. If it changes, compare both, then update this.
+CONFIGURATOR_SHA = 'e8c6e331a8f9baeef7cea55163e1ffe0cbfe7f8b2b7a84b20ffb9a3c6dd1bc2c'
 
 MANAGER_CHANGES = (
     ("'LOD HD Player'),", "'LOD HD Player Chinese'),", 1),
@@ -57,17 +59,90 @@ MANAGER_CHANGES = (
     ('  $media = Get-Ordinary $PSScriptRoot\n',
      '  Start-Player\n  $media = Get-Ordinary $PSScriptRoot\n'
      "  if (!$PSBoundParameters.ContainsKey('InstallRoot')) { $InstallRoot = Select-InstallRoot $InstallRoot $media }\n", 1),
-    (f'foreach ($tool in {SCENERY_TOOLS})', f"foreach ($tool in {SCENERY_TOOLS},'Player-Text.ps1','player-text.json')", 1),
+    (f'foreach ($tool in {SCENERY_TOOLS})', f"foreach ($tool in {SCENERY_TOOLS},'Window-Text.ps1','Player-Text.ps1','player-text.json')", 1),
     ("      & (Get-Member $root 'runtime/Scenery-Configurator.ps1')",
      "      Set-PlayerWindow $true\n      & (Get-Member $root 'runtime/Scenery-Configurator.ps1')", 1),
     ('$zip = $null\n$mediaStream = $null\n', '$playerExit = 0\n$zip = $null\n$mediaStream = $null\n', 1),
     ('  [Console]::Error.WriteLine("LOD HD Player: $($_.Exception.Message)")\n  exit 2\n}',
      '  $playerExit = 2\n  Show-PlayerFailure $_\n}', 1),
     ('if ($startUpdated) {\n', 'if ($startUpdated) {\n  Close-Player\n', 1),
-    ("if ($Action -eq 'Setup') { Show-BackgroundsHint $index $root }\nexit 0", 'Complete-Player $playerExit $root\nexit $playerExit', 1),
+    # The end of Setup is this build's own: Complete-Player. It asks one shortcut question of its own and the shared one about opening the folder.
+    ("if ($Action -eq 'Setup') { Complete-PlayerSetup $index $root $control $Shortcuts }\nelseif (", 'if (', 1),
+    ('  if (!(Test-ShortcutFeature) -or !(Test-UpdateReader)) { return }\n  try {\n    $typed', '  if (!(Test-UpdateReader)) { return }\n  try {\n    $typed', 1),
+    ('\nexit 0', '\nComplete-Player $playerExit $root\nexit $playerExit', 1),
 )
 # Shared functions this build has no use for. The ones Chinese-Player.ps1.in defines again are removed too.
-UNUSED = ('Find-DiscImages', 'Get-DiscProblemText', 'Get-DiscRegion', 'Read-RequiredPath', 'Show-BackgroundsHint')
+UNUSED = ('Find-DiscImages', 'Get-DiscProblemText', 'Get-DiscRegion', 'Read-RequiredPath', 'Show-BackgroundsHint', 'Complete-PlayerSetup')
+
+# The shared HD Backgrounds window with the words of chinese/Window-Text.ps1.
+WINDOW_CHANGES = {
+    'Scenery-Window.ps1': (
+        ("$words = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'scenery-window-text.json') -Raw -Encoding UTF8 | ConvertFrom-Json",
+         ". (Join-Path $PSScriptRoot 'Window-Text.ps1')\n$words = Get-WindowWords", 1),
+        ('  $window.MaxHeight = ', '  Set-WindowFont $window\n  $window.MaxHeight = ', 1),
+        ("{ 'partly on' } elseif ($state.state -ceq 'on') { 'on' } else { 'off' }",
+         "{ Get-WindowText 'switchPartly' } elseif ($state.state -ceq 'on') { Get-WindowText 'switchOn' } else { Get-WindowText 'switchOff' }", 1),
+        ('$ctl.Status.Text = $_.Exception.Message', '$ctl.Status.Text = Get-WindowProblem $_.Exception.Message', 2),
+        ("'Could not show the thank-you card.'", "Get-WindowText 'cardFailed'", 1),
+    ),
+    'Scenery-Window-Model.ps1': (
+        ("'Turn 4K mods off?' 'The 4K pack folder was not checked, so saving now turns your 4K mods off. Continue?'",
+         "(Get-WindowText 'turnOffTitle') (Get-WindowText 'turnOffText')", 1),
+        ("'Trust these exact versions?'", "(Get-WindowText 'consentAskAll')", 1),
+        ("'Experimental modules'", "(Get-WindowText 'consentTitle')", 1),
+        ("'Experimental module'", "(Get-WindowText 'consentTitle')", 1),
+        # Get-WindowProblem finds these two by their English.
+        ("throw 'Check the folder again before saving.'", "throw 'Check the folder again before saving.'", 1),
+        ("throw 'A picture changed after the last check. Nothing was saved. Press Rescan, review the result, then Save.'",
+         "throw 'A picture changed after the last check. Nothing was saved. Press Rescan, review the result, then Save.'", 1),
+    ),
+    'Scenery-Configuration.ps1': (
+        ("'Checking the folder again will discard your unsaved selections. Continue?'", "(Get-WindowText 'discardText')", 1),
+        ('"Unverified $($Row.id) can run Java code with your account\'s permissions. Compatibility is unknown." + $nl + $Row.sha256',
+         "Get-WindowText 'consentJar' @($Row.id,$Row.sha256)", 1),
+        ('"The pictures of $($Row.id) are not the versions checked with Player (a file is changed, missing or extra). The mod will load them. '
+         'The game checks only names and sizes again at each start."', "Get-WindowText 'consentPictures' @($Row.id)", 1),
+        ("'Trust this exact version and folder?'", "(Get-WindowText 'consentAskBoth')", 1),
+        ("'Trust this exact folder?'", "(Get-WindowText 'consentAskFolder')", 1),
+        ("'Trust this exact version?'", "(Get-WindowText 'consentAskJar')", 1),
+        # The thank-you card. Its "[ Visit" line only marks where the buttons go. Consolas has no Chinese, so it is kept for the lettering.
+        ("""~ * ~  T H A N K   Y O U  ~ * ~
+
+The 4K backgrounds, title screen, menus, text and
+dialogue boxes, chapter titles, markers, save point
+glow, battle HUD and battle text are all the work of
+qmqz, who made them and shared them with the community.
+
+Endiness has never looked this good.
+""", '@CARD@\n', 1),
+        ('$text = ($art -replace "\\r?\\n","`r`n")',
+         '$words = "~ * ~  $(Get-WindowText \'cardThanks\')  ~ * ~`r`n`r`n$(Get-WindowText \'cardText\')`r`n`r`n$(Get-WindowText \'cardPraise\')"\n'
+         '  $text = ($art -replace "\\r?\\n","`r`n").Replace(\'  @CARD@\',$words)', 1),
+        ('`r`n`r`nYour settings are saved. Open Play HD to start the game."', '`r`n`r`n$(Get-WindowText \'cardSaved\')"', 1),
+        ("'Thank you, qmqz'", "Get-WindowText 'cardTitle'", 1),
+        ('$form.Font = $font\n', '$form.Font = Get-FormFont 10.5\n', 1),
+        ("'Visit qmqz on GitHub'", "(Get-WindowText 'cardVisit')", 1),
+        ("'cardClose','Close'", "'cardClose',(Get-WindowText 'cardClose')", 1),
+        ('$artLabel.Text = $art\n', '$artLabel.Font = $font\n  $artLabel.Text = ($art -split "`r`n")[0..4] -join "`r`n"\n', 1),
+        ('$panel.Controls.Add($artLabel)\n', """$panel.Controls.Add($artLabel)
+  $thanksLabel = [Windows.Forms.Label]::new()
+  $thanksLabel.Name = 'cardThanks'
+  $thanksLabel.AutoSize = $true
+  $thanksLabel.UseMnemonic = $false
+  $thanksLabel.Text = (($art -split "`r`n") | Select-Object -Skip 6) -join "`r`n"
+  $thanksLabel.Margin = [Windows.Forms.Padding]::new(0,0,0,14)
+  $panel.Controls.Add($thanksLabel)
+""", 1),
+        ('$visit.Add_Click({\n', "$noLink = Get-WindowText 'cardNoLink' @($url)\n  $visit.Add_Click({\n", 1),
+        ('"Could not open the link. The address is $url"', '$noLink', 1),
+        # The folder picker
+        ('Pick(IntPtr parent)', 'Pick(IntPtr parent, string title)', 1),
+        ('dlg.SetTitle("Choose the extracted 4K pack folder")', 'dlg.SetTitle(title)', 1),
+        ('::Pick($Handle)', "::Pick($Handle,(Get-WindowText 'pickFolder'))", 1),
+        ("'Choose the extracted 4K pack folder'", "Get-WindowText 'pickFolder'", 1),
+    ),
+}
+LEFT_OUT_CHECK = '    $seen[$module.id] = $module.enabled\n'
 
 LAUNCHER_CHANGES = (
     ('[Console]::Error.WriteLine("Dart Remaster HD Beta launcher failure: $($_.Exception.Message)")', 'Set-PlayerReason $_.Exception.Message', 1),
@@ -100,15 +175,28 @@ def without(text, names):
     return text
 
 
+def add_start_tip(text):
+    """The one-time 4K pack tip of the shared builder, with the texts of start-tip.json in place of its three lines."""
+    stub = 'function Show-StartTip([string]$Root) { }'
+    require(text.count(stub) == 1, 'The start tip hook is missing or repeated in the installer')
+    tip = read(TOOL / 'Player-StartTip.ps1.in')
+    tip = tip[tip.index('function Show-StartTip'):].rstrip()
+    tip, count = re.subn(r"(?:    Write-Host '[^\n]+'\n){3}", ''.join(f"    Show-Player '{key}'\n" for key in ('startTip', 'startTipHow', 'startTipOnce')), tip)
+    require(count == 1 and tip.count("Write-Host ''") == 2, 'The start tip changed')
+    return text.replace(stub, tip.replace("Write-Host ''", 'Show-PlayerGap'))
+
+
 def edit_manager(data):
     text = data.decode('utf-8').replace('\r\n', '\n')
     ours = read(CHINESE / 'Chinese-Player.ps1.in')
-    texts = json.dumps(json.loads(read(CHINESE / 'player-text.json')), ensure_ascii=False, indent=1)
+    texts = json.loads(read(CHINESE / 'player-text.json'))
+    texts['text'].update(json.loads(read(CHINESE / 'start-tip.json')))
+    texts = json.dumps(texts, ensure_ascii=False, indent=1)
     require("\n'@" not in texts, 'The player texts would end the script string')
     shared = set(functions(text))
     names = [name for name in functions(ours) if name in shared]
     text = without(text, sorted({*names, *UNUSED}))
-    text = change(text, MANAGER_CHANGES, 'Installer')
+    text = add_start_tip(change(text, MANAGER_CHANGES, 'Installer'))
     main = 'function Test-ManagedPath('
     require(text.count(main) == 1, 'Missing installer main part')
     text = text.replace(main, f"$playerTexts = @'\n{texts}\n'@ | ConvertFrom-Json\n" + read(CHINESE / 'Player-Text.ps1') + '\n' + ours + '\n' + main)
@@ -130,16 +218,62 @@ def edit_launcher(text):
     return BOM + change(text, LAUNCHER_CHANGES, 'Launcher').encode('utf-8')
 
 
-def configurator():
-    shared = read(TOOL / 'Scenery-Configurator.ps1')
-    require(sha(shared.encode('utf-8')) == CONFIGURATOR_SHA, 'Scenery-Configurator.ps1 changed. Compare it with chinese/Scenery-Configurator.ps1.in')
-    picker = shared[shared.index('function Select-PackFolder'):shared.index('$folder.Add_TextChanged')]
-    title = "(Join-Text 'bgPick' @() ' / ')"
-    picker = change(picker, (('Pick(IntPtr parent)', 'Pick(IntPtr parent, string title)', 1),
-                             ('dlg.SetTitle("Choose the extracted 4K pack folder")', 'dlg.SetTitle(title)', 1),
-                             ('::Pick($form.Handle)', f'::Pick($form.Handle,{title})', 1),
-                             ("'Choose the extracted 4K pack folder'", title, 1)), 'Folder picker')
-    return BOM + change(read(CHINESE / 'Scenery-Configurator.ps1.in'), (('@PACK_PICKER@\n', picker, 1),), 'HD Backgrounds window').encode('utf-8')
+def left_out():
+    """The mods of the 4K pack this build does not offer (chinese/mods.json). Their texts say what then changes in the window, {} for nothing."""
+    settings = json.loads(read(CHINESE / 'mods.json'))
+    for name in settings['leaveOut']:
+        require(name in settings['texts'], f'Say in chinese/mods.json what the window tells without {name}')
+    return settings['leaveOut'], [settings['texts'][name] for name in settings['leaveOut']]
+
+
+def scenery_seed():
+    """The list of the mods. Everything in the window follows it: the switches, their numbers and "Turn on all verified"."""
+    names, _ = left_out()
+    seed = json.loads(read(TOOL / 'scenery-seed.json'))
+    require(set(names) <= {module['id'] for module in seed['modules']}, 'chinese/mods.json leaves out an unknown mod')
+    seed['modules'] = [module for module in seed['modules'] if module['id'] not in names]
+    used = {module.get('box', module['category']) for module in seed['modules']}
+    require({box['id'] for box in seed['boxes']} | {'background', 'interface', 'battle'} <= used,
+            'A whole switch would be gone. Take it out of the setup page and the readme too, then change this check')
+    return json.dumps(seed, indent=2).encode('utf-8') if names else (TOOL / 'scenery-seed.json').read_bytes()
+
+
+def window_texts():
+    """scenery-window-text.json of this build: both scripts, the English for the help panel, and the texts of scenery-window-extra.json."""
+    shared = json.loads(read(TOOL / 'scenery-window-text.json'))
+    result = {language: json.loads(read(CHINESE / f'scenery-window-text.{language}.json'))['window'] for language in ('zh', 'tw')}
+    result['en'] = shared['window']
+    parts = [('en', json.loads(read(CHINESE / 'scenery-window-en.json'))['switches'])]
+    parts += [part for texts in left_out()[1] for part in texts.items()]
+    changed = set()
+    for language, switches in parts:
+        for switch, texts in switches.items():
+            for key, text in texts.items():
+                require(key in result[language]['switches'][switch], f'Unknown window text: {switch} {key}')
+                result[language]['switches'][switch][key] = text
+    for texts in left_out()[1]:
+        fields = {(switch, key) for switches in texts.values() for switch, entry in switches.items() for key in entry}
+        require(not fields & changed, 'Two mods left out change the same text. Write one text for both')
+        changed |= fields
+    result.update(extra=json.loads(read(CHINESE / 'scenery-window-extra.json')), links=shared['links'])
+    return json.dumps(result, ensure_ascii=False, indent=1).encode('utf-8')
+
+
+def window_files():
+    """The HD Backgrounds window: the shared scripts with this build's words, and the plain window for when it can't be shown."""
+    require(sha(read(TOOL / 'Scenery-Configurator.ps1').encode('utf-8')) == CONFIGURATOR_SHA,
+            'Scenery-Configurator.ps1 changed. Compare it with chinese/Scenery-Configurator.ps1')
+    files = {name: change(read(TOOL / name), changes, name) for name, changes in WINDOW_CHANGES.items()}
+    names, _ = left_out()
+    if names:
+        # An older version may have saved a mod that is no longer offered. It is passed over; the others keep working.
+        skip = '    if ($module.id -cin @(' + ','.join(f"'{name}'" for name in names) + ')) { continue }\n'
+        files['Scenery-Configuration.ps1'] = change(files['Scenery-Configuration.ps1'], ((LEFT_OUT_CHECK, skip + LEFT_OUT_CHECK, 1),), 'Saved mods')
+    files.update((name, read(CHINESE / name)) for name in ('Scenery-Configurator.ps1', 'Window-Text.ps1', 'Player-Text.ps1'))
+    return {**{name: BOM + text.encode('utf-8') for name, text in files.items()},
+            'scenery-seed.json': scenery_seed(), 'scenery-window-text.json': window_texts(),
+            'player-text.json': read(CHINESE / 'player-text.json').encode('utf-8'),
+            'Set up the 4K pack.html': (CHINESE / 'Set up the 4K pack.html').read_bytes()}
 
 
 def wrapper(action):
@@ -178,10 +312,7 @@ def runtime_files():
     """The scripts this build adds to runtime/ or replaces there."""
     files = {name: (TOOL / name).read_bytes() for name in LAUNCHERS}
     files['Launch-HDRelease.ps1'] = edit_launcher(read(TOOL / 'Launch-HDRelease.ps1'))
-    files['Scenery-Configurator.ps1'] = configurator()
-    files['Player-Text.ps1'] = BOM + read(CHINESE / 'Player-Text.ps1').encode('utf-8')
-    files['player-text.json'] = read(CHINESE / 'player-text.json').encode('utf-8')
-    return files
+    return {**files, **window_files()}
 
 
 def write(output, index, sources, base, version=VERSION, news=None):
@@ -204,7 +335,9 @@ def build(jdk, base_path, output):
         require(index['release'] == BASE_RELEASE, 'Unexpected base release')
         # Files outside runtime/ and state/ are the installed commands, which write_release adds again.
         rows = {row['path']: row for row in index['files'] if row['path'].startswith(('runtime/', 'state/'))}
-        del rows['runtime/commands/backgrounds.cmd.txt']
+        # write_release adds this release's copies of these.
+        for path in ('runtime/commands/backgrounds.cmd.txt', 'runtime/Update-Check.ps1', 'runtime/Player-Window.ps1', 'runtime/Style.xaml'):
+            del rows[path]
 
         def add(path, data):
             digest = sha(data)

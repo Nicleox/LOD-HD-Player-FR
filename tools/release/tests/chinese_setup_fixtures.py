@@ -181,7 +181,7 @@ def chinese_version():
 
 def english_release(output, jdk):
     sys.path.insert(0, str(HERE.parent))
-    import build_player_v019 as player
+    import build_player_v021 as player
     release(initial_files(engine(output, jdk)), {name: (HERE.parent / name).read_bytes() for name in player.LAUNCHERS},
             output, 'english', chinese_version(),
             lambda folder, index, sources, number: player.release.write_release(folder, index, sources, None, number, ''))
