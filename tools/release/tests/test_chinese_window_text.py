@@ -1,7 +1,5 @@
 """The Chinese texts of the package. The HD Backgrounds window, the 4K pack page and the start tip have the same keys, placeholders, step numbers
 and links as the English. Those and the Setup, updater and what's-new texts keep each script free of the other one's characters. Reads files only. Run: python test_chinese_window_text.py
-
-The English window text is tools/release/scenery-window-text.json; until the window is part of this branch, the copy in fixtures is used.
 """
 import json
 import re
@@ -12,8 +10,6 @@ TOOL = Path(__file__).resolve().parents[1]
 REPO = TOOL.parents[1]
 CHINESE = TOOL / 'chinese'
 WINDOW = TOOL / 'scenery-window-text.json'
-if not WINDOW.exists():
-    WINDOW = TOOL / 'tests' / 'fixtures' / 'scenery-window-text.en.json'
 PAGE = CHINESE / 'Set up the 4K pack.html'
 PACKAGE = CHINESE / 'player-text.json', TOOL / 'update-text.json', CHINESE / 'whats-new.json', CHINESE / 'update-settings.json'
 # Mainland words that a reader in Taiwan would not expect, written in Traditional characters.
