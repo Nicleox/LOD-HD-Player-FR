@@ -99,7 +99,7 @@ class TraditionalTextTest {
       drawable.add(chr);
     }
 
-    for(final String name : List.of("traditional.tsv", "traditional-own.tsv")) {
+    for(final String name : List.of("traditional.tsv", "traditional-own.tsv", "simplified-own.tsv")) {
       final Set<String> words = new HashSet<>();
       for(final String[] row : ChineseMenus.table(name)) {
         assertEquals(2, row.length, row[0]);
@@ -128,5 +128,23 @@ class TraditionalTextTest {
     assertEquals("在櫃台和台階上，颱風", text.convert("在柜台和台阶上，台风"));
     assertEquals("潮濕又凶惡", text.convert("潮湿又凶恶"));
     assertEquals("砲台發砲，如法炮製，鞭炮", text.convert("炮台发炮，如法炮制，鞭炮"));
+  }
+
+  /** The discs have both forms */
+  @Test
+  void japaneseFormsAreReplacedInBothScripts() throws IOException {
+    final String characters = new String(ChineseDiscs.characters());
+    final int japanese = characters.indexOf('帯');
+    final int simplified = characters.indexOf('带');
+    final int other = characters.indexOf('头');
+    assertTrue(japanese != -1 && simplified != -1 && other != -1);
+
+    // Nothing else changes in Simplified
+    final int[] codes = {other, japanese, LINE, simplified, 0x9001, END, japanese};
+    TraditionalText.simplified().convert(codes);
+    assertArrayEquals(new int[] {other, simplified, LINE, simplified, 0x9001, END, japanese}, codes);
+    assertEquals("山地带的头发", TraditionalText.simplified().convert("山地帯的头发"));
+
+    assertEquals("山地帶，山地帶", TraditionalText.instance().convert("山地帯，山地带"));
   }
 }

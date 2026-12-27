@@ -13,11 +13,13 @@ import java.util.Map;
 /**
  * Converts the Simplified Chinese of the discs to Traditional Chinese. Many characters have more than one Traditional form, so words are
  * looked up before single characters, the longest first. The length never changes, so line breaks and text boxes stay as they are.
+ * Simplified has a very small table of its own, see {@link #simplified()}.
  */
 public final class TraditionalText {
   private static final Logger LOGGER = LogManager.getFormatterLogger(TraditionalText.class);
 
   private static TraditionalText instance;
+  private static TraditionalText simplified;
 
   private final Map<String, String> words = new HashMap<>();
   /** Length of the longest word for each first character */
@@ -66,6 +68,20 @@ public final class TraditionalText {
     }
 
     return instance;
+  }
+
+  /** For Simplified text from the discs: only the Japanese forms of characters that they have by mistake */
+  public static synchronized TraditionalText simplified() {
+    if(simplified == null) {
+      try {
+        simplified = new TraditionalText(ChineseMenus.table("simplified-own.tsv"), ChineseDiscs.characters(), "");
+      } catch(final IOException | RuntimeException e) {
+        LOGGER.error("Failed to load the Simplified Chinese table, texts from the discs stay as they are", e);
+        simplified = new TraditionalText(List.of(), new char[0], "");
+      }
+    }
+
+    return simplified;
   }
 
   public String convert(final String text) {
