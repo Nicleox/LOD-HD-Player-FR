@@ -245,10 +245,7 @@ public final class FruegelMod {
 
   @EventListener
   public void render(RenderEvent event) {
-    if(fieldMap != null && (currentEngineState_8004dd04 != fieldMap || switch(fieldMap.smapLoadingStage_800cb430) {
-      case TRANSITION_TO_ENGINE_STATE_18, TRANSITION_TO_COMBAT_19, TRANSITION_TO_TITLE_20, TRANSITION_TO_FMV_21 -> true;
-      default -> false;
-    })) departField();
+    if(fieldMap != null && currentEngineState_8004dd04 != fieldMap) departField();
   }
 
   @EventListener

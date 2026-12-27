@@ -130,12 +130,7 @@ public final class DartFieldMod {
   }
   @EventListener public void rendering(RenderEvent event) {
     party.rendering();
-    if(smap==null)return;
-    boolean leaving=currentEngineState_8004dd04!=smap||switch(smap.smapLoadingStage_800cb430) {
-      case TRANSITION_TO_ENGINE_STATE_18,TRANSITION_TO_COMBAT_19,TRANSITION_TO_TITLE_20,TRANSITION_TO_FMV_21 -> true;
-      default -> false;
-    };
-    if(leaving){clear();targets.clear();smap=null;}
+    if(smap!=null&&currentEngineState_8004dd04!=smap){clear();targets.clear();smap=null;}
   }
   @EventListener public void stateChanged(EngineStateChangeEvent event) {
     party.stateChanged(event.engineState);

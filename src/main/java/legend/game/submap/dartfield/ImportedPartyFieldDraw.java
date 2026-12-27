@@ -258,12 +258,9 @@ public final class ImportedPartyFieldDraw {
     return mask;
   }
 
-  /** Drops everything when the field is being left, as DartFieldMod does for Dart. */
+  /** Drops everything once the engine state has left this submap (keeps HD bodies alive through the final transition draw). */
   void rendering() {
-    if(this.smap != null && (currentEngineState_8004dd04 != this.smap || switch(this.smap.smapLoadingStage_800cb430) {
-      case TRANSITION_TO_ENGINE_STATE_18, TRANSITION_TO_COMBAT_19, TRANSITION_TO_TITLE_20, TRANSITION_TO_FMV_21 -> true;
-      default -> false;
-    })) {
+    if(this.smap != null && currentEngineState_8004dd04 != this.smap) {
       this.clear();
     }
   }
