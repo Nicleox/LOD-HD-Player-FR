@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import legend.core.gte.ModelPart10;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 
 import static legend.core.GameEngine.EVENTS;
 import static legend.core.GameEngine.RENDERER;
@@ -88,15 +89,54 @@ public final class HdBattleMod {
     return null;
   }
 
-  // Effect loading and copying install a fresh parts array even when Model124 is reused.
+  // Remember one observable difference from the verified owner's integer-coordinate fingerprint.
+  // As long as that difference still exists, no change elsewhere can make the effect match.
   static final class CloneMisses {
-    private final Map<ModelPart10[], Boolean> rejected = new WeakHashMap<>();
+    private final Map<ModelPart10[], Predicate<ModelPart10[]>> rejected = new WeakHashMap<>();
+    private int[][] reference;
 
     boolean matches(final HdBattleBody body, final Model124 model) throws Exception {
-      if(this.rejected.containsKey(model.modelParts_00)) return false;
-      if(body.matches(model)) return true;
-      this.rejected.put(model.modelParts_00, Boolean.TRUE);
+      final ModelPart10[] parts = model.modelParts_00;
+      final var difference = this.rejected.get(parts);
+      if(difference != null && difference.test(parts)) return false;
+      if(body.matches(model)) {
+        if(this.reference == null) this.reference = snapshot(parts);
+        this.rejected.remove(parts);
+        return true;
+      }
+      if(this.reference != null) this.rejected.put(parts, this.findDifference(parts));
       return false;
+    }
+
+    private static int[][] snapshot(final ModelPart10[] parts) {
+      final int[][] result = new int[parts.length][];
+      for(int p = 0; p < parts.length; p++) {
+        final var vertices = parts[p].tmd_08.vert_top_00;
+        result[p] = new int[vertices.length * 3];
+        for(int i = 0; i < result[p].length; i++) result[p][i] = (int)vertices[i / 3].get(i % 3);
+      }
+      return result;
+    }
+
+    private Predicate<ModelPart10[]> findDifference(final ModelPart10[] parts) {
+      if(parts.length != this.reference.length) return candidate -> candidate.length != this.reference.length;
+      for(int p = 0; p < parts.length; p++) {
+        final int part = p;
+        final int[] expected = this.reference[p];
+        final var vertices = parts[p].tmd_08.vert_top_00;
+        final int count = expected.length / 3;
+        if(vertices.length != count) return candidate -> candidate[part].tmd_08.vert_top_00.length != count;
+        for(int i = 0; i < expected.length; i++) {
+          final int vertex = i / 3, axis = i % 3, value = expected[i];
+          if((int)vertices[vertex].get(axis) != value) {
+            return candidate -> {
+              final var current = candidate[part].tmd_08.vert_top_00;
+              return current.length != count || (int)current[vertex].get(axis) != value;
+            };
+          }
+        }
+      }
+      return null;
     }
   }
 
@@ -426,7 +466,7 @@ public final class HdBattleMod {
         if(!entry.checked && model.modelParts_00 != null) {
           entry.checked = true;
           try {
-            entry.valid = entry.body.matches(model);
+            entry.valid = entry.misses == null ? entry.body.matches(model) : entry.misses.matches(entry.body, model);
           } catch(final Exception e) {
             LOGGER.error("Battle HD identity check failed", e);
           }

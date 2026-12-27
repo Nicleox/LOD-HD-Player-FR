@@ -9,6 +9,8 @@ import legend.game.combat.effects.ModelEffect13c;
 import legend.game.modding.events.battle.BattleEndedEvent;
 import legend.game.scripting.ScriptLifecycleEvent;
 import legend.game.types.Model124;
+import legend.game.tmd.TmdObjTable1c;
+import legend.game.unpacker.FileData;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -19,7 +21,7 @@ import static legend.game.scripting.ScriptState.FLAG_CHILD_SCRIPT;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HdBattleCloneHookTest {
-  private static final class StubBody implements HdBattleBody {
+  private static class StubBody implements HdBattleBody {
     final long propBit;
     final boolean matches;
     int queued, deleted, checks;
@@ -30,7 +32,7 @@ class HdBattleCloneHookTest {
       this.matches = matches;
     }
 
-    @Override public boolean matches(final Model124 model) { this.checks++; return this.matches; }
+    @Override public boolean matches(final Model124 model) throws Exception { this.checks++; return this.matches; }
     @Override public long propMask() { return this.propBit; }
     @Override public boolean hasProp() { return this.propBit != 0; }
     @Override public boolean supportsPartVisibility(final long hidden) { return (hidden & ~this.propBit) == 0; }
@@ -43,16 +45,38 @@ class HdBattleCloneHookTest {
     @Override public void delete() { this.deleted++; }
   }
 
+  private static Model124 singleVertexModel(final short x) {
+    final var bytes = java.nio.ByteBuffer.allocate(36).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+    bytes.putInt(0, 28).putInt(4, 1).putShort(28, x);
+    final var data = new FileData(bytes.array());
+    final var part = new ModelPart10();
+    part.tmd_08 = new TmdObjTable1c("single vertex", data, data);
+    final var model = new Model124("effect");
+    model.modelParts_00 = new ModelPart10[]{part};
+    return model;
+  }
+
   @Test void repeatedMissIsCheckedAgainWhenTheEffectReloadsItsParts() throws Exception {
     final var misses = new HdBattleMod.CloneMisses();
-    final var body = new StubBody(0, false);
-    final var model = modelOf(cloneState(16, 0, 0));
+    final var owner = singleVertexModel((short)7);
+    final String target = HdBattleFiles.fingerprint(owner);
+    final var body = new StubBody(0, false) {
+      @Override public boolean matches(final Model124 model) throws Exception {
+        this.checks++;
+        return target.equals(HdBattleFiles.fingerprint(model));
+      }
+    };
+    assertTrue(misses.matches(body, owner));
+    final var model = singleVertexModel((short)4);
     assertFalse(misses.matches(body, model));
-    assertFalse(misses.matches(body, model));
-    assertEquals(1, body.checks);
-    model.modelParts_00 = model.modelParts_00.clone();
     assertFalse(misses.matches(body, model));
     assertEquals(2, body.checks);
+    model.modelParts_00 = model.modelParts_00.clone();
+    assertFalse(misses.matches(body, model));
+    assertEquals(3, body.checks);
+    model.modelParts_00[0].tmd_08.vert_top_00[0].x = 7;
+    assertTrue(misses.matches(body, model), "same parts and vertex objects now have the owner's geometry");
+    assertEquals(4, body.checks);
   }
 
   private static final class StubQueue implements HdBattleMod.CloneQueue {
