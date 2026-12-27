@@ -61,7 +61,7 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 - `Play HD`：开始游戏，高清人物。/ Play with HD characters.
 - `Play Native`：开始游戏，原版人物。/ Play with the original characters.
-- `HD Backgrounds`：可选，设置 qmqz 的 4K 背景包（需另外下载）。/ Optional: sets up qmqz's 4K background pack, a separate download.
+- `HD Backgrounds`：可选，设置 qmqz 的 4K 资源包（需另外下载）。/ Optional: sets up qmqz's 4K pack, a separate download.
 - `Update`：检查并安装新版本。/ Looks for a new version and installs it if you agree.
 - `Repair or Verify`：检查文件是否完整。/ Checks that the files are complete.
 - `Uninstall`：卸载，保留存档。/ Removes the game and keeps your saves.
@@ -72,8 +72,8 @@ Windows 可能会在这些名字后面显示 `.cmd`。/ Windows may show `.cmd` 
 
 ## 4K 背景（可选）/ 4K backgrounds (optional)
 
-1. 双击 `HD Backgrounds`，用右上角的链接下载背景包，把主压缩包解压到游戏文件夹以外的地方。里面各地区的 ZIP 不用解压。/ Double-click `HD Backgrounds`, download the pack with the link at the top right, and extract the main archive outside the game folder. Keep the area ZIPs inside it closed.
-2. 点“浏览”，选择整个背景包文件夹，也就是里面能看到 `mods` 的那个。不要再进入子文件夹。/ Choose Browse and select the whole pack folder, the one where you can see `mods`. Don't go into a subfolder.
+1. 双击 `HD Backgrounds`，用右上角的链接下载 4K 资源包，把主压缩包解压到游戏文件夹以外的地方。里面各地区的 ZIP 不用解压。/ Double-click `HD Backgrounds`, download the pack with the link at the top right, and extract the main archive outside the game folder. Keep the area ZIPs inside it closed.
+2. 点“浏览”，选择整个 4K 资源包文件夹，也就是里面能看到 `mods` 的那个。不要再进入子文件夹。/ Choose Browse and select the whole pack folder, the one where you can see `mods`. Don't go into a subfolder.
 3. 检查完以后勾选需要的背景，点“保存”，然后打开 `Play HD`。/ After the check, tick the backgrounds you want, save, and open `Play HD`.
 
 ## 修复 / Fixing problems

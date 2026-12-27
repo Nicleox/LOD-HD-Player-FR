@@ -1,5 +1,5 @@
-"""The Chinese texts of the HD Backgrounds window, the 4K pack page and the start tip: same keys, placeholders, step numbers and links as the
-English, and each script free of the other one's characters. Reads files only. Run: python test_chinese_window_text.py
+"""The Chinese texts of the package. The HD Backgrounds window, the 4K pack page and the start tip have the same keys, placeholders, step numbers
+and links as the English. Those and the Setup, updater and what's-new texts keep each script free of the other one's characters. Reads files only. Run: python test_chinese_window_text.py
 
 The English window text is tools/release/scenery-window-text.json; until the window is part of this branch, the copy in fixtures is used.
 """
@@ -15,6 +15,7 @@ WINDOW = TOOL / 'scenery-window-text.json'
 if not WINDOW.exists():
     WINDOW = TOOL / 'tests' / 'fixtures' / 'scenery-window-text.en.json'
 PAGE = CHINESE / 'Set up the 4K pack.html'
+PACKAGE = CHINESE / 'player-text.json', TOOL / 'update-text.json', CHINESE / 'whats-new.json', CHINESE / 'update-settings.json'
 # Mainland words that a reader in Taiwan would not expect, written in Traditional characters.
 NOT_TAIWAN = '文件夾 鼠標 屏幕 視頻 默認 軟件 硬件 程序 顯存 顯卡 硬盤 分區 加載 設置 信息 網絡 打開 保存 點擊 菜單 界面 高清 粘貼 卸載 服務器 圖標 光盤 漢化'.split()
 
@@ -32,6 +33,19 @@ def leaves(value, path=''):
             yield from leaves(item, '%s/%d' % (path, index))
     else:
         yield path, value
+
+
+def entries(value, path=''):
+    """(where, entry) of every entry that has a Simplified and a Traditional text, however deep."""
+    if isinstance(value, dict):
+        if 'zh' in value or 'tw' in value:
+            yield path, value
+        else:
+            for key, item in value.items():
+                yield from entries(item, path + '/' + key)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from entries(item, '%s/%d' % (path, index))
 
 
 def script_characters():
@@ -59,6 +73,12 @@ class ChineseWindowText(unittest.TestCase):
             for name in 'start-tip.json', 'scenery-window-extra.json':
                 for key, entry in load(CHINESE / name).items():
                     yield name + '/' + key, script, entry[script]
+            for path in PACKAGE:
+                for where, entry in entries(load(path)):
+                    text = entry[script] if isinstance(entry[script], str) else '\n'.join(entry[script])
+                    # The offer to switch the language is written for the reader of the other script.
+                    other = {'zh': 'tw', 'tw': 'zh'}[script] if where == '/text/switchLanguage' else script
+                    yield path.name + where, other, text
 
     def test_window_matches_the_english(self):
         english = dict(leaves(load(WINDOW)))
@@ -95,6 +115,19 @@ class ChineseWindowText(unittest.TestCase):
                 self.assertNotRegex(text, '[“”]', where)
             else:
                 self.assertNotRegex(text, '[「」]', where)
+
+    def test_the_package_texts_are_covered(self):
+        for path in PACKAGE:
+            found = list(entries(load(path)))
+            self.assertTrue(found, path.name)
+            for where, entry in found:
+                self.assertTrue(entry.get('zh') and entry.get('tw'), path.name + where)
+                self.assertIs(type(entry['zh']), type(entry['tw']), path.name + where)
+
+    def test_the_pack_has_one_name(self):
+        for where, script, text in self.texts():
+            self.assertNotRegex(text, '背景包', where)
+        self.assertNotIn('背景包', (TOOL / 'CHINESE-README.md').read_text(encoding='utf-8'))
 
     def test_the_page(self):
         page = PAGE.read_text(encoding='utf-8')
