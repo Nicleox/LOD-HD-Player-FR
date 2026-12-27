@@ -67,6 +67,36 @@ class HdPoseProducerTest {
     return rig;
   }
 
+  @Test void blendsAcrossWrapAndHalfTurnWithoutChangingOtherDrivers() {
+    final var rig = live(4);
+    rig.addProperty("scale", 1);
+    final var model = model(4);
+    final float[] before = new float[84], after = new float[84];
+    final var original = HdPoseProducer.create(rig.toString());
+    rig.add("rotation_blends", JsonParser.parseString("[{\"joint\":2,\"second\":1,\"weight\":0.5}]"));
+    final var pose = HdPoseProducer.create(rig.toString());
+    for(final int start : new int[]{170, 0}) {
+      model.modelParts_00[2].coord2_04.coord.rotationZ((float)Math.toRadians(start));
+      model.modelParts_00[1].coord2_04.coord.rotationZ((float)Math.toRadians(start == 0 ? 180 : -170));
+      original.solve(model, before);
+      pose.solve(model, after);
+      for(int i = 0; i < 42; i++) assertEquals(before[i], after[i]);
+      assertEquals(start == 0 ? 0 : -1, after[42], 1e-5f);
+      assertEquals(start == 0 ? 1 : 0, Math.abs(after[46]), 1e-5f);
+      assertEquals(-1, after[52], 1e-5f);
+    }
+  }
+
+  @Test void rejectsAmbiguousOrInvalidBlends() {
+    final var rig = live(4);
+    for(final String entry : new String[]{"2,1,1.1", "2,1,-0.1", "4,1,0.5", "2,4,0.5", "2,1,0.5"}) {
+      final var v = entry.split(",");
+      final String b = "{\"joint\":" + v[0] + ",\"second\":" + v[1] + ",\"weight\":" + v[2] + "}";
+      rig.add("rotation_blends", JsonParser.parseString("[" + b + (entry.equals("2,1,0.5") ? "," + b : "") + "]"));
+      assertThrows(IllegalArgumentException.class, () -> HdPoseProducer.create(rig.toString()));
+    }
+  }
+
   @Test void matchesFieldRigPalette() throws Exception {
     final var rig = live(40);
     final var pose = HdPoseProducer.create(rig.toString());

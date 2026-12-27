@@ -11,6 +11,9 @@ import static legend.game.hdactor.HdActorManifest.*;
 
 public final class LiveRigPoseProducer extends ActorPose {
   private record Limit(int joint, int reference, float radians) { }
+  private record Blend(int joint, int second, float weight) { }
+  private final List<Blend> blends = new ArrayList<>();
+  private final Quaternionf secondRotation = new Quaternionf();
   private final List<Limit> limits = new ArrayList<>();
   private final float scale;
   private final int root;
@@ -21,7 +24,7 @@ public final class LiveRigPoseProducer extends ActorPose {
 
   LiveRigPoseProducer(final JsonObject rig) {
     super(rig, rig.getAsJsonArray("parents").size());
-    keys(rig, "mode native_parts scale root_part root_reference root_target parents pivots native_drivers rotation_bases joint_limits detached_parts");
+    keys(rig, "mode native_parts scale root_part root_reference root_target parents pivots native_drivers rotation_bases joint_limits detached_parts rotation_blends");
     this.scale = number(rig.get("scale"));
     require(this.scale > 0, "scale");
     this.root = integer(rig.get("root_part"), 0, this.parts - 1);
@@ -45,6 +48,17 @@ public final class LiveRigPoseProducer extends ActorPose {
       require(Math.abs(this.bases[j].determinant() - 1) < 1e-4, "rotation");
     }
     require(roots == 1, "root");
+    // native_drivers supplies the first part and still owns detached translation.
+    final boolean[] blended = new boolean[n];
+    for(final var item : optional(rig, "rotation_blends")) {
+      final var b = item.getAsJsonObject();
+      keys(b, "joint second weight");
+      final int joint = integer(b.get("joint"), 0, n - 1);
+      final float weight = number(b.get("weight"));
+      require(!blended[joint] && weight >= 0 && weight <= 1, "rotation blend");
+      blended[joint] = true;
+      this.blends.add(new Blend(joint, integer(b.get("second"), 0, this.parts - 1), weight));
+    }
     final boolean[] visited = new boolean[n];
     for(int at = 0; at < n;) {
       final int before = at;
@@ -74,6 +88,13 @@ public final class LiveRigPoseProducer extends ActorPose {
     this.check(model, out);
     for(int j = 0; j < this.joints(); j++) {
       this.rotations[j].set(model.modelParts_00[this.drivers[j]].coord2_04.coord).mul(this.bases[j]);
+    }
+    // Slerp selects the shorter arc. Apply the calibrated basis only after mixing.
+    for(final var b : this.blends) {
+      final int j = b.joint();
+      final var first = this.relativeRotation.setFromUnnormalized(this.linear.set(model.modelParts_00[this.drivers[j]].coord2_04.coord));
+      final var second = this.secondRotation.setFromUnnormalized(this.linear.set(model.modelParts_00[b.second()].coord2_04.coord));
+      this.rotations[j].rotation(first.slerp(second, b.weight()).normalize()).mul(this.bases[j]);
     }
     for(final var l : this.limits) {
       final var ref = this.rotations[l.reference()];
