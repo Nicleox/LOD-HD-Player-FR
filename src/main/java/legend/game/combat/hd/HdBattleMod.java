@@ -22,6 +22,8 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
+import legend.core.gte.ModelPart10;
 import java.util.function.IntFunction;
 
 import static legend.core.GameEngine.EVENTS;
@@ -86,9 +88,22 @@ public final class HdBattleMod {
     return null;
   }
 
+  // Effect loading and copying install a fresh parts array even when Model124 is reused.
+  static final class CloneMisses {
+    private final Map<ModelPart10[], Boolean> rejected = new WeakHashMap<>();
+
+    boolean matches(final HdBattleBody body, final Model124 model) throws Exception {
+      if(this.rejected.containsKey(model.modelParts_00)) return false;
+      if(body.matches(model)) return true;
+      this.rejected.put(model.modelParts_00, Boolean.TRUE);
+      return false;
+    }
+  }
+
   private static final class Entry {
     final BattleEntity27c owner;
     final HdBattleBody body;
+    final CloneMisses misses;
     final int charId;
     final String label;
     long savedVisibility;
@@ -100,6 +115,7 @@ public final class HdBattleMod {
     Entry(final BattleEntity27c owner, final HdBattleBody body, final int charId, final String label) {
       this.owner = owner;
       this.body = body;
+      this.misses = body instanceof GenericHdBattleBody ? new CloneMisses() : null;
       this.charId = charId;
       this.label = label;
     }
@@ -150,6 +166,7 @@ public final class HdBattleMod {
     final int sourceIndex;
     final Entry source;
     final Model124 model;
+    final java.lang.ref.WeakReference<ModelPart10[]> matchedParts;
     long savedVisibility;
     boolean replacing, propVisible, failed;
     int nativeMark;
@@ -158,6 +175,7 @@ public final class HdBattleMod {
       this.sourceIndex = sourceIndex;
       this.source = source;
       this.model = model;
+      this.matchedParts = source.misses == null ? null : new java.lang.ref.WeakReference<>(model.modelParts_00);
     }
   }
 
@@ -530,10 +548,11 @@ public final class HdBattleMod {
         }
         CloneEntry clone = this.clones.get(event.scriptIndex);
         if(clone != null) {
-          if(clone.failed) {
+          if(clone.failed && (clone.matchedParts == null || clone.matchedParts.refersTo(model.modelParts_00) && clone.model == model)) {
             return;
           }
-          if(clone.model != model || !clone.source.valid || !clone.source.body.supportsClonedDraw()
+          if(clone.model != model || clone.matchedParts != null && !clone.matchedParts.refersTo(model.modelParts_00)
+            || !clone.source.valid || !clone.source.body.supportsClonedDraw()
             || this.entries.get(clone.sourceIndex) != clone.source) {
             this.removeClone(event.scriptIndex);
             clone = null;
@@ -549,7 +568,7 @@ public final class HdBattleMod {
               continue;
             }
             try {
-              if(source.body.matches(model)) {
+              if(source.misses == null ? source.body.matches(model) : source.misses.matches(source.body, model)) {
                 clone = new CloneEntry(sourceIndex, source, model);
                 this.clones.put(event.scriptIndex, clone);
                 break;

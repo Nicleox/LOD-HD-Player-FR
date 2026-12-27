@@ -22,7 +22,7 @@ class HdBattleCloneHookTest {
   private static final class StubBody implements HdBattleBody {
     final long propBit;
     final boolean matches;
-    int queued, deleted;
+    int queued, deleted, checks;
     boolean lastPropVisible;
 
     StubBody(final long propBit, final boolean matches) {
@@ -30,7 +30,7 @@ class HdBattleCloneHookTest {
       this.matches = matches;
     }
 
-    @Override public boolean matches(final Model124 model) { return this.matches; }
+    @Override public boolean matches(final Model124 model) { this.checks++; return this.matches; }
     @Override public long propMask() { return this.propBit; }
     @Override public boolean hasProp() { return this.propBit != 0; }
     @Override public boolean supportsPartVisibility(final long hidden) { return (hidden & ~this.propBit) == 0; }
@@ -41,6 +41,18 @@ class HdBattleCloneHookTest {
       this.lastPropVisible = propVisible;
     }
     @Override public void delete() { this.deleted++; }
+  }
+
+  @Test void repeatedMissIsCheckedAgainWhenTheEffectReloadsItsParts() throws Exception {
+    final var misses = new HdBattleMod.CloneMisses();
+    final var body = new StubBody(0, false);
+    final var model = modelOf(cloneState(16, 0, 0));
+    assertFalse(misses.matches(body, model));
+    assertFalse(misses.matches(body, model));
+    assertEquals(1, body.checks);
+    model.modelParts_00 = model.modelParts_00.clone();
+    assertFalse(misses.matches(body, model));
+    assertEquals(2, body.checks);
   }
 
   private static final class StubQueue implements HdBattleMod.CloneQueue {
