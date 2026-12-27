@@ -12,10 +12,10 @@
    - 官方：https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl?usp=drive_link
    - Google Drive 备用：https://drive.google.com/file/d/116NG_674djfnOzG64J9LFJxvcxrS74uX/view
    - OneDrive 备用：https://1drv.ms/u/c/b3012d88a0f49a69/IQCChYJ-1MfYTKGD2Kwjxk19AUSH_IOK_4qnl7ZhiYafLEo?e=VddH4W
-2. **解压到单独的文件夹，要在游戏文件夹以外**，例如 `D:\LOD 4K Pack`。只解压主压缩包，里面各地区的小 ZIP 不用解压。不要合并文件夹。
+2. **解压到单独的文件夹，要在游戏文件夹以外**，例如 `D:\LOD 4K Pack`。只解压主压缩包，里面按地点分开的小 ZIP 不用解压。不要合并文件夹。
 3. **打开游戏文件夹里的“HD Backgrounds.cmd”**，它在 `Play HD.cmd` 旁边。
 4. **粘贴或浏览到含有 `mods`**、`Disc1-4K` 和 `Discs2-4-4K` 的文件夹，然后按**“重新检查”**。所有项目都应该显示“已验证”。“缺少”表示你的文件夹里没有那个部分。
-5. **打开你想要的开关。**八个开关在你打开之前都是关闭的：4K 背景、高清界面和菜单、战斗场景、4K 大地图、场景特效和物件、战斗魔法和光效、首领特效和部分召唤、战斗画面特效和动画。把鼠标移到开关上，或按 Tab 键选中它，就能看到它的作用和影响。“打开全部已验证的”会打开所有已验证的部分。
+5. **打开你想要的开关。**八个开关在你打开之前都是关闭的：4K 背景、高清界面和菜单、战斗场景、4K 大地图、探索场景的特效和物件、战斗魔法和光效、首领特效和部分召唤、战斗画面特效和过场动画。把鼠标移到开关上，或按 Tab 键选中它，就能看到它的作用和影响。“打开全部已验证的”会打开所有已验证的部分。
 6. **按“保存”**，然后打开 **Play HD**。Play Native 从不使用资源包。
 
 ## 我已经把资源包合并到游戏文件夹了
