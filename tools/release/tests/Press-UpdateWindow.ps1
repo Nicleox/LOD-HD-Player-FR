@@ -1,6 +1,6 @@
 # For test_update_window.py: waits for a page of the updater's window, optionally saves a picture of it, and presses a button or key.
 # Answers with one line of JSON. Only looks at windows of processes below -Under, so nothing else on the desktop is touched.
-param([int]$Under, [string]$Has, [string]$Press = '', [string]$Key = '', [string]$Picture = '', [int]$Seconds = 40, [switch]$Kill)
+param([int]$Under, [string]$Has, [string]$Press = '', [string]$Key = '', [string]$Picture = '', [int]$Seconds = 40, [switch]$Kill, [switch]$ReadFocus)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
@@ -48,7 +48,25 @@ while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
           $bitmap.Save($Picture)
         }
         $buttons = @($parts | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and $_.Current.AutomationId -cmatch '^[a-z]+$' })
-        $answer = @{ text=$seen; buttons=@($buttons | ForEach-Object { $_.Current.AutomationId }); focus=@($buttons | Where-Object { $_.Current.HasKeyboardFocus } | ForEach-Object { $_.Current.AutomationId }); front=($front -eq $handle); over=$over; width=$window.Current.BoundingRectangle.Width; ms=$clock.ElapsedMilliseconds }
+        # Preserve the unsolicited z-order observation above. Keyboard focus is
+        # meaningful only while this window is active. Activate the top-level
+        # window, never the button whose focus the caller is testing.
+        if ($ReadFocus) {
+          do {
+            if ([Test.Native]::GetForegroundWindow() -ne $handle) {
+              $window.SetFocus()
+              Start-Sleep -Milliseconds 100
+            }
+            if ([Test.Native]::GetForegroundWindow() -eq $handle) {
+              $focus = @($buttons | Where-Object { $_.Current.HasKeyboardFocus } | ForEach-Object { $_.Current.AutomationId })
+              if ([Test.Native]::GetForegroundWindow() -eq $handle) { break }
+            }
+            if ($clock.Elapsed.TotalSeconds -ge $Seconds) { throw "Could not observe focus on page: $Has" }
+          } while ($true)
+        } else {
+          $focus = @($buttons | Where-Object { $_.Current.HasKeyboardFocus } | ForEach-Object { $_.Current.AutomationId })
+        }
+        $answer = @{ text=$seen; buttons=@($buttons | ForEach-Object { $_.Current.AutomationId }); focus=$focus; front=($front -eq $handle); over=$over; width=$window.Current.BoundingRectangle.Width; ms=$clock.ElapsedMilliseconds }
         if ($Kill) { Stop-Process -Id $child.ProcessId -Force }
         elseif ($Press) {
           $button = @($buttons | Where-Object { $_.Current.AutomationId -ceq $Press })
