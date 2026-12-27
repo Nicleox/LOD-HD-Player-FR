@@ -304,6 +304,9 @@ public class WMap extends EngineState<WMap> {
 
   private int placeCount_800c86cc;
 
+  /** Only with the Chinese discs */
+  private ChineseRegionName chineseRegionName;
+
   private final int[] startButtonLabelStages_800c86d4 = new int[8];
 
   private int destinationLabelStage_800c86f0;
@@ -988,6 +991,11 @@ public class WMap extends EngineState<WMap> {
     if(this.modelAndAnimData_800c66a8.mapContinentNameObj != null) {
       this.modelAndAnimData_800c66a8.mapContinentNameObj.delete();
       this.modelAndAnimData_800c66a8.mapContinentNameObj = null;
+    }
+
+    if(this.chineseRegionName != null) {
+      this.chineseRegionName.delete();
+      this.chineseRegionName = null;
     }
 
     if(this.mcqObj != null) {
@@ -1970,21 +1978,38 @@ public class WMap extends EngineState<WMap> {
     }
 
     if(this.modelAndAnimData_800c66a8.mapContinentNameObj == null) {
-      this.modelAndAnimData_800c66a8.mapContinentNameObj = new QuadBuilder("WmapName")
-        .bpp(Bpp.BITS_4)
-        .clut(640, 497)
-        .vramPos(640, 256)
-        .pos(GPU.getOffsetX() - 144.0f, GPU.getOffsetY() - 104.0f, 54.0f)
-        .size(128.0f, 24.0f)
-        .uv(128.0f, this.mapState_800c6798.continent_00.continentNum * 24.0f)
-        .build();
+      final int region = this.mapState_800c6798.continent_00.continentNum;
+      final float x = GPU.getOffsetX() - 144.0f;
+      final float y = GPU.getOffsetY() - 104.0f;
+
+      if(ChineseDiscs.enabled()) {
+        this.chineseRegionName = ChineseRegionName.load(region);
+      }
+
+      if(this.chineseRegionName != null) {
+        this.modelAndAnimData_800c66a8.mapContinentNameObj = this.chineseRegionName.build(region, x, y, 54.0f);
+      } else {
+        // Mods look for this name to draw the English one
+        this.modelAndAnimData_800c66a8.mapContinentNameObj = new QuadBuilder(ChineseDiscs.enabled() ? "Region name from the disc" : "WmapName")
+          .bpp(Bpp.BITS_4)
+          .clut(640, 497)
+          .vramPos(640, 256)
+          .pos(x, y, 54.0f)
+          .size(128.0f, 24.0f)
+          .uv(128.0f, region * 24.0f)
+          .build();
+      }
     }
 
     //LAB_800d6950
     // Continent name
     this.modelAndAnimData_800c66a8.mapOverlayTransforms.identity();
-    RENDERER.queueOrthoModel(this.modelAndAnimData_800c66a8.mapContinentNameObj, this.modelAndAnimData_800c66a8.mapOverlayTransforms, QueuedModelStandard.class)
+    final QueuedModelStandard regionName = RENDERER.queueOrthoModel(this.modelAndAnimData_800c66a8.mapContinentNameObj, this.modelAndAnimData_800c66a8.mapOverlayTransforms, QueuedModelStandard.class)
       .monochrome(this.modelAndAnimData_800c66a8.mapTextureBrightness_20);
+
+    if(this.chineseRegionName != null) {
+      this.chineseRegionName.prepare(regionName);
+    }
 
     //LAB_800d6b5c
     this.renderPath();
