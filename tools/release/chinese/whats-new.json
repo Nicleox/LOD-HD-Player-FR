@@ -1,23 +1,26 @@
 [
   {
-    "version": "0.2.0-beta",
+    "version": "0.2.1-beta",
     "zh": [
+      "qmqz 的免费 4K 资源包（需要另外下载）带来新内容：4K 大地图、高清菜单、高清战斗场景、更流畅的魔法特效和重新绘制的赤眼龙。",
+      "新的 60 FPS 战斗（实验性）。它和资源包的内容都在新的 HD Backgrounds 窗口里打开，以前的选择会保留。",
       "菜单和战斗结算里的数字更清晰，许多英文图片文字换成了中文。",
       "游戏里可以使用繁体中文：在标题画面最下面选择。",
-      "以后有新版本时，Play HD 会告诉你有什么新内容，按一下就能更新。",
-      "每次更新前，存档都会自动备份。"
+      "以后有新版本时，Play HD 会告诉你有什么新内容，按一下就能更新。更新前会自动备份存档。"
     ],
     "tw": [
+      "qmqz 的免費 4K 資源包（需要另外下載）帶來新內容：4K 大地圖、高畫質選單、高畫質戰鬥場景、更流暢的魔法特效和重新繪製的赤眼龍。",
+      "新的 60 FPS 戰鬥（實驗性）。它和資源包的內容都在新的 HD Backgrounds 視窗裡開啟，先前的選擇會保留。",
       "選單和戰鬥結算裡的數字更清晰，許多英文圖片文字換成了中文。",
       "遊戲裡可以使用繁體中文：在標題畫面最下面選擇。",
-      "以後有新版本時，Play HD 會告訴你有什麼新內容，按一下就能更新。",
-      "每次更新前，存檔都會自動備份。"
+      "以後有新版本時，Play HD 會告訴你有什麼新內容，按一下就能更新。更新前會自動備份存檔。"
     ],
     "en": [
+      "New with qmqz's free 4K pack (separate download): a 4K world map, HD menus and battle arenas, smoother spell effects and a repainted Red-Eyed Dragon.",
+      "New 60 FPS battles (experimental). Turn them and the pack on in the new HD Backgrounds window. Your earlier choices are kept.",
       "Sharper numbers in the menus and battle results, and many English picture labels are now Chinese.",
       "The game can use Traditional Chinese: choose it at the bottom of the title screen.",
-      "From now on, Play HD tells you what a new version brings, and one click updates.",
-      "Your saves are backed up automatically before every update."
+      "From now on, Play HD tells you what a new version brings, and one click updates. Your saves are backed up first."
     ]
   }
 ]

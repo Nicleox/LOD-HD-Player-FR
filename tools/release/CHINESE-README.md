@@ -1,8 +1,8 @@
 # LOD HD Player 简体中文光盘版（测试版） / LOD HD Player for the Simplified Chinese discs (beta)
 
-用 LOD HD Player 玩《龙骑士传说》简体中文汉化版：高清人物、可选的 4K 背景、中文菜单。
+用 LOD HD Player 玩《龙骑士传说》简体中文汉化版：高清人物、可选的 4K 背景、菜单和特效，以及中文菜单。
 
-Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD Player: HD characters, optional 4K backgrounds and Chinese menus.
+Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD Player: HD characters, an optional 4K pack (backgrounds, menus, effects) and Chinese menus.
 
 - **这是非官方的测试版。**它与索尼、Severed Chains 和汉化组都没有关系，请不要向他们报告问题，请到下载本程序的地方反馈。/ **This is an unofficial beta.** It isn't connected with Sony, Severed Chains or the translators. Please don't report its problems to them, but where you downloaded it.
 - **需要你自己的四张中文光盘镜像。**这里不包含游戏数据，也不提供下载链接。/ **You need your own four Chinese disc images.** No game files are included or linked here.
@@ -39,7 +39,7 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 ## 更新旧版 / Updating an older build
 
-**0.2.0 或更新的版本：**`Play HD` 每天最多检查一次有没有新版本。有的话，它会显示新内容和下载大小：输入 `Y` 更新，直接按回车开始游戏。同一个版本七天内不会再问。也可以随时打开 `Update`：按回车更新，按 Esc 取消。/ **Version 0.2.0 or newer:** `Play HD` looks for a new version at most once a day. If there is one, it shows what is new and the download size. Enter `Y` to update, or just press Enter to play. It doesn't ask about the same version again for seven days. You can also open `Update` at any time: Enter updates, Esc cancels.
+**0.2.1 或更新的版本：**`Play HD` 每天最多检查一次有没有新版本。有的话，会打开一个窗口，显示新内容和下载大小，你可以选择更新或者直接开始游戏。更新完成后，按窗口里的“开始游戏”就会启动游戏。同一个版本七天内不会再问。也可以随时打开 `Update`：按回车更新，按 Esc 取消。/ **Version 0.2.1 or newer:** `Play HD` looks for a new version at most once a day. If there is one, a window shows what is new and the download size, and you choose to update or just play. After the update, the Play button in the window starts the game. It doesn't ask about the same version again for seven days. You can also open `Update` at any time: Enter updates, Esc cancels.
 
 下载时断线会自动重试，下次也会接着下载；按 `Esc` 停止。如果下载文件夹或安装文件夹旁边已经有这个版本的压缩包，会直接使用它，不会删除它。不想要提示的话，在 `HD Backgrounds` 里取消“有新版本时提示我”。/ If the connection drops, the download tries again and continues where it stopped, also the next time. Press `Esc` to stop. If the ZIP of that version is already in Downloads or beside the install folder, it is used and not deleted. To turn the message off, untick "Tell me about new versions" in `HD Backgrounds`.
 
@@ -70,11 +70,13 @@ Windows 可能会在这些名字后面显示 `.cmd`。/ Windows may show `.cmd` 
 
 玩游戏时请不要关闭黑色窗口，否则游戏会马上关掉。它会自动最小化。/ Keep the black window open while you play. Closing it closes the game at once. It minimizes itself.
 
-## 4K 背景（可选）/ 4K backgrounds (optional)
+## 4K 资源包（可选）/ The 4K pack (optional)
 
-1. 双击 `HD Backgrounds`，用右上角的链接下载 4K 资源包，把主压缩包解压到游戏文件夹以外的地方。里面各地区的 ZIP 不用解压。/ Double-click `HD Backgrounds`, download the pack with the link at the top right, and extract the main archive outside the game folder. Keep the area ZIPs inside it closed.
+1. 双击 `HD Backgrounds`，用窗口上方的链接下载 qmqz 的 4K 资源包（约 16 GB），解压到游戏文件夹以外的地方。里面各地区的 ZIP 不用解压。窗口里的“打开安装步骤”有详细说明。/ Double-click `HD Backgrounds`, download qmqz's 4K pack (about 16 GB) with the links at the top of the window, and unzip it outside the game folder. Keep the area ZIPs inside it closed. "Open the setup steps" in the window explains it in detail.
 2. 点“浏览”，选择整个 4K 资源包文件夹，也就是里面能看到 `mods` 的那个。不要再进入子文件夹。/ Choose Browse and select the whole pack folder, the one where you can see `mods`. Don't go into a subfolder.
-3. 检查完以后勾选需要的背景，点“保存”，然后打开 `Play HD`。/ After the check, tick the backgrounds you want, save, and open `Play HD`.
+3. 检查完以后打开需要的开关，点“保存”，然后打开 `Play HD`。把鼠标移到开关上，下面会显示它的说明，中英文都有。/ After the check, turn on the switches you want, save, and open `Play HD`. Rest the mouse on a switch to read about it at the bottom, in Chinese and English.
+
+八个开关是：背景、界面和菜单、战斗场景、大地图、探索场景的特效、魔法和光效、首领特效和召唤、战斗画面特效。60 FPS 战斗（实验性）也在这个窗口里，不需要资源包。全部内容在你打开之前都是关闭的，并且只在 `Play HD` 里使用。/ The eight switches are backgrounds, interface and menus, battle arenas, world map, field effects, spells and light, boss effects and summons, and battle screen effects. 60 FPS battles (experimental) are in the same window and need no pack. Everything is off until you turn it on, and is used only in `Play HD`.
 
 ## 修复 / Fixing problems
 
@@ -100,10 +102,11 @@ Windows 可能会在这些名字后面显示 `.cmd`。/ Windows may show `.cmd` 
 
 - **第一张光盘：**正常玩过开头，包括对话、第一场剧情战斗、存档和读取。之后的剧情没有玩过，只用测试工具看过商店和少数几个地方。/ **Disc 1:** the beginning was played normally, with dialogue, the first story battle, saving and loading. The story after that wasn't played. A shop and a few other places were only checked with a test tool.
 - **第二至第四张光盘：**只用测试工具直接跳到少数几个地方看过：地图、对话、每张光盘一场战斗，以及存档和读取。也试过从一章进入下一章时的换盘，不需要手动换盘。战斗时用工具改过体力（HP）。首领战只试过第四张光盘的一场，打赢后剧情正常继续。没有按剧情玩过。/ **Discs 2 to 4:** only a few places were checked, by jumping there with a test tool: maps, dialogue, one battle on each disc, and saving and loading. The change to the next disc at the end of a chapter was tried too, and it needs no action from you. The tool changed the HP in these battles. Only one boss battle was tried, on disc 4; after the win the story went on normally. The story wasn't played through.
-- **没有测试过：**中文版 Windows、中文的 Windows 用户名、手柄、声音、过场动画、魔法、龙骑士变身、4K 屏幕。4K 包里除了背景，还有高清的标题画面、菜单、战斗文字、对话框、人物、战斗场景、特效和世界地图。`HD Backgrounds` 不会启用这些内容，也没有和中文版一起测试过。/ **Not tested:** a Chinese Windows, a Windows account with a Chinese name, controllers, sound, films, magic, Dragoon forms and a 4K screen. Besides backgrounds, the 4K pack has HD versions of the title screen, menus, battle text, dialogue boxes, characters, battle areas, effects and the world map. `HD Backgrounds` doesn't turn those on, and they weren't tested with the Chinese version.
+- **没有测试过：**中文版 Windows、中文的 Windows 用户名、手柄、声音、过场动画、魔法、龙骑士变身、4K 屏幕。/ **Not tested:** a Chinese Windows, a Windows account with a Chinese name, controllers, sound, films, magic, Dragoon forms and a 4K screen.
+- **4K 资源包和 60 FPS：**每个开关的说明里写着测试过什么。资源包只在少数几个安排好的场景里和中文版一起看过，没有在正常游玩中测试。资源包里的人物不会启用。/ **The 4K pack and 60 FPS:** the text of each switch says what was tested. With the Chinese version the pack was only looked at in a few arranged scenes, not in natural play. The characters in the pack are not used.
 
 ## 致谢 / Credits
 
-汉化：龙骑士传说吧、意志之路。4K 背景：qmqz。引擎：Severed Chains（AGPL-3.0）。菜单中光盘里没有的文字由本项目翻译。游戏中的汉字使用落霞孤鹜文楷 GB（LXGW WenKai GB）字体绘制，标题菜单的文字使用 Noto Serif SC 字体绘制，两者均采用 SIL OFL 1.1 许可。繁体中文由 OpenCC 词典（Apache License 2.0，有删改）转换。本程序的源代码在同一处提供，是文件名以 `engine-source.zip` 结尾的压缩包，但不含需要从官方 Severed Chains 3.0.0 取得的 `gfx/intro.mp4` 和 `patches/replacements/chester.tim`。
+汉化：龙骑士传说吧、意志之路。4K 资源包：qmqz。引擎：Severed Chains（AGPL-3.0）。菜单中光盘里没有的文字由本项目翻译。游戏中的汉字使用落霞孤鹜文楷 GB（LXGW WenKai GB）字体绘制，标题菜单的文字使用 Noto Serif SC 字体绘制，两者均采用 SIL OFL 1.1 许可。繁体中文由 OpenCC 词典（Apache License 2.0，有删改）转换。本程序的源代码在同一处提供，是文件名以 `engine-source.zip` 结尾的压缩包，但不含需要从官方 Severed Chains 3.0.0 取得的 `gfx/intro.mp4` 和 `patches/replacements/chester.tim`。
 
-Chinese translation by 龙骑士传说吧 and 意志之路. 4K backgrounds by qmqz. Engine: Severed Chains (AGPL-3.0). Menu text that isn't on the discs was translated for this project. The Chinese characters in the game were drawn with the LXGW WenKai GB font, and the title menu words with Noto Serif SC (both SIL OFL 1.1). Traditional Chinese is converted with a shortened and changed version of the OpenCC dictionaries (Apache License 2.0). The source for this build is offered in the same place, in the ZIP whose name ends in `engine-source.zip`, except `gfx/intro.mp4` and `patches/replacements/chester.tim`, which come from the official Severed Chains 3.0.0.
+Chinese translation by 龙骑士传说吧 and 意志之路. 4K pack by qmqz. Engine: Severed Chains (AGPL-3.0). Menu text that isn't on the discs was translated for this project. The Chinese characters in the game were drawn with the LXGW WenKai GB font, and the title menu words with Noto Serif SC (both SIL OFL 1.1). Traditional Chinese is converted with a shortened and changed version of the OpenCC dictionaries (Apache License 2.0). The source for this build is offered in the same place, in the ZIP whose name ends in `engine-source.zip`, except `gfx/intro.mp4` and `patches/replacements/chester.tim`, which come from the official Severed Chains 3.0.0.

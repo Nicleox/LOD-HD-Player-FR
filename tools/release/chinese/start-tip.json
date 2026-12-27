@@ -5,9 +5,9 @@
     "en": "Tip: the free 4K pack by qmqz makes backgrounds, menus, text and battle arenas sharper. It is optional and Player never downloads it."
   },
   "startTipHow": {
-    "zh": "想用的话，请打开这个文件夹里的“HD Backgrounds.cmd”；安装步骤在“runtime\\Set up the 4K pack.html”。在你打开开关并保存之前，什么都不会改变。",
-    "tw": "想使用的話，請開啟這個資料夾裡的「HD Backgrounds.cmd」；安裝步驟在「runtime\\Set up the 4K pack.html」。在你開啟開關並儲存之前，什麼都不會改變。",
-    "en": "To add it, open \"HD Backgrounds.cmd\" in this folder; the steps are in \"runtime\\Set up the 4K pack.html\". Nothing changes until you switch it on."
+    "zh": "想用的话，请打开这个文件夹里的“HD Backgrounds”；安装步骤在“runtime\\Set up the 4K pack.html”。在你打开开关并保存之前，什么都不会改变。",
+    "tw": "想使用的話，請開啟這個資料夾裡的「HD Backgrounds」；安裝步驟在「runtime\\Set up the 4K pack.html」。在你開啟開關並儲存之前，什麼都不會改變。",
+    "en": "To add it, open \"HD Backgrounds\" in this folder; the steps are in \"runtime\\Set up the 4K pack.html\". Nothing changes until you switch it on."
   },
   "startTipOnce": {
     "zh": "这个提示只显示一次。",
