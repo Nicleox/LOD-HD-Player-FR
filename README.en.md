@@ -8,21 +8,26 @@
   <img alt="LOD HD Player, Chinese edition" src="assets/chinese/banner-dark-en.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.1.9 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a></sub><br />
+<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.2.1 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a></sub><br />
 <sub>An unofficial, noncommercial fan project. No game data is included. Use your own disc images of the Chinese fan translation.</sub>
 
-### [Download the Chinese version v0.1.9 (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.1.9-beta/LOD-HD-Player-Chinese-v0.1.9-beta-win64.zip)
+### [Download the Chinese version v0.2.1 (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.2.1-beta/LOD-HD-Player-Chinese-v0.2.1-beta-win64.zip)
 
 </div>
 
 > [!WARNING]
 > **This is an unofficial beta, and nobody has played it from start to finish.** Save often. Report problems [here](https://github.com/daemon2007/LOD-HD-Player-Chinese/issues), not to Severed Chains or the translators.
 
+> [!IMPORTANT]
+> **Already have 0.1.9?** It has no update function. Download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Don't uninstall first. You don't need the disc images, and your saves are kept. After that, `Play HD` tells you about new versions, and one click updates.
+
 ## What you get
 
-| HD characters | 4K backgrounds | Chinese text |
+| HD characters | 4K pack | Chinese text |
 | --- | --- | --- |
-| HD models of Dart and his companions | Optional, with **qmqz**'s 4K background pack | Dialogue, menus, item names and enemy names |
+| HD models of Dart and his companions | Optional, with **qmqz**'s free pack: 4K backgrounds, world map, menus, battle arenas and effects | Dialogue, menus, item names and enemy names, in Simplified and Traditional |
+
+Also: 60 FPS battles (experimental), a message in `Play HD` about new versions, and save backups before every update.
 
 <img src="assets/chinese/title.jpg" alt="Chinese title menu" width="100%" />
 <img src="assets/chinese/menus.jpg" alt="Chinese menus, shop, battle and map" width="100%" />
@@ -44,28 +49,29 @@
 
 **If Windows shows "Windows protected your PC":** that's because the files are unsigned. Make sure you downloaded them from this project, then click **More info → Run anyway**. You don't need to turn off any Windows protection.
 
-The setup windows use Simplified or Traditional Chinese, following your Windows display language, with English alongside. Enter `T` to switch. The game's own text is Simplified.
+The setup windows use Simplified or Traditional Chinese, following your Windows display language, with English alongside. Enter `T` to switch. In the game, choose 简体中文 or 繁體中文 at the bottom of the title screen.
 
-**Don't uninstall before updating.** Just run `Setup` from the new ZIP; your saves are kept. For updates, repairs and other cases, see the [full instructions](tools/release/CHINESE-README.md).
+**Updates:** from 0.2.1 on, `Play HD` tells you about a new version, and you can open `Update` at any time. Version 0.1.9 or older needs `Setup` from the new ZIP once. Don't uninstall first; your saves are kept. For updates, repairs and other cases, see the [full instructions](tools/release/CHINESE-README.md).
 
-## 4K backgrounds (optional)
+## 4K pack and 60 FPS (optional)
 
-The 4K backgrounds are made by **qmqz** and are a separate download: [official download](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl) · [alternate download (approved by qmqz)](https://drive.google.com/file/d/116NG_674djfnOzG64J9LFJxvcxrS74uX/view)
+The 4K pack is made by **qmqz** and is a separate download (about 16 GB): [official download](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl) · [alternate download (approved by qmqz)](https://drive.google.com/file/d/116NG_674djfnOzG64J9LFJxvcxrS74uX/view) · [second alternate download (OneDrive, approved by qmqz)](https://1drv.ms/u/c/b3012d88a0f49a69/IQCChYJ-1MfYTKGD2Kwjxk19AUSH_IOK_4qnl7ZhiYafLEo?e=VddH4W)
 
-Extract the pack **outside** the game folder, then double-click `HD Backgrounds` in the install folder and select it.
+Extract the pack **outside** the game folder, then double-click `HD Backgrounds` in the install folder, select it and turn on the switches you want. 60 FPS battles (experimental) are in the same window and need no pack. Everything is off until you turn it on, and is used only in `Play HD`.
 
 ## Known limits
 
 - Only the start of disc 1 was played normally. On discs 2 to 4, a few places were checked with a test tool. See [what has been tested](tools/release/CHINESE-README.md).
-- Words drawn into pictures, such as the title logo, GOLD and LV, are still English.
+- The title logo and the words in the battle display's pictures are still English, and so are short forms such as HP, MP and LV.
+- With the Chinese version, the 4K pack was only looked at in a few chosen places. 60 FPS battles weren't tested with it.
 - Some of the menu text is our own translation and may read oddly. Corrections are welcome.
 - You can only type English letters, numbers and symbols in save and campaign names.
-- Saves aren't shared with the English version, and there are no automatic updates.
+- Saves aren't shared with the English version, and neither version can update the other.
 
 ## Credits
 
 - **Chinese translation:** 龙骑士传说吧 and 意志之路
-- **4K backgrounds:** qmqz
+- **4K pack:** qmqz
 - **Game engine:** [Severed Chains](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains)
 - **Font:** the Chinese characters in the game were drawn with LXGW WenKai GB, the title menu and banners with Noto Serif SC (both SIL OFL 1.1)
 
