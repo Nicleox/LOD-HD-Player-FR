@@ -398,7 +398,9 @@ class NpcReplacementTest {
       final var catalog = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
       final var rules = BuiltInNpcs.read(this.state, catalog).rules();
       assertTrue(rules.stream().noneMatch(rule -> "villager-g73".equals(rule.packageId())), "g73 must not be a built-in appearance");
-      assertEquals(25, rules.size());
+      assertEquals(29, rules.size());
+      final var ids = rules.stream().map(NpcRule::packageId).toList();
+      assertTrue(ids.containsAll(List.of("villager-g77", "villager-g83", "villager-g87", "villager-g91")), ids.toString());
       for(final String name : catalog.getAsJsonObject("assets").keySet()) {
         assertTrue(!name.contains("villager-g73") && !name.contains("villager-g432"), "no big man or mop girl package in the release: " + name);
       }
