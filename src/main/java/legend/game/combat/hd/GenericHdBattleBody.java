@@ -17,7 +17,7 @@ import static legend.game.Graphics.GsGetLw;
 
 /** Each draw owns its entire index buffer. A rigid socket is a one-influence primitive in bind space. */
 final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPoseBlend.Output {
-  private record Draw(HdGpuSkin gpu, HdActorGlb.Material material, long hide) { }
+  private record Draw(HdGpuSkin gpu, HdActorGlb.Material material, long hide, boolean glow) { }
   private final ConstructionScope resources = new ConstructionScope();
   private final List<Draw> draws = new ArrayList<>();
   private final Map<byte[], Texture> textures = new IdentityHashMap<>();
@@ -41,6 +41,7 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
     this.props = this.manifest.sockets().stream().mapToLong(HdActorManifest.Socket::bit).reduce(0, (a,b) -> a | b);
     this.supported = this.manifest.groups().values().stream().reduce(this.props | this.manifest.retained(), (a,b) -> a | b);
     this.pbr = this.manifest.pbr() && RENDERER.enablePbrSkinning();
+    requireGlowShader(this.manifest.additiveMaterials(), this.pbr);
     if(!RENDERER.enableSkinning()) throw new IllegalStateException("Card skinning unavailable");
     construct(this.resources, () -> {
       this.upload(actor.mesh(), -1, null, 0);
@@ -121,7 +122,8 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
       final var gpu = this.resources.add(HdGpuSkin.createGeneric(this.manifest.label(), this.joints(), vertices, vertices,
         p.indices(), drivers, weights, tangents, true, this.manifest.cull() && !material.doubleSided()), HdGpuSkin::delete);
       if(gpu == null) throw new IllegalStateException("Actor mesh upload failed");
-      this.draws.add(new Draw(gpu, material, joint >= 0 ? propBit : this.manifest.groups().getOrDefault(index, 0L)));
+      this.draws.add(new Draw(gpu, material, joint >= 0 ? propBit : this.manifest.groups().getOrDefault(index, 0L),
+        glows(this.manifest.additiveMaterials(), material, joint >= 0)));
       index++;
     }
   }
@@ -134,6 +136,28 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
     final var normal = transform.normal(new Matrix3f());
     if(!normal.isFinite()) throw new IllegalArgumentException("Singular prop");
     return normal;
+  }
+
+  /** Glowing surfaces need the surface shader; without it the actor is refused, so that they are never drawn solid */
+  static void requireGlowShader(final List<String> additive, final boolean pbr) {
+    if(!additive.isEmpty() && !pbr) throw new IllegalStateException("Glowing materials need the surface shader");
+  }
+
+  /** Only body materials named in the settings file glow; props never do */
+  static boolean glows(final List<String> additive, final HdActorGlb.Material material, final boolean prop) {
+    return !prop && material.name() != null && additive.contains(material.name());
+  }
+
+  /**
+   * Draws a queued surface as added light, or leaves it exactly as queued. Texture alpha is used so that a texel with alpha 0 is never drawn solid in
+   * the opaque pass, and the scene's lights are zeroed so that only the emissive colour is added.
+   */
+  static void blend(final QueuedModelSkinned q, final boolean glow) {
+    if(!glow) return;
+    q.translucency(Translucency.B_PLUS_F);
+    q.useTextureAlpha();
+    q.lightColour(new Matrix3f().zero());
+    q.backgroundColour(new Vector3f());
   }
 
   public boolean matches(final Model124 model) throws Exception {
@@ -172,6 +196,7 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
         ? HdLighting.queueSkinnedPbr(RENDERER, draw.gpu().object, this.world, this.root)
         : HdLighting.queueSkinned(RENDERER, draw.gpu().object, this.world, this.root);
       if(q instanceof QueuedModelSkinnedPbr surface) this.surface(surface, draw.material());
+      blend(q, draw.glow());
       q.palette(this.palette, this.joints());
       q.texture(this.textures.get(draw.material().baseColor()), 0).depthOffset(HdRenderContext.depthOffset(model));
       if(useScissor) q.scissor(scissor);

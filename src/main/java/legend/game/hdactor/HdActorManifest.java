@@ -15,7 +15,7 @@ import java.util.*;
 /** Battle actor v1. File names are relative to a single actor directory. */
 public record HdActorManifest(String id, String label, int monsterId, String archive, int parts,
     String fingerprint, String archiveSha, FileRef mesh, boolean pbr, boolean cull, String tier,
-    FileRef rig, Map<Integer, Long> groups, long retained, List<Socket> sockets) {
+    FileRef rig, Map<Integer, Long> groups, long retained, List<Socket> sockets, List<String> additiveMaterials) {
   public record Socket(String name, String joint, FileRef prop, long bit) { }
 
   public record FileRef(String name, String sha) {
@@ -126,7 +126,7 @@ public record HdActorManifest(String id, String label, int monsterId, String arc
 
   public static HdActorManifest parse(final byte[] bytes) throws IOException {
     final var root = json(bytes);
-    keys(root, "schema id label domain target mesh driver visibility_groups retained_native_parts sockets");
+    keys(root, "schema id label domain target mesh driver visibility_groups retained_native_parts sockets additive_materials");
     require(string(root, "schema").equals("lod-hd-actor-v1") && string(root, "domain").equals("battle"), "schema/domain");
     final String id = string(root, "id");
     require(id.matches("[a-z0-9_-]+"), "id");
@@ -166,6 +166,20 @@ public record HdActorManifest(String id, String label, int monsterId, String arc
     return new HdActorManifest(id, string(root, "label"), integer(target.get("monster_id"), 0, 65535), archive,
       parts, fingerprint, sha, new FileRef(string(mesh, "glb"), string(mesh, "glb_sha256")),
       flag(mesh, "pbr"), flag(mesh, "backface_culling"), tier,
-      new FileRef(string(driver, "rig_file"), string(driver, "rig_sha256")), Map.copyOf(groups), retained, List.copyOf(sockets));
+      new FileRef(string(driver, "rig_file"), string(driver, "rig_sha256")), Map.copyOf(groups), retained, List.copyOf(sockets), materialNames(root));
+  }
+
+  /** The optional {@code additive_materials}: names of body materials to draw as added light. Empty without the key. */
+  private static List<String> materialNames(final JsonObject root) {
+    final String key = "additive_materials";
+    if(!root.has(key)) return List.of();
+    require(root.get(key).isJsonArray() && root.getAsJsonArray(key).size() <= HdActorGlb.MAX_MATERIALS, key);
+    final var names = new LinkedHashSet<String>();
+    for(final var item : root.getAsJsonArray(key)) {
+      require(item.isJsonPrimitive() && item.getAsJsonPrimitive().isString(), key);
+      final String name = item.getAsString();
+      require(!name.isBlank() && name.length() <= 128 && name.chars().noneMatch(Character::isISOControl) && names.add(name), key);
+    }
+    return List.copyOf(names);
   }
 }
