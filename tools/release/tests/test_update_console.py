@@ -99,7 +99,7 @@ def chinese_player(scratch, server, jdk):
         manifest['download_url'] = manifest['download_url'].replace('https://github.com/', f'http://127.0.0.1:{port}/')
         (scratch / f'zip-{name}/latest.json').write_text(json.dumps(manifest, ensure_ascii=False), encoding='utf-8')
         (scratch / f'zip-{name}').rename(scratch / 'served' / manifest['tag'])
-    old, new = 'v0.2.0-beta', manifest['tag']
+    old, new = 'v' + fixtures.chinese_version(), manifest['tag']
     for name in ('places', 'desktop', 'temp', 'AppData'):
         (scratch / name).mkdir()
     env = {key: value for key, value in os.environ.items() if key != 'LOD_HD_UNATTENDED'}
