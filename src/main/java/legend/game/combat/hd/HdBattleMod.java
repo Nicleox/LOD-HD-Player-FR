@@ -256,7 +256,11 @@ public final class HdBattleMod {
   }
 
   void registerForTest(final int scriptIndex, final BattleEntity27c owner, final HdBattleBody body, final int charId, final String label) {
-    final Entry entry = new Entry(owner, body, charId, label);
+    this.registerForTest(scriptIndex, owner, body, charId, label, false);
+  }
+
+  void registerForTest(final int scriptIndex, final BattleEntity27c owner, final HdBattleBody body, final int charId, final String label, final boolean dragoon) {
+    final Entry entry = new Entry(owner, body, charId, label, dragoon);
     entry.checked = true;
     entry.valid = true;
     this.entries.put(scriptIndex, entry);
@@ -681,7 +685,7 @@ public final class HdBattleMod {
           for(final var candidate : this.entries.entrySet()) {
             final int sourceIndex = candidate.getKey();
             final Entry source = candidate.getValue();
-            if(source.charId >= 0 || !source.valid || !source.body.supportsClonedDraw()
+            if(source.charId >= 0 && !source.dragoon || !source.valid || !source.body.supportsClonedDraw()
               || source.replacing || !this.isSourceHidden(sourceIndex)
               || this.isSourceOwnedByOtherClone(source, null)) {
               continue;
@@ -727,11 +731,18 @@ public final class HdBattleMod {
           this.cloneQueue.renderInterpolated(source, InterpolationMode.NONE,
             () -> source.body.queue(clone.model, false, null, clone.propVisible));
           legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.ENEMY_QUEUE, profileEnemy);
-          source.enemyBodyDraws++;
-          enemyStats(source.label)[2]++;
-          CLONE_DRAWS.merge(source.label, 1L, Long::sum);
-          source.enemyPropDraws += source.body.hasProp() ? (clone.propVisible ? 1 : 0)
-            : Long.bitCount(source.body.propMask() & ~clone.savedVisibility);
+          if(source.dragoon) {
+            if(dragoonStats(source.label)[2]++ == 0) {
+              LOGGER.info("Battle HD: drawing {}", source.label);
+            }
+            CLONE_DRAWS.merge(source.label, 1L, Long::sum);
+          } else {
+            source.enemyBodyDraws++;
+            enemyStats(source.label)[2]++;
+            CLONE_DRAWS.merge(source.label, 1L, Long::sum);
+            source.enemyPropDraws += source.body.hasProp() ? (clone.propVisible ? 1 : 0)
+              : Long.bitCount(source.body.propMask() & ~clone.savedVisibility);
+          }
         } catch(final Throwable e) {
           clone.failed = true;
           LOGGER.error("Battle HD cloned-effect draw failed for {}; native model restored", source.enemyName(), e);

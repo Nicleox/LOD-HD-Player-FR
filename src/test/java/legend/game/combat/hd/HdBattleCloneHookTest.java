@@ -177,6 +177,28 @@ class HdBattleCloneHookTest {
   }
 
   @Test
+  void aCopiedDragoonModelShowsTheHdBodyWhileThePartyMemberIsHidden() {
+    // The Dragoon addition hides the party member and draws a copy of its model from an effect script
+    final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
+    states.put(7, dummySourceState(FLAG_HIDE));
+    final var clone = cloneState(16, 0x1400_0040, 0L);
+    states.put(16, clone);
+
+    final var mod = new HdBattleMod(states::get, new StubQueue());
+    final var body = new StubBody(0, true);
+    final long[] before = HdBattleMod.DRAGOON_STATS.computeIfAbsent("Dragoon lavitz", k -> new long[4]).clone();
+    mod.registerForTest(7, null, body, 1, "Dragoon lavitz", true);
+
+    final var model = modelOf(clone);
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(~0L, model.partInvisible_f4, "original parts hidden on the copy");
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(0L, model.partInvisible_f4);
+    assertEquals(1, body.queued);
+    assertEquals(before[2] + 1, HdBattleMod.DRAGOON_STATS.get("Dragoon lavitz")[2]);
+  }
+
+  @Test
   void refusesTranslucentNegativeFlagsAndChildScriptFlag() {
     final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
     states.put(11, dummySourceState(FLAG_HIDE));
