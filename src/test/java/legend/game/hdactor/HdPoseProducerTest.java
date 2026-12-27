@@ -108,6 +108,35 @@ class HdPoseProducerTest {
     }
   }
 
+  @Test void jointLimitPreservesDirectionAcrossAHalfTurnAndLeavesSmallTurnsAlone() {
+    final var rig = live(4);
+    rig.addProperty("scale", 1);
+    rig.getAsJsonArray("joint_limits").get(0).getAsJsonObject().addProperty("max_degrees", 30);
+    final var bases = rig.getAsJsonArray("rotation_bases");
+    for(int j = 0; j < bases.size(); j++) bases.set(j, JsonParser.parseString("[[1,0,0],[0,1,0],[0,0,1]]"));
+    final var pose = HdPoseProducer.create(rig.toString());
+    final var model = model(4);
+    model.modelParts_00[0].coord2_04.coord.identity();
+    final var joint = model.modelParts_00[3].coord2_04.coord;
+    final float[] palette = new float[84];
+
+    // Rotate about the unit axis (3/5, 4/5, 0). Its half-turn matrix is 2aaᵀ - I.
+    for(final double degrees : new double[]{17, 179.999, 180, 180.001}) {
+      if(degrees == 180) joint.set(-.28f, .96f, 0, .96f, .28f, 0, 0, 0, -1);
+      else joint.rotation((float)Math.toRadians(degrees), .6f, .8f, 0);
+      pose.solve(model, palette);
+
+      final double capped = Math.toRadians(degrees == 17 ? 17 : 30);
+      // Third column: where the joint actually sends the unit Z direction.
+      final float x = palette[65], y = palette[69], z = palette[73];
+      // At precisely 180 degrees both directions are equally short.
+      final int sign = degrees > 180 || degrees == 180 && x < 0 ? -1 : 1;
+      assertEquals(sign * .8 * Math.sin(capped), x, 1e-5, "x at " + degrees);
+      assertEquals(-sign * .6 * Math.sin(capped), y, 1e-5, "y at " + degrees);
+      assertEquals(Math.cos(capped), z, 1e-5, "z at " + degrees);
+    }
+  }
+
   @Test void detachedNativePartTranslatesIndependently() {
     final var rig = live(96);
     rig.add("detached_parts", JsonParser.parseString("[2]"));
