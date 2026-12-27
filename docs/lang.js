@@ -65,7 +65,7 @@
     'One-Click Native PS1 Fallback': '一键切换回 PS1 原版',
     'Launch Play HD.cmd for remastered models or Play Native.cmd anytime to return to original PS1 models while sharing the same saves safely.': '用 {0} 启动高清版，用 {1} 随时回到 PS1 原版模型。两者共用同一份存档。',
     'Managed Installs & Updater': '安装与更新',
-    'Installs cleanly into %LOCALAPPDATA%\\LOD HD Player, offers automatic save migration from earlier betas, and supports in-place upgrades via Update.cmd.': '英文版默认安装到 {0}，可以自动转移旧测试版的存档，并可用 {1} 直接更新。中文版请运行新压缩包里的 Setup 来更新，存档会保留。',
+    'Installs cleanly into %LOCALAPPDATA%\\LOD HD Player, offers automatic save migration from earlier betas, and supports in-place upgrades via Update.cmd.': '英文版默认安装到 {0}，可以自动转移旧测试版的存档，并可用 {1} 直接更新。中文版 v0.1.9-beta 请运行新压缩包里的 Setup 来更新，之后可用 Update 更新，存档会保留。',
     'Custom Models, Weapons & Fixes': '自制模型、武器与修正',
     'Drop community .animcorr.json animation corrections into state/corrections or build custom character and weapon/bow packages with LOD Character Studio {v}.': '把玩家制作的 {0} 动作修正文件放进 {1}，或用 LOD Character Studio {v} 制作自己的角色、武器和弓。',
 
@@ -96,7 +96,8 @@
 
     'Public Beta': '公开测试版',
     'The Chinese Edition': '中文版',
-    'A separate build plays the Simplified Chinese fan translation with HD characters. You need your own images (BIN files) of the four translated discs, SCPS-10119 to SCPS-10122; no game files are included or offered here. This is its first public beta, and nobody has played it from start to finish, so save often.': '中文版可以在高清角色画面下游玩简体中文汉化版。你需要自备四张汉化版光盘的镜像（BIN 文件，SCPS-10119 至 SCPS-10122），我们不提供任何游戏文件。这是第一个公开测试版，还没有人从头到尾通关测试过，请经常存档。',
+    'A separate build plays the Simplified Chinese fan translation with HD characters. You need your own images (BIN files) of the four translated discs, SCPS-10119 to SCPS-10122; no game files are included or offered here. This is a beta, and nobody has played it from start to finish, so save often.': '中文版可以在高清角色画面下游玩简体中文汉化版。你需要自备四张汉化版光盘的镜像（BIN 文件，SCPS-10119 至 SCPS-10122），我们不提供任何游戏文件。这是测试版，还没有人从头到尾通关测试过，请经常存档。',
+    "New in {v}: more of qmqz's optional 4K pack, experimental 60 FPS battles, Traditional Chinese in the game, and new-version notices with an updater. {v} can't update itself: download the new ZIP and run its Setup once. Don't uninstall first; your saves are kept.": '{0|{v} 新内容：}可选 4K 资源包（制作：qmqz）的更多内容、60 FPS 战斗（实验性）、游戏内繁體中文，以及新版本提示和更新功能。{v} 没有更新功能：请下载新的压缩包，运行里面的 Setup 一次。不要先卸载，存档会保留。',
     'Download the Chinese Edition': '下载中文版',
     'Project page': '项目主页',
     'Four opening scenes with Chinese dialogue: Rose on a cliff watching Feyrbrand, Dart facing two mounted soldiers, Dart and Rose hiding from Feyrbrand, and Rose beside a glowing light': '四个带中文对话的开场画面：罗丝在悬崖上看着菲尔布兰德，达特面对两名骑兵，达特和罗丝躲避菲尔布兰德，罗丝站在光芒旁',
