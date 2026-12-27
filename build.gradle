@@ -1171,7 +1171,15 @@ tasks.register('customWeaponTest', Test) {
   testLogging { events 'passed', 'skipped', 'failed' }
 }
 
+tasks.register('companionManagerTest', Exec) {
+  group = 'verification'
+  description = 'Checks Companion manager generation against the release template.'
+  commandLine(OperatingSystem.current().windows ? 'python' : 'python3',
+    '-B', 'tools/release/tests/test_companion_manager.py')
+}
+
 tasks.register('releaseInfrastructureTest', Test) {
+  dependsOn 'companionManagerTest'
   testClassesDirs = sourceSets.test.output.classesDirs
   classpath = sourceSets.test.runtimeClasspath
   useJUnitPlatform()
