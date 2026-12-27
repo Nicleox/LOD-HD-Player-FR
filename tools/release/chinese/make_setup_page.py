@@ -26,7 +26,7 @@ def build():
     links = ' · '.join('<a href="#%s" lang="%s">%s</a>' % (language, language, label) for language, label, _ in PARTS)
     style = page.STYLE + 'section+section{margin-top:4em;border-top:1px solid #333b4d;padding-top:2em}' + ''.join(
         ':lang(%s){font-family:%s}' % item for item in FONTS.items()) + 'code{font-family:Consolas,monospace!important}'
-    return ('<!DOCTYPE html>\n<html lang="zh-Hans"><head><meta charset="utf-8"><title>安装 4K 资源包 / 安裝 4K 資源包 / Set up the 4K pack</title>'
+    return ('<!DOCTYPE html>\n<html lang="zh-Hans"><head><meta charset="utf-8"><title>安装 4K 资源包 / 安裝 4K 材質包 / Set up the 4K pack</title>'
             '<meta name="viewport" content="width=device-width,initial-scale=1"><style>%s</style></head>\n<body><main>\n<nav>%s</nav>\n%s\n</main></body></html>\n'
             % (style, links, '\n'.join(sections)))
 
