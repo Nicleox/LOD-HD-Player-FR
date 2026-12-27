@@ -44,6 +44,17 @@ final class FruegelReleaseTest {
     }
   }
 
+  @Test void releaseUsesOnlyActorFoldersFromItsVerifiedCatalog() {
+    final var launch = new java.util.Properties();
+    launch.setProperty("hd.actors.dir", "external-folder");
+    launch.setProperty("hd.actors.catalog", "external-catalog");
+    ReleaseRuntime.applyReleaseProperties(launch, java.util.Map.of("hd.actors.catalog", "verified-folder"));
+    assertNull(launch.getProperty("hd.actors.dir"));
+    assertEquals("verified-folder", launch.getProperty("hd.actors.catalog"));
+    ReleaseRuntime.applyReleaseProperties(launch, java.util.Map.of());
+    assertNull(launch.getProperty("hd.actors.catalog"));
+  }
+
   private static List<String> stringList(final JsonArray array) {
     final List<String> values = new ArrayList<>(array.size());
     array.forEach(item -> values.add(item.getAsString()));

@@ -337,10 +337,16 @@ public final class ReleaseRuntime {
       System.clearProperty(ImportedBattlePackageIntegrity.OPT_IN_PROPERTY);
       System.clearProperty(UserFieldReplacement.OPT_IN_PROPERTY);
     }
-    prepared.properties().forEach(System::setProperty);
+    applyReleaseProperties(System.getProperties(), prepared.properties());
     legend.game.npc.UserNpcReplacement.activate(prepared.state(), hd, prepared.builtInNpcs());
     hdLaunch = hd;
     active = prepared;
+  }
+
+  static void applyReleaseProperties(final java.util.Properties launch, final Map<String, String> verified) {
+    launch.remove("hd.actors.dir");
+    launch.remove("hd.actors.catalog");
+    verified.forEach(launch::setProperty);
   }
 
   public static boolean enabled() {
