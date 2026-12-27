@@ -112,10 +112,48 @@ class PlayerCatalogAdditivityTest {
       - RECALIBRATED_BATTLE_RIGS.size() - CORRECTED_SHADER_HASHES.size(), kept);
 
     final JsonObject properties = current.getAsJsonObject("properties");
-    assertEquals(pathProperty("assets/p218/runtime-rig-v4"), properties.get("dartfield.v3AssetDir"));
+    assertEquals(pathProperty("assets/p218/runtime-rig-v5"), properties.get("dartfield.v3AssetDir"));
     assertEquals(pathProperty("assets/p217/urobolus-battle-v1"), properties.get("urobolus.battle.hdAssets"));
     assertEquals(pathProperty("assets/p217/urobolus-battle-v1"), properties.get("urobolus.field.hdAssets"));
     assertTrue(netAdded > 0);
     System.out.printf("Catalog: %d v0.1.2 entries unchanged, %d net additions%n", kept, netAdded);
+  }
+
+  @Test
+  void uprightFieldHeroesUseV5AndOthersStayOnV4() throws Exception {
+    final JsonObject current = JsonParser.parseString(new String(read(
+      ReleaseRuntime.class.getResourceAsStream("release-catalog-v1.json"), "catalog"), StandardCharsets.UTF_8)).getAsJsonObject();
+    final JsonObject properties = current.getAsJsonObject("properties");
+    final JsonObject assets = current.getAsJsonObject("assets");
+    final Map<String, String> v5 = Map.of(
+      "dartfield.v3AssetDir", "assets/p218/runtime-rig-v5",
+      "builtinfield.shana.assets", "assets/p022/runtime-rig-v5",
+      "builtinfield.rose.assets", "assets/p030/runtime-rig-v5",
+      "builtinfield.albert.assets", "assets/p042/runtime-rig-v5",
+      "builtinfield.meru.assets", "assets/p066/runtime-rig-v5",
+      "builtinfield.kongol.assets", "assets/p080/runtime-rig-v5"
+    );
+    final Map<String, String> v4 = Map.of(
+      "builtinfield.lavitz.assets", "assets/p014/runtime-rig-v4",
+      "builtinfield.haschel.assets", "assets/p056/runtime-rig-v4",
+      "builtinfield.miranda.assets", "assets/p086/runtime-rig-v4"
+    );
+    final String[] files = {"basecolor.png", "bind.json", "manifest.json", "mesh.trls", "native-weights.bin", "weight-derivative.json"};
+    for(final var entry : v5.entrySet()) {
+      final String dir = entry.getValue();
+      final String stale = dir.replace("runtime-rig-v5", "runtime-rig-v4");
+      assertEquals(pathProperty(dir), properties.get(entry.getKey()), entry.getKey());
+      for(final String file : files) {
+        assertTrue(assets.has(dir + "/" + file), "missing " + dir + "/" + file);
+        assertFalse(assets.has(stale + "/" + file), "stale " + stale + "/" + file);
+      }
+    }
+    for(final var entry : v4.entrySet()) {
+      final String dir = entry.getValue();
+      assertEquals(pathProperty(dir), properties.get(entry.getKey()), entry.getKey());
+      for(final String file : files) {
+        assertTrue(assets.has(dir + "/" + file), "missing " + dir + "/" + file);
+      }
+    }
   }
 }
