@@ -7,7 +7,7 @@ import java.security.MessageDigest;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-class HdActorManifestTest {
+public class HdActorManifestTest {
   @TempDir Path root;
 
   private static String hash(final byte[] data) throws Exception {
@@ -15,7 +15,11 @@ class HdActorManifestTest {
   }
 
   private Path actor(final String label) throws Exception {
-    final Path dir = Files.createDirectory(this.root.resolve(label));
+    return writeActor(this.root.resolve(label), label, 11);
+  }
+
+  public static Path writeActor(final Path folder, final String label, final int monsterId) throws Exception {
+    final Path dir = Files.createDirectories(folder);
     final byte[] glb = HdActorGlbTest.fixture();
     final byte[] rig = """
       {"mode":"flat_parts_v1","native_parts":1,"source_scale":1,"source_axis_diagonal":[1,1,1],
@@ -25,10 +29,10 @@ class HdActorManifestTest {
     Files.write(dir.resolve("rig.json"), rig);
     Files.writeString(dir.resolve("actor.json"), """
       {"schema":"lod-hd-actor-v1","domain":"battle","id":"test","label":"%s",
-       "target":{"archive":"123","monster_id":11,"native_parts":1,"native_fingerprint":"%s","native_archive_sha256":"%s"},
+       "target":{"archive":"123","monster_id":%d,"native_parts":1,"native_fingerprint":"%s","native_archive_sha256":"%s"},
        "mesh":{"glb":"body.glb","glb_sha256":"%s","pbr":true,"backface_culling":false},
        "driver":{"tier":"flat_parts","rig_file":"rig.json","rig_sha256":"%s"}}
-      """.formatted(label, hash(glb), hash(glb), hash(glb), hash(rig)));
+      """.formatted(label, monsterId, hash(glb), hash(glb), hash(glb), hash(rig)));
     return dir;
   }
 

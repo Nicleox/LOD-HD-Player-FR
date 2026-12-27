@@ -57,19 +57,23 @@ public final class HdActorRegistry {
   }
 
   public static HdActorRegistry forLaunch() {
+    return forLaunch(ReleaseRuntime.actorFolders());
+  }
+
+  public static HdActorRegistry forLaunch(final List<Path> releaseFolders) {
     final var registry = new HdActorRegistry();
-    if(ReleaseRuntime.npcDiscoveryAllowed()) {
-      if(ReleaseRuntime.enabled()) {
-        final String catalog = System.getProperty("hd.actors.catalog", "");
-        if(!catalog.isBlank()) registry.scan(Arrays.stream(catalog.split(java.io.File.pathSeparator)).map(Path::of).toList());
-      }
-      final String dir = System.getProperty("hd.actors.dir", "");
-      if(!dir.isBlank()) {
-        try(var children = Files.list(Path.of(dir))) {
-          registry.scan(children.filter(Files::isDirectory).sorted().limit(1024).toList());
-        } catch(final IOException | RuntimeException error) {
-          LOGGER.warn("Cannot enumerate battle overrides", error);
-        }
+    if(releaseFolders != null) {
+      registry.scan(releaseFolders);
+      return registry;
+    }
+    final String catalog = System.getProperty("hd.actors.catalog", "");
+    if(!catalog.isBlank()) registry.scan(Arrays.stream(catalog.split(java.io.File.pathSeparator)).map(Path::of).toList());
+    final String dir = System.getProperty("hd.actors.dir", "");
+    if(!dir.isBlank()) {
+      try(var children = Files.list(Path.of(dir))) {
+        registry.scan(children.filter(Files::isDirectory).sorted().limit(1024).toList());
+      } catch(final IOException | RuntimeException error) {
+        LOGGER.warn("Cannot enumerate battle overrides", error);
       }
     }
     return registry;

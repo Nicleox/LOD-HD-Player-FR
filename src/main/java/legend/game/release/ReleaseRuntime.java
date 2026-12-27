@@ -17,7 +17,9 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static legend.game.release.ReleaseFiles.require;
@@ -44,13 +46,16 @@ public final class ReleaseRuntime {
                    ImportedBattlePackageIntegrity.Verified fieldReplacement, boolean developmentFieldImport,
                    Map<Integer, ImportedBattlePackageIntegrity.Verified> partyReplacements,
                    Map<Integer, ImportedBattlePackageIntegrity.Verified> partyFieldReplacements,
-                   legend.game.npc.BuiltInNpcs builtInNpcs) {
+                   legend.game.npc.BuiltInNpcs builtInNpcs, List<Path> actorFolders) {
+    Prepared {
+      actorFolders = List.copyOf(actorFolders);
+    }
     Prepared(final Path nativeRoot, final Path state, final Map<String, String> properties, final Map<Path, Lineage> lineage,
              final RetailNativeProfile.Result nativeProfile, final UserAnimationCorrections userCorrections,
              final ImportedBattlePackageIntegrity.Verified replacement, final boolean developmentImport,
              final ImportedBattlePackageIntegrity.Verified fieldReplacement, final boolean developmentFieldImport,
              final Map<Integer, ImportedBattlePackageIntegrity.Verified> partyReplacements) {
-      this(nativeRoot, state, properties, lineage, nativeProfile, userCorrections, replacement, developmentImport, fieldReplacement, developmentFieldImport, partyReplacements, Map.of(), legend.game.npc.BuiltInNpcs.NONE);
+      this(nativeRoot, state, properties, lineage, nativeProfile, userCorrections, replacement, developmentImport, fieldReplacement, developmentFieldImport, partyReplacements, Map.of(), legend.game.npc.BuiltInNpcs.NONE, List.of());
     }
 
     Prepared(final Path nativeRoot, final Path state, final Map<String, String> properties, final Map<Path, Lineage> lineage,
@@ -131,6 +136,7 @@ public final class ReleaseRuntime {
     final Map<String, String> properties = new LinkedHashMap<>();
     final Map<Path, Lineage> lineage = new LinkedHashMap<>();
     var builtInNpcs = legend.game.npc.BuiltInNpcs.NONE;
+    List<Path> actorFolders = List.of();
     final JsonObject selectors = catalog.getAsJsonObject("properties");
     for(final String key : selectors.keySet()) {
       require(System.getProperty(key) == null, "Remove the external HD setting before release launch: " + key);
@@ -142,19 +148,8 @@ public final class ReleaseRuntime {
     final RetailNativeProfile.Result result = new RetailNativeProfile(resource(PROFILE)).verify(nativeRoot, System.out::println);
     if(hd) {
       System.out.println("Preparing HD runtime assets...");
-      final JsonObject assets = catalog.getAsJsonObject("assets");
-      verifyFiles(root, assets);
+      actorFolders = verifyAssetsAndSelectActorFolders(root, catalog);
       builtInNpcs = legend.game.npc.BuiltInNpcs.read(root, catalog);
-      if(catalog.has("hd_actors")) {
-        final var folders = new java.util.StringJoiner(java.io.File.pathSeparator);
-        for(final var folder : catalog.getAsJsonArray("hd_actors")) {
-          final String relative = folder.getAsString();
-          if(assets.has(relative + "/actor.json") && !relative.contains(java.io.File.pathSeparator)) {
-            folders.add(ReleaseFiles.member(root, relative).toString());
-          }
-        }
-        properties.put("hd.actors.catalog", folders.toString());
-      }
       System.out.println("Built-in HD NPC appearances: " + builtInNpcs.rules().size());
       for(final var entry : selectors.entrySet()) {
         final JsonObject option = entry.getValue().getAsJsonObject();
@@ -169,7 +164,7 @@ public final class ReleaseRuntime {
       }
       for(final var entry : catalog.getAsJsonObject("lineage").entrySet()) {
         final Path path = ReleaseFiles.member(root, entry.getKey());
-        final String manifest = assets.get(entry.getKey() + "/manifest.json").getAsString();
+        final String manifest = catalog.getAsJsonObject("assets").get(entry.getKey() + "/manifest.json").getAsString();
         lineage.put(path, new Lineage(entry.getValue().getAsString(), manifest));
       }
       verifyDart(properties);
@@ -186,7 +181,20 @@ public final class ReleaseRuntime {
     final var partyReplacements = hd && !developmentImport ? discoverPartyReplacements(state) : Map.<Integer, ImportedBattlePackageIntegrity.Verified>of();
     final var partyFields = hd ? discoverPartyFieldReplacements(state) : Map.<Integer, ImportedBattlePackageIntegrity.Verified>of();
     return new Prepared(nativeRoot, state, Map.copyOf(properties), Map.copyOf(lineage), result, userCorrections,
-      replacement, developmentImport, fieldReplacement, developmentFieldImport, partyReplacements, partyFields, builtInNpcs);
+      replacement, developmentImport, fieldReplacement, developmentFieldImport, partyReplacements, partyFields, builtInNpcs, actorFolders);
+  }
+
+  static List<Path> verifyAssetsAndSelectActorFolders(final Path root, final JsonObject catalog) throws IOException {
+    final JsonObject assets = catalog.getAsJsonObject("assets");
+    verifyFiles(root, assets);
+    final List<Path> folders = new ArrayList<>();
+    if(catalog.has("hd_actors")) {
+      for(final var folder : catalog.getAsJsonArray("hd_actors")) {
+        final String relative = folder.getAsString();
+        if(assets.has(relative + "/actor.json")) folders.add(ReleaseFiles.member(root, relative));
+      }
+    }
+    return List.copyOf(folders);
   }
 
   /** Field selections of the other eight characters. Each is verified on its own: a bad one is reported and skipped, the rest stay active. */
@@ -337,16 +345,17 @@ public final class ReleaseRuntime {
       System.clearProperty(ImportedBattlePackageIntegrity.OPT_IN_PROPERTY);
       System.clearProperty(UserFieldReplacement.OPT_IN_PROPERTY);
     }
-    applyReleaseProperties(System.getProperties(), prepared.properties());
+    prepared.properties().forEach(System::setProperty);
     legend.game.npc.UserNpcReplacement.activate(prepared.state(), hd, prepared.builtInNpcs());
     hdLaunch = hd;
     active = prepared;
   }
 
-  static void applyReleaseProperties(final java.util.Properties launch, final Map<String, String> verified) {
-    launch.remove("hd.actors.dir");
-    launch.remove("hd.actors.catalog");
-    verified.forEach(launch::setProperty);
+  /** Null in development, empty for native play, otherwise the verified HD folders. */
+  public static List<Path> actorFolders() {
+    final Prepared release = active;
+    if(release == null) return null;
+    return hdLaunch ? release.actorFolders() : List.of();
   }
 
   public static boolean enabled() {

@@ -3,6 +3,8 @@ package legend.game.release;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import legend.game.hdactor.HdActorManifestTest;
+import legend.game.hdactor.HdActorRegistry;
 import legend.game.submap.fieldparty.FieldPartyModel;
 import legend.game.submap.fieldparty.FruegelMod;
 import org.junit.jupiter.api.Test;
@@ -44,15 +46,41 @@ final class FruegelReleaseTest {
     }
   }
 
-  @Test void releaseUsesOnlyActorFoldersFromItsVerifiedCatalog() {
-    final var launch = new java.util.Properties();
-    launch.setProperty("hd.actors.dir", "external-folder");
-    launch.setProperty("hd.actors.catalog", "external-catalog");
-    ReleaseRuntime.applyReleaseProperties(launch, java.util.Map.of("hd.actors.catalog", "verified-folder"));
-    assertNull(launch.getProperty("hd.actors.dir"));
-    assertEquals("verified-folder", launch.getProperty("hd.actors.catalog"));
-    ReleaseRuntime.applyReleaseProperties(launch, java.util.Map.of());
-    assertNull(launch.getProperty("hd.actors.catalog"));
+  @Test void releaseUsesOnlyActorFoldersFromItsVerifiedCatalog(@TempDir final Path temp) throws Exception {
+    // On Windows the old release list split "Player;Beta" and scanned the valid actor at "Player".
+    final Path prefix = HdActorManifestTest.writeActor(temp.resolve("Player"), "prefix", 12);
+    final Path install = temp.resolve("Player;Beta");
+    final Path approved = HdActorManifestTest.writeActor(install.resolve("boss"), "approved", 11);
+    final Path overrides = temp.resolve("overrides");
+    HdActorManifestTest.writeActor(overrides.resolve("extra"), "extra", 13);
+    final JsonObject catalog = JsonParser.parseString("""
+      {"assets":{},"hd_actors":["boss"]}
+      """).getAsJsonObject();
+    for(final String file : List.of("actor.json", "body.glb", "rig.json")) {
+      catalog.getAsJsonObject("assets").addProperty("boss/" + file, sha256(approved.resolve(file)));
+    }
+    final String oldCatalog = System.setProperty("hd.actors.catalog", prefix.toString());
+    final String oldDir = System.setProperty("hd.actors.dir", overrides.toString());
+    try {
+      final var development = HdActorRegistry.forLaunch(null);
+      assertEquals("prefix", development.battle(12).manifest().label());
+      assertEquals("extra", development.battle(13).manifest().label());
+      final var folders = ReleaseRuntime.verifyAssetsAndSelectActorFolders(install, catalog);
+      final var release = HdActorRegistry.forLaunch(folders);
+      assertEquals("approved", release.battle(11).manifest().label());
+      assertNull(release.battle(12));
+      assertNull(release.battle(13));
+      catalog.remove("hd_actors");
+      assertFalse(HdActorRegistry.forLaunch(ReleaseRuntime.verifyAssetsAndSelectActorFolders(install, catalog)).hasBattleActors());
+    } finally {
+      restoreProperty("hd.actors.catalog", oldCatalog);
+      restoreProperty("hd.actors.dir", oldDir);
+    }
+  }
+
+  private static void restoreProperty(final String key, final String previous) {
+    if(previous == null) System.clearProperty(key);
+    else System.setProperty(key, previous);
   }
 
   private static List<String> stringList(final JsonArray array) {
