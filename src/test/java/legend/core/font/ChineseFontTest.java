@@ -244,6 +244,54 @@ class ChineseFontTest {
     assertEquals(ChineseFont.DIGIT_HEIGHT * ChineseFont.DIGIT_SCALE, image.getHeight());
   }
 
+  /** Mods that draw the letters themselves make a picture of all that are listed, and find them by their place in the list */
+  @Test
+  void onlyTheOwnCharactersAreListed() throws ReflectiveOperationException, IOException {
+    final var field = Font.class.getDeclaredField("glyphs");
+    field.setAccessible(true);
+
+    for(final String name : List.of("default.json", "smooth.json")) {
+      final Path path = Path.of("gfx", "fonts", name);
+      @SuppressWarnings("unchecked")
+      final Char2ObjectMap<Glyph> original = (Char2ObjectMap<Glyph>)field.get(new FontManager().get(path, false));
+      final Font font = new FontManager().get(path, true);
+      @SuppressWarnings("unchecked")
+      final Char2ObjectMap<Glyph> glyphs = (Char2ObjectMap<Glyph>)field.get(font);
+
+      // The same characters in the same order as without the Chinese discs, and all of them in this font's own image
+      assertEquals(original.values().stream().map(glyph -> glyph.chr).toList(), glyphs.values().stream().map(glyph -> glyph.chr).toList());
+      assertTrue(glyphs.values().stream().allMatch(glyph -> glyph.source == null));
+
+      // The picture that the HD dialogue of the 4K pack makes: 12 pixels for one of the game, 2048 wide, rows of 198. Common limits are 8192 and more.
+      int rows = 1;
+      int x = 3;
+      for(final Glyph glyph : glyphs.values()) {
+        final int width = glyph.w * 12 + 6;
+        if(x + width > 2048) {
+          rows++;
+          x = 3;
+        }
+        x += width;
+      }
+      assertTrue(rows * 198 <= 4096, name + " needs " + rows + " rows");
+
+      // The others can still be looked up
+      final char chinese = '\u9f99';
+      assertTrue(glyphs.containsKey(chinese));
+      assertTrue(font.usesColour(chinese));
+      assertEquals(ChineseDiscs.SPACING - 1, font.charWidth(chinese));
+      for(int i = 0; i < CELLS; i++) {
+        assertTrue(glyphs.get((char)(ChineseDiscs.FIRST_CHAR + i)).source != null, "Cell " + i);
+      }
+      for(final char chr : (ChineseDiscs.traditionalCharacters() + ChineseFont.DIGITS).toCharArray()) {
+        assertTrue(glyphs.get(chr).source != null, "Character " + chr);
+      }
+
+      assertNull(glyphs.get('A').source);
+      assertEquals(original.get('A').w, font.charWidth('A'));
+    }
+  }
+
   @Test
   void nothingChangesWithoutTheChineseDiscs() {
     assertFalse(ChineseDiscs.enabled());
