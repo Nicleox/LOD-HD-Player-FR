@@ -118,4 +118,15 @@ class TraditionalTextTest {
     // The project's own table wins, for names too
     assertEquals("亞格里斯的岩石好像在心裡", text.convert("亚格里斯的岩石好象在心里"));
   }
+
+  /** Chosen by a player in Taiwan */
+  @Test
+  void everydayWordsOfTaiwan() {
+    final TraditionalText text = TraditionalText.instance();
+    assertEquals("追加技和追加技", text.convert("连击技和连续技"));
+    assertEquals("連擊數", text.convert("连击数"));
+    assertEquals("在櫃台和台階上，颱風", text.convert("在柜台和台阶上，台风"));
+    assertEquals("潮濕又凶惡", text.convert("潮湿又凶恶"));
+    assertEquals("砲台發砲，如法炮製，鞭炮", text.convert("炮台发炮，如法炮制，鞭炮"));
+  }
 }

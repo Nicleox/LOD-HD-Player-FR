@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # New Campaign, Continue, Options, About, Quit, Convert Memcard, Update Available
 WORDS = {
     '': ('新的游戏', '继续游戏', '设定', '关于', '退出游戏', '转换记忆卡', '有可用更新'),
-    '-tw': ('新的遊戲', '繼續遊戲', '設定', '關於', '退出遊戲', '轉換記憶卡', '有可用更新'),
+    '-tw': ('新的遊戲', '繼續遊戲', '設定', '關於', '退出遊戲', '轉換 PS1 存檔', '有可用更新'),
 }
 LANGUAGES = ('简体中文', '繁體中文')
 ROW = 64
@@ -42,7 +42,7 @@ def draw(font_path, words, size):
         x = MARGIN
         for character in word:
             ImageDraw.Draw(alpha).text((x, MIDDLE - (top + bottom) / 2), character, font=font, fill=255)
-            x += SIZE + SPACING
+            x += round(font.getlength(character)) if character.isascii() else SIZE + SPACING
         widths.append(alpha.getbbox()[2] + MARGIN)
         shadow = alpha.filter(ImageFilter.GaussianBlur(BLUR)).point(lambda value: min(255, int(value * SHADOW_STRENGTH)))
         for left, part in ((0, alpha), (HALF, shadow)):

@@ -53,8 +53,11 @@ public final class ChineseMenus {
   static final int[] TITLE_MENU_WIDTHS_TW = {212, 212, 119, 120, 212};
   /** Both names in title_languages.png are this wide */
   public static final int TITLE_LANGUAGE_WIDTH = 211;
-  /** Where the keys go after "convert memcard" and "update available", which are both this wide */
+  /** Where the key goes after "update available" */
   public static final float TITLE_HOTKEY_X = 73.0f;
+  /** Where the key goes after "convert memcard", which is longer in Traditional */
+  static final float TITLE_MEMCARD_HOTKEY_X = 73.0f;
+  static final float TITLE_MEMCARD_HOTKEY_X_TW = 83.0f;
 
   private static final Map<ChineseScript, Map<String, String>> loaded = new EnumMap<>(ChineseScript.class);
 
@@ -88,6 +91,10 @@ public final class ChineseMenus {
 
   public static int[] titleMenuWidths() {
     return ChineseScript.current() == ChineseScript.TRADITIONAL ? TITLE_MENU_WIDTHS_TW : TITLE_MENU_WIDTHS;
+  }
+
+  public static float titleMemcardHotkeyX() {
+    return ChineseScript.current() == ChineseScript.TRADITIONAL ? TITLE_MEMCARD_HOTKEY_X_TW : TITLE_MEMCARD_HOTKEY_X;
   }
 
   /** The names of both languages, for the title screen */

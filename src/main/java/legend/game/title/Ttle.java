@@ -460,7 +460,7 @@ public class Ttle extends EngineState<Ttle> {
         this.menuTextTex = Texture.filteredPngBytes("Menu", ChineseMenus.titleMenu());
         this.menuTextWidth = ChineseMenus.titleMenuWidths();
         this.updateHotkeyX = ChineseMenus.TITLE_HOTKEY_X;
-        this.memcardHotkeyX = ChineseMenus.TITLE_HOTKEY_X;
+        this.memcardHotkeyX = ChineseMenus.titleMemcardHotkeyX();
         return;
       } catch(final IOException | RuntimeException e) {
         LOGGER.error("Failed to load the Chinese title menu, using the English one", e);
