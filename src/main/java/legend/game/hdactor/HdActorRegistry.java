@@ -8,10 +8,11 @@ import java.util.*;
 
 import static legend.game.hdactor.HdActorManifest.*;
 
-/** One launch snapshot. Decode only the selected enemy, sharing read-only geometry across battle slots. */
+/** One launch snapshot. Decode only the selected enemy or Dragoon form, sharing read-only geometry across battle slots. */
 public final class HdActorRegistry {
   private static final org.apache.logging.log4j.Logger LOGGER = LogManager.getLogger(HdActorRegistry.class);
   private final Map<Integer, Candidate> actors = new HashMap<>();
+  private final Map<String, Candidate> dragoons = new HashMap<>();
 
   public record Prop(Socket socket, HdActorGlb.Socket anchor, HdActorGlb.Asset mesh) { }
   public record Actor(HdActorManifest manifest, HdActorGlb.Asset mesh, String rig, List<Prop> props) { }
@@ -86,32 +87,56 @@ public final class HdActorRegistry {
 
   void scan(final List<Path> folders) {
     final var layer = new HashMap<Integer, Candidate>();
+    final var dragoonLayer = new HashMap<String, Candidate>();
     for(final var folder : folders) {
       try {
         if(!Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS) || Files.readAttributes(folder,
             java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isOther()) continue;
         final var candidate = new Candidate(folder);
-        final int id = candidate.manifest.monsterId();
-        if(layer.containsKey(id)) {
-          LOGGER.warn("Ambiguous battle actor {}, keeping native", id);
-          layer.put(id, null);
+        final String form = candidate.manifest.dragoon();
+        if(form == null) {
+          add(layer, candidate.manifest.monsterId(), candidate);
         } else {
-          layer.put(id, candidate);
+          add(dragoonLayer, form, candidate);
         }
       } catch(final IOException | RuntimeException error) {
         LOGGER.warn("Ignoring invalid battle actor {}", folder, error);
       }
     }
     this.actors.putAll(layer);
+    this.dragoons.putAll(dragoonLayer);
+  }
+
+  /** Two folders of one layer with the same target keep the original model */
+  private static <K> void add(final Map<K, Candidate> layer, final K key, final Candidate candidate) {
+    if(layer.containsKey(key)) {
+      LOGGER.warn("Ambiguous battle actor {}, keeping native", key);
+      layer.put(key, null);
+    } else {
+      layer.put(key, candidate);
+    }
   }
 
   public boolean hasBattleActors() {
     return !this.actors.isEmpty();
   }
 
+  public boolean hasDragoonActors() {
+    return !this.dragoons.isEmpty();
+  }
+
   public Actor battle(final int id) throws IOException {
-    if(!this.actors.containsKey(id)) return null;
-    final var candidate = this.actors.get(id);
+    return resolve(this.actors, id);
+  }
+
+  /** The actor for a Dragoon form such as {@code lavitz} or {@code divine}, or null when none is configured */
+  public Actor dragoon(final String form) throws IOException {
+    return resolve(this.dragoons, form);
+  }
+
+  private static <K> Actor resolve(final Map<K, Candidate> map, final K key) throws IOException {
+    if(!map.containsKey(key)) return null;
+    final var candidate = map.get(key);
     if(candidate == null) throw new IOException("Ambiguous actor");
     return candidate.resolve();
   }

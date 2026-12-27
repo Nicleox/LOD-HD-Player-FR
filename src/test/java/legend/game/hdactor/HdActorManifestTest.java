@@ -97,6 +97,51 @@ public class HdActorManifestTest {
     }
   }
 
+  /** Turns a written enemy actor into a Dragoon actor for one form */
+  public static void makeDragoon(final Path folder, final String form, final String modelSha) throws Exception {
+    final Path settings = folder.resolve("actor.json");
+    Files.writeString(settings, Files.readString(settings)
+      .replace("lod-hd-actor-v1", "lod-hd-actor-v2")
+      .replaceFirst("\"archive\":\"123\",\"monster_id\":\\d+", "\"dragoon\":\"" + form + "\"")
+      .replaceFirst("\"native_archive_sha256\":\"[0-9a-f]{64}\"", "\"native_model_sha256\":\"" + modelSha + "\""));
+  }
+
+  @Test void dragoonTargetsAreVersionTwoOnly() throws Exception {
+    final String enemy = Files.readString(this.actor("enemy").resolve("actor.json"));
+    assertNull(HdActorManifest.parse(enemy.getBytes()).dragoon());
+    final Path folder = this.actor("dragoon");
+    makeDragoon(folder, "divine", "a".repeat(64));
+    final String source = Files.readString(folder.resolve("actor.json"));
+    final var parsed = HdActorManifest.parse(source.getBytes());
+    assertEquals("divine", parsed.dragoon());
+    assertEquals(-1, parsed.monsterId());
+    assertEquals("a".repeat(64), parsed.archiveSha());
+    for(final String bad : List.of(source.replace("lod-hd-actor-v2", "lod-hd-actor-v1"), source.replace("lod-hd-actor-v2", "lod-hd-actor-v3"),
+        source.replace("divine\",", "teo\","), source.replace("\"dragoon\":", "\"monster_id\":1,\"dragoon\":"),
+        source.replace("native_model_sha256", "native_archive_sha256"), enemy.replace("lod-hd-actor-v1", "lod-hd-actor-v2"))) {
+      assertThrows(IllegalArgumentException.class, () -> HdActorManifest.parse(bad.getBytes()), bad);
+    }
+  }
+
+  @Test void dragoonAndEnemyActorsAreKeptApartAndDuplicatesKeepTheOriginal() throws Exception {
+    final Path enemy = this.actor("enemy");
+    final Path lavitz = this.actor("lavitz");
+    makeDragoon(lavitz, "lavitz", "a".repeat(64));
+    final var registry = new HdActorRegistry();
+    assertFalse(registry.hasDragoonActors());
+    registry.scan(List.of(enemy, lavitz));
+    assertTrue(registry.hasBattleActors());
+    assertTrue(registry.hasDragoonActors());
+    assertEquals("enemy", registry.battle(11).manifest().label());
+    assertEquals("lavitz", registry.dragoon("lavitz").manifest().label());
+    assertNull(registry.dragoon("albert"));
+
+    final Path second = this.actor("second");
+    makeDragoon(second, "lavitz", "a".repeat(64));
+    registry.scan(List.of(lavitz, second));
+    assertThrows(java.io.IOException.class, () -> registry.dragoon("lavitz"));
+  }
+
   @Test void tamperingEitherInputFailsClosed() throws Exception {
     for(final String file : List.of("body.glb", "rig.json")) {
       final var registry = new HdActorRegistry();

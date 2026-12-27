@@ -1,6 +1,7 @@
 package legend.game.combat.hd;
 
 import legend.core.renderer.InterpolationMode;
+import legend.game.hdactor.HdActorManifest;
 import legend.game.hdactor.HdActorRegistry;
 import legend.game.combat.bent.BattleEntity27c;
 import legend.game.combat.bent.PlayerBattleEntity;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import legend.core.gte.ModelPart10;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 
@@ -42,7 +44,8 @@ import static legend.game.scripting.ScriptState.FLAG_RENDERER_NOT_SET;
  * <p>Enable per character with {@code -Ddart.battle.hdAssets=<payload dir>} (+ optional {@code -Ddart.battle.hdSword=<dir>}) and/or
  * {@code -Dshana.battle.hdAssets=<payload dir>} (+ optional {@code -Dshana.battle.hdBow=<dir>}), {@code -Dlavitz.battle.hdAssets} / {@code -Dalbert.battle.hdAssets} (+ {@code hdSpear}), {@code -Dhaschel.battle.hdAssets}, {@code -Dkongol.battle.hdAssets} (+ {@code hdAxe}), {@code -Dmiranda.battle.hdAssets} (+ {@code hdBow}), {@code -Dmeru.battle.hdAssets} (+ {@code hdHammer}), {@code -Drose.battle.hdAssets} (+ {@code hdRapier}). Any load, identity or draw failure leaves (or restores) the native model.
  * Same lifecycle pattern as the older per-character probes: native parts are hidden only during the render callback; native animation, root motion, timing and
- * effects are untouched. Normal forms only; Dragoon forms, scripted part-visibility effects and hidden/sub-part states stay native.</p>
+ * effects are untouched. The bodies above are normal forms only; a Dragoon form stays native unless a data-driven actor targets that form (see {@link HdActorRegistry}).
+ * Scripted part-visibility effects and hidden/sub-part states stay native.</p>
  */
 @Mod(id = "hd_battle", version = "^3.0.0")
 public final class HdBattleMod {
@@ -146,6 +149,8 @@ public final class HdBattleMod {
     final CloneMisses misses;
     final int charId;
     final String label;
+    /** The body stands in for the Dragoon model, and only while the owner is a Dragoon */
+    final boolean dragoon;
     long savedVisibility;
     long enemyBodyDraws, enemyPropDraws;
     boolean replacing, propVisible, checked, valid;
@@ -153,6 +158,11 @@ public final class HdBattleMod {
     int nativeMark;
 
     Entry(final BattleEntity27c owner, final HdBattleBody body, final int charId, final String label) {
+      this(owner, body, charId, label, false);
+    }
+
+    Entry(final BattleEntity27c owner, final HdBattleBody body, final int charId, final String label, final boolean dragoon) {
+      this.dragoon = dragoon;
       this.owner = owner;
       this.body = body;
       this.misses = body instanceof GenericHdBattleBody ? new CloneMisses() : null;
@@ -169,6 +179,9 @@ public final class HdBattleMod {
   public static final Map<String, long[]> ENEMY_STATS = new java.util.concurrent.ConcurrentHashMap<>();
   /** Per enemy label: HD frames drawn via cloned ModelEffect13c scripts (diagnostics and tests). */
   public static final Map<String, Long> CLONE_DRAWS = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** Per Dragoon label: HD bodies created and released, frames drawn, and frames the original was kept (diagnostics and tests). */
+  public static final Map<String, long[]> DRAGOON_STATS = new java.util.concurrent.ConcurrentHashMap<>();
 
   interface ScriptView {
     Object innerStruct();
@@ -223,12 +236,21 @@ public final class HdBattleMod {
     return ENEMY_STATS.computeIfAbsent(label, k -> new long[3]);
   }
 
+  private static long[] dragoonStats(final String label) {
+    return DRAGOON_STATS.computeIfAbsent(label, k -> new long[4]);
+  }
+
   private final IntFunction<ScriptView> scriptLookup;
   private final CloneQueue cloneQueue;
   private final Map<Integer, Entry> entries = new HashMap<>();
   private final Map<Integer, CloneEntry> clones = new HashMap<>();
 
   HdBattleMod(final IntFunction<ScriptView> scriptLookup, final CloneQueue cloneQueue) {
+    this(scriptLookup, cloneQueue, HdActorRegistry.forLaunch());
+  }
+
+  HdBattleMod(final IntFunction<ScriptView> scriptLookup, final CloneQueue cloneQueue, final HdActorRegistry actors) {
+    this.actors = actors;
     this.scriptLookup = scriptLookup;
     this.cloneQueue = cloneQueue;
   }
@@ -297,14 +319,14 @@ public final class HdBattleMod {
   }
 
   private final java.util.Map<Integer, ImportedBattlePackage> imported = ImportedBattlePackage.forLaunch();
-  private final HdActorRegistry actors = HdActorRegistry.forLaunch();
+  private final HdActorRegistry actors;
 
   public HdBattleMod() {
     this(HdBattleMod::liveScript, LIVE_CLONE_QUEUE);
     legend.game.devbridge.DevBridge.startIfEnabled();   // Phase 11A: opt-in read-only development bridge (no-op unless -Ddevbridge.enable=true)
     this.imported.forEach((charId, pkg) -> LOGGER.info("Battle HD: imported character package {} for character {} loaded and verified", pkg.packageId, charId));
     if(!this.imported.isEmpty() || BattleCharacters.ALL.stream().anyMatch(c -> System.getProperty(c.bodyProperty()) != null)
-      || this.actors.hasBattleActors() || enemyHdConfigured()) {
+      || this.actors.hasBattleActors() || this.actors.hasDragoonActors() || enemyHdConfigured()) {
       EVENTS.register(this);
     }
   }
@@ -387,7 +409,19 @@ public final class HdBattleMod {
     this.remove(index);
     final var player = SCRIPTS.getObject(index, PlayerBattleEntity.class);
     // CombatantStruct1a8.isDragoon tests the low bit of the legacy character index, which is set for every odd character id (Lavitz 1, Albert 5): ask the script state instead.
-    if(player == null || player.isDragoon()) {
+    if(player == null) {
+      return;
+    }
+    if(player.isDragoon()) {
+      // Without a Dragoon actor nothing is looked up, so the original Dragoon behaves as it always has
+      if(this.actors.hasDragoonActors()) {
+        try {
+          // The path the game loads tells the form apart: Dart's Divine Dragoon is loaded from the divine folder
+          this.loadDragoon(index, player, player.charId_272, player.character.getBattleModelPath(player), GenericHdBattleBody::new);
+        } catch(final Throwable e) {
+          LOGGER.error("Battle HD Dragoon lookup failed for character {}; retaining the native model", player.charId_272, e);
+        }
+      }
       return;
     }
     final int charId = player.charId_272;
@@ -401,6 +435,44 @@ public final class HdBattleMod {
       CREATED[charId]++;
     } catch(final Throwable e) {
       LOGGER.error("Battle HD load failed for character {}; retaining the native model", charId, e);
+    }
+  }
+
+  /** The Dragoon form a model directory belongs to ({@code characters/<form>/models/dragoon}), or null if it is not one of the ten */
+  static String dragoonForm(final Path modelDirectory) {
+    final int n = modelDirectory.getNameCount();
+    if(n < 4 || !"dragoon".equals(modelDirectory.getName(n - 1).toString()) || !"models".equals(modelDirectory.getName(n - 2).toString())
+      || !"characters".equals(modelDirectory.getName(n - 4).toString())) {
+      return null;
+    }
+    final String form = modelDirectory.getName(n - 3).toString();
+    return HdActorManifest.DRAGOON_FORMS.contains(form) ? form : null;
+  }
+
+  /** Puts the HD Dragoon in place for one party member. Any missing, wrong or failing input leaves the original Dragoon. */
+  void loadDragoon(final int index, final BattleEntity27c owner, final int charId, final Path modelDirectory, final Function<HdActorRegistry.Actor, HdBattleBody> factory) {
+    this.remove(index);
+    final String form = dragoonForm(modelDirectory);
+    if(form == null) {
+      return;
+    }
+    try {
+      final var actor = this.actors.dragoon(form);
+      if(actor == null) {
+        return;
+      }
+      if(!actor.manifest().archiveSha().equals(HdBattleFiles.hash(modelDirectory.resolve("32")))) {
+        LOGGER.warn("Battle HD: the {} Dragoon model differs from the one the actor was made for; native model kept", form);
+        return;
+      }
+      final HdBattleBody body = factory.apply(actor);
+      final String label = "Dragoon " + form;
+      this.entries.put(index, new Entry(owner, body, charId, label, true));
+      dragoonStats(label)[0]++;
+      LOGGER.info("Battle HD: created {} actor {}, script {}", label, actor.manifest().id(), index);
+    } catch(final Throwable e) {
+      // Throwable, so that running out of memory also keeps the original
+      LOGGER.error("Battle HD load failed for the {} Dragoon; retaining the native model", form, e);
     }
   }
 
@@ -478,8 +550,11 @@ public final class HdBattleMod {
         final boolean dragoon = entry.owner instanceof PlayerBattleEntity player && player.isDragoon();
         final int unavailable = FLAG_MONSTER_SUB_PART | FLAG_HIDE | FLAG_1 | (entry.charId < 0 ? FLAG_CHILD_SCRIPT | FLAG_RENDERER_NOT_SET : 0);
         entry.replacing = entry.valid && state != null && state.innerStruct_00 == entry.owner && !state.hasAnyFlag(unavailable)
-          && !dragoon && entry.body.supportsPartVisibility(model.partInvisible_f4);
-        if(entry.charId >= 0 && entry.valid && !entry.replacing) {
+          && dragoon == entry.dragoon && entry.body.supportsPartVisibility(model.partInvisible_f4);
+        if(entry.dragoon && entry.valid && !entry.replacing && dragoonStats(entry.label)[3]++ == 0) {
+          LOGGER.info("Battle HD: {} kept native, hidden parts {}", entry.label, Long.toHexString(model.partInvisible_f4));
+        }
+        if(!entry.dragoon && entry.charId >= 0 && entry.valid && !entry.replacing) {
           NATIVE_FALLBACK[entry.charId]++;
           FALLBACK_PART_BITS[entry.charId] |= model.partInvisible_f4 & ~propBits;
           if(state == null || state.innerStruct_00 != entry.owner) {
@@ -531,7 +606,11 @@ public final class HdBattleMod {
             if(entry.charId < 0) {
               legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.ENEMY_QUEUE, profileEnemy);
             }
-            if(entry.charId >= 0) {
+            if(entry.dragoon) {
+              if(dragoonStats(entry.label)[2]++ == 0) {
+                LOGGER.info("Battle HD: drawing {}", entry.label);
+              }
+            } else if(entry.charId >= 0) {
               QUEUE_NANOS[entry.charId][(int)(QUEUE_SAMPLES[entry.charId]++ & 4095)] = System.nanoTime() - t0;
               QUEUED[entry.charId]++;
             } else {
@@ -685,7 +764,11 @@ public final class HdBattleMod {
         old.body.clearNativeParts(old.owner);
       }
       old.body.delete();
-      if(old.charId >= 0) {
+      if(old.dragoon) {
+        final long[] stats = dragoonStats(old.label);
+        stats[1]++;
+        LOGGER.info("Battle HD: released {}, script {}, created {}, released {}, drawn {}, kept native {}", old.label, index, stats[0], stats[1], stats[2], stats[3]);
+      } else if(old.charId >= 0) {
         DELETED[old.charId]++;
       } else {
         enemyStats(old.label)[1]++;

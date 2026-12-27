@@ -12,10 +12,17 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
-/** Battle actor v1. File names are relative to a single actor directory. */
+/**
+ * Battle actor. File names are relative to a single actor directory. Version 1 targets an enemy by monster id and archive. Version 2 targets a party
+ * member's Dragoon model by form name; {@code dragoon} is then set, {@code monsterId} is -1, {@code archive} is empty and {@code archiveSha} is the
+ * SHA-256 of that form's original {@code characters/<form>/models/dragoon/32}.
+ */
 public record HdActorManifest(String id, String label, int monsterId, String archive, int parts,
     String fingerprint, String archiveSha, FileRef mesh, boolean pbr, boolean cull, String tier,
-    FileRef rig, Map<Integer, Long> groups, long retained, List<Socket> sockets, List<String> additiveMaterials) {
+    FileRef rig, Map<Integer, Long> groups, long retained, List<Socket> sockets, List<String> additiveMaterials, String dragoon) {
+  /** The ten Dragoon forms, named as the game's {@code characters} folders are */
+  public static final List<String> DRAGOON_FORMS = List.of("dart", "divine", "lavitz", "albert", "shana", "miranda", "rose", "haschel", "meru", "kongol");
+
   public record Socket(String name, String joint, FileRef prop, long bit) { }
 
   public record FileRef(String name, String sha) {
@@ -127,16 +134,20 @@ public record HdActorManifest(String id, String label, int monsterId, String arc
   public static HdActorManifest parse(final byte[] bytes) throws IOException {
     final var root = json(bytes);
     keys(root, "schema id label domain target mesh driver visibility_groups retained_native_parts sockets additive_materials");
-    require(string(root, "schema").equals("lod-hd-actor-v1") && string(root, "domain").equals("battle"), "schema/domain");
+    final String schema = string(root, "schema");
+    require((schema.equals("lod-hd-actor-v1") || schema.equals("lod-hd-actor-v2")) && string(root, "domain").equals("battle"), "schema/domain");
+    final boolean dragoon = schema.equals("lod-hd-actor-v2");
     final String id = string(root, "id");
     require(id.matches("[a-z0-9_-]+"), "id");
     final var target = root.getAsJsonObject("target");
-    keys(target, "archive monster_id native_parts native_fingerprint native_archive_sha256");
+    keys(target, dragoon ? "dragoon native_parts native_fingerprint native_model_sha256" : "archive monster_id native_parts native_fingerprint native_archive_sha256");
     final int parts = integer(target.get("native_parts"), 1, 64);
-    final String archive = string(target, "archive");
+    final String form = dragoon ? string(target, "dragoon") : null;
+    require(form == null || DRAGOON_FORMS.contains(form), "dragoon form");
+    final String archive = dragoon ? "" : string(target, "archive");
     final String fingerprint = string(target, "native_fingerprint");
-    final String sha = string(target, "native_archive_sha256");
-    require(archive.matches("[1-9][0-9]{0,5}") && fingerprint.matches("[0-9a-f]{64}") && sha.matches("[0-9a-f]{64}"), "identity");
+    final String sha = string(target, dragoon ? "native_model_sha256" : "native_archive_sha256");
+    require((dragoon || archive.matches("[1-9][0-9]{0,5}")) && fingerprint.matches("[0-9a-f]{64}") && sha.matches("[0-9a-f]{64}"), "identity");
     final var mesh = root.getAsJsonObject("mesh");
     keys(mesh, "glb glb_sha256 pbr backface_culling");
     final var driver = root.getAsJsonObject("driver");
@@ -163,10 +174,10 @@ public record HdActorManifest(String id, String label, int monsterId, String arc
       sockets.add(new Socket(string(s, "name"), string(s, "joint"),
         new FileRef(string(s, "prop_glb"), string(s, "prop_sha256")), bit));
     }
-    return new HdActorManifest(id, string(root, "label"), integer(target.get("monster_id"), 0, 65535), archive,
+    return new HdActorManifest(id, string(root, "label"), dragoon ? -1 : integer(target.get("monster_id"), 0, 65535), archive,
       parts, fingerprint, sha, new FileRef(string(mesh, "glb"), string(mesh, "glb_sha256")),
       flag(mesh, "pbr"), flag(mesh, "backface_culling"), tier,
-      new FileRef(string(driver, "rig_file"), string(driver, "rig_sha256")), Map.copyOf(groups), retained, List.copyOf(sockets), materialNames(root));
+      new FileRef(string(driver, "rig_file"), string(driver, "rig_sha256")), Map.copyOf(groups), retained, List.copyOf(sockets), materialNames(root), form);
   }
 
   /** The optional {@code additive_materials}: names of body materials to draw as added light. Empty without the key. */
