@@ -1,10 +1,10 @@
 {
-  "leaveOut": [],
+  "leaveOut": ["legacy_ui"],
   "texts": {
     "legacy_ui": {
-      "zh": { "interface": { "text": "共七个部分：标题画面、玩家和地点标记、记录点光效、战斗界面、高清菜单、战斗文字，以及高清文字和对话框。中文的章节标题不会改变。" } },
-      "tw": { "interface": { "text": "共七個部分：標題畫面、玩家和地點標記、記錄點光效、戰鬥介面、高畫質選單、戰鬥文字，以及高畫質文字和對話框。中文的章節標題不會改變。" } },
-      "en": { "interface": { "text": "Seven parts: title screen, player and location markers, save point glow, battle HUD, HD menus, battle text, and HD text and dialogue boxes. The Chinese chapter titles do not change." } }
+      "zh": { "interface": { "text": "共七个部分：标题画面、玩家和地点标记、记录点光效、战斗界面、高清菜单、战斗文字，以及高清文字和对话框。" } },
+      "tw": { "interface": { "text": "共七個部分：標題畫面、玩家和地點標記、記錄點光效、戰鬥介面、高畫質選單、戰鬥文字，以及高畫質文字和對話框。" } },
+      "en": { "interface": { "text": "Seven parts: title screen, player and location markers, save point glow, battle HUD, HD menus, battle text, and HD text and dialogue boxes." } }
     }
   }
 }

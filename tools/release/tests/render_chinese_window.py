@@ -1,6 +1,5 @@
-"""Writes the runtime scripts of the Chinese build into a folder, for Test-ChineseWindow.ps1. With --without, as if chinese/mods.json left that mod out."""
+"""Writes the runtime scripts of the Chinese build into a folder, for Test-ChineseWindow.ps1. With --all, as if chinese/mods.json left no mod out."""
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -10,11 +9,10 @@ import build_player_chinese as chinese
 
 parser = argparse.ArgumentParser()
 parser.add_argument('output', type=Path)
-parser.add_argument('--without', action='append')
+parser.add_argument('--all', action='store_true')
 arguments = parser.parse_args()
-if arguments.without:
-    texts = json.loads(chinese.read(chinese.CHINESE / 'mods.json'))['texts']
-    chinese.left_out = lambda: (arguments.without, [texts.get(name, {}) for name in arguments.without])
+if arguments.all:
+    chinese.left_out = lambda: ([], [])
 chinese.configure()
 arguments.output.mkdir(parents=True)
 files = chinese.runtime_files()

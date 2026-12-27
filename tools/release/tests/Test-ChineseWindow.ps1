@@ -14,12 +14,12 @@ $script:count = 0
 function Check($Value,[string]$Name) { if (!$Value) { throw "Failed: $Name" }; $script:count++; Write-Output "PASS $Name" }
 $chinese = '[\u4e00-\u9fff]'
 $full = Join-Path $Scratch 'full'
-$less = Join-Path $Scratch 'less'
+$all = Join-Path $Scratch 'all'
 & $Python -I (Join-Path $PSScriptRoot 'render_chinese_window.py') $full
 if ($LASTEXITCODE) { throw 'The scripts were not made.' }
-& $Python -I (Join-Path $PSScriptRoot 'render_chinese_window.py') $less --without legacy_ui
+& $Python -I (Join-Path $PSScriptRoot 'render_chinese_window.py') $all --all
 if ($LASTEXITCODE) { throw 'The scripts were not made.' }
-foreach ($file in Get-ChildItem -LiteralPath $full,$less -Filter '*.ps1') {
+foreach ($file in Get-ChildItem -LiteralPath $full,$all -Filter '*.ps1') {
   $problems = $null
   [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$problems)
   Check (!$problems.Count) "$($file.Directory.Name)\$($file.Name) is valid PowerShell"
@@ -97,7 +97,7 @@ try {
       $ui.checked.hd_menus = $true
       Update-View
       Check ($ui.items.Count -eq 8 -and $ui.items.world_map.check.Content.Children[0].Text -ceq $own.switches.world_map.name) "$language window: eight switches, their names in one language"
-      Check ($ui.items.interface.chipText.Text -ceq '1/8') "$language window: the number on a switch"
+      Check ($ui.items.interface.chipText.Text -ceq '1/7') "$language window: the number on a switch"
       $name = [Windows.Automation.AutomationProperties]::GetName($ui.items.interface.check)
       Check ($name.EndsWith($texts.extra.switchPartly.$language)) "$language window: a screen reader gets the state in Chinese"
       foreach ($help in @($w.legend) + @($w.help.PSObject.Properties.Value) + @($w.switches.PSObject.Properties.Value)) {
@@ -106,7 +106,7 @@ try {
       }
       Check $true "$language window: every help text in Chinese and English"
       Set-Help $w.switches.interface
-      Check ($ctl.HelpText.Text -notmatch 'chapter titles with' -and $ctl.HelpText.Text -match 'The Chinese chapter titles do not change') "$language window: the English help fits this build"
+      Check ($ctl.HelpText.Text -cmatch 'Seven parts' -and $ctl.HelpText.Text -match '\u4e03') "$language window: the English help fits this build"
       $height = [Math]::Min(760,[Windows.SystemParameters]::WorkArea.Height)
       $size = [Windows.Size]::new(1240,$height)
       $window.Content.Measure($size); $window.Content.Arrange([Windows.Rect]::new($size)); $window.Content.UpdateLayout()
@@ -160,15 +160,15 @@ try {
       Check ($boxes.Count -eq 8 -and $form.Text -ceq $own.title -and !($boxes | Where-Object Enabled)) "$language plain window: the same eight switches, off until a folder is checked"
       $ui.loading = $true; $folder.Text = 'D:\4K'; $ui.loading = $false
       $ui.rows = New-Rows $catalog; $ui.scanned = $true; $ui.root = 'D:\4K'
-      $ui.rows.legacy_ui.status = 'Missing'
+      $ui.rows.hd_markers.status = 'Missing'
       foreach ($id in $ui.rows.Keys) { $ui.checked[$id] = $false }
       Update-View
       $click = [Windows.Forms.Control].GetMethod('OnClick',[Reflection.BindingFlags]'NonPublic,Instance')
       $interface = @($boxes | Where-Object Name -ceq 'interface')[0]
       $click.Invoke($interface,@([EventArgs]::Empty)) | Out-Null
-      Check ($interface.Checked -and $ui.checked.hd_menus -and !$ui.checked.legacy_ui -and $interface.Text.Contains($own.chips.verified)) "$language plain window: a click turns on the parts that are there"
+      Check ($interface.Checked -and $ui.checked.hd_menus -and !$ui.checked.hd_markers -and $interface.Text.Contains($own.chips.verified)) "$language plain window: a click turns on the parts that are there"
       $click.Invoke($allVerified,@([EventArgs]::Empty)) | Out-Null
-      Check (@($ui.checked.Values | Where-Object { $_ }).Count -eq 44 -and $summary.Text -match '10/10.*7/7.*6/6') "$language plain window: turn on all verified"
+      Check (@($ui.checked.Values | Where-Object { $_ }).Count -eq 43 -and $summary.Text -match '10/10.*6/6.*6/6') "$language plain window: turn on all verified"
       Save-FormPicture $form "plain-$language"
       $click.Invoke($off,@([EventArgs]::Empty)) | Out-Null
       $fps.Checked = $true
@@ -184,17 +184,24 @@ try {
   # ---- A mod left out ----
   $env:LOD_HD_LANGUAGE = 'zh'
   & {
-    . (Get-Block $less 'Scenery-Window.ps1' '[void]$window.ShowDialog()') -State (New-State 'state-less') -JavaHome 'C:\none'
+    . (Get-Block $full 'Scenery-Window.ps1' '[void]$window.ShowDialog()') -State (New-State 'state-less') -JavaHome 'C:\none'
     $ui.rows = New-Rows $catalog; $ui.scanned = $true; $ui.root = 'D:\4K'
     foreach ($id in $ui.rows.Keys) { $ui.checked[$id] = $false }
     $ctl.AllVerified.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
     Check ($catalog.modules.Count -eq 44 -and !$ui.checked.ContainsKey('legacy_ui') -and @($ui.checked.Values | Where-Object { $_ }).Count -eq 44) 'left out: turn on all verified never turns it on'
-    Check ($ctl.Summary.Text -match '7/7' -and $w.switches.interface.text -cmatch 'Seven parts' -and $w.switches.interface.text -cnotmatch 'Game Over') 'left out: the numbers and the help fit'
+    Check ($ctl.Summary.Text -match '7/7') 'left out: the numbers fit'
+    $promises = 'Game Over|credits|chapter|\u7ae0\u8282|\u7ae0\u7bc0|\u5236\u4f5c\u4eba\u5458|\u88fd\u4f5c\u4eba\u54e1'
+    foreach ($name in 'scenery-window-text.json','Set up the 4K pack.html','player-text.json','Release-Manager.ps1') {
+      Check ([IO.File]::ReadAllText((Join-Path $full $name),[Text.Encoding]::UTF8) -notmatch $promises) "left out: nothing in $name promises what only that mod changes"
+    }
     $consent = 'legacy_ui','hd_menus'
     function Get-SceneryInventory { foreach ($m in $catalog.modules | Where-Object { $_.id -cin $consent }) { [pscustomobject]@{ id=$m.id; status='Verified'; sha256=$m.sha256; file='mods\x.jar'; category=$m.category } } }
     $saved = [pscustomobject]@{ modules=@($consent | ForEach-Object { $id = $_; [pscustomobject]@{ id=$id; enabled=$true; sha256=[string]@($catalog.modules | Where-Object id -ceq $id)[0].sha256 } }) }
-    $plan = Get-ScenerySelection $saved 'D:\4K' 'D:\s' 'C:\none' $null '' (Join-Path $less 'scenery-seed.json')
+    $plan = Get-ScenerySelection $saved 'D:\4K' 'D:\s' 'C:\none' $null '' (Join-Path $full 'scenery-seed.json')
     Check (@($plan.modules).Count -eq 1 -and $plan.modules[0].id -ceq 'hd_menus') 'left out: a saved choice of it is passed over and the rest still works'
+    $seed = Read-SceneryJson (Join-Path $all 'scenery-seed.json')
+    $help = ([IO.File]::ReadAllText((Join-Path $all 'scenery-window-text.json'),[Text.Encoding]::UTF8) | ConvertFrom-Json).en.switches.interface.text
+    Check ($seed.modules.Count -eq 45 -and $help -cmatch 'Eight parts') 'with an empty list all 45 mods are offered again'
   }
 
   # ---- What Play HD says ----
