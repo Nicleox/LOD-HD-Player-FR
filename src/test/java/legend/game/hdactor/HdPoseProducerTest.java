@@ -88,6 +88,26 @@ class HdPoseProducerTest {
     assertArrayEquals(expected, actual, 1e-5f);
   }
 
+  @Test void nearHalfTurnKeepsTheJointLimit() {
+    final var rig = live(4);
+    rig.addProperty("scale", 1);
+    rig.getAsJsonArray("joint_limits").get(0).getAsJsonObject().addProperty("max_degrees", 30);
+    final var pose = HdPoseProducer.create(rig.toString());
+    final var model = model(4);
+    final float[] out = new float[84];
+    final var random = new java.util.Random(9);
+    for(int i = 0; i < 5000; i++) {
+      for(final int joint : new int[]{0, 3}) {
+        model.modelParts_00[joint].coord2_04.coord.rotationZYX(random.nextFloat() * 6, random.nextFloat() * 6, random.nextFloat() * 6);
+        random.nextInt(100); // retain the translation draw from the regression sequence
+      }
+      pose.solve(model, out);
+      double trace = 0;
+      for(int r = 0; r < 3; r++) for(int c = 0; c < 3; c++) trace += out[r * 4 + c] * out[63 + r * 4 + c];
+      assertTrue(Math.toDegrees(Math.acos(Math.clamp((trace - 1) / 2, -1, 1))) <= 30.01, "pose " + i);
+    }
+  }
+
   @Test void detachedNativePartTranslatesIndependently() {
     final var rig = live(96);
     rig.add("detached_parts", JsonParser.parseString("[2]"));

@@ -2,7 +2,7 @@ package legend.game.hdactor;
 
 import com.google.gson.JsonObject;
 import legend.game.types.Model124;
-import org.joml.AxisAngle4f;
+import org.joml.Quaternionf;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 import java.util.ArrayList;
@@ -16,6 +16,7 @@ public final class LiveRigPoseProducer extends ActorPose {
   private final int root;
   private final Vector3f reference, target;
   private final Matrix3f linear = new Matrix3f();
+  private final Quaternionf relativeRotation = new Quaternionf();
   private final Vector3f origin = new Vector3f();
 
   LiveRigPoseProducer(final JsonObject rig) {
@@ -79,8 +80,12 @@ public final class LiveRigPoseProducer extends ActorPose {
       final var relative = this.linear.set(ref).transpose().mul(this.rotations[l.joint()]);
       final float angle = (float)Math.acos(Math.clamp((relative.m00() + relative.m11() + relative.m22() - 1) / 2, -1f, 1f));
       if(angle > l.radians()) {
-        final var axis = new AxisAngle4f().set(relative);
-        this.rotations[l.joint()].set(ref).mul(this.linear.rotation(new AxisAngle4f(l.radians(), axis.x, axis.y, axis.z)));
+        // Extract the axis from the quaternion's vector part. The skew part of
+        // the matrix approaches zero at a half turn even for a unit rotation.
+        final var q = this.relativeRotation.setFromNormalized(relative);
+        final float sign = q.w < 0 ? -1f : 1f;
+        q.rotationAxis(l.radians(), sign * q.x, sign * q.y, sign * q.z);
+        this.rotations[l.joint()].set(ref).mul(this.linear.rotation(q));
       }
     }
     for(final int j : this.order) {
