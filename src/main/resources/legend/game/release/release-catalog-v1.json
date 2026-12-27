@@ -906,6 +906,18 @@
     "assets/npc/villagers-v8/villager-g244/manifest.json": "f24e97fb0ffec3f75487ac46b943885945dad8b3629701813f71d7b1253be209",
     "assets/npc/villagers-v8/villager-g244/profile.json": "87c6ea8a4a109a3acfbc71c2eb4610d3aab5dcb541c9a90d77a94956807a169a",
     "assets/npc/villagers-v8/villager-g244/source.glb": "d89fdfb2e177636dde7cb8882394086fd2a92efe6ad55f64b3bff06c1d04077a",
+    "assets/npc/villagers-v9/villager-g77/manifest.json": "77c000526627c4aca6671f8a424b8da5babc584e4cac7ac808949a3f4901da1f",
+    "assets/npc/villagers-v9/villager-g77/profile.json": "e972d0854a54a6e1042095a349e611a8fec0161675dcbf66bb22451f966c5a85",
+    "assets/npc/villagers-v9/villager-g77/source.glb": "eeaaeb7e56dacdaedbca06494d4a560529d7feec300718f0e895fc91aff201dd",
+    "assets/npc/villagers-v9/villager-g83/manifest.json": "e01f060072a301a94f6148171b1b18c601f997f2570af1c7843cdd33ee8016d9",
+    "assets/npc/villagers-v9/villager-g83/profile.json": "5708d4e88304886fac479d0f45d4ba5090ab287a0833822cc636dbd6a7695757",
+    "assets/npc/villagers-v9/villager-g83/source.glb": "a04d0e0bc1d2b00c0f263e4ef68d66e73e2158ea7dd2dbd7a241c97df63845c1",
+    "assets/npc/villagers-v9/villager-g87/manifest.json": "b33b98f59ed9eb0375be3c3bdd36f84bc5d33133dd1147db0ef272f5f74793ce",
+    "assets/npc/villagers-v9/villager-g87/profile.json": "22683cfdda3f0d091dfe139806dfa71c7236f0a9415abf85c017042d31f59f24",
+    "assets/npc/villagers-v9/villager-g87/source.glb": "51e3d6343b6abe9965571d510d5ee6c55f2acdf729df6ae5181db728162cfa1c",
+    "assets/npc/villagers-v9/villager-g91/manifest.json": "c5b85cdf8053fb4fee2d2eb86cac139d1f22d1db29b5af9ef32b3a5cfb2a7594",
+    "assets/npc/villagers-v9/villager-g91/profile.json": "aef270caa19640d6e84e2871827a4addf44fb4ab9dbe0b1b6aceac5fa9b4562c",
+    "assets/npc/villagers-v9/villager-g91/source.glb": "3ccba09b7403a69ddb8ebcebe3c444d941efc090db90ae5f93dfb932ad6655c2",
     "assets/p003/native-bind-v2/authored-source.npz": "fa27d8f6848052459a59ed9524cf9b09bbea738b48c9d4727cf088d2f028969b",
     "assets/p003/native-bind-v2/basecolor.png": "751a694b37339a70e6e8c68c1b3048f4469e5d1e250253a50919f6eb66da9635",
     "assets/p003/native-bind-v2/bind.json": "a353069a52fe645c694ebc67492974db38cfc9a4aded1c8419b3dd9edc1089ae",
@@ -2506,6 +2518,44 @@
         "qualifiers": {},
         "packageId": "villager-g244",
         "packageSha": "f24e97fb0ffec3f75487ac46b943885945dad8b3629701813f71d7b1253be209"
+      }
+    ],
+    "villagers-v9": [
+      {
+        "id": "villager-g77",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "8031d7081465fc813fa62275c0cd5f0084c3876ea3bb392fee22c82b7d849eee",
+        "timSha": "af8fca64d36c41edd0d280dfbe5518b9d0c20cb36cf8b06b8a0361d4620973b7",
+        "qualifiers": {},
+        "packageId": "villager-g77",
+        "packageSha": "77c000526627c4aca6671f8a424b8da5babc584e4cac7ac808949a3f4901da1f"
+      },
+      {
+        "id": "villager-g83",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "624c78354c94c0ec8bc3907597100a75500188dddd7bca3814b9432a797d90fc",
+        "timSha": "5f5539b65abb8327b32b458d792b771bf105daab26822e5ab6eff9a9d5e342ca",
+        "qualifiers": {},
+        "packageId": "villager-g83",
+        "packageSha": "e01f060072a301a94f6148171b1b18c601f997f2570af1c7843cdd33ee8016d9"
+      },
+      {
+        "id": "villager-g87",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "5a6d489ffe0df4994e3683502d9b8e3e2c76084979308a71e94fd8f6989ee910",
+        "timSha": "1fae8afbf72b67833900502ec623d9d32685220bc5ad4498dbce2e27b2bdd23d",
+        "qualifiers": {},
+        "packageId": "villager-g87",
+        "packageSha": "b33b98f59ed9eb0375be3c3bdd36f84bc5d33133dd1147db0ef272f5f74793ce"
+      },
+      {
+        "id": "villager-g91",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "719f36faf01b942232782a181b2dbdb68b0087fdb965b929ceea555d3a34b659",
+        "timSha": "4522c121deac2e2b939a928b672a7c3f7ed9c97f3e63cb810ae8b96207f03369",
+        "qualifiers": {},
+        "packageId": "villager-g91",
+        "packageSha": "c5b85cdf8053fb4fee2d2eb86cac139d1f22d1db29b5af9ef32b3a5cfb2a7594"
       }
     ]
   }
