@@ -1,3 +1,7 @@
 *.bat   text eol=crlf
 src/main/resources/legend/game/release/retail-native-profile-v1.json text eol=lf
 src/main/resources/legend/game/release/retail-native-audio-v1.json text eol=lf
+# Keep the source bytes of the enemy HD fixtures on all checkout platforms.
+src/test/resources/legend/game/combat/hd/release-catalog-v012-baseline.json -text
+src/test/resources/legend/game/combat/hd/urobolus-golden-v1.json -text
+src/test/resources/legend/game/combat/hd/urobolus-rig-v1.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
