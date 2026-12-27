@@ -18,9 +18,16 @@ public class HdActorManifestTest {
     return writeActor(this.root.resolve(label), label, 11);
   }
 
+  private Path actor(final String label, final byte[] glb) throws Exception {
+    return writeActor(this.root.resolve(label), label, 11, glb);
+  }
+
   public static Path writeActor(final Path folder, final String label, final int monsterId) throws Exception {
+    return writeActor(folder, label, monsterId, HdActorGlbTest.fixture());
+  }
+
+  private static Path writeActor(final Path folder, final String label, final int monsterId, final byte[] glb) throws Exception {
     final Path dir = Files.createDirectories(folder);
-    final byte[] glb = HdActorGlbTest.fixture();
     final byte[] rig = """
       {"mode":"flat_parts_v1","native_parts":1,"source_scale":1,"source_axis_diagonal":[1,1,1],
        "source_offset":[0,0,0],"reference_raw_xyz_translation":[[0,0,0,0,0,0]]}
@@ -56,6 +63,38 @@ public class HdActorManifestTest {
     assertEquals("user", registry.battle(11).manifest().label());
     assertSame(registry.battle(11), registry.battle(11));
     assertNull(registry.battle(12));
+  }
+
+  private static String glowing(final String source, final String value) {
+    return source.replace("\"domain\"", "\"additive_materials\":" + value + ",\"domain\"");
+  }
+
+  @Test void additiveMaterialsAreOptionalAndStrict() throws Exception {
+    final String source = Files.readString(this.actor("parse").resolve("actor.json"));
+    assertEquals(List.of(), HdActorManifest.parse(source.getBytes()).additiveMaterials());
+    assertEquals(List.of(), HdActorManifest.parse(glowing(source, "[]").getBytes()).additiveMaterials());
+    assertEquals(List.of("wing_a", "wing b"), HdActorManifest.parse(glowing(source, "[\"wing_a\",\"wing b\"]").getBytes()).additiveMaterials());
+    for(final String bad : List.of("[\"a\",\"a\"]", "[\"\"]", "[\" \"]", "[1]", "[[\"a\"]]", "\"a\"", "{}", "[\"a\\n\"]", "[\"" + "a".repeat(129) + "\"]")) {
+      assertThrows(IllegalArgumentException.class, () -> HdActorManifest.parse(glowing(source, bad).getBytes()), bad);
+    }
+  }
+
+  @Test void additiveNamesMustPickOneDrawnMaterial() throws Exception {
+    // Materials membrane, rib, twin, twin and spare: the first four are drawn, spare is not
+    final byte[] glb = HdActorGlbTest.materialFixture(4, "membrane", "rib", "twin", "twin", "spare");
+    int id = 0;
+    for(final var entry : Map.of("missing", false, "twin", false, "spare", false, "Membrane", false, "membrane", true, "rib", true).entrySet()) {
+      final Path folder = this.actor("named" + id++, glb);
+      final Path settings = folder.resolve("actor.json");
+      Files.writeString(settings, glowing(Files.readString(settings), "[\"" + entry.getKey() + "\"]"));
+      final var registry = new HdActorRegistry();
+      registry.scan(List.of(folder));
+      if(entry.getValue()) {
+        assertEquals(List.of(entry.getKey()), registry.battle(11).manifest().additiveMaterials());
+      } else {
+        assertThrows(IllegalArgumentException.class, () -> registry.battle(11), entry.getKey());
+      }
+    }
   }
 
   @Test void tamperingEitherInputFailsClosed() throws Exception {

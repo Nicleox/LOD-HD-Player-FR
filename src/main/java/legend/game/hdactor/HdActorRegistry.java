@@ -39,6 +39,11 @@ public final class HdActorRegistry {
       final var mesh = this.load(m.mesh());
       require(!mesh.joints().isEmpty(), "skin");
       for(final int primitive : m.groups().keySet()) require(primitive < mesh.primitives().size(), "primitive");
+      // Each name must pick out exactly one material that the body really draws with
+      for(final String name : m.additiveMaterials()) {
+        final var named = java.util.stream.IntStream.range(0, mesh.materials().size()).filter(i -> name.equals(mesh.materials().get(i).name())).toArray();
+        require(named.length == 1 && mesh.primitives().stream().anyMatch(p -> p.materialIndex() == named[0]), "additive material " + name);
+      }
       final var props = new ArrayList<Prop>();
       final var assets = new HashMap<FileRef, HdActorGlb.Asset>();
       for(final var s : m.sockets()) {

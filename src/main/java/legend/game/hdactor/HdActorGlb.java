@@ -72,9 +72,9 @@ public final class HdActorGlb {
 
   public enum AlphaMode { OPAQUE, MASK }
 
-  /** Images are the embedded PNG or JPEG bytes. The base colour is a 1x1 white PNG when the material has none. */
+  /** Images are the embedded PNG or JPEG bytes. The base colour is a 1x1 white PNG when the material has none. {@code name} is null without one. */
   public record Material(byte[] baseColor, float[] baseColorFactor, @Nullable byte[] normal, float normalScale, @Nullable byte[] metallicRoughness,
-      float metallicFactor, float roughnessFactor, @Nullable byte[] emissive, float[] emissiveFactor, AlphaMode alphaMode, float alphaCutoff, boolean doubleSided) { }
+      float metallicFactor, float roughnessFactor, @Nullable byte[] emissive, float[] emissiveFactor, AlphaMode alphaMode, float alphaCutoff, boolean doubleSided, @Nullable String name) { }
 
   /** A node whose name starts with {@code socket_}: its joint (-1 if none above it) and its column-major rest matrix relative to that joint. */
   public record Socket(String name, int joint, double[] offset) { }
@@ -712,7 +712,8 @@ public final class HdActorGlb {
         this.factors(material, "emissiveFactor", new float[] {0, 0, 0}),
         AlphaMode.valueOf(mode),
         this.factor(material, "alphaCutoff", 0.5f),
-        material.has("doubleSided") && material.get("doubleSided").getAsBoolean()
+        material.has("doubleSided") && material.get("doubleSided").getAsBoolean(),
+        material.has("name") && material.get("name").isJsonPrimitive() ? material.get("name").getAsString() : null
       );
     }
 
