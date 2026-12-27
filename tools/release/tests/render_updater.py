@@ -35,8 +35,12 @@ def use_local_server(port):
 
 
 def render(output):
-    for name, settings in (('english', 'update-settings.json'), ('chinese', 'chinese/update-settings.json')):
-        release.UPDATE_SETTINGS = release.TOOL / settings
+    # The Chinese settings of its own project, or the copy kept for the tests where there is no such project
+    chinese = release.TOOL / 'chinese/update-settings.json'
+    if not chinese.exists():
+        chinese = release.TOOL / 'tests/fixtures/chinese-update-settings.json'
+    for name, settings in (('english', release.TOOL / 'update-settings.json'), ('chinese', chinese)):
+        release.UPDATE_SETTINGS = settings
         parts = [part for part in release.MANAGER_PARTS if part not in ('Player-Upgrade.ps1.in', 'Player-Manager-Main.ps1.in')]
         (output / f'{name}.ps1').write_bytes('\n'.join(map(release.part, parts)).encode('ascii'))
         (output / f'{name}-check.ps1').write_bytes(release.update_check())

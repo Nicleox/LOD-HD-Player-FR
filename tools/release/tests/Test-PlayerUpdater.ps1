@@ -97,11 +97,11 @@ function Installed([string]$Target) {
 }
 
 function Add-SceneryFixture([string]$Base) {
-  Put $Base 'state/scenery.json' '{"schemaVersion":2,"enabled":false}'
+  Put $Base 'state/scenery.json' '{"schemaVersion":2,"enabled":false,"smoothBattles":true}'
   Put $Base 'state/scenery-trust/consent/example.json' '{"revision":7}'
 }
 function Assert-SceneryFixture([string]$Base) {
-  Check ((Read-Text $Base 'state/scenery.json') -ceq '{"schemaVersion":2,"enabled":false}') 'Scenery preferences changed'
+  Check ((Read-Text $Base 'state/scenery.json') -ceq '{"schemaVersion":2,"enabled":false,"smoothBattles":true}') 'Scenery preferences (including the 60 FPS choice) changed'
   Check ((Read-Text $Base 'state/scenery-trust/consent/example.json') -ceq '{"revision":7}') 'Scenery trust data changed'
 }
 
