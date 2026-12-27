@@ -70,11 +70,11 @@ public final class TraditionalText {
     return instance;
   }
 
-  /** For Simplified text from the discs: only the Japanese forms of characters that they have by mistake */
+  /** For Simplified text from the discs: only the Japanese and Traditional forms of characters that they have by mistake */
   public static synchronized TraditionalText simplified() {
     if(simplified == null) {
       try {
-        simplified = new TraditionalText(ChineseMenus.table("simplified-own.tsv"), ChineseDiscs.characters(), "");
+        simplified = new TraditionalText(ChineseMenus.table("simplified-own.tsv"), ChineseDiscs.characters(), ChineseDiscs.traditionalCharacters());
       } catch(final IOException | RuntimeException e) {
         LOGGER.error("Failed to load the Simplified Chinese table, texts from the discs stay as they are", e);
         simplified = new TraditionalText(List.of(), new char[0], "");

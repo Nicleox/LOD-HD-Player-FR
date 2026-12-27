@@ -1,13 +1,13 @@
 """Make src/main/resources/chinese/traditional.tsv (Simplified to Traditional) and characters-tw.txt (what the font needs for it).
 
     python traditional_table.py <OpenCC dictionary folder>    both files
-    python traditional_table.py                               only characters-tw.txt, after changing traditional-own.tsv or a .lang file
+    python traditional_table.py                               only characters-tw.txt, after changing an -own.tsv or .lang file
 
 The folder needs STCharacters.txt, STPhrases.txt and TWVariants.txt from OpenCC (Apache License 2.0, https://github.com/BYVoid/OpenCC).
 Nothing here comes from the discs. A word is kept if it only has characters that the game can show, and at least one of them has more
 than one Traditional form. All other words come out right one character at a time. Afterwards, run chinese_font.py.
 
-characters-tw.txt also has the few characters of our own Simplified menus that aren't on the discs.
+characters-tw.txt also has the few characters that Simplified needs and that aren't on the discs.
 """
 import sys
 from pathlib import Path
@@ -56,7 +56,7 @@ def table(folder, known):
 
 def extra_characters(known):
     needed = set()
-    for name in 'traditional.tsv', 'traditional-own.tsv':
+    for name in 'traditional.tsv', 'traditional-own.tsv', 'simplified-own.tsv':
         for _, targets in rows(RESOURCES / name):
             needed.update(targets[0])
     for name in 'menus.lang', 'menus-tw.lang':

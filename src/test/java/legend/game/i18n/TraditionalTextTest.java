@@ -147,4 +147,22 @@ class TraditionalTextTest {
 
     assertEquals("山地帶，山地帶", TraditionalText.instance().convert("山地帯，山地带"));
   }
+
+  @Test
+  void otherFormsAreReplacedInBothScripts() throws IOException {
+    final TraditionalText simplified = TraditionalText.simplified();
+    final TraditionalText traditional = TraditionalText.instance();
+    assertEquals("绿战晚斗每赝", simplified.convert("緑戦晩闘毎贋"));
+    assertEquals("綠戰晚鬥每贗", traditional.convert("緑戦晩闘毎贋"));
+
+    // Traditional ones are only wrong in Simplified
+    assertEquals("别阶员现骑场强胜诗钟爱长结", simplified.convert("別階員現騎場強勝詩鍾愛長結"));
+    assertEquals("別階員現騎場強勝詩鍾愛長結", traditional.convert("別階員現騎場強勝詩鍾愛長結"));
+    assertEquals("鐘乳石", traditional.convert("鍾乳石"));
+
+    // This one is only in the second font picture
+    final int[] codes = {new String(ChineseDiscs.characters()).indexOf('贋'), END};
+    simplified.convert(codes);
+    assertEquals('赝', ChineseDiscs.toChar(codes[0]));
+  }
 }
