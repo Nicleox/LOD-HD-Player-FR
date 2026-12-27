@@ -3,6 +3,7 @@ and links as the English. Those and the Setup, updater and what's-new texts keep
 """
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -167,6 +168,14 @@ class ChineseWindowText(unittest.TestCase):
                 self.assertIn(('“%s”' if script == 'zh' else '「%s」') % word, text)
             for key in 'verified', 'experimental', 'missing':
                 self.assertIn(window['chips'][key] + '：', window['legend']['text'])
+
+    def test_the_project_note_is_about_this_build(self):
+        sys.path.insert(0, str(TOOL))
+        import build_player_chinese as builder
+        note = builder.project_notice('0' * 40).decode('ascii')
+        self.assertIn('version ' + builder.VERSION, note)
+        self.assertIn('Engine commit: ' + '0' * 40, note)
+        self.assertNotIn('M3-4B.2', note)
 
 
 if __name__ == '__main__':

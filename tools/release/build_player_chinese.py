@@ -315,6 +315,17 @@ def runtime_files():
     return {**files, **window_files()}
 
 
+def project_notice(commit):
+    """Takes the place of the note in the base ZIP, which names another engine."""
+    return f'''LOD HD Player for the Simplified Chinese discs, version {VERSION}.
+Unofficial, noncommercial fan project. Not connected with Sony, Severed Chains or the translators.
+Engine commit: {commit}
+Engine source: LOD-HD-Player-Chinese-v{VERSION}-engine-source.zip, offered with this download.
+Based on Severed Chains 3.0.0. Licence: GNU AGPL v3, see upstream-LICENSE in this folder.
+Players supply their own disc images. No original game data is included.
+'''.encode('ascii')
+
+
 def write(output, index, sources, base, version=VERSION, news=None):
     return release.write_release(output, index, sources, base, version, SUMMARY,
                                  readme='CHINESE-README.md', edit=edit_manager, news=news)
@@ -359,6 +370,7 @@ def build(jdk, base_path, output):
         add('runtime/runtime-lock.json', json.dumps(lock, indent=2).encode('utf-8'))
         for path, data in runtime_files().items():
             add('runtime/' + path, data)
+        add('runtime/notices/PROJECT.txt', project_notice(commit))
         for notice in ('font-OFL.txt', 'opencc-LICENSE.txt'):
             add(f'runtime/notices/chinese-{notice}', (REPO / 'src/main/resources/chinese' / notice).read_bytes())
         catalog = json.loads(CATALOG.read_bytes())
