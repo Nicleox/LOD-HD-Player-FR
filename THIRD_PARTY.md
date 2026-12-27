@@ -20,7 +20,7 @@ The words in `title_menu.png`, `title_menu-tw.png` and `title_languages.png` in 
 
 The characters in `src/main/resources/chinese/font.png` and `font-tw.png` were drawn with [LXGW WenKai GB Medium 1.530](https://github.com/lxgw/LxgwWenKaiGB) (落霞孤鹜文楷 GB), Copyright 2022-2026 LXGW and 2020 The Klee Project Authors, SIL Open Font License 1.1, by `tools/lang/chinese_font.py`. The pictures are under the same licence, which is in `src/main/resources/chinese/font-OFL.txt` and, in the Chinese Player, `runtime/notices/chinese-font-OFL.txt`. The TrueType font itself is not included. "LXGW" and "落霞孤鹜" are reserved font names and are only used here to say where the characters come from.
 
-The numbers and labels in `src/main/resources/chinese/labels.png`, `labels-tw.png` and `digits.png` were drawn with both of these fonts, by `tools/lang/menu_labels.py`.
+The numbers and labels in `src/main/resources/chinese/labels.png`, `labels-tw.png` and `digits.png` were drawn with both of these fonts, by `tools/lang/menu_labels.py`. The region names in `regions.png` and `regions-tw.png` were drawn with LXGW WenKai GB Medium by `tools/lang/region_names.py`, and the chapter titles in `titles-tw.png` with Noto Serif SC Bold by `tools/lang/chapter_titles.py`.
 
 ## Traditional Chinese conversion
 
