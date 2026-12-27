@@ -116,6 +116,10 @@ try {
 
       Check ((Get-WindowProblem 'Check the folder again before saving.') -ceq $texts.extra.checkAgain.$language) "$language window: an error of the shared window in Chinese"
       Check ((Get-WindowProblem 'Choose the parent folder: D:\4K') -match "$chinese.*D:\\4K") "$language window: an error of the shared folder check in Chinese"
+      $denied = Get-WindowProblem 'Exception calling "Move" with "2" argument(s): "Access to the path ''D:\Games\a.json'' is denied."'
+      Check ($denied -match "$chinese.*D:\\Games\\a\.json" -and $denied -notmatch 'Access|Exception') "$language window: access denied in Chinese, with the path"
+      $denied = Get-WindowProblem 'Access to the path is denied.'
+      Check ($denied -match $chinese -and $denied -notmatch 'Access') "$language window: access denied in Chinese, without a path"
       Check ((Get-WindowProblem 'Something new') -match "$chinese.*Something new") "$language window: an unknown error keeps its text"
       $script:asked = @()
       function Show-Question([string]$Title,[string]$Text,[string]$Kind) { $script:asked += "$Title|$Text"; return $false }

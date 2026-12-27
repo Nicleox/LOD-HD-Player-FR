@@ -545,8 +545,8 @@ Case 'Every known message still exists in the shared code' {
     foreach ($match in [regex]::Matches([IO.File]::ReadAllText($java),'"((?:[^"\\]|\\.)+)"')) { $strings.Add($match.Groups[1].Value) }
   }
   $stale = @(foreach ($entry in $texts.messages) {
-    # Windows itself writes the first two, and the others are put together from parts.
-    if ($entry.when -match 'being used by another process|^\^Cannot find (path|drive)|^\^Path is missing|^\^  \(\[A-Z\]|^\^\((The extracted files|Only )') { continue }
+    # Windows itself writes the first three, and the others are put together from parts.
+    if ($entry.when -match 'being used by another process|^Access to the path |^\^Cannot find (path|drive)|^\^Path is missing|^\^  \(\[A-Z\]|^\^\((The extracted files|Only )') { continue }
     if (!($strings | Where-Object { $_ -match $entry.when } | Select-Object -First 1)) { $entry.when }
   })
   Check (!$stale.Count) "No longer in the code: $($stale -join ' | ')"

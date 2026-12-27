@@ -78,7 +78,7 @@
     "installed": { "zh": "安装完成！", "tw": "安裝完成！", "en": "Finished! The game is installed." },
     "updated": { "zh": "更新完成！存档已保留。", "tw": "更新完成！存檔已保留。", "en": "Finished! The game is updated and your saves were kept." },
     "howToPlay": { "zh": "开始游戏：打开这个文件夹，双击 Play HD：{0}", "tw": "開始遊戲：開啟這個資料夾，按兩下 Play HD：{0}", "en": "To play, open this folder and double-click Play HD: {0}" },
-    "otherFiles": { "zh": "   Play HD：开始游戏（高清人物）\n   Play Native：开始游戏（原版人物）\n   HD Backgrounds：设置 4K 背景\n   Update：检查并安装新版本\n   Repair or Verify：检查文件\n   Uninstall：卸载，保留存档", "tw": "   Play HD：開始遊戲（高畫質人物）\n   Play Native：開始遊戲（原版人物）\n   HD Backgrounds：設定 4K 背景\n   Update：檢查並安裝新版本\n   Repair or Verify：檢查檔案\n   Uninstall：解除安裝，保留存檔", "en": "   Play HD: play with HD characters. Play Native: original characters. HD Backgrounds: set up 4K backgrounds.\n   Update: look for a new version. Repair or Verify: check the files. Uninstall: remove the game and keep your saves." },
+    "otherFiles": { "zh": "   Play HD：开始游戏（高清人物）\n   Play Native：开始游戏（原版人物）\n   HD Backgrounds：4K 资源包、60 FPS 和其他设置\n   Update：检查并安装新版本\n   Repair or Verify：检查文件\n   Uninstall：卸载，保留存档", "tw": "   Play HD：開始遊戲（高畫質人物）\n   Play Native：開始遊戲（原版人物）\n   HD Backgrounds：4K 資源包、60 FPS 和其他設定\n   Update：檢查並安裝新版本\n   Repair or Verify：檢查檔案\n   Uninstall：解除安裝，保留存檔", "en": "   Play HD: play with HD characters. Play Native: original characters. HD Backgrounds: 4K pack, 60 FPS and other settings.\n   Update: look for a new version. Repair or Verify: check the files. Uninstall: remove the game and keep your saves." },
     "backgroundsHint": { "zh": "qmqz 的 4K 资源包（可选）需要另外下载：", "tw": "qmqz 的 4K 資源包（選用）需要另外下載：", "en": "qmqz's 4K pack (optional) is a separate download:" },
     "backgroundsLinks": { "zh": "   Google Drive: {0}\n   OneDrive: {1}", "tw": "   Google Drive: {0}\n   OneDrive: {1}", "en": "" },
 
@@ -87,7 +87,7 @@
     "gameNotStarted": { "zh": "游戏没能打开。", "tw": "遊戲沒能開啟。", "en": "The game couldn't start." },
     "gameStopped": { "zh": "游戏意外停止了。请重新打开再试一次。", "tw": "遊戲意外停止了。請重新開啟再試一次。", "en": "The game stopped unexpectedly. Open it again to retry." },
     "verified": { "zh": "检查完成，没有发现问题。", "tw": "檢查完成，沒有發現問題。", "en": "Check finished. No problems found." },
-    "openingBackgrounds": { "zh": "正在打开 HD 背景设置……这个窗口会自动关闭。", "tw": "正在開啟 HD 背景設定……這個視窗會自動關閉。", "en": "Opening the HD Backgrounds settings... This window closes by itself." },
+    "openingBackgrounds": { "zh": "正在打开 4K 资源包、60 FPS 和其他设置……这个窗口会自动关闭。", "tw": "正在開啟 4K 資源包、60 FPS 和其他設定……這個視窗會自動關閉。", "en": "Opening the 4K pack, 60 FPS and other settings... This window closes by itself." },
     "uninstalling": { "zh": "正在卸载，请稍等。", "tw": "正在解除安裝，請稍候。", "en": "Uninstalling. Please wait." },
     "uninstalled": { "zh": "卸载完成。存档和设置保留在：{0}", "tw": "解除安裝完成。存檔和設定保留在：{0}", "en": "Uninstalled. Your saves and settings are kept in: {0}" },
     "uninstalledData": { "zh": "解包好的游戏数据也还在，不需要时可以自己删除：{0}", "tw": "解開的遊戲資料也還在，不需要時可以自己刪除：{0}", "en": "The unpacked game data is also still there. Delete it yourself if you don't need it: {0}" },
@@ -101,7 +101,7 @@
     "filesWrong": { "zh": "这不是用中文光盘解包好的 files 文件夹：{0}", "tw": "這不是用中文光碟解開的 files 資料夾：{0}", "en": "This isn't a files folder unpacked from the Chinese discs: {0}" },
     "damagedData": { "zh": "游戏数据缺失或损坏。请运行安装文件夹里的 Uninstall（存档会保留），删除下面的文件夹，再运行压缩包里的 Setup：{0}", "tw": "遊戲資料缺少或損壞。請執行安裝資料夾裡的 Uninstall（存檔會保留），刪除下面的資料夾，再執行壓縮檔裡的 Setup：{0}", "en": "Game data is missing or damaged. Run Uninstall in the install folder (your saves are kept), delete the folder below, then run Setup from the ZIP: {0}" },
 
-    "bgTitle": { "zh": "龙骑士传说 HD 中文版 | HD 背景设置", "tw": "龍騎士傳說 HD 中文版 | HD 背景設定", "en": "HD Backgrounds" },
+    "bgTitle": { "zh": "龙骑士传说 HD 中文版 | 4K 资源包、60 FPS 和其他设置", "tw": "龍騎士傳說 HD 中文版 | 4K 資源包、60 FPS 和其他設定", "en": "4K pack, 60 FPS and other settings" },
     "bgCancel": { "zh": "取消", "tw": "取消", "en": "Cancel" },
     "bgOldProfile": { "zh": "这里有旧格式的背景设置，没有动它：{0}", "tw": "這裡有舊格式的背景設定，沒有更動它：{0}", "en": "There is an old settings file here. It was left alone: {0}" },
 
@@ -141,6 +141,8 @@
     { "when": "^Finish the pending setup or repair", "zh": "旧版还有一次安装或修复没有完成。请先再运行一次旧版压缩包里的 Setup，然后更新。", "tw": "舊版還有一次安裝或修復沒有完成。請先再執行一次舊版壓縮檔裡的 Setup，然後更新。", "en": "The older version still has an unfinished setup or repair. Run Setup from the older ZIP once more, then update." },
     { "when": "^(Close the game and any other Player operation|The game is running)", "zh": "游戏或另一个安装窗口还开着。请关闭它，再试一次。", "tw": "遊戲或另一個安裝視窗還開著。請關閉它，再試一次。", "en": "The game or another Setup window is still open. Close it and try again." },
     { "when": "being used by another process", "zh": "有文件正在被别的程序使用。请关闭游戏和其他程序，再试一次。", "tw": "有檔案正在被別的程式使用。請關閉遊戲和其他程式，再試一次。", "en": "A file is being used by another program. Close the game and other programs, then try again." },
+    { "when": "Access to the path '(.+?)' is denied", "zh": "Windows 不允许使用这个文件或文件夹：{1}。请关闭游戏和其他程序，看看它是不是设成了只读，再试一次。", "tw": "Windows 不允許使用這個檔案或資料夾：{1}。請關閉遊戲和其他程式，看看它是不是設成了唯讀，再試一次。", "en": "Windows doesn't allow access to this file or folder: {1}. Close the game and other programs, check that it isn't read-only, and try again." },
+    { "when": "Access to the path is denied", "zh": "Windows 不允许使用这个文件或文件夹。请关闭游戏和其他程序，看看它是不是设成了只读，再试一次。", "tw": "Windows 不允許使用這個檔案或資料夾。請關閉遊戲和其他程式，看看它是不是設成了唯讀，再試一次。", "en": "Windows doesn't allow access to this file or folder. Close the game and other programs, check that it isn't read-only, and try again." },
     { "when": "^This is a link or a OneDrive folder, which the Player can't use: (.+)\\. Use a normal folder", "zh": "不能使用链接文件夹或 OneDrive 里的文件夹。请换到普通的本地文件夹，例如 D:\\Games：{1}", "tw": "不能使用連結資料夾或 OneDrive 裡的資料夾。請換到一般的本機資料夾，例如 D:\\Games：{1}", "en": "Linked folders and OneDrive folders can't be used. Move it to a normal folder on this PC, for example D:\\Games: {1}" },
     { "when": "^Linked paths are not supported: (.+)$", "zh": "不能使用链接文件夹或 OneDrive 里的文件夹。请换到普通的本地文件夹，例如 D:\\Games：{1}", "tw": "不能使用連結資料夾或 OneDrive 裡的資料夾。請換到一般的本機資料夾，例如 D:\\Games：{1}", "en": "Linked folders and OneDrive folders can't be used. Move it to a normal folder on this PC, for example D:\\Games: {1}" },
     { "when": "^Free at least (\\S+) bytes on (.+) before retrying", "zh": "{2} 的空间不够。请腾出一些空间再试一次。", "tw": "{2} 的空間不夠。請騰出一些空間再試一次。", "en": "Not enough space on {2}. Free some space and try again." },
