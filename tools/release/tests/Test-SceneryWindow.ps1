@@ -15,6 +15,8 @@ if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
 $tool = Split-Path $PSScriptRoot
 . (Join-Path $tool 'Scenery-Configuration.ps1')
 . (Join-Path $tool 'Scenery-Window-Model.ps1')
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch @($JavaHome)
 if (Test-Path -LiteralPath $Scratch) { throw 'Choose an unused test directory.' }
 function Assert-Case($Value,$Name) { if (!$Value) { throw "Failed: $Name" }; Write-Output "PASS $Name" }
 $env:LOD_HD_CLASSIC_WINDOW = ''

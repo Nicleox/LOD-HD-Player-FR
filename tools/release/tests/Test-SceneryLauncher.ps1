@@ -1,6 +1,8 @@
 #requires -Version 5.1
 param([string]$Case, [string]$Fixture, [string]$JavaHome = '')
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Fixture @($JavaHome)
 $external = Join-Path $Fixture 'external root'
 $state = Join-Path $Fixture 'state'
 foreach ($folder in $external,$state) { [void][IO.Directory]::CreateDirectory($folder) }

@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_player_v014 import object_name, write_release
 from build_player_v013 import encoded, sha
 import whats_new
+import test_folder
 
 LAUNCHER = b"""#requires -Version 5.1
 param($JavaHome, $State, $TrustedRuntimeLockSha256, $RetailFiles, [switch]$VerifyOnly, [switch]$Native)
@@ -125,4 +126,6 @@ def fixtures(output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    fixtures(parser.parse_args().output)
+    output = parser.parse_args().output
+    test_folder.check(output)
+    fixtures(output)

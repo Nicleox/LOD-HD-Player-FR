@@ -15,6 +15,8 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+import test_folder
+
 HERE = Path(__file__).resolve().parent
 OLD = {'0.0.4': '0716af8c8dc37b0260da387c68654c70b9b84a44', '0.0.5': 'b4a9cedb962520400a3eef8d6e0ed3b705d856a7'}
 VOLUMES = ('SCPS10119', 'SCPS10120', 'SCPS10121', 'SCPS10122')
@@ -234,6 +236,7 @@ if __name__ == '__main__':
     # A process of its own for each: they load different versions of the same modules.
     parser.add_argument('release', choices=('new', 'english', *OLD))
     arguments = parser.parse_args()
+    test_folder.check(arguments.output, arguments.jdk)
     if arguments.release in OLD:
         old_release(arguments.output, arguments.jdk, arguments.release)
     elif arguments.release == 'english':

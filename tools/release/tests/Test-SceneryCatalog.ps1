@@ -1,4 +1,5 @@
 #requires -Version 5.1
+[CmdletBinding(PositionalBinding=$false)]
 param(
   [Parameter(Mandatory)][string]$Scratch,
   [Parameter(Mandatory)][string]$JavaHome,
@@ -9,6 +10,8 @@ $ErrorActionPreference = 'Stop'
 $env:LOD_HD_CLASSIC_WINDOW = '1'   # these tests drive the classic window
 if (!$BuildJavaHome) { $BuildJavaHome = $JavaHome }
 . (Join-Path (Split-Path $PSScriptRoot) 'Scenery-Configuration.ps1')
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch (@($JavaHome,$BuildJavaHome) + $InspectorClasspath.Split(';'))
 if (Test-Path -LiteralPath $Scratch) { throw 'Choose an unused test directory.' }
 $state = Join-Path $Scratch 'state'
 $pack = Join-Path $Scratch ('pack with spaces ' + [char]0x8cc7 + [char]0x683c)

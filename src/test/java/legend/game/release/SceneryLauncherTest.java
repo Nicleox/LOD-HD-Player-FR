@@ -119,4 +119,24 @@ class SceneryLauncherTest {
       process.destroyForcibly();
     }
   }
+
+  /** The test scripts refuse a folder inside a Java or game installation, inside an input, or behind a link (Windows PowerShell 5.1). */
+  @org.junit.jupiter.api.Test
+  void testFolders(@TempDir final Path fixture) throws Exception {
+    final Path log = fixture.resolve("folder-test.log");
+    final Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+      "-File", "tools/release/tests/Test-FolderCheck.ps1", "-Scratch", fixture.resolve("folders").toString())
+      .redirectErrorStream(true).redirectOutput(log.toFile()).start();
+    try {
+      final boolean finished = process.waitFor(180, TimeUnit.SECONDS);
+      if (!finished) {
+        process.destroyForcibly().waitFor();
+      }
+      final String output = java.nio.file.Files.readString(log, java.nio.charset.StandardCharsets.ISO_8859_1);
+      assertTrue(finished, () -> "The folder test did not finish in 180 seconds. Output so far:\n" + output);
+      assertEquals(0, process.exitValue(), () -> output);
+    } finally {
+      process.destroyForcibly();
+    }
+  }
 }

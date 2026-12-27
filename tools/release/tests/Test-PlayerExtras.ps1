@@ -4,6 +4,8 @@ param([Parameter(Mandatory)][string]$Scratch)
 $ErrorActionPreference = 'Stop'
 $release = Split-Path $PSScriptRoot
 . (Join-Path $release 'Scenery-Configuration.ps1')
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 if (Test-Path -LiteralPath $Scratch) { throw 'Choose an unused test directory.' }
 [void][IO.Directory]::CreateDirectory($Scratch)
 function Assert-Case($Value,$Name) { if (!$Value) { throw "Failed: $Name" }; Write-Output "PASS $Name" }

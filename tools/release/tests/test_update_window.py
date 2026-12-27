@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+import test_folder
 import test_update_console as console
 
 HERE = Path(__file__).resolve().parent
@@ -399,6 +400,10 @@ def main(scratch, pictures=None):
 
 if __name__ == '__main__':
     run, names = (chinese, sys.argv[2:]) if sys.argv[1] == '--chinese' else (main, sys.argv[1:])
+    # The new folder and the pictures folder are written to. The JDK is only read.
+    java, written = (names[:1], names[1:]) if run is chinese else ([], names)
+    for name in written:
+        test_folder.check(name, *java)
     paths = [Path(name).resolve() for name in names]
     if len(paths) > (2 if run is chinese else 1):
         paths[-1].mkdir(parents=True)

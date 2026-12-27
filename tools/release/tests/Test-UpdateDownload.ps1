@@ -1,10 +1,12 @@
 #requires -Version 5.1
 # The download of an update against a server on this PC that drops, stalls, answers wrongly and starts over, and whole updates
 # from that server through Update.cmd. Nothing outside this PC is contacted.
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding=$false)]
 param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Scratch)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'Run with Windows PowerShell 5.1.' }
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 $Scratch = [IO.Path]::GetFullPath($Scratch)
 if (Test-Path -LiteralPath $Scratch) { throw 'Select a new fixture directory.' }
 $served = Join-Path $Scratch 'served'

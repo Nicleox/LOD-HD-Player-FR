@@ -11,7 +11,10 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import test_folder
+
 root = Path(sys.argv[1])
+test_folder.check(root)
 lock = threading.Lock()
 state = {'mode': None, 'count': 0}
 

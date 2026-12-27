@@ -7,6 +7,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path (Split-Path $PSScriptRoot) 'Scenery-Configuration.ps1')
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch @($JavaHome)
 if (Test-Path -LiteralPath $Scratch) { throw 'Choose an unused test directory.' }
 function Assert-Case($Value,$Name) { if (!$Value) { if ($script:lastRows) { $script:lastRows | Format-List | Out-String | Write-Output }; throw "Failed: $Name" }; Write-Output "PASS $Name" }
 function Assert-Rejected([scriptblock]$Action,[string]$Pattern) {

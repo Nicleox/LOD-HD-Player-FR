@@ -18,6 +18,8 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
+import test_folder
+
 HERE = Path(__file__).resolve().parent
 kernel = ctypes.WinDLL('kernel32', use_last_error=True)
 kernel.CreateFileW.restype = wintypes.HANDLE
@@ -279,4 +281,5 @@ if __name__ == '__main__':
     if sys.argv[1] == '--attached':
         attached(int(sys.argv[2]), sys.argv[3])
     else:
+        test_folder.check(*sys.argv[1:])
         main(Path(sys.argv[1]).resolve(), *map(Path, sys.argv[2:]))

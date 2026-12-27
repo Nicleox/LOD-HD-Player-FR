@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_player_v014 import write_release
 from build_player_v013 import sha
 import player_updater_fixtures as base
+import test_folder
 
 LAUNCHER = b"""#requires -Version 5.1
 param($JavaHome, $State, $TrustedRuntimeLockSha256, $RetailFiles, $ExtractionRoot, [string[]]$DiscImages, [switch]$VerifyOnly, [switch]$Native)
@@ -101,6 +102,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     arguments = parser.parse_args()
+    test_folder.check(arguments.output)
     base.fixtures(arguments.output)
     releases(arguments.output)
     discs(arguments.output)

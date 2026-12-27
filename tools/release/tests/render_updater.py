@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_player_v014 as release
+import test_folder
 
 LOCAL = (
     ('$repository = "https://github.com/', '$repository = "http://127.0.0.1:{port}/'),
@@ -75,6 +76,7 @@ def releases(output, port):
 
 if __name__ == '__main__':
     output = Path(sys.argv[1])
+    test_folder.check(output)
     output.mkdir(parents=True, exist_ok=True)
     if len(sys.argv) > 2:
         use_local_server(sys.argv[2])

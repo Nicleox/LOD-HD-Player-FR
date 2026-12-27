@@ -1,5 +1,5 @@
 #requires -Version 5.1
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding=$false)]
 param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Scratch,
   # The parts don't depend on each other, so they can run side by side, each with its own Scratch folder.
   [ValidateSet('All','Refusals','Upgrades','Folders')][string]$Part = 'All')
@@ -7,6 +7,8 @@ $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion -lt [version]'5.1') {
   throw 'Run with Windows PowerShell 5.1.'
 }
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 $Scratch = [IO.Path]::GetFullPath($Scratch)
 if (Test-Path -LiteralPath $Scratch) { throw 'Select a new lifecycle fixture directory.' }
 [void][IO.Directory]::CreateDirectory($Scratch)

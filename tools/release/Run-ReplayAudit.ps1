@@ -13,6 +13,7 @@
 .PARAMETER OutDir       Work folder for audit classes, temp files and the log. Defaults to <EngineRoot>\build\replay-audit.
 .PARAMETER EngineHead   Commit recorded with the result. Defaults to 'git rev-parse HEAD' of EngineRoot.
 #>
+[CmdletBinding(PositionalBinding=$false)]
 param(
   [Parameter(Mandatory)][string]$RetailFiles,
   [Parameter(Mandatory)][string]$ModelsRoot,
@@ -52,6 +53,8 @@ if ((Get-FileHash -LiteralPath $dartCombat -Algorithm SHA256).Hash.ToLowerInvari
 $clipPaths = @($Clips | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
 $env:STUDIO_PARITY_MODELS = (Resolve-Path -LiteralPath $ModelsRoot).Path
 
+. (Join-Path $PSScriptRoot 'tests\Test-Folder.ps1')
+Assert-TestFolder $OutDir @($retail, $ModelsRoot, $jdk)
 $auditOut = Join-Path $OutDir 'classes'
 $javaTmp = Join-Path $OutDir 'java-tmp'
 $logPath = Join-Path $OutDir 'replay-audit.log'
