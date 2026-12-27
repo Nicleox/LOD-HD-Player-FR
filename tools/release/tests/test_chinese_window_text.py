@@ -1,0 +1,127 @@
+"""The Chinese texts of the HD Backgrounds window, the 4K pack page and the start tip: same keys, placeholders, step numbers and links as the
+English, and each script free of the other one's characters. Reads files only. Run: python test_chinese_window_text.py
+
+The English window text is tools/release/scenery-window-text.json; until the window is part of this branch, the copy in fixtures is used.
+"""
+import json
+import re
+import unittest
+from pathlib import Path
+
+TOOL = Path(__file__).resolve().parents[1]
+REPO = TOOL.parents[1]
+CHINESE = TOOL / 'chinese'
+WINDOW = TOOL / 'scenery-window-text.json'
+if not WINDOW.exists():
+    WINDOW = TOOL / 'tests' / 'fixtures' / 'scenery-window-text.en.json'
+PAGE = CHINESE / 'Set up the 4K pack.html'
+# Mainland words that a reader in Taiwan would not expect, written in Traditional characters.
+NOT_TAIWAN = '文件夾 鼠標 屏幕 視頻 默認 軟件 硬件 程序 顯存 顯卡 硬盤 分區 加載 設置 信息 網絡 打開 保存 點擊 菜單 界面 高清 粘貼 卸載 服務器 圖標 光盤 漢化'.split()
+
+
+def load(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def leaves(value, path=''):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from leaves(item, path + '/' + key)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from leaves(item, '%s/%d' % (path, index))
+    else:
+        yield path, value
+
+
+def script_characters():
+    """Characters that only Simplified uses, and only Traditional uses, by the game's own conversion table."""
+    left, right = set(), set()
+    for name in 'traditional.tsv', 'traditional-own.tsv':
+        for line in (REPO / 'src/main/resources/chinese' / name).read_text(encoding='utf-8').splitlines():
+            if line and not line.startswith('#'):
+                simplified, traditional = line.split('\t')[:2]
+                left.update(simplified)
+                right.update(traditional)
+    return left - right, right - left
+
+
+ONLY_SIMPLIFIED, ONLY_TRADITIONAL = script_characters()
+
+
+class ChineseWindowText(unittest.TestCase):
+    def texts(self):
+        """(where, script, text) of every Chinese text."""
+        for script in 'zh', 'tw':
+            for path, value in leaves(load(CHINESE / ('scenery-window-text.%s.json' % script))['window']):
+                yield 'window' + path, script, value
+            yield 'page', script, (REPO / 'docs' / ('setup-4k-pack.%s.md' % script)).read_text(encoding='utf-8')
+            for name in 'start-tip.json', 'scenery-window-extra.json':
+                for key, entry in load(CHINESE / name).items():
+                    yield name + '/' + key, script, entry[script]
+
+    def test_window_matches_the_english(self):
+        english = dict(leaves(load(WINDOW)))
+        for script in 'zh', 'tw':
+            chinese = dict(leaves(load(CHINESE / ('scenery-window-text.%s.json' % script))))
+            self.assertEqual(list(english), list(chinese), script)
+            self.assertEqual(chinese['/language'], script)
+            for path, value in english.items():
+                if not isinstance(value, str):
+                    self.assertEqual(value, chinese[path], path)
+                    continue
+                self.assertTrue(chinese[path].strip(), path)
+                self.assertEqual(sorted(re.findall(r'\{\d+\}', value)), sorted(re.findall(r'\{\d+\}', chinese[path])), path)
+                self.assertEqual(re.findall(r'^\d+\.  ', value), re.findall(r'^\d+\.  ', chinese[path]), path)
+                if path.startswith('/links'):
+                    self.assertEqual(value, chinese[path], path)
+
+    def test_the_other_texts_have_every_language(self):
+        for name in 'start-tip.json', 'scenery-window-extra.json':
+            for key, entry in load(CHINESE / name).items():
+                self.assertEqual(['zh', 'tw', 'en'], list(entry), key)
+                for script in 'zh', 'tw':
+                    self.assertTrue(entry[script].strip(), key)
+                    self.assertEqual(sorted(re.findall(r'\{\d+\}', entry['en'])), sorted(re.findall(r'\{\d+\}', entry[script])), key)
+
+    def test_each_script_is_clean(self):
+        # The table must be able to tell the scripts apart, or this test proves nothing.
+        self.assertTrue(set('设门战闭') <= ONLY_SIMPLIFIED and set('設門戰閉') <= ONLY_TRADITIONAL)
+        for where, script, text in self.texts():
+            wrong = set(text) & (ONLY_SIMPLIFIED if script == 'tw' else ONLY_TRADITIONAL)
+            self.assertFalse(wrong, '%s %s: %s' % (where, script, ''.join(wrong)))
+            if script == 'tw':
+                self.assertFalse([word for word in NOT_TAIWAN if word in text], where)
+                self.assertNotRegex(text, '[“”]', where)
+            else:
+                self.assertNotRegex(text, '[「」]', where)
+
+    def test_the_page(self):
+        page = PAGE.read_text(encoding='utf-8')
+        self.assertNotIn('<script', page)
+        self.assertNotIn('**', page)
+        links = [item['url'] for item in load(WINDOW)['links']]
+        parts = dict(re.findall(r'<section id="([^"]+)"[^>]*>\n(.*?)\n</section>', page, re.S))
+        self.assertEqual(['zh-Hans', 'zh-Hant', 'en'], list(parts))
+        for name, body in parts.items():
+            self.assertEqual(links, re.findall(r'href="([^"]+)"', body), name)
+            # The same shape as the English: headings, steps, sub-points and file names.
+            for tag in 'h1', 'h2', 'ol', 'ul', 'li', 'blockquote':
+                self.assertEqual(parts['en'].count('<%s>' % tag), body.count('<%s>' % tag), name + ' ' + tag)
+            self.assertEqual(set(re.findall(r'<code>(.*?)</code>', parts['en'])), set(re.findall(r'<code>(.*?)</code>', body)), name)
+
+    def test_the_page_names_what_the_window_shows(self):
+        for script in 'zh', 'tw':
+            text = (REPO / 'docs' / ('setup-4k-pack.%s.md' % script)).read_text(encoding='utf-8')
+            window = load(CHINESE / ('scenery-window-text.%s.json' % script))['window']
+            names = [item['name'] for key, item in window['switches'].items() if key != 'smooth_battles']
+            self.assertIn('、'.join(names), text)
+            for word in (window['labels']['rescan'], window['labels']['save'], window['labels']['allVerified'],
+                         window['chips']['verified'], window['chips']['missing']):
+                self.assertIn(('“%s”' if script == 'zh' else '「%s」') % word, text)
+            for key in 'verified', 'experimental', 'missing':
+                self.assertIn(window['chips'][key] + '：', window['legend']['text'])
+
+
+if __name__ == '__main__':
+    unittest.main()
