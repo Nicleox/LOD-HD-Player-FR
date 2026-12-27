@@ -1,6 +1,6 @@
 #requires -Version 5.1
 # The check that keeps the tests out of folders that must not change (Test-Folder.ps1). Everything here is made up: a Java folder, a Severed Chains
-# folder, links to them. Each test script is then started with a folder that it has to refuse. Without -Python the Python scripts are left out.
+# folder, an installed Player, links to them. Each test script is then started with a folder that it has to refuse. Without -Python the Python scripts are left out.
 param([Parameter(Mandatory)][string]$Scratch, [string]$Python = '')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Test-Folder.ps1')
@@ -37,7 +37,9 @@ try {
   Put "$image\release"; Put "$image\bin\other.txt"
   Put "$game\lod-game-0123.jar"; Put "$game\launch.bat"; Put "$game\saves\one.txt"
   Put "$build\lod-game-0123.jar"
-  $inJava = 'in a Java installation'; $inGame = 'in a Severed Chains installation'; $readOnly = 'only reads'; $protected = 'LOD_PROTECTED_DIRS'
+  $player = Join-Path $Scratch 'work\Installed Player'
+  Put "$player\.hd-control\identity"; Put "$player\state\saves\one.txt"
+  $inJava = 'in a Java installation'; $inGame = 'in a Severed Chains installation'; $inPlayer = 'in an installed Player'; $readOnly = 'only reads'; $protected = 'LOD_PROTECTED_DIRS'
 
   Allowed 'a new folder' "$Scratch\new\folder"
   Allowed 'a new folder with Java as an input' "$Scratch\new" @($java)
@@ -49,6 +51,11 @@ try {
   Refused 'a Java folder known by its release file' $inJava "$image\new"
   Refused 'the Severed Chains folder' $inGame $game
   Refused 'inside a folder of the game' $inGame "$game\saves\new"
+  Refused 'an installed Player' $inPlayer $player
+  Refused 'inside the saves of an installed Player' $inPlayer "$player\state\saves\new"
+  Refused 'the control folder of an installed Player' $inPlayer "$player\.hd-control"
+  Allowed 'a work folder with an installed Player inside' "$Scratch\work"
+  Allowed 'a new folder beside an installed Player' "$Scratch\work\new"
   Refused 'the same folder as an input' $readOnly $build @('', $build)
   Refused 'inside an input' $readOnly "$build\new" @($java, "$build\")
   Refused 'an input that does not exist yet' $readOnly "$Scratch\later\new" @("$Scratch\later")
@@ -63,6 +70,8 @@ try {
   Refused 'inside a link to the Java folder' $inJava "$Scratch\link\new"
   [void](New-Item -ItemType Junction -Path "$Scratch\deep link" -Target "$game\saves")
   Refused 'a link to a folder of the game' $inGame "$Scratch\deep link\new"
+  [void](New-Item -ItemType Junction -Path "$Scratch\player link" -Target "$player\state")
+  Refused 'a link to a folder of an installed Player' $inPlayer "$Scratch\player link\new"
   Refused 'an input given as a link' $readOnly "$java\new" @("$Scratch\link")
   Put "$Scratch\gone\x"; [void](New-Item -ItemType Junction -Path "$Scratch\dead link" -Target "$Scratch\gone"); [IO.Directory]::Delete("$Scratch\gone",$true)
   Refused 'a link that leads nowhere' 'could not be checked' "$Scratch\dead link\new"

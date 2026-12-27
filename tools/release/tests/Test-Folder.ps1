@@ -1,5 +1,5 @@
 # Load with a dot. Assert-TestFolder stops a test before it writes into a folder that must not change. The Python tests use it too (test_folder.py).
-# It refuses a folder inside a Java or Severed Chains installation, one that is the same as or inside a folder the test only reads, and one inside
+# It refuses a folder inside a Java, Severed Chains or Player installation, one that is the same as or inside a folder the test only reads, and one inside
 # a folder named in the environment variable LOD_PROTECTED_DIRS (more than one: put a semicolon between them). Makes no files or folders there.
 
 # The real place of a folder that may not exist yet: links, "..", short names and drive letters of other folders are followed.
@@ -79,6 +79,9 @@ function Assert-TestFolder([string]$Folder, [string[]]$Inputs = @()) {
     for ($dir = $real; $dir -and !$why; $dir = [IO.Path]::GetDirectoryName($dir)) {
       if ([IO.File]::Exists("$dir\bin\java.exe") -or ([IO.File]::Exists("$dir\release") -and [IO.Directory]::Exists("$dir\bin"))) {
         $why = "it is in a Java installation: $dir"
+      } elseif ([IO.Directory]::Exists("$dir\.hd-control")) {
+        # Only the test's own folder and those above it are looked at, so a test can still make its own installations inside.
+        $why = "it is in an installed Player: $dir"
       } elseif ([IO.Directory]::Exists($dir) -and @(try { [IO.Directory]::GetFiles($dir, 'lod-game*.jar') } catch { }).Count) {
         # The game's own file alone can also be a build output. One of these beside it makes it an installed game.
         foreach ($name in 'launch.bat','launch.conf','config.conf','files','isos','saves') {
