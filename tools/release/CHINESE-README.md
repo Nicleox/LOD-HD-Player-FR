@@ -53,6 +53,8 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 2. 把新的压缩包全部解压到一个新文件夹，双击里面的 `Setup`。/ Extract the whole new ZIP to a new folder and double-click `Setup` in it.
 3. 如果显示的是你的安装位置，按回车。如果没有找到，请输入你当初的安装文件夹（里面有 `Play HD`）；直接按回车会另外安装一份。/ If it shows your install folder, press Enter. If it didn't find it, enter that folder (the one with `Play HD`). Pressing Enter there would install a second copy.
 
+如果更新中途停止了，请再运行一次新压缩包里的 `Setup`。/ If the update was interrupted, run `Setup` from the new ZIP again.
+
 如果已经卸载了旧版，也是同样的步骤，但是还需要 Severed Chains 3.0.0 和 Java 25 的文件夹。以前解包好的游戏数据还在时会直接使用。/ If you have already uninstalled the older build, the steps are the same, but Setup also needs the Severed Chains 3.0.0 and Java 25 folders again. Game data you unpacked earlier is used if it's still there.
 
 ## 开始游戏 / Play
@@ -104,11 +106,12 @@ Windows 可能会在这些名字后面显示 `.cmd`。/ Windows may show `.cmd` 
 - **第二至第四张光盘**：只用测试工具直接跳到少数几个地方看过：地图、对话、每张光盘一场战斗，以及存档和读取。也试过从一章进入下一章时的换盘，不需要手动换盘。战斗时用工具改过体力（HP）。首领战只试过第四张光盘的一场，打赢后剧情正常继续。没有按剧情玩过。/ **Discs 2 to 4:** only a few places were checked, by jumping there with a test tool: maps, dialogue, one battle on each disc, and saving and loading. The change to the next disc at the end of a chapter was tried too, and it needs no action from you. The tool changed the HP in these battles. Only one boss battle was tried, on disc 4; after the win the story went on normally. The story wasn't played through.
 - **没有测试过**：中文版 Windows、中文的 Windows 用户名、手柄、声音、过场动画、魔法、龙骑士变身、4K 屏幕。/ **Not tested:** a Chinese Windows, a Windows account with a Chinese name, controllers, sound, films, magic, Dragoon forms and a 4K screen.
 - **4K 资源包，在游戏里看过的**：标题画面、菜单、一家商店、战斗、战斗结算、对话框和大地图，简体和繁体都看过，中文显示正常。都是用测试工具跳到选好的地方看的，没有在正常游玩中测试。/ **The 4K pack, seen in the game:** title screen, menus, one shop, battles, battle results, dialogue boxes and the world map, in Simplified and Traditional. The Chinese text was fine. These places were reached with a test tool, not in natural play.
-- **4K 资源包，只根据文件判断的**：背景、战斗场景的地面和天空、探索场景的特效、魔法和光效、首领特效和召唤。它们的文件里没有文字，所以不会影响中文。它们只和其他模组全部打开时一起运行过，没有逐个看过。/ **The 4K pack, judged from its files only:** backgrounds, battle ground and sky, field effects, spells and light, boss effects and summons. Their files hold no text, so they can't change the Chinese. They only ran together with everything else turned on and weren't looked at one by one.
+- **4K 资源包，战斗场景**：战斗场景的地面和天空单独看过一处，比原版清晰得多，中文不受影响。/ **The 4K pack, battle arenas:** the battle ground and sky were looked at on their own in one place. They are much sharper than the original, and the Chinese text is not affected.
+- **4K 资源包，只根据文件判断的**：背景、探索场景的特效、魔法和光效、首领特效和召唤。它们的文件里没有文字，所以不会影响中文。它们只和其他模组全部打开时一起运行过，没有逐个看过。/ **The 4K pack, judged from its files only:** backgrounds, field effects, spells and light, boss effects and summons. Their files hold no text, so they can't change the Chinese. They only ran together with everything else turned on and weren't looked at one by one.
 - **4K 资源包，没有看过的**：其他商店、龙骑士变身后的战斗画面、过场动画、飞龙和船的地图。`HD Backgrounds` 里写的测试结果，例如显存和战斗地点，来自英文版的测试。/ **The 4K pack, not seen:** other shops, the battle display in Dragoon form, films, and the maps for flying and sailing. Test results named in `HD Backgrounds`, such as graphics memory and battle places, come from tests with the English version.
 - **已知的小问题**：打开“高清界面和菜单”后，存档卡片左上角的边框显示不完整，数字和英文字母的字体也不同。/ **Known small flaws:** with "HD interface and menus" on, the top left corner of the save card's frame is incomplete, and digits and English letters use a different font.
 - **不会启用的**：资源包里的人物，以及它的章节标题、Game Over 画面和制作人员名单。那份制作人员名单和中文版的光盘不相配。/ **Never turned on:** the characters in the pack, and its chapter titles, Game Over screen and credits. Those credits don't fit the Chinese discs.
-- **60 FPS 战斗**：没有和中文版一起测试过。/ **60 FPS battles:** not tested with the Chinese version.
+- **60 FPS 战斗**：和中文版一起试过一场战斗。战斗文字、连击技名称和伤害数字都正常，战斗速度没有变。只在一台装有 NVIDIA 显卡的电脑上试过。/ **60 FPS battles:** tried in one battle with the Chinese version. Battle text, attack names and damage numbers were fine, and the battle ran at the same speed. Tried on one PC with an NVIDIA card only.
 
 ## 致谢 / Credits
 

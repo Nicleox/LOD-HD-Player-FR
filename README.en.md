@@ -19,7 +19,7 @@
 > **This is an unofficial beta, and nobody has played it from start to finish.** Save often. Report problems [here](https://github.com/daemon2007/LOD-HD-Player-Chinese/issues), not to Severed Chains or the translators.
 
 > [!IMPORTANT]
-> **Already have 0.1.9?** It has no update function. Download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Don't uninstall first. You don't need the disc images, and your saves are kept. After that, `Play HD` tells you about new versions, and one click updates.
+> **Already have 0.1.9?** It has no update function. Download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Don't uninstall first. You don't need the disc images, and your saves are kept. If the update was interrupted, run `Setup` from the new ZIP again. After that, `Play HD` tells you about new versions, and one click updates.
 
 ## What you get
 
@@ -63,7 +63,7 @@ Extract the pack **outside** the game folder, then double-click `HD Backgrounds`
 
 - Only the start of disc 1 was played normally. On discs 2 to 4, a few places were checked with a test tool. See [what has been tested](tools/release/CHINESE-README.md).
 - The title logo and the words in the battle display's pictures are still English, and so are short forms such as HP, MP and LV.
-- With the Chinese version, the 4K pack was only looked at in a few chosen places. 60 FPS battles weren't tested with it.
+- With the Chinese version, the 4K pack was only looked at in a few chosen places. 60 FPS battles were tried with it in one battle only, on one PC with an NVIDIA card.
 - Some of the menu text is our own translation and may read oddly. Corrections are welcome.
 - You can only type English letters, numbers and symbols in save and campaign names.
 - Saves aren't shared with the English version, and neither version can update the other.
