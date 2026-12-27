@@ -129,6 +129,7 @@ def keys():
             shown = press(window.child.pid, f'Page {number}', key=key, read_focus=True)
             assert shown['focus'] == ['play'], shown
             # This test runs behind other programs, like an update whose player has switched to one of them.
+            assert shown['background'], f'Page {number}: another program must be foreground to check window order'
             assert not shown['over'], 'The window lies over another program'
             assert window.answer() == f'{number} {answer}', key
         window.page(16)
