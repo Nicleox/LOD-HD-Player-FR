@@ -3,6 +3,10 @@ $updateTexts = @'
 @UPDATE_TEXTS@
 '@ | ConvertFrom-Json
 $releasePage = "$repository/releases/latest"
+# When an updater starts a newer release's installer, this is the updater's own window, or nothing. Player-UpdateWindow.ps1.in makes a new one.
+$callerUpdateWindow = Get-Variable -Name updateWindow -ValueOnly -ErrorAction Ignore
+# Set when Update found nothing newer.
+$updateWasCurrent = $false
 
 # The player's language first. Players who chose one of several get theirs and English.
 function Get-UpdateLanguages {
@@ -196,9 +200,9 @@ function Invoke-PlayerUpdate([string]$Root, [string]$Control, $Receipt, [string]
       return
     }
   }
-  if ($Receipt.release -ceq $manifest.release_id) { Show-Update 'upToDate'; return }
+  if ($Receipt.release -ceq $manifest.release_id) { $script:updateWasCurrent = $true; Show-Update 'upToDate'; return }
   $current = Get-ReleaseVersion $Receipt.release
-  if ((Get-ReleaseVersion $manifest.release_id) -lt $current) { Show-Update 'upToDate'; return }
+  if ((Get-ReleaseVersion $manifest.release_id) -lt $current) { $script:updateWasCurrent = $true; Show-Update 'upToDate'; return }
   # What is left of a download of another version is of no use any more.
   Remove-PartialDownloads $Control (Get-PartialDownload $Control $manifest)
   if (!$Confirmed) {

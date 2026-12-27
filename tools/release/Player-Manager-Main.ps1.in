@@ -6,8 +6,244 @@ function Test-ManagedPath([string]$Path) {
 function Show-BackgroundsHint($Index, [string]$Root) {
   if ($Index.files.path -cnotcontains 'HD Backgrounds.cmd') { return }
   Write-Host "Optional backgrounds: open $Root\HD Backgrounds.cmd before Play HD."
-  if ($Action -eq 'Setup' -and $env:LOD_HD_UNATTENDED -ne '1' -and
-      [Environment]::UserInteractive -and ![Console]::IsInputRedirected -and ![Console]::IsOutputRedirected) {
+}
+
+# ---- Shortcuts and opening the Player folder ----
+# A shortcut is this install's own exactly when it starts one of this install's own .cmd files, whatever its name is. Only those are
+# ever changed or removed. .hd-control\shortcut.json keeps the answer to the one question, also a No.
+$shortcutLimit = 300
+
+# The build for another disc language has its own shortcut, and its settings name none here.
+function Test-ShortcutFeature { return $null -ne $updateSettings.PSObject.Properties['shortcutName'] }
+
+function Get-ShortcutNames([string]$Kind) {
+  $entry = if ($Kind -ceq 'folder') { $updateSettings.startFolder } else { $updateSettings.shortcutName.$Kind }
+  return [string]$entry.($updateSettings.languages[0])
+}
+
+# Nothing when Windows has no such folder. Tests give their own folders, so that the real Desktop and Start menu are never touched.
+function Get-ShortcutFolder([string]$Place) {
+  if ($Place -ceq 'desktop') {
+    $folder = if ($env:LOD_HD_TEST_DESKTOP) { $env:LOD_HD_TEST_DESKTOP } else { [Environment]::GetFolderPath('Desktop') }
+    return $folder
+  }
+  $programs = if ($env:LOD_HD_TEST_STARTMENU) { $env:LOD_HD_TEST_STARTMENU } else { [Environment]::GetFolderPath('Programs') }
+  if ($programs) { return (Join-Path $programs (Get-ShortcutNames 'folder')) }
+}
+
+# The Windows interface for shortcuts takes names in every language; the older scripting object does not. Same approach as the
+# Chinese-disc build's LodPlayerNative, under its own name so that neither can stand in for the other.
+function Initialize-ShortcutNative {
+  if ('LodPlayerShortcut' -as [type]) { return }
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+using System.Text;
+public static class LodPlayerShortcut {
+  [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IShellLinkW {
+    void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr data, uint flags);
+    void GetIDList(out IntPtr list); void SetIDList(IntPtr list);
+    void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+    void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+    void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size);
+    void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string path);
+    void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+    void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string text);
+    void GetHotkey(out short key); void SetHotkey(short key);
+    void GetShowCmd(out int command); void SetShowCmd(int command);
+    void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, out int icon);
+    void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int icon);
+    void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+    void Resolve(IntPtr window, uint flags);
+    void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+  }
+  static object NewLink() { return Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046"))); }
+  public static void WriteShortcut(string file, string target, string folder, string description) {
+    object link = NewLink();
+    try {
+      ((IShellLinkW)link).SetPath(target);
+      ((IShellLinkW)link).SetWorkingDirectory(folder);
+      ((IShellLinkW)link).SetDescription(description);
+      ((IPersistFile)link).Save(file, true);
+    } finally { Marshal.ReleaseComObject(link); }
+  }
+  public static string ReadShortcut(string file) {
+    object link = NewLink();
+    try {
+      ((IPersistFile)link).Load(file, 0);
+      StringBuilder path = new StringBuilder(1024);
+      ((IShellLinkW)link).GetPath(path, path.Capacity, IntPtr.Zero, 4);
+      return path.ToString();
+    } finally { Marshal.ReleaseComObject(link); }
+  }
+  // Only the start folder is put right; the player's own icon, hotkey and window setting stay.
+  public static void RefreshShortcut(string file, string folder) {
+    object link = NewLink();
+    try {
+      ((IPersistFile)link).Load(file, 2);
+      StringBuilder now = new StringBuilder(1024);
+      ((IShellLinkW)link).GetWorkingDirectory(now, now.Capacity);
+      if (String.Equals(now.ToString(), folder, StringComparison.OrdinalIgnoreCase)) return;
+      ((IShellLinkW)link).SetWorkingDirectory(folder);
+      ((IPersistFile)link).Save(file, true);
+    } finally { Marshal.ReleaseComObject(link); }
+  }
+}
+'@
+}
+
+# The shortcuts in a folder that start a .cmd file of this install: @{ Path; Command }.
+function Get-OwnShortcuts([string]$Folder, [string]$Root) {
+  if (!$Folder -or ![IO.Directory]::Exists($Folder)) { return }
+  Initialize-ShortcutNative
+  foreach ($file in (@([IO.Directory]::EnumerateFiles($Folder,'*.lnk')) | Select-Object -First $shortcutLimit)) {
+    try { $target = [LodPlayerShortcut]::ReadShortcut($file) } catch { continue }
+    foreach ($command in 'Play HD.cmd','Play Native.cmd','HD Backgrounds.cmd') {
+      if ($target -ieq (Join-Path $Root $command)) { @{ Path=$file; Command=$command } }
+    }
+  }
+}
+
+function Get-ShortcutPlaceName([string]$Place) {
+  return (@(Get-UpdateText $(if ($Place -ceq 'desktop') { 'placeDesktop' } else { 'placeStartMenu' }))[0])
+}
+
+# Creates what is missing in one place. A file with our name that starts something else is left alone.
+function Add-PlayerShortcuts([string]$Root, [string]$Place) {
+  try {
+    Initialize-ShortcutNative
+    $folder = Get-ShortcutFolder $Place
+    $parent = if ($Place -ceq 'desktop') { $folder } elseif ($folder) { [IO.Path]::GetDirectoryName($folder) }
+    if (!$parent -or ![IO.Directory]::Exists($parent)) { Show-Update 'shortcutNoFolder' @((Get-ShortcutPlaceName $Place)); return }
+    $have = @(Get-OwnShortcuts $folder $Root | ForEach-Object { $_.Command })
+    $made = 0
+    foreach ($item in @(@('Play HD.cmd','playHD'),@('Play Native.cmd','playNative'),@('HD Backgrounds.cmd','backgrounds'))) {
+      $target = Join-Path $Root $item[0]
+      if ($have -icontains $item[0] -or ![IO.File]::Exists($target)) { continue }
+      [void][IO.Directory]::CreateDirectory($folder)
+      $path = Join-Path $folder "$(Get-ShortcutNames $item[1]).lnk"
+      if (Test-Path -LiteralPath $path) { Show-Update 'shortcutExists' @($path); continue }
+      [LodPlayerShortcut]::WriteShortcut($path,$target,$Root,[string]$updateSettings.product.($updateSettings.languages[0]))
+      $made++
+    }
+    if ($made) { Show-Update 'shortcutMade' @((Get-ShortcutPlaceName $Place)) }
+  } catch { Show-Update 'shortcutNoFolder' @((Get-ShortcutPlaceName $Place)) }
+}
+
+# Nothing when the question was never answered. A record that can't be read counts as answered, so nobody is asked again and again.
+function Read-ShortcutRecord([string]$Control) {
+  $path = Join-Path $Control 'shortcut.json'
+  if (![IO.File]::Exists($path)) { return $null }
+  try {
+    $value = [string]([IO.File]::ReadAllText($path,$utf8) | ConvertFrom-Json).shortcut
+    if ($value -cin 'no','desktop','startmenu','both') { return $value }
+  } catch { }
+  return 'unknown'
+}
+
+function Save-ShortcutRecord([string]$Control, [string]$Value) {
+  try { Write-Atomic (Join-Path $Control 'shortcut.json') ($utf8.GetBytes((@{ schemaVersion=1; shortcut=$Value } | ConvertTo-Json))) }
+  catch { }
+}
+
+# Enter means No.
+function Read-ShortcutAnswer {
+  for ($try = 0; $try -lt 3; $try++) {
+    $typed = ([string](Read-Host ((Get-UpdateText 'shortcutAsk') -join "`n"))).Normalize([Text.NormalizationForm]::FormKC).Trim()
+    if ($typed -eq '' -or $typed -imatch '^(n|no)$') { return 'no' }
+    if ($typed -imatch '^(d|desktop)$') { return 'desktop' }
+    if ($typed -imatch '^(s|start ?menu)$') { return 'startmenu' }
+    if ($typed -imatch '^(b|both)$') { return 'both' }
+  }
+  return 'no'
+}
+
+# The same question in the window of the updater that started this installer. Empty without a window.
+function Read-ShortcutPage($Window) {
+  if (!$Window -or !$Window.Process) { return '' }
+  # The page functions find this variable instead of the script's own.
+  $updateWindow = $Window
+  $buttons = @((New-UpdateButton 'desktop' 'winDesktop' -Letter 'D'),(New-UpdateButton 'startmenu' 'winStartMenu' -Letter 'S'),
+    (New-UpdateButton 'both' 'winBoth' -Letter 'B'),(New-UpdateButton 'no' 'winNoShortcuts' -Main))
+  $page = New-UpdatePage 'winShortcuts' @() $buttons 'no'
+  $page.lines = @(@{ text=(Get-UpdateLine 'winShortcutsText'); sub='' })
+  return (Read-UpdatePage $page)
+}
+
+# With -Shortcuts it creates them without asking. Otherwise it asks once per install, and only when someone is there.
+function Invoke-ShortcutOffer([string]$Root, [string]$Control, [string]$Requested, $Window) {
+  if (!(Test-ShortcutFeature)) { return }
+  try {
+    $known = Read-ShortcutRecord $Control
+    if ($Requested) {
+      $choice = $Requested.ToLowerInvariant()
+      $record = if ($known -cin 'desktop','startmenu','both' -and $known -cne $choice) { 'both' } else { $choice }
+    } else {
+      if ($null -ne $known -or !(Test-UpdateReader)) { return }
+      $choice = Read-ShortcutPage $Window
+      if (!$choice) { $choice = Read-ShortcutAnswer }
+      $record = $choice
+    }
+    Save-ShortcutRecord $Control $record
+    if ($choice -cin 'desktop','both') { Add-PlayerShortcuts $Root 'desktop' }
+    if ($choice -cin 'startmenu','both') { Add-PlayerShortcuts $Root 'startmenu' }
+  } catch { Write-Host $_.Exception.Message }
+}
+
+# Puts our shortcuts right after Repair or an update. One the player deleted stays deleted. Without shortcuts it looks nowhere.
+function Update-PlayerShortcuts([string]$Root, [string]$Control) {
+  if (!(Test-ShortcutFeature) -or (Read-ShortcutRecord $Control) -cin $null,'no') { return }
+  foreach ($place in 'desktop','startmenu') {
+    try {
+      foreach ($link in @(Get-OwnShortcuts (Get-ShortcutFolder $place) $Root)) {
+        try { [LodPlayerShortcut]::RefreshShortcut($link.Path,$Root) } catch { }
+      }
+    } catch { }
+  }
+}
+
+# Uninstall. The answer goes too, so that a later Setup asks again.
+function Remove-PlayerShortcuts([string]$Root, [string]$Control) {
+  if (!(Test-ShortcutFeature)) { return }
+  if ((Read-ShortcutRecord $Control) -cnotin $null,'no') {
+    foreach ($place in 'desktop','startmenu') {
+      try {
+        $folder = Get-ShortcutFolder $place
+        $removed = 0
+        foreach ($link in @(Get-OwnShortcuts $folder $Root)) {
+          try { [IO.File]::Delete($link.Path); $removed++ } catch { Show-Update 'shortcutNotRemoved' @($link.Path) }
+        }
+        # Only our own Start menu folder, and only once it is empty.
+        if ($place -ceq 'startmenu' -and $removed) { Remove-EmptyDirectory $folder }
+      } catch { }
+    }
+  }
+  try { [IO.File]::Delete((Join-Path $Control 'shortcut.json')) } catch { }
+}
+
+# Started by Update, not by Play HD's message and not by Setup: the updater's script is still below this one.
+function Test-StartedByUpdate {
+  return @(Get-PSCallStack | Where-Object { $_.InvocationInfo -and $_.InvocationInfo.BoundParameters['Action'] -ceq 'Update' }).Count -gt 0
+}
+
+function Open-PlayerFolder([string]$Root) { Invoke-Item -LiteralPath $Root }
+
+function Read-OpenFolder([string]$Root) {
+  if (!(Test-ShortcutFeature) -or !(Test-UpdateReader)) { return }
+  try {
+    $typed = ([string](Read-Host ((Get-UpdateText 'openFolder') -join "`n"))).Normalize([Text.NormalizationForm]::FormKC).Trim()
+    if ($typed -eq '' -or $typed -imatch '^(y|yes)$') { Open-PlayerFolder $Root }
+  } catch { Show-Update 'openFailed' @($Root) }
+}
+
+# The last questions of Setup. A user can already use the installed commands while this waits.
+function Complete-PlayerSetup($Index, [string]$Root, [string]$Control, [string]$Requested) {
+  Show-BackgroundsHint $Index $Root
+  Invoke-ShortcutOffer $Root $Control $Requested $null
+  Read-OpenFolder $Root
+  if ($env:LOD_HD_UNATTENDED -ne '1' -and [Environment]::UserInteractive -and ![Console]::IsInputRedirected -and ![Console]::IsOutputRedirected) {
     $null = Read-Host 'Press Enter to finish'
   }
 }
@@ -307,6 +543,7 @@ try {
       Write-Atomic $marker ([Text.Encoding]::ASCII.GetBytes($uninstalledIdentity))
       [IO.File]::Delete($activePath)
       Write-Host 'Removed verified managed files. External prerequisites and player-owned data were preserved.'
+      Remove-PlayerShortcuts $root $control
       # From here on the uninstall is complete, whatever happens to leftovers.
       try { Remove-PartialDownloads $control } catch { }
       Show-KeptSaveBackups $control
@@ -326,12 +563,16 @@ try {
   if ($zip) { $zip.Dispose() }
   if ($mediaStream) { $mediaStream.Dispose() }
 }
+# Shortcuts need no lock, and a question must not hold one.
+if ($Action -in 'Setup','Repair','Upgrade') { Update-PlayerShortcuts $root $control }
+if ($Action -eq 'Setup') { Complete-PlayerSetup $index $root $control $Shortcuts }
+elseif ($Action -eq 'Upgrade') {
+  # Run by Update: ask here, because an updater from before 0.2.1 has no question of its own.
+  if ($Shortcuts -or (Test-StartedByUpdate)) { Invoke-ShortcutOffer $root $control $Shortcuts $callerUpdateWindow }
+} elseif ($Shortcuts -or ($Action -eq 'Update' -and $updateWasCurrent)) { Invoke-ShortcutOffer $root $control $Shortcuts $null }
 # The new version is started by its own files, after every lock of this one is released.
 if ($startUpdated) {
   & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Release-Manager.ps1') -Action PlayHD
   exit $LASTEXITCODE
 }
-# A user can immediately open the advertised command while Setup is still visible.
-# Release the operation and game locks before waiting for input.
-if ($Action -eq 'Setup') { Show-BackgroundsHint $index $root }
 exit 0

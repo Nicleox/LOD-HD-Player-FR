@@ -70,5 +70,20 @@
   "winDelete": { "zh": "删除", "tw": "刪除", "en": "Delete" },
   "winProblem": { "zh": "没有更新成功", "tw": "沒有更新成功", "en": "The update did not go through" },
   "winUnsure": { "zh": "请重新打开 Play HD", "tw": "請重新開啟 Play HD", "en": "Please open Play HD again" },
-  "winUpdated": { "zh": "已更新到 {0}", "tw": "已更新到 {0}", "en": "Updated to version {0}" }
+  "winUpdated": { "zh": "已更新到 {0}", "tw": "已更新到 {0}", "en": "Updated to version {0}" },
+  "shortcutAsk": { "zh": "是否为 Play HD、Play Native 和 HD Backgrounds 添加快捷方式？\nD = 桌面，S = 开始菜单，B = 两者，N = 不要。直接按回车键 = 不要。", "tw": "是否為 Play HD、Play Native 和 HD Backgrounds 加上捷徑？\nD = 桌面，S = 開始功能表，B = 兩者，N = 不要。直接按 Enter 鍵 = 不要。", "en": "Add shortcuts for Play HD, Play Native and HD Backgrounds?\nD = Desktop, S = Start menu, B = both, N = no. Just press Enter for no." },
+  "placeDesktop": { "zh": "桌面", "tw": "桌面", "en": "the Desktop" },
+  "placeStartMenu": { "zh": "开始菜单", "tw": "開始功能表", "en": "the Start menu" },
+  "shortcutMade": { "zh": "已在{0}添加快捷方式。", "tw": "已在{0}加上捷徑。", "en": "Shortcuts added to {0}." },
+  "shortcutExists": { "zh": "这个文件已经存在，并且不是本程序的快捷方式，所以没有改动：{0}", "tw": "這個檔案已經存在，而且不是本程式的捷徑，所以沒有更動：{0}", "en": "This file is already there and is not a shortcut of this Player, so it was left alone: {0}" },
+  "shortcutNoFolder": { "zh": "无法在{0}添加快捷方式。其他一切正常，可以从 Player 文件夹启动游戏。", "tw": "無法在{0}加上捷徑。其他一切正常，可以從 Player 資料夾啟動遊戲。", "en": "Shortcuts could not be added to {0}. Everything else is fine: you can start the game from the Player folder." },
+  "shortcutNotRemoved": { "zh": "无法删除这个快捷方式，请自行删除：{0}", "tw": "無法刪除這個捷徑，請自行刪除：{0}", "en": "This shortcut could not be removed, so delete it yourself: {0}" },
+  "openFolder": { "zh": "现在打开 Player 文件夹吗？直接按回车键打开，输入 N 再按回车键不打开。", "tw": "現在開啟 Player 資料夾嗎？直接按 Enter 鍵開啟，輸入 N 再按 Enter 鍵不開啟。", "en": "Open the Player folder now? Press Enter for yes, or type N and press Enter." },
+  "openFailed": { "zh": "无法打开文件夹：{0}", "tw": "無法開啟資料夾：{0}", "en": "The folder could not be opened: {0}" },
+  "winShortcuts": { "zh": "添加快捷方式？", "tw": "加上捷徑？", "en": "Add shortcuts?" },
+  "winShortcutsText": { "zh": "为 Play HD、Play Native 和 HD Backgrounds 添加快捷方式。", "tw": "為 Play HD、Play Native 和 HD Backgrounds 加上捷徑。", "en": "Shortcuts for Play HD, Play Native and HD Backgrounds." },
+  "winDesktop": { "zh": "桌面", "tw": "桌面", "en": "Desktop (D)" },
+  "winStartMenu": { "zh": "开始菜单", "tw": "開始功能表", "en": "Start menu (S)" },
+  "winBoth": { "zh": "两者", "tw": "兩者", "en": "Both (B)" },
+  "winNoShortcuts": { "zh": "不要", "tw": "不要", "en": "No (Enter)" }
 }

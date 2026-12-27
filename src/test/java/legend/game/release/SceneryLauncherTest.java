@@ -86,6 +86,26 @@ class SceneryLauncherTest {
     }
   }
 
+  /** Optional Desktop and Start menu shortcuts and "open the folder", in injected folders only (Windows PowerShell 5.1). */
+  @org.junit.jupiter.api.Test
+  void shortcuts(@TempDir final Path fixture) throws Exception {
+    final Path log = fixture.resolve("shortcuts-test.log");
+    final Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+      "-File", "tools/release/tests/Test-Shortcuts.ps1", fixture.resolve("shortcuts").toString())
+      .redirectErrorStream(true).redirectOutput(log.toFile()).start();
+    try {
+      final boolean finished = process.waitFor(120, TimeUnit.SECONDS);
+      if (!finished) {
+        process.destroyForcibly().waitFor();
+      }
+      final String output = java.nio.file.Files.readString(log, java.nio.charset.StandardCharsets.ISO_8859_1);
+      assertTrue(finished, () -> "The shortcut test did not finish in 120 seconds. Output so far:\n" + output);
+      assertEquals(0, process.exitValue(), () -> output);
+    } finally {
+      process.destroyForcibly();
+    }
+  }
+
   /** 60 FPS (Experimental) with and without a pack, Native, old profiles, and the thank-you card (Windows PowerShell 5.1). */
   @org.junit.jupiter.api.Test
   void playerExtras(@TempDir final Path fixture) throws Exception {
