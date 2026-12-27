@@ -156,8 +156,8 @@ class TraditionalTextTest {
     assertEquals("綠戰晚鬥每贗", traditional.convert("緑戦晩闘毎贋"));
 
     // Traditional ones are only wrong in Simplified
-    assertEquals("别阶员现骑场强胜诗钟爱长结", simplified.convert("別階員現騎場強勝詩鍾愛長結"));
-    assertEquals("別階員現騎場強勝詩鍾愛長結", traditional.convert("別階員現騎場強勝詩鍾愛長結"));
+    assertEquals("别阶员现骑场强胜诗钟爱长结呐", simplified.convert("別階員現騎場強勝詩鍾愛長結吶"));
+    assertEquals("別階員現騎場強勝詩鍾愛長結吶", traditional.convert("別階員現騎場強勝詩鍾愛長結吶"));
     assertEquals("鐘乳石", traditional.convert("鍾乳石"));
 
     // This one is only in the second font picture
