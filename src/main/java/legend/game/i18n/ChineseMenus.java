@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +24,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Simplified Chinese menus for the Chinese discs. Our own translations are in menus.lang. Names and descriptions that are on the discs
+ * Chinese menus for the Chinese discs. Our own translations are in menus.lang (Simplified) and menus-tw.lang (Traditional). Names and descriptions that are on the discs
  * are read from the player's own unpacked files, so that no text from the discs has to be distributed. disc-text.tsv says where they are.
+ * They are Simplified, and converted if the player chose Traditional.
  * Everything here returns the English text unchanged unless the game is started with {@code -Dlod.discs=chinese}.
  */
 public final class ChineseMenus {
@@ -47,11 +49,14 @@ public final class ChineseMenus {
   private static final Pattern NUMBERED_SAVE = Pattern.compile("^(.+?)( \\d+)$");
 
   /** Widths of the title screen menu's words in title_menu.png, with the margins. Printed by tools/lang/title_menu_zh.py. */
-  public static final int[] TITLE_MENU_WIDTHS = {211, 211, 119, 119, 211};
+  static final int[] TITLE_MENU_WIDTHS = {211, 211, 119, 119, 211};
+  static final int[] TITLE_MENU_WIDTHS_TW = {212, 212, 119, 120, 212};
+  /** Both names in title_languages.png are this wide */
+  public static final int TITLE_LANGUAGE_WIDTH = 211;
   /** Where the keys go after "convert memcard" and "update available", which are both this wide */
   public static final float TITLE_HOTKEY_X = 73.0f;
 
-  private static Map<String, String> loaded;
+  private static final Map<ChineseScript, Map<String, String>> loaded = new EnumMap<>(ChineseScript.class);
 
   /** The texts to use in place of the English ones. Empty until the discs are unpacked, since the characters are drawn with the disc font. */
   public static synchronized Map<String, String> menus() {
@@ -59,25 +64,38 @@ public final class ChineseMenus {
       return Map.of();
     }
 
-    if(loaded == null) {
+    final ChineseScript script = ChineseScript.current();
+    Map<String, String> menus = loaded.get(script);
+
+    if(menus == null) {
       final Path root = DevelopmentAssetSource.root();
 
       if(!Files.isRegularFile(root.resolve(ChineseDiscs.FONT))) {
         return Map.of();
       }
 
-      loaded = load(root);
+      menus = load(root, script);
+      loaded.put(script, menus);
     }
 
-    return loaded;
+    return menus;
   }
 
   /** The words of the title screen menu are a picture, laid out like gfx/ui/title_menu.png */
   public static byte[] titleMenu() throws IOException {
-    return resource("title_menu.png");
+    return resource(ChineseScript.current().fileName("title_menu.png"));
   }
 
-  static byte[] resource(final String name) throws IOException {
+  public static int[] titleMenuWidths() {
+    return ChineseScript.current() == ChineseScript.TRADITIONAL ? TITLE_MENU_WIDTHS_TW : TITLE_MENU_WIDTHS;
+  }
+
+  /** The names of both languages, for the title screen */
+  public static byte[] titleLanguages() throws IOException {
+    return resource("title_languages.png");
+  }
+
+  public static byte[] resource(final String name) throws IOException {
     try(final InputStream stream = ChineseMenus.class.getResourceAsStream(RESOURCES + name)) {
       if(stream == null) {
         throw new FileNotFoundException(RESOURCES + name);
@@ -110,7 +128,7 @@ public final class ChineseMenus {
     return matcher.matches() ? text(matcher.group(1)) + matcher.group(2) : text(name);
   }
 
-  static Map<String, String> load(final Path root) {
+  static Map<String, String> load(final Path root, final ChineseScript script) {
     final Map<String, String> menus = new HashMap<>();
 
     try {
@@ -120,8 +138,12 @@ public final class ChineseMenus {
       menus.clear();
     }
 
+    if(script == ChineseScript.TRADITIONAL) {
+      menus.replaceAll((key, value) -> TraditionalText.instance().convert(value));
+    }
+
     final Properties own = new Properties();
-    try(final BufferedReader reader = open("menus.lang")) {
+    try(final BufferedReader reader = open(script.fileName("menus.lang"))) {
       own.load(reader);
     } catch(final IOException e) {
       LOGGER.error("Failed to load Chinese menus", e);
@@ -218,7 +240,7 @@ public final class ChineseMenus {
     return chr > ' ' && chr < 0x7f;
   }
 
-  private static List<String[]> table(final String name) throws IOException {
+  static List<String[]> table(final String name) throws IOException {
     final List<String[]> rows = new ArrayList<>();
 
     try(final BufferedReader reader = open(name)) {

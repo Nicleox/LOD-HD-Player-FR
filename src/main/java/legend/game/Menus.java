@@ -7,6 +7,7 @@ import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.core.renderer.DepthComparator;
 import legend.core.renderer.Translucency;
+import legend.game.inventory.ChineseLabels;
 import legend.game.inventory.WhichMenu;
 import legend.game.inventory.screens.MainMenuScreen;
 import legend.game.inventory.screens.MenuScreen;
@@ -381,25 +382,32 @@ public final class Menus {
               clutX -= 512;
             }
 
-            final QueuedModelStandard model = RENDERER
+            final QueuedModelStandard label = ChineseLabels.queue(renderable, metrics, clut, transforms);
+            final QueuedModelStandard model = label != null ? label : RENDERER
               .queueOrthoModel(renderable.uiType_20.obj, transforms, QueuedModelStandard.class)
               .vertices(metrics.vertexStart, 4)
               .tpageOverride(tpageX, (tpage & 0b10000) != 0 ? 256 : 0)
               .clutOverride(clutX, clut >>> 6)
-              .colour(renderable.colour)
+            ;
+
+            if(label == null) {
+              model.colour(renderable.colour);
+
+              if((metrics.clut_04 & 0x8000) != 0) {
+                model
+                  .translucency(Translucency.of(tpage >>> 5 & 0b11))
+                ;
+              }
+
+              metrics.useTexture(model);
+            }
+
+            model
               .translucentDepthComparator(DepthComparator.LESS_THAN_OR_EQUAL)
               .opaqueDepthComparator(DepthComparator.LESS_THAN_OR_EQUAL)
             ;
 
-            if((metrics.clut_04 & 0x8000) != 0) {
-              model
-                .translucency(Translucency.of(tpage >>> 5 & 0b11))
-              ;
-            }
-
-            metrics.useTexture(model);
-
-            if(renderable.widthCut != 0 || renderable.heightCut != 0) {
+            if(label == null && (renderable.widthCut != 0 || renderable.heightCut != 0)) {
               final int y;
               final int h;
               if(renderable.heightCut == 0) {

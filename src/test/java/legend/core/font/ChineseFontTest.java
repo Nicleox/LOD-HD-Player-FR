@@ -38,13 +38,23 @@ class ChineseFontTest {
 
   @Test
   void imageHasEveryCharacterAndNothingBetweenThem() throws IOException {
-    final BufferedImage image = ImageIO.read(new ByteArrayInputStream(ChineseFont.image()));
+    final char[] characters = ChineseDiscs.characters();
+    final StringBuilder cells = new StringBuilder();
+    for(int i = 0; i < CELLS; i++) {
+      cells.append(characters[ChineseDiscs.code(i)]);
+    }
+
+    checkImage(ChineseFont.IMAGE, cells.toString());
+    checkImage(ChineseFont.TRADITIONAL_IMAGE, ChineseDiscs.traditionalCharacters());
+  }
+
+  private static void checkImage(final String name, final String cells) throws IOException {
+    final BufferedImage image = ImageIO.read(new ByteArrayInputStream(ChineseFont.image(name)));
     assertEquals(ChineseFont.IMAGE_WIDTH, image.getWidth());
-    assertEquals(ChineseFont.IMAGE_HEIGHT, image.getHeight());
+    assertEquals(ChineseFont.imageHeight(cells.length()), image.getHeight());
     assertTrue(Math.max(image.getWidth(), image.getHeight()) <= 4096);
 
-    final char[] characters = ChineseDiscs.characters();
-    final boolean[] drawn = new boolean[CELLS];
+    final boolean[] drawn = new boolean[Math.ceilDiv(cells.length(), ChineseFont.COLUMNS) * ChineseFont.COLUMNS];
     boolean smooth = false;
     final Raster alpha = image.getAlphaRaster();
     for(int y = 0; y < image.getHeight(); y++) {
@@ -60,22 +70,27 @@ class ChineseFontTest {
     }
     assertTrue(smooth);
 
-    for(int i = 0; i < CELLS; i++) {
-      final char character = characters[ChineseDiscs.code(i)];
+    for(int i = 0; i < drawn.length; i++) {
+      final char character = i < cells.length() ? cells.charAt(i) : ChineseDiscs.NO_CHARACTER;
       assertEquals(character != ChineseDiscs.NO_CHARACTER && character != '\u3000', drawn[i], "Cell " + i + " " + character);
     }
   }
 
-  /** The cells are in the order of characters.txt, so the image has to be made again when that changes */
+  /** The cells are in the order of the character tables, so the images have to be made again when those change */
   @Test
-  void imageWasMadeFromTheCurrentCharacterTable() throws Exception {
+  void imagesWereMadeFromTheCurrentCharacterTables() throws Exception {
+    checkTable(ChineseFont.IMAGE, "/chinese/characters.txt");
+    checkTable(ChineseFont.TRADITIONAL_IMAGE, "/chinese/characters-tw.txt");
+  }
+
+  private static void checkTable(final String image, final String characters) throws Exception {
     final byte[] table;
-    try(final var stream = ChineseFontTest.class.getResourceAsStream("/chinese/characters.txt")) {
+    try(final var stream = ChineseFontTest.class.getResourceAsStream(characters)) {
       table = new String(stream.readAllBytes(), StandardCharsets.UTF_8).replaceAll("[\r\n]", "").getBytes(StandardCharsets.UTF_8);
     }
 
     final String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(table));
-    assertTrue(new String(ChineseFont.image(), StandardCharsets.ISO_8859_1).contains("characters\0" + hash), "Run tools/lang/chinese_font.py");
+    assertTrue(new String(ChineseFont.image(image), StandardCharsets.ISO_8859_1).contains("characters\0" + hash), "Run tools/lang/chinese_font.py");
   }
 
   @Test
@@ -137,6 +152,27 @@ class ChineseFontTest {
   }
 
   @Test
+  void traditionalCharactersAreAddedAndNothingElseChanges() throws IOException {
+    final String extra = ChineseDiscs.traditionalCharacters();
+    final Font discFont = new FontManager().discFont();
+    final Font traditional = ChineseFont.traditional(extra, discFont);
+
+    final Char2ObjectMap<Glyph> glyphs = new Char2ObjectOpenHashMap<>();
+    final Font main = font(glyphs);
+    main.addMissing(new ChineseFont(ChineseDiscs.characters(), discFont));
+    main.addMissing(discFont);
+    final Char2ObjectMap<Glyph> before = new Char2ObjectOpenHashMap<>(glyphs);
+    main.addMissing(traditional);
+
+    before.forEach((chr, glyph) -> assertSame(glyph, glyphs.get(chr.charValue())));
+    assertEquals(before.size() + extra.length(), glyphs.size(), "A character is in both tables, or twice in one");
+    for(final char chr : extra.toCharArray()) {
+      assertSame(traditional, glyphs.get(chr).source);
+      assertEquals(ChineseDiscs.SPACING - 1, main.charWidth(chr));
+    }
+  }
+
+  @Test
   void discFontIsUsedIfTheImageCannotBeLoaded() throws IOException {
     final List<String> calls = new ArrayList<>();
     final Font discFont = new Font(Path.of("disc.png"), new RawText("disc"), new Char2ObjectOpenHashMap<>()) {
@@ -177,6 +213,83 @@ class ChineseFontTest {
     assertFalse(model.shouldRender(null));
     assertEquals(1.0f, field(model, "alpha"));
     assertEquals(true, field(model, "useTextureAlpha"));
+  }
+
+  /** Text must not move, so the numbers are as wide as those they replace */
+  @Test
+  void digitsKeepTheirWidth() throws java.io.IOException {
+    final var digits = ChineseFont.digitGlyphs();
+    assertEquals(10, digits.size());
+
+    for(final String name : List.of("default.json", "smooth.json")) {
+      final Font font = new FontManager().get(Path.of("gfx", "fonts", name));
+
+      for(final Glyph digit : digits.values()) {
+        assertEquals(font.charWidth(digit.chr), digit.w, name + ' ' + digit.chr);
+        assertEquals(Font.CHAR_HEIGHT + 4, digit.h);
+      }
+
+      final Font only = font.only(ChineseFont.DIGITS);
+      assertEquals(8, only.charWidth('0'));
+      assertEquals(0, only.lineWidth("A"));
+
+      font.replace(ChineseFont.digits(only));
+      assertEquals(4, font.charWidth('1'));
+      assertTrue(font.usesColour('1'));
+      assertEquals(0, only.lineWidth("A"));
+    }
+
+    final var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(ChineseFont.image(ChineseFont.DIGITS_IMAGE)));
+    assertEquals(10 * ChineseFont.SPACING, image.getWidth());
+    assertEquals(ChineseFont.DIGIT_HEIGHT * ChineseFont.DIGIT_SCALE, image.getHeight());
+  }
+
+  /** Mods that draw the letters themselves make a picture of all that are listed, and find them by their place in the list */
+  @Test
+  void onlyTheOwnCharactersAreListed() throws ReflectiveOperationException, IOException {
+    final var field = Font.class.getDeclaredField("glyphs");
+    field.setAccessible(true);
+
+    for(final String name : List.of("default.json", "smooth.json")) {
+      final Path path = Path.of("gfx", "fonts", name);
+      @SuppressWarnings("unchecked")
+      final Char2ObjectMap<Glyph> original = (Char2ObjectMap<Glyph>)field.get(new FontManager().get(path, false));
+      final Font font = new FontManager().get(path, true);
+      @SuppressWarnings("unchecked")
+      final Char2ObjectMap<Glyph> glyphs = (Char2ObjectMap<Glyph>)field.get(font);
+
+      // The same characters in the same order as without the Chinese discs, and all of them in this font's own image
+      assertEquals(original.values().stream().map(glyph -> glyph.chr).toList(), glyphs.values().stream().map(glyph -> glyph.chr).toList());
+      assertTrue(glyphs.values().stream().allMatch(glyph -> glyph.source == null));
+
+      // The picture that the HD dialogue of the 4K pack makes: 12 pixels for one of the game, 2048 wide, rows of 198. Common limits are 8192 and more.
+      int rows = 1;
+      int x = 3;
+      for(final Glyph glyph : glyphs.values()) {
+        final int width = glyph.w * 12 + 6;
+        if(x + width > 2048) {
+          rows++;
+          x = 3;
+        }
+        x += width;
+      }
+      assertTrue(rows * 198 <= 4096, name + " needs " + rows + " rows");
+
+      // The others can still be looked up
+      final char chinese = '\u9f99';
+      assertTrue(glyphs.containsKey(chinese));
+      assertTrue(font.usesColour(chinese));
+      assertEquals(ChineseDiscs.SPACING - 1, font.charWidth(chinese));
+      for(int i = 0; i < CELLS; i++) {
+        assertTrue(glyphs.get((char)(ChineseDiscs.FIRST_CHAR + i)).source != null, "Cell " + i);
+      }
+      for(final char chr : (ChineseDiscs.traditionalCharacters() + ChineseFont.DIGITS).toCharArray()) {
+        assertTrue(glyphs.get(chr).source != null, "Character " + chr);
+      }
+
+      assertNull(glyphs.get('A').source);
+      assertEquals(original.get('A').w, font.charWidth('A'));
+    }
   }
 
   @Test

@@ -22,6 +22,7 @@ $game = -join [char[]](0x6E38,0x620F)
 $desk = -join [char[]](0x684C,0x9762)
 $linkNameTw = -join [char[]](0x9F8D,0x9A0E,0x58EB,0x50B3,0x8AAA)
 $linkName = -join [char[]](0x9F99,0x9A91,0x58EB,0x4F20,0x8BF4)
+$version = ([IO.File]::ReadAllText("$Scratch\zip-new\latest.json",[Text.Encoding]::UTF8) | ConvertFrom-Json).version
 $script:passed = 0
 $script:failed = @()
 $script:case = $null
@@ -36,6 +37,7 @@ function Lacks([string]$Text, [string]$Part) { Check (!$Text.Contains($Part)) "U
 function Snapshot([string]$Folder) {
   Get-ChildItem -LiteralPath $Folder -Recurse -File -Force | Sort-Object FullName | ForEach-Object { "$($_.FullName.Substring($Folder.Length)) $((Get-FileHash -LiteralPath $_.FullName).Hash)" }
 }
+function Words([int[]]$Letters) { -join [char[]]$Letters }
 function Release([string]$Root) { ([IO.File]::ReadAllText("$Root\.hd-control\active.json") | ConvertFrom-Json).release }
 function Native([string]$Root) { ([IO.File]::ReadAllText("$Root\.hd-control\active.json") | ConvertFrom-Json).native }
 
@@ -60,6 +62,8 @@ function Start-Command([string]$Program, [string[]]$Arguments, [hashtable]$Envir
   # The answers contain Chinese paths. A real window takes them in any code page; a redirected one needs UTF-8.
   $start.Arguments = '/d /s /c "chcp 65001 >nul & "' + $Program + '" ' + $quoted + '"'
   $start.UseShellExecute = $false
+  # With another USERPROFILE, PowerShell may put its module cache in the current folder.
+  $start.WorkingDirectory = $Scratch
   $start.CreateNoWindow = $true
   $start.RedirectStandardInput = $start.RedirectStandardOutput = $start.RedirectStandardError = $true
   $start.StandardOutputEncoding = $start.StandardErrorEncoding = [Text.Encoding]::UTF8
@@ -105,7 +109,7 @@ function Case([string]$Name, [scriptblock]$Body) {
 Case 'First install: everything is found and Enter is enough' {
   $pc = New-Pc 'first'; $support = Add-Support; $discs = Add-Discs
   $text = Setup @('','','')
-  Check ((Release $pc.root) -ceq 'sc-hd-player-chinese-v0.1.9-beta') 'Not installed'
+  Check ((Release $pc.root) -ceq "sc-hd-player-chinese-v$version") 'Not installed'
   Check ((Native $pc.root) -ceq "$($pc.root) Retail Data\files") 'Wrong data folder'
   foreach ($part in $support,$discs,$JavaHome,$pc.root,'Finished!','double-click Play HD') { Has $text $part }
   foreach ($part in 'Assembler','Preparing the runtime','Fresh retail','SCUS','NTSC') { Lacks $text $part }
@@ -158,21 +162,21 @@ Case 'Severed Chains files that are links or only in the cloud are never opened'
     # A usable folder elsewhere is still accepted in the same Setup.
     $null = Setup @('',$cloud,"$Scratch\support\good",'','N')
   } finally { $held.Dispose() }
-  Check ((Release $pc.root) -match 'v0\.1\.9') 'Not installed'
+  Check ((Release $pc.root) -clike "*v$version") 'Not installed'
 }
 
 Case 'Custom folder is remembered, and Play, Verify and Uninstall find it' {
   $pc = New-Pc 'custom'; $null = Add-Support; $null = Add-Discs 'subfolders'
   $root = "$($pc.base)\D drive\$game folder"
   $null = Setup @($root,'','N')
-  Check ((Release $root) -match 'v0\.1\.9') 'Not installed in the chosen folder'
+  Check ((Release $root) -clike "*v$version") 'Not installed in the chosen folder'
   Check (!(Test-Path -LiteralPath $pc.root)) 'Also installed in the default folder'
   Check (!(Test-Path -LiteralPath $pc.link)) 'Shortcut made after N'
   Has (Run "$($pc.media)\Repair or Verify.cmd") 'No problems found'
   Has (Run "$root\Repair or Verify.cmd") 'No problems found'
   Put "$root\state\saves\slot\a.dsav" 'my progress'
   $text = Setup @('','')
-  Has $text "Found your Chinese version (0.1.9): $root"
+  Has $text "Found your Chinese version ($($version -replace '-beta','')): $root"
   Has (Run "$root\Uninstall.cmd") 'Uninstalled'
   Check ([IO.File]::ReadAllText("$root\state\saves\slot\a.dsav") -ceq 'my progress') 'Save lost'
   # Install again: the old folder and the unpacked data are offered, and no discs are needed.
@@ -191,33 +195,69 @@ foreach ($from in '0.0.4','0.0.5') { Case "Update from $from in the default fold
   $text = Setup @('','N')
   Has $text "Found your Chinese version ($from): $($pc.root)"
   Has $text 'updated and your saves were kept'
-  Check ((Release $pc.root) -ceq 'sc-hd-player-chinese-v0.1.9-beta') 'Not updated'
+  Has $text 'Backed up your saves: '
+  Check (!(Compare-Object $before @(Snapshot "$($pc.root)\.hd-control\saves-before-first-upgrade"))) 'The save backup is wrong'
+  Check ((Release $pc.root) -ceq "sc-hd-player-chinese-v$version") 'Not updated'
   Check (!(Compare-Object $before @(Snapshot "$($pc.root)\state\saves"))) 'Saves changed'
   Check (!(Compare-Object $data @(Snapshot "$($pc.root) Retail Data"))) 'Game data changed'
   $null = Run "$($pc.root)\Repair or Verify.cmd"
   $null = Run "$($pc.root)\Play HD.cmd"
   # Going back is refused and changes nothing.
   $null = Setup-Old $pc.root 2 @{} $from
-  Check ((Release $pc.root) -ceq 'sc-hd-player-chinese-v0.1.9-beta') 'An older Setup replaced the new version'
+  Check ((Release $pc.root) -ceq "sc-hd-player-chinese-v$version") 'An older Setup replaced the new version'
 } }
+
+Case 'Update installs the next version, keeps the saves, and says everything in Chinese' {
+  $pc = New-Pc 'update'; $null = Add-Support; $null = Add-Discs
+  $null = Setup @('','','N')
+  $update = "$($pc.root)\Update.cmd"; $next = @('-LocalManifest',"$Scratch\zip-next\latest.json")
+  Put "$($pc.root)\state\saves\slot\a.dsav" 'my progress'
+  $before = @(Snapshot $pc.root); $saves = @(Snapshot "$($pc.root)\state\saves")
+  $text = Run $update $next @('N')
+  foreach ($part in (Words 0x65B0,0x7248,0x672C),'0.3.0-beta',(Words 0x65B0,0x4E00),'- News three',(Words 0x5DF2,0x53D6,0x6D88,0x66F4,0x65B0)) { Has $text $part }
+  Lacks $text (Words 0x7E41,0x4E00)
+  Has (Run $update $next @('N') 0 @{ LOD_HD_LANGUAGE='zh-TW' }) (Words 0x7E41,0x4E00)
+  Has (Run $update @('-LocalManifest',"$Scratch\zip-new\latest.json")) 'Already up to date'
+  # A ZIP that doesn't match its latest.json
+  $bad = "$($pc.base)\bad"; Copy-Item -LiteralPath "$Scratch\zip-next" -Destination $bad -Recurse
+  $stream = [IO.File]::OpenWrite((Get-ChildItem -LiteralPath $bad -Filter '*.zip').FullName); $stream.WriteByte(0); $stream.Dispose()
+  $text = Run $update @('-LocalManifest',"$bad\latest.json") @('Y') 2
+  Has $text 'not the same as the released one'; Has $text 'LOD-HD-Player-Chinese/releases/latest'; Has $text 'Log file: '
+  Check (!(Compare-Object $before @(Snapshot $pc.root))) 'A declined or refused update changed files'
+  # A link among the saves: what is wrong and what to do, in both languages
+  $null = New-Item -ItemType Junction -Path "$($pc.root)\state\saves\linked" -Target "$Scratch\zip-new"
+  $text = Run $update $next @('Y') 2
+  Has $text (Words 0x6709,0x4E00,0x4E2A,0x94FE,0x63A5); Has $text 'put the real save files in its place'; Has $text 'state\saves\linked'; Lacks $text 'ownership'
+  [IO.Directory]::Delete("$($pc.root)\state\saves\linked")
+  $text = Run $update $next @('Y')
+  foreach ($part in 'Backed up your saves','LOD HD Player Chinese is now version 0.3.0-beta','- News one') { Has $text $part }
+  Lacks $text 'press Enter to close it'
+  Check ((Release $pc.root) -ceq 'sc-hd-player-chinese-v0.3.0-beta') 'Not updated'
+  Check ([IO.File]::ReadAllText("$($pc.root)\runtime\version.txt") -ceq '0.3.0-beta') 'Wrong files'
+  Check (!(Compare-Object $saves @(Snapshot "$($pc.root)\state\saves"))) 'The saves changed'
+  Check (!(Compare-Object $saves @(Snapshot "$($pc.root)\.hd-control\saves-before-first-upgrade"))) 'Wrong save backup'
+  Has (Run $update $next) 'Already up to date'
+  $null = Run "$($pc.root)\Repair or Verify.cmd"
+  Has (Run "$($pc.root)\Play HD.cmd") 'The game will open shortly'
+}
 
 Case 'Update from 0.0.4 in a custom folder: found nearby, or asked about' {
   $pc = New-Pc 'update-custom'
   $near = "$($pc.places)\$game\LOD Chinese"; $null = Setup-Old $near
   $text = Setup @('','N')
   Has $text "Found your Chinese version (0.0.4): $near"
-  Check ((Release $near) -match 'v0\.1\.9') 'Not updated'
+  Check ((Release $near) -clike "*v$version") 'Not updated'
   $pc = New-Pc 'update-asked'
   $far = "$($pc.base)\D drive\a\b\$game"; $null = Setup-Old $far
   $text = Setup @($far,'N')
   Has $text 'enter its folder'
-  Check ((Release $far) -match 'v0\.1\.9') 'Not updated'
+  Check ((Release $far) -clike "*v$version") 'Not updated'
   Check (!(Test-Path -LiteralPath $pc.root)) 'A second copy was installed'
   # Entering the folder above it works too.
   $pc = New-Pc 'update-parent'
   $null = Setup-Old "$($pc.base)\D drive\LOD HD Player Chinese"
   $null = Setup @("$($pc.base)\D drive",'N')
-  Check ((Release "$($pc.base)\D drive\LOD HD Player Chinese") -match 'v0\.1\.9') 'Not updated'
+  Check ((Release "$($pc.base)\D drive\LOD HD Player Chinese") -clike "*v$version") 'Not updated'
 }
 
 Case 'Two installs are listed and one is chosen' {
@@ -225,7 +265,7 @@ Case 'Two installs are listed and one is chosen' {
   $null = Setup-Old $pc.root; $other = "$($pc.places)\other"; $null = Setup-Old $other
   $text = Setup @('2','N')
   Has $text 'Found several'
-  Check ((Release $other) -match 'v0\.1\.9' -and (Release $pc.root) -match 'v0\.0\.4') 'Wrong one updated'
+  Check ((Release $other) -clike "*v$version" -and (Release $pc.root) -match 'v0\.0\.4') 'Wrong one updated'
 }
 
 Case 'An unfinished 0.0.4 install is set aside and its saves are offered' {
@@ -238,7 +278,7 @@ Case 'An unfinished 0.0.4 install is set aside and its saves are offered' {
   $aside = @(Get-ChildItem -LiteralPath $pc.local -Directory | Where-Object Name -Match 'unfinished setup')
   Check ($aside.Count -eq 1 -and !(Compare-Object $before @(Snapshot $aside[0].FullName))) 'The old folder was not kept as it was'
   Has $text $aside[0].FullName
-  Check ((Release $pc.root) -match 'v0\.1\.9') 'Not installed'
+  Check ((Release $pc.root) -clike "*v$version") 'Not installed'
   Check ([IO.File]::ReadAllText("$($pc.root)\state\saves\slot\a.dsav") -ceq 'my progress') 'Save not copied'
 }
 
@@ -257,7 +297,7 @@ Case 'Window closed while unpacking, then Setup again' {
   $text = Setup @('','','N')
   Has $text "Found an unfinished install: $root"
   Has $text 'files needed are already installed'
-  Check ((Release $root) -match 'v0\.1\.9') 'Not finished'
+  Check ((Release $root) -clike "*v$version") 'Not finished'
   Check (@(Get-ChildItem -LiteralPath "$($pc.base)\D drive" -Directory | Where-Object Name -Match 'unfinished setup').Count -eq 0) 'A same-version folder was set aside'
 }
 
@@ -271,7 +311,7 @@ Case 'Unpacked files that fail the final check are explained' {
     Lacks $text 'ScriptStackTrace'
   }
   $null = Setup @('','','N')
-  Check ((Release $pc.root) -match 'v0\.1\.9') 'Could not retry'
+  Check ((Release $pc.root) -clike "*v$version") 'Could not retry'
 }
 
 Case 'Folders of other programs and of the normal Player are refused' {
@@ -289,22 +329,28 @@ Case 'Folders of other programs and of the normal Player are refused' {
 
 Case 'The normal Player with the same version number is a different program, in both directions' {
   $pc = New-Pc 'english'; $null = Add-Support; $null = Add-Discs
-  # A real normal 0.1.9 in one of the places Setup looks in. Only its game data is a stand-in.
+  # A real normal Player in one of the places Setup looks in. Only its game data is a stand-in.
   $english = "$($pc.places)\LOD HD Player"
   Put "$($pc.base)\us\files\version" '5'
   Copy-Item -LiteralPath "$Scratch\media-english" -Destination "$($pc.old) english" -Recurse
   $folders = @('-LocalSupport',"$Scratch\support\good",'-JavaHome',$JavaHome,'-RetailFiles',"$($pc.base)\us\files")
   $null = Run "$($pc.old) english\Setup.cmd" (@('-InstallRoot',$english) + $folders) @('')
-  Check ((Release $english) -ceq 'sc-hd-player-v0.1.9-beta') 'The normal Player was not installed'
+  Check ((Release $english) -ceq "sc-hd-player-v$version") 'The normal Player was not installed'
   Put "$english\state\saves\slot\a.dsav" 'english progress'
   $before = @(Snapshot $english)
   # Setup doesn't offer it, refuses it when entered, and installs beside it.
   $text = Setup @($english,'','','N')
   Has $text 'Where should it be installed?'
   Has $text 'belongs to the normal LOD HD Player'
-  Lacks $text "Found your Chinese version (0.1.9): $english"
-  Check ((Release $pc.root) -ceq 'sc-hd-player-chinese-v0.1.9-beta') 'Not installed beside the normal Player'
+  Lacks $text "Found your Chinese version ($($version -replace '-beta','')): $english"
+  Check ((Release $pc.root) -ceq "sc-hd-player-chinese-v$version") 'Not installed beside the normal Player'
   Check (!(Compare-Object $before @(Snapshot $english))) 'The normal Player changed'
+  # Neither updates from the other's release, although the version numbers are equal, or the other's is newer.
+  foreach ($try in @($pc.root,"$Scratch\zip-english\latest.json"),@($english,"$Scratch\zip-new\latest.json"),@($english,"$Scratch\zip-next\latest.json")) {
+    $before = @(Snapshot $try[0])
+    $text = Run "$($try[0])\Update.cmd" @('-LocalManifest',$try[1]) @('Y') 2
+    Check (!(Compare-Object $before @(Snapshot $try[0]))) "Changed by the other Player's release: $($try[0])"
+  }
   # The normal Setup refuses our folder, installed and uninstalled.
   foreach ($step in 'installed','uninstalled') {
     if ($step -eq 'uninstalled') { $null = Run "$($pc.root)\Uninstall.cmd" }
@@ -398,7 +444,7 @@ Case 'Deleted game data: the update explains it, and Uninstall then Setup recove
   Check ((Release $pc.root) -match 'v0\.0\.4') 'Changed after Q'
   $null = Run "$($pc.root)\Uninstall.cmd"
   $null = Setup @('','','N')
-  Check ((Release $pc.root) -match 'v0\.1\.9') 'Not recovered'
+  Check ((Release $pc.root) -clike "*v$version") 'Not recovered'
   Check ([IO.File]::ReadAllText("$($pc.root)\state\saves\slot\a.dsav") -ceq 'my progress') 'Save lost'
 }
 
@@ -409,8 +455,8 @@ Case 'Commands without a finished install, and the installed Setup.cmd' {
   Has (Run "$($pc.root)\Setup.cmd" @() @() 2) 'Run Setup from the ZIP you downloaded'
   [IO.File]::Delete("$($pc.root)\.hd-control\active.json")
   # Setup may still be working. The player gets the message without PowerShell's own error.
-  foreach ($command in 'Play HD','Uninstall') {
-    $text = Run "$($pc.root)\$command.cmd" @() @('') $(if ($command -eq 'Uninstall') { 2 } else { 1 })
+  foreach ($command in 'Play HD','Uninstall','Update','Play Native') {
+    $text = Run "$($pc.root)\$command.cmd" @() @('') $(if ($command -eq 'Play Native') { 1 } else { 2 })
     Has $text 'This install is incomplete'
     Lacks $text 'ReadAllText'
   }
@@ -499,8 +545,8 @@ Case 'Every known message still exists in the shared code' {
     foreach ($match in [regex]::Matches([IO.File]::ReadAllText($java),'"((?:[^"\\]|\\.)+)"')) { $strings.Add($match.Groups[1].Value) }
   }
   $stale = @(foreach ($entry in $texts.messages) {
-    # Windows itself writes the first two, and the others are put together from parts.
-    if ($entry.when -match 'being used by another process|^\^Cannot find (path|drive)|^\^Path is missing|^\^  \(\[A-Z\]|^\^\((The extracted files|Only )') { continue }
+    # Windows itself writes the first three, and the others are put together from parts.
+    if ($entry.when -match 'being used by another process|^Access to the path |^\^Cannot find (path|drive)|^\^Path is missing|^\^  \(\[A-Z\]|^\^\((The extracted files|Only )') { continue }
     if (!($strings | Where-Object { $_ -match $entry.when } | Select-Object -First 1)) { $entry.when }
   })
   Check (!$stale.Count) "No longer in the code: $($stale -join ' | ')"
@@ -516,7 +562,7 @@ Case 'Every known message still exists in the shared code' {
     Check ([bool]$entry.zh -and [bool]$entry.tw) "Missing Chinese text: $name"
     foreach ($number in 0..2) { Check ($entry.zh.Contains("{$number}") -eq $entry.tw.Contains("{$number}")) "Different values in $name" }
     Check (($entry.zh + $entry.en) -notmatch '\.cmd') "Players don't see .cmd: $name"
-    foreach ($number in 0..2) { if ($entry.en) { Check ($entry.zh.Contains("{$number}") -eq $entry.en.Contains("{$number}") -or $name -eq 'bgConsent') "Different values in $name" } }
+    foreach ($number in 0..2) { if ($entry.en) { Check ($entry.zh.Contains("{$number}") -eq $entry.en.Contains("{$number}")) "Different values in $name" } }
   }
 }
 

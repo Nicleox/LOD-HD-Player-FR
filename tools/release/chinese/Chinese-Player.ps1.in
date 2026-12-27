@@ -99,6 +99,9 @@ function Read-Host([Parameter(Position=0)]$Prompt) {
   return $answer
 }
 
+# The updater brings its own texts (update-text.json), already in the player's languages.
+function Show-UpdateLines([string[]]$Lines) { Show-PlayerLines $Lines }
+
 function Stop-Player([string]$Key, [object[]]$Values = @()) {
   $failure = [InvalidOperationException]::new((Get-PlayerText $Key $Values) -join "`n")
   $failure.Data['player'] = $Key
@@ -413,7 +416,7 @@ function Test-FolderUsed([string]$Folder) {
 # The folder to use for what the player entered, or nothing after saying why it can't be used.
 function Resolve-InstallFolder([string]$Answer, [string]$Media) {
   try { $folder = (Get-Ordinary $Answer -MayBeMissing).TrimEnd('\') } catch {
-    if ($_.Exception.Message -match '^Reparse point') { Show-PlayerProblem $_.Exception } else { Show-Player 'installBadPath' @() 'Yellow' }
+    if ($_.Exception.Data['link']) { Show-PlayerProblem $_.Exception } else { Show-Player 'installBadPath' @() 'Yellow' }
     return
   }
   if ($folder.Length -eq 2) { $folder += '\' }
@@ -914,6 +917,7 @@ function Show-PlayerFailure($Record) {
     Show-Player $(if ($player.changed) { 'cancelledLater' } else { 'cancelled' })
     return
   }
+  if ($Record.Exception.Data['update'] -ceq 'stopped') { Show-UpdateLines ($message -split "`n"); return }
   if ($message -cmatch '^The four discs were accepted') {
     Show-Player 'unpackFailed' @() 'Yellow'
     if ($message -match 'extraction stays in (.+) \(it holds debug\.log\)') { Show-Player 'unpackLeftover' @($Matches[1]) }
@@ -925,7 +929,7 @@ function Show-PlayerFailure($Record) {
   if ($Action -ne 'Setup' -and $native -and ($message -cmatch 'run Uninstall \(your saves are kept\)' -or
       $message.IndexOf($native,[StringComparison]::OrdinalIgnoreCase) -ge 0)) {
     Show-Player 'damagedData' @([IO.Path]::GetDirectoryName($native)) 'Yellow'
-  } elseif ($Record.Exception.Data['player']) { Show-PlayerLines ($Record.Exception.Message -split "`n") 'Yellow' }
+  } elseif ($Record.Exception.Data['player'] -or $Record.Exception.Data['update']) { Show-PlayerLines ($Record.Exception.Message -split "`n") 'Yellow' }
   elseif ($message) {
     $known = @(Find-PlayerMessage $message)
     if ($known.Count) { Show-PlayerLines $known 'Yellow' }
@@ -938,8 +942,12 @@ function Show-PlayerFailure($Record) {
   }
 }
 
-function Complete-Player([int]$Code, [string]$Root) {
+function Close-Player {
   Set-PlayerClicks $true
+  if ($player.log) { $player.log.Dispose(); $player.log = $null }
+}
+
+function Complete-Player([int]$Code, [string]$Root) {
   if (!$Code) {
     if ($Action -eq 'Setup') {
       Show-PlayerGap
@@ -950,6 +958,8 @@ function Complete-Player([int]$Code, [string]$Root) {
       Show-Player 'otherFiles'
       Show-Player 'backgroundsHint'
       Show-Player 'backgroundsLinks' @($playerTexts.links.backgrounds,$playerTexts.links.backgroundsMirror)
+      Show-PlayerGap
+      Read-OpenFolder $Root
     } elseif ($Action -eq 'Uninstall') {
       Remove-PlayerShortcut $Root
       Show-PlayerGap
@@ -957,9 +967,13 @@ function Complete-Player([int]$Code, [string]$Root) {
       if ($receipt) { Show-Player 'uninstalledData' @([IO.Path]::GetDirectoryName([string]$receipt.native)) }
     } elseif ($Action -eq 'Verify') { Show-PlayerGap; Show-Player 'verified' @() 'Green' }
   }
-  if ($player.log) { $player.log.Dispose(); $player.log = $null }
+  Close-Player
+  # The version that started this one goes on from here.
+  if ($OperationLock) { return }
   # Uninstall.cmd holds its own window after a failure.
-  $wait = if ($Code) { $Action -ne 'Uninstall' } else { $Action -in 'Setup','Verify','Repair','Uninstall' }
+  $wait = if ($Code) { $Action -ne 'Uninstall' } else { $Action -in 'Setup','Verify','Repair','Uninstall' -or ($Action -eq 'Update' -and !$installedUpdate) }
+  # The updater's window has already told the player and been closed.
+  if ($updateWindow.Told) { $wait = $false }
   if ($wait -and !$playerUnattended -and [Environment]::UserInteractive -and ![Console]::IsInputRedirected) {
     Show-PlayerGap
     Show-Player 'pressEnterToClose'

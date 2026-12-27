@@ -1,0 +1,13 @@
+{
+  "product": { "en": "LOD HD Player" },
+  "repository": "daemon2007/LOD-HD-Player",
+  "releasePrefix": "sc-hd-player-v",
+  "assetPrefix": "LOD-HD-Player-v",
+  "languages": ["en"],
+  "shortcutName": {
+    "playHD": { "en": "LOD HD Player - Play HD" },
+    "playNative": { "en": "LOD HD Player - Play Native" },
+    "backgrounds": { "en": "LOD HD Player - HD Backgrounds" }
+  },
+  "startFolder": { "en": "LOD HD Player" }
+}

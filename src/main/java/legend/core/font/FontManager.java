@@ -23,10 +23,15 @@ public class FontManager {
 
   private Font discFont;
   private Font chineseFont;
+  private Font traditionalFont;
 
   private final Map<Path, Font> fonts = new HashMap<>();
 
-  public Font get(Path path) {
+  public Font get(final Path path) {
+    return this.get(path, ChineseDiscs.enabled());
+  }
+
+  Font get(Path path, final boolean chinese) {
     path = path.normalize();
 
     if(this.fonts.containsKey(path)) {
@@ -41,7 +46,7 @@ public class FontManager {
       final String name = file.getString("name");
       final JSONObject jsonGlyphs = file.getJSONObject("glyphs");
 
-      final Char2ObjectMap<Glyph> glyphs = new Char2ObjectOpenHashMap<>();
+      final Char2ObjectMap<Glyph> glyphs = chinese ? new ChineseGlyphs() : new Char2ObjectOpenHashMap<>();
       final Font font = new Font(path, new I18nText(name), glyphs);
 
       for(final String key : jsonGlyphs.keySet()) {
@@ -71,13 +76,15 @@ public class FontManager {
         glyphs.put(chr, new Glyph(chr, texU, texV, texW, texH, x, y, w, h, colour));
       }
 
-      if(ChineseDiscs.enabled()) {
+      if(chinese) {
         // The disc font is only used for characters that ours doesn't have
         final Font chineseFont = this.chineseFont();
         if(chineseFont != null) {
           font.addMissing(chineseFont);
         }
         font.addMissing(this.discFont());
+        font.addMissing(this.traditionalFont());
+        font.replace(ChineseFont.digits(font.only(ChineseFont.DIGITS)));
       }
 
       this.fonts.put(path, font);
@@ -100,6 +107,14 @@ public class FontManager {
     }
 
     return this.chineseFont;
+  }
+
+  private Font traditionalFont() {
+    if(this.traditionalFont == null) {
+      this.traditionalFont = ChineseFont.traditional(ChineseDiscs.traditionalCharacters(), this.discFont());
+    }
+
+    return this.traditionalFont;
   }
 
   /** The image is only read when a character is first drawn, since the location of the unpacked files isn't known yet */

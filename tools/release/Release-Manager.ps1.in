@@ -13,10 +13,12 @@ param(
   [string]$SaveSource,
   [string]$SaveDestination,
   [ValidateNotNullOrEmpty()][string]$SceneryPack,
+  [ValidateSet('Desktop','StartMenu','Both')][string]$Shortcuts,
   [switch]$VerifyOnly
 )
 $ErrorActionPreference = 'Stop'
 if ($SceneryPack -and $Action -ne 'PlayHD') { throw '-SceneryPack requires HD mode.' }
+if ($Shortcuts -and $Action -cin 'PlayHD','PlayNative','Uninstall','ImportSave','ExportSave','Backgrounds') { throw '-Shortcuts works with Setup, Update and Repair or Verify.' }
 Add-Type -AssemblyName System.IO.Compression
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $indexPin = '@INDEX_SHA256@'
@@ -45,7 +47,11 @@ function Get-Ordinary([string]$Path, [switch]$MayBeMissing) {
   for ($at = $full; $at; $at = [IO.Path]::GetDirectoryName($at)) {
     $item = Get-Item -LiteralPath $at -Force -ErrorAction SilentlyContinue
     if ($null -ne $item) {
-      if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Reparse point is outside the supported ownership contract: $at" }
+      if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        $failure = [InvalidOperationException]::new("This is a link or a OneDrive folder, which the Player can't use: $at. Use a normal folder on this PC instead, for example D:\Games.")
+        $failure.Data['link'] = $at
+        throw $failure
+      }
       if ($at -cne $full -and !$item.PSIsContainer) { throw "Parent path is not a directory: $at" }
     } elseif ($at -ceq $full -and !$MayBeMissing) { throw "Path is missing: $full" }
   }

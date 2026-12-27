@@ -430,7 +430,7 @@ public class ChapterTitleCard {
   private void submapAssetsLoadedCallback(final List<FileData> files, final int assetType) {
     // Chapter title cards
     if(assetType == 0x10) {
-      this.chapterTitleCardMrg_800c6710 = files;
+      this.chapterTitleCardMrg_800c6710 = ChineseChapterTitles.translate(files, this.chapterTitleNum_800c6738 - 1);
       this.chapterTitleCardLoaded_800c68e0 = true;
     }
   }

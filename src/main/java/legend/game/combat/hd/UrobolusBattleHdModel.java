@@ -166,6 +166,11 @@ final class UrobolusBattleHdModel implements HdBattleBody {
   }
 
   @Override
+  public boolean supportsPartVisibility(final long invisibleMask) {
+    return (invisibleMask & ~this.propMask()) == 0 || this.supportsCove(invisibleMask);
+  }
+
+  @Override
   public void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible) {
     this.pose(model, this.mesh.vertices());
     this.mesh.update();

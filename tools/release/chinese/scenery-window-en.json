@@ -1,0 +1,11 @@
+{
+  "switches": {
+    "interface": {
+      "text": "Eight parts: title screen, player and location markers, save point glow, battle HUD, HD menus, battle text, HD text and dialogue boxes, and the Game Over screen with the credits. The Chinese chapter titles do not change.",
+      "cost": "Used only in Play HD. The frame at the top left of the save cards is not shown completely."
+    },
+    "world_map": {
+      "text": "The pack's 4K world map and its world map effects. Its look when the party leader is not Dart was not checked. No promise is made about the ship's wake, snow, smoke, or the icons, dots and arrows on the map."
+    }
+  }
+}

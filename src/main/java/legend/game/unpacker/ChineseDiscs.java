@@ -7,6 +7,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -327,7 +328,34 @@ public final class ChineseDiscs {
     return characters;
   }
 
+  /** Characters that only Traditional Chinese needs. They aren't on the discs, so they get the codes after the last one there. */
+  public static String traditionalCharacters() {
+    return TraditionalCharacters.ALL;
+  }
+
+  /** The code of the nth of the {@link #traditionalCharacters} */
+  public static int traditionalCode(final int index) {
+    return LAST_CODE + index;
+  }
+
+  private static final class TraditionalCharacters {
+    private static final String ALL = read();
+
+    private static String read() {
+      try(final InputStream stream = ChineseDiscs.class.getResourceAsStream("/chinese/characters-tw.txt")) {
+        return new String(stream.readAllBytes(), StandardCharsets.UTF_8).replaceAll("[\r\n]", "");
+      } catch(final IOException | RuntimeException e) {
+        LOGGER.error("Failed to load the Traditional Chinese character table", e);
+        return "";
+      }
+    }
+  }
+
   public static char toChar(final int code) {
+    if(code >= LAST_CODE && code - LAST_CODE < traditionalCharacters().length()) {
+      return traditionalCharacters().charAt(code - LAST_CODE);
+    }
+
     if(code >= LAST_CODE || code % CODES_PER_ROW >= COLUMNS) {
       if(reported.add(code)) {
         LOGGER.warn("Character code %x is not in the disc font", code);

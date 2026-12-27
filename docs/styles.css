@@ -90,6 +90,8 @@ code {
   gap: 26px;
 }
 
+.nav-links a { white-space: nowrap; }
+
 .nav-links a {
   color: var(--muted);
   font-size: 0.9rem;
@@ -97,6 +99,42 @@ code {
 }
 
 .nav-links a:hover { color: var(--text); }
+
+/* LANGUAGE SWITCH */
+.lang-switch {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex: none;
+}
+.lang-switch[hidden] { display: none; }
+.lang-switch button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: 8px 12px;
+  font: 600 0.84rem/1.2 var(--font-sans);
+  cursor: pointer;
+}
+.lang-switch button:hover { color: var(--text); }
+.lang-switch button:focus-visible { outline: 2px solid var(--crimson-bright); outline-offset: -2px; }
+.lang-switch button[aria-pressed="true"] { background: rgba(200, 30, 43, 0.28); color: #ffffff; }
+
+html[lang="zh-Hans"] {
+  --font-display: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'Microsoft YaHei', serif;
+  --font-sans: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+}
+html[lang="zh-Hans"] .preview-zh { display: none; }
+html[lang="zh-Hans"] [data-show="en"],
+html:not([lang="zh-Hans"]) [data-show="zh"] { display: none !important; }
+
+/* The Chinese page shows the Chinese edition right below the title; the English page keeps it last. */
+html[lang="zh-Hans"] main { display: flex; flex-direction: column; }
+html[lang="zh-Hans"] main > .hero { order: -2; }
+html[lang="zh-Hans"] main > #chinese { order: -1; }
+html[lang="zh-Hans"] .nav-links a[href="#chinese"] { order: -1; }
 
 /* BUTTONS */
 .btn {
@@ -177,6 +215,13 @@ code {
   transform: scale(1.02);
 }
 
+html[lang="zh-Hans"] .hero-backdrop {
+  background:
+    linear-gradient(90deg, rgba(9, 11, 16, 0.95) 0%, rgba(9, 11, 16, 0.6) 45%, rgba(9, 11, 16, 0.12) 100%),
+    linear-gradient(180deg, rgba(9, 11, 16, 0.45) 0%, rgba(9, 11, 16, 0.12) 55%, #090b10 100%),
+    url('assets/zh-hero-bg.jpg') right center / cover no-repeat;
+}
+
 .hero-glow {
   position: absolute;
   width: 640px;
@@ -251,6 +296,8 @@ code {
   color: var(--muted);
   margin: 0;
 }
+
+.hero-footnote.version-note { color: var(--text); margin-bottom: 8px; }
 
 /* SECTIONS */
 .section { padding: 84px 0; }
@@ -492,6 +539,7 @@ code {
 }
 
 .bento-wide img { height: 390px; }
+.bento-wide img.show-whole { height: auto; }
 
 .bento-card figcaption {
   padding: 16px 20px;
@@ -775,7 +823,16 @@ code {
 
 .preview-card img { height: auto; }
 .section-head .preview-zh { margin-top: 8px; }
+.section-head .edition-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.install-notes { margin-bottom: 72px; }
 .preview-note { margin: 16px 0 0; color: var(--muted); font-size: 0.87rem; }
+
+/* The full menu needs the room of the small download button */
+@media (min-width: 961px) and (max-width: 1200px) {
+  .navbar .btn-sm { display: none; }
+  .nav-links { gap: 14px; }
+  .nav-links a { font-size: 0.86rem; }
+}
 
 @media (max-width: 960px) {
   .nav-links { display: none; }
@@ -789,6 +846,13 @@ code {
   .bento-grid, .preview-grid { grid-template-columns: 1fr; }
   .bento-wide, .bento-video { grid-column: span 1; }
   .bento-wide img { height: 240px; }
+  html[lang="zh-Hans"] .hero-backdrop { opacity: 0.35; }
   .steps-grid { grid-template-columns: 1fr; }
   .compare-stage { aspect-ratio: 4 / 3; }
+  .navbar .btn-sm { display: none; }
+  .hero-actions .btn-primary { max-width: 100%; padding: 13px 12px; gap: 7px; font-size: 0.88rem; white-space: normal; }
+}
+
+@media (min-width: 351px) {
+  .brand { white-space: nowrap; }
 }
