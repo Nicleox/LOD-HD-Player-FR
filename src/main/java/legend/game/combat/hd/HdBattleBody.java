@@ -33,6 +33,11 @@ interface HdBattleBody {
   /** Skins and queues the HD body, and the prop when {@code propVisible} (the native weapon was visible this frame), from the native part transforms of this frame. */
   void queue(Model124 model, boolean useScissor, Rect4i scissor, boolean propVisible);
 
+  /** True if this body may stand in for cloned {@code ModelEffect13c} scripts when the source enemy is hidden. */
+  default boolean supportsClonedDraw() {
+    return false;
+  }
+
   /** Smooth battles trial: true if this body blends its own pose between ticks (and then registers a blender each tick). Otherwise it steps as a whole at the tick rate, weapon included. */
   default boolean blendsPose() {
     return false;

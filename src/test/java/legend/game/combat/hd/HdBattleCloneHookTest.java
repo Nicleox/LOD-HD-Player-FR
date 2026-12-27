@@ -34,6 +34,7 @@ class HdBattleCloneHookTest {
     @Override public long propMask() { return this.propBit; }
     @Override public boolean hasProp() { return this.propBit != 0; }
     @Override public boolean supportsPartVisibility(final long hidden) { return (hidden & ~this.propBit) == 0; }
+    @Override public boolean supportsClonedDraw() { return true; }
     @Override public boolean blendsPose() { return true; }
     @Override public void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible) {
       this.queued++;
@@ -165,7 +166,7 @@ class HdBattleCloneHookTest {
   }
 
   @Test
-  void refusesWhenSourceVisibleOrSecondCloneActiveSimultaneously() {
+  void refusesWhenSourceVisibleOrSecondCloneActiveSequentially() {
     final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
     final var source = dummySourceState(0); // NOT hidden!
     states.put(11, source);
@@ -184,14 +185,79 @@ class HdBattleCloneHookTest {
     mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
     assertEquals(0, body.queued);
 
-    // Hide source -> cloneA accepted, concurrent cloneB refused while cloneA is mid-render
+    // Hide source -> sequential PRE -> POST for cloneA, then PRE -> POST for cloneB (real ScriptState.render order)
     source.flags |= FLAG_HIDE;
     mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(~0L, modelOf(cloneA).partInvisible_f4);
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(0L, modelOf(cloneA).partInvisible_f4);
+    assertEquals(1, body.queued);
+
+    // While cloneA is live (not yet deallocated), cloneB must stay native
     mod.lifecycle(event(17, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
     assertEquals(0L, modelOf(cloneB).partInvisible_f4, "second clone left native");
     mod.lifecycle(event(17, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
-    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
     assertEquals(1, body.queued);
+
+    // After cloneA deallocates, ownership is released and cloneB can draw HD
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    mod.lifecycle(event(17, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(~0L, modelOf(cloneB).partInvisible_f4);
+    mod.lifecycle(event(17, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(2, body.queued);
+  }
+
+  @Test
+  void legacyBodyWithoutClonedDrawOptInStaysNative() {
+    final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
+    states.put(11, dummySourceState(FLAG_HIDE));
+    final var clone = cloneState(16, 0x1400_0040, 0L);
+    states.put(16, clone);
+
+    final var queue = new StubQueue();
+    final var mod = new HdBattleMod(states::get, queue);
+    final int[] queued = {0};
+    final HdBattleBody legacyBody = new HdBattleBody() {
+      @Override public boolean matches(final Model124 model) { return true; }
+      @Override public long propMask() { return 0L; }
+      @Override public boolean hasProp() { return false; }
+      @Override public void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible) {
+        queued[0]++;
+      }
+      @Override public void delete() { }
+    };
+    assertFalse(legacyBody.supportsClonedDraw(), "default HdBattleBody must opt out of cloned draws");
+    mod.registerForTest(11, null, legacyBody, -1, "LegacyDoel");
+
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(0L, modelOf(clone).partInvisible_f4, "legacy enemy clone left native");
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(0, queued[0]);
+    assertEquals(0, queue.renders);
+  }
+
+  @Test
+  void duplicateSpeciesEnemiesBindCloneToHiddenSource() {
+    final var states = new HashMap<Integer, HdBattleMod.ScriptView>();
+    states.put(11, dummySourceState(0)); // entry 1 visible
+    states.put(12, dummySourceState(FLAG_HIDE)); // entry 2 hidden
+    final var clone = cloneState(16, 0x1400_0040, 0L);
+    states.put(16, clone);
+
+    final var queue = new StubQueue();
+    final var mod = new HdBattleMod(states::get, queue);
+    final var body1 = new StubBody(1L << 3, true);
+    final var body2 = new StubBody(1L << 3, true);
+    mod.registerForTest(11, null, body1, -1, "TwinEnemy");
+    mod.registerForTest(12, null, body2, -1, "TwinEnemy");
+
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.PRE_RENDER_CALLBACK));
+    assertEquals(~0L, modelOf(clone).partInvisible_f4, "clone binds to hidden entry 2 and suppresses native parts");
+    mod.lifecycle(event(16, ScriptLifecycleEvent.Lifecycle.POST_RENDER_CALLBACK));
+    assertEquals(0L, modelOf(clone).partInvisible_f4);
+    assertEquals(0, body1.queued, "visible entry 1 must not be drawn for clone");
+    assertEquals(1, body2.queued, "hidden entry 2 must draw HD for clone");
+    assertEquals(1, queue.renders);
   }
 
   @Test

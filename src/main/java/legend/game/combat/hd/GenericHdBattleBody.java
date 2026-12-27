@@ -98,8 +98,7 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
       final float[] weights = joint < 0 ? p.weights4() : new float[n * 4];
       if(drivers == null || weights == null) throw new IllegalArgumentException("Unbound body primitive");
       final var transform = socket == null ? null : new Matrix4f(socket).mul(matrix(p.nodeWorld()));
-      final var normal = transform == null ? null : transform.normal(new Matrix3f());
-      if(normal != null && !normal.isFinite()) throw new IllegalArgumentException("Singular prop");
+      final var normal = transform == null ? null : validatePropTransform(transform);
       final var v = new Vector3f();
       for(int i = 0; i < n; i++) {
         final int at = i * 16;
@@ -127,10 +126,21 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
     }
   }
 
+  static Matrix3f validatePropTransform(final Matrix4f transform) {
+    if(!transform.isFinite()) throw new IllegalArgumentException("Invalid prop transform");
+    final float det = transform.determinant();
+    if(!Float.isFinite(det) || det < 0f) throw new IllegalArgumentException("Mirrored prop transform");
+    if(det == 0f) throw new IllegalArgumentException("Singular prop");
+    final var normal = transform.normal(new Matrix3f());
+    if(!normal.isFinite()) throw new IllegalArgumentException("Singular prop");
+    return normal;
+  }
+
   public boolean matches(final Model124 model) throws Exception {
     return model.modelParts_00.length == this.manifest.parts() && this.manifest.fingerprint().equals(HdBattleFiles.fingerprint(model));
   }
 
+  @Override public boolean supportsClonedDraw() { return true; }
   public boolean blendsPose() { return true; }
   public boolean skinsOnCard() { return true; }
   public long propMask() { return this.props; }

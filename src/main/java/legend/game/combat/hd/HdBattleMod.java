@@ -494,6 +494,20 @@ public final class HdBattleMod {
     }
   }
 
+  private boolean isSourceHidden(final int sourceIndex) {
+    final var sourceState = this.scriptLookup.apply(sourceIndex);
+    return sourceState != null && sourceState.hasAnyFlag(FLAG_HIDE | FLAG_MONSTER_SUB_PART | FLAG_1);
+  }
+
+  private boolean isSourceOwnedByOtherClone(final Entry source, final CloneEntry self) {
+    for(final var other : this.clones.values()) {
+      if(other != self && !other.failed && other.source == source) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private void cloneLifecycle(final ScriptLifecycleEvent event) {
     switch(event.getLifecycle()) {
       case PRE_RENDER_CALLBACK -> {
@@ -519,20 +533,24 @@ public final class HdBattleMod {
           if(clone.failed) {
             return;
           }
-          if(clone.model != model || !clone.source.valid || this.entries.get(clone.sourceIndex) != clone.source) {
+          if(clone.model != model || !clone.source.valid || !clone.source.body.supportsClonedDraw()
+            || this.entries.get(clone.sourceIndex) != clone.source) {
             this.removeClone(event.scriptIndex);
             clone = null;
           }
         }
         if(clone == null) {
           for(final var candidate : this.entries.entrySet()) {
+            final int sourceIndex = candidate.getKey();
             final Entry source = candidate.getValue();
-            if(source.charId >= 0 || !source.valid) {
+            if(source.charId >= 0 || !source.valid || !source.body.supportsClonedDraw()
+              || source.replacing || !this.isSourceHidden(sourceIndex)
+              || this.isSourceOwnedByOtherClone(source, null)) {
               continue;
             }
             try {
               if(source.body.matches(model)) {
-                clone = new CloneEntry(candidate.getKey(), source, model);
+                clone = new CloneEntry(sourceIndex, source, model);
                 this.clones.put(event.scriptIndex, clone);
                 break;
               }
@@ -545,17 +563,8 @@ public final class HdBattleMod {
           }
         }
         final Entry source = clone.source;
-        if(source.replacing) {
+        if(source.replacing || !this.isSourceHidden(clone.sourceIndex) || this.isSourceOwnedByOtherClone(source, clone)) {
           return;
-        }
-        final var sourceState = this.scriptLookup.apply(clone.sourceIndex);
-        if(sourceState != null && !sourceState.hasAnyFlag(FLAG_HIDE | FLAG_MONSTER_SUB_PART | FLAG_1)) {
-          return;
-        }
-        for(final var other : this.clones.values()) {
-          if(other != clone && other.replacing && other.source == source) {
-            return;
-          }
         }
         if(!source.body.supportsPartVisibility(model.partInvisible_f4)) {
           return;
