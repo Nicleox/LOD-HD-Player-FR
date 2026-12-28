@@ -13,7 +13,14 @@ public class GpuCommandCopyVramToVram extends GpuCommand {
     this(sourceX, sourceY, destX, destY, width, height, false);
   }
 
+  private final Runnable beforeCopy;
+
   public GpuCommandCopyVramToVram(final int sourceX, final int sourceY, final int destX, final int destY, final int width, final int height, final boolean isScroll) {
+    this(sourceX, sourceY, destX, destY, width, height, isScroll, null);
+  }
+
+  public GpuCommandCopyVramToVram(final int sourceX, final int sourceY, final int destX, final int destY, final int width, final int height, final boolean isScroll, final Runnable beforeCopy) {
+    this.beforeCopy = beforeCopy;
     if(sourceX < 0) {
       throw new IllegalArgumentException("Negative sourceX " + sourceX);
     }
@@ -41,6 +48,18 @@ public class GpuCommandCopyVramToVram extends GpuCommand {
 
   @Override
   public void render(final Gpu gpu) {
+    if(this.beforeCopy == null) {
+      this.copy(gpu);
+    } else {
+      // Queue the marker and the actual write under one reentrant VRAM lock.
+      gpu.uploadWithVramMetadata(() -> {
+        gpu.enqueueVramMetadata(this.beforeCopy);
+        this.copy(gpu);
+      }, null);
+    }
+  }
+
+  private void copy(final Gpu gpu) {
     gpu.copyVramToVram(this.sourceX, this.sourceY, this.destX, this.destY, this.width, this.height, this.isScroll);
   }
 }

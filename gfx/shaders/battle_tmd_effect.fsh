@@ -162,6 +162,13 @@ void main() {
       ivec2 iMin = clamp(ivec2(floor(blockBounds.xy + 0.5)), ivec2(0), ivec2(255));
       ivec2 iMax = clamp(ivec2(floor(blockBounds.zw + 0.5)), iMin, ivec2(255));
 
+      // Distort only within the curtain, fixing the taps at atlas boundaries.
+      vec2 local = (vertUv - vec2(iMin)) / max(vec2(iMax - iMin), vec2(1.0));
+      vec2 side = min(local, vec2(1.0) - local);
+      if(effectTmdMode == 3) {
+        float envelope = smoothstep(0.0, 0.16, side.x) * smoothstep(0.0, 0.10, side.y);
+        sampleUv.x += envelope * (0.65 * sin(local.y * 12.56637) + 0.25 * sin(local.y * 31.41593));
+      }
       bool hasScrollRect = scrollBounds.z >= scrollBounds.x && scrollBounds.w >= scrollBounds.y;
       ivec2 sMin = iMin;
       ivec2 sMax = iMax;
@@ -238,7 +245,36 @@ void main() {
 
       vec3 rgbSum = c00.rgb * (w00 * cov00) + c10.rgb * (w10 * cov10) + c01.rgb * (w01 * cov01) + c11.rgb * (w11 * cov11);
       bool isAdditive = translucencyMode == 2 || translucencyMode == 3 || translucencyMode == 4;
+      // Retain nearest-pixel ownership and the original texture. Feather the inside of
+      // translucent cutouts where the old bilinear filter stopped at half intensity.
+      if(effectTmdMode >= 2 && coverage < 1.0) {
+        float feather = smoothstep(0.25, 0.97, coverage);
+        rgbSum *= feather;
+        coverage *= feather;
+        if(coverage <= 0.00001) {
+          discard;
+        }
+      }
       texColour.rgb = isAdditive ? rgbSum : (rgbSum / coverage);
+      if(effectTmdMode >= 3) {
+        float edge = 1.0;
+        if(effectTmdMode == 3) {
+          edge = mix(0.60, 1.0, smoothstep(0.0, 0.08, side.x));
+        } else if(effectTmdMode == 4) {
+          edge = mix(0.32, 1.0, smoothstep(0.0, 0.13, side.x));
+        } else if(effectTmdMode == 5) {
+          edge = mix(0.45, 1.0, smoothstep(0.0, 0.10, side.y));
+        }
+        if(isAdditive) {
+          texColour.rgb *= edge;
+          // Lift the dim coloured shoulders of emitted light without whitening its core.
+          if(effectTmdMode >= 5 && (translucencyMode == 2 || translucencyMode == 4)) {
+            texColour.rgb += 0.14 * texColour.rgb * (1.0 - clamp(texColour.rgb, 0.0, 1.0));
+          }
+        } else {
+          coverage *= edge;
+        }
+      }
       texColour.a = 1.0 / 31.0;
       smoothCoverage = coverage;
       useEffectSmooth = true;

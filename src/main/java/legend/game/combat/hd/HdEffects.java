@@ -200,6 +200,12 @@ public final class HdEffects {
   private static int cachedVramGeneration = -1;
 
   private static volatile int compareStep;
+  // Diagnostic only. Four draws of the same simulation pose, enabled by the comparison harness.
+  public static final boolean FOUR_WAY = MODE == Mode.COMPARE && Boolean.getBoolean("hdbattle.effects.fourWay");
+
+  public static boolean geometryPass() {
+    return FOUR_WAY ? compareStep >= 2 : isMath();
+  }
 
   private HdEffects() { }
 
@@ -240,7 +246,7 @@ public final class HdEffects {
   }
 
   public static void setCompareStep(final int frameIndex) {
-    compareStep = Math.floorMod(frameIndex, 3);
+    compareStep = Math.floorMod(frameIndex, FOUR_WAY ? 4 : 3);
   }
 
   /**
@@ -257,6 +263,9 @@ public final class HdEffects {
         return 0;
       }
 
+      if(FOUR_WAY) {
+        return step == 2 ? 0 : step == 3 ? spriteMode : 1;
+      }
       return step == 2 && spriteMode >= 2 ? spriteMode : 1;
     }
 
@@ -277,7 +286,7 @@ public final class HdEffects {
     }
 
     if(mode == Mode.COMPARE) {
-      return Math.floorMod(step, 3) == 0 ? 0 : 1;
+      return FOUR_WAY ? (step == 0 ? 0 : 1) : (Math.floorMod(step, 3) == 0 ? 0 : 1);
     }
 
     return 1;
@@ -394,6 +403,10 @@ public final class HdEffects {
       return 0L;
     }
     synchronized(TMD_PLAN_CACHE) {
+      // Retire the previous generation before reusing its ID across deferred clears.
+      if(ACTIVE_PACKAGE_TOKENS.containsKey(packageId)) {
+        unloadPackageForMode(packageId, 0L, mode);
+      }
       final long token = nextPackageLoadToken++;
       ACTIVE_PACKAGE_TOKENS.put(packageId, token);
       return token;
@@ -737,6 +750,15 @@ public final class HdEffects {
    * {@code Models.animateTexture}) so vertical sampling wraps only inside the exact scrolled region.
    * Only blocks completely covered by {@code rect} have {@link TextureBlock#wrapV()} set.
    */
+  @Nullable
+  public static Runnable scrollMarker(final int x, final int y, final int w, final int h) {
+    if(!isSmooth()) {
+      return null;
+    }
+    final Rect4i rect = new Rect4i(x, y, w, h);
+    return () -> markTextureBlockScrollingV(rect);
+  }
+
   public static void markTextureBlockScrollingV(@Nullable final Rect4i rect) {
     if(!isSmooth()) {
       return;
@@ -1122,7 +1144,8 @@ public final class HdEffects {
       if(isVerticesAnimated(objTable)) {
         stats = new TmdRingSubdivider.Stats(0, 0, 0, "vertex_animated");
       } else if(objTable instanceof final TmdObjTable1c table) {
-        roundedObj = table.getOrBuildRoundedObj(drawTranslucent, faceBlockMatcherForPlan(plan, drawTranslucent), plan.boundBlocks());
+        roundedObj = table.getOrBuildRoundedObj(drawTranslucent, faceBlockMatcherForPlan(plan, drawTranslucent), plan.boundBlocks(),
+          model.effectSegments(table.effectRadius()));
         stats = table.getRoundedStats();
       }
       model.effectTmdPlan(plan, roundedObj, stats);

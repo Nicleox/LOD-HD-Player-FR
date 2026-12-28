@@ -85,6 +85,7 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
   @Override
   void acquire(final Obj obj, final int sequence) {
     super.acquire(obj, sequence);
+    this.geometryVariant = 0;
     this.hasTranslucencyOverride = false;
     this.alpha = -1.0f;
     this.useTextureAlpha = false;
@@ -188,8 +189,17 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     }
   }
 
+  private int geometryVariant;
+
+  public void geometryVariant(final boolean rounded) {
+    this.geometryVariant = rounded ? 1 : -1;
+  }
+
   @Override
   void render(@Nullable final Translucency translucency, final int layer) {
+    if(this.geometryVariant != 0 && (this.geometryVariant > 0) != HdEffects.geometryPass()) {
+      return;
+    }
     if(translucency != null) {
       this.shaderOptions.translucency(translucency);
     } else {

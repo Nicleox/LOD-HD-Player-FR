@@ -25,6 +25,16 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   private FloatBuffer effectBlockBuffer;
   private final Vector3f tempColour = new Vector3f();
 
+  /** Estimate the projected radius in pixels from the queued transform. Use broad tiers to avoid churn. */
+  public int effectSegments(final float radius) {
+    final int height = RENDERER == null ? 720 : RENDERER.getRenderHeight();
+    final Vector3f scale = this.transforms.getScale(new Vector3f());
+    final float extent = radius * Math.max(scale.x, Math.max(scale.y, scale.z));
+    final float depth = Math.abs(this.transforms.m32());
+    final float pixels = depth > extent ? height * Math.min(1.0f, 1.5f * extent / depth) : height;
+    return pixels <= 160 ? 64 : pixels <= 640 ? 96 : pixels <= 1440 ? 128 : 160;
+  }
+
   private final Matrix4f lightTransforms = new Matrix4f();
   private final FloatBuffer lightingBuffer;
 
@@ -196,6 +206,22 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     return super.hasTranslucency() || (this.ctmdFlags & 0x2) != 0;
   }
 
+  // Select only known translucent effect surfaces. Texture pages alone are shared across spells.
+  private static int surfaceMode(@Nullable final HdEffects.EffectPartSource source) {
+    if(source == null || source.objIndex() != 0) {
+      return 2;
+    }
+    final int part = source.partIndex();
+    return switch(source.packageId()) {
+      case 4176 -> part == 6 || part == 10 ? 3 : 2; // Demon's Gate curtains
+      case 4178 -> part == 13 || part == 14 ? 4 : 2; // Dark Mist ribbons
+      case 4274 -> part == 6 ? 5 : part >= 8 && part <= 10 ? 6 : 2; // Gates floor and beam
+      case 4172 -> part == 14 || part == 15 ? 6 : 2; // Astral Drain
+      case 4166 -> part == 16 ? 6 : 2; // White Silver Dragon tube
+      default -> 2;
+    };
+  }
+
   @Override
   public boolean hasTranslucency(final int index) {
     return super.hasTranslucency(index) || (this.ctmdFlags & 0x2) != 0;
@@ -213,8 +239,8 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     final int mode = HdEffects.resolveBattleTmdMode(configuredMode, plan != null && plan.hasAnyEligible() && !hasOverrides && !hasAnimatedClut, HdEffects.compareStep());
     final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
     final boolean rangedDraw = this.startVertex != 0 || this.vertexCount != 0;
-    final boolean useRoundedMesh = resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
-    final boolean useEffect = mode != 0 && discardMode != 1 && shaderUsable;
+    final boolean useRoundedMesh = (!HdEffects.FOUR_WAY || HdEffects.geometryPass()) && resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
+    final boolean useEffect = mode != 0 && discardMode != 1 && shaderUsable && !(HdEffects.FOUR_WAY && HdEffects.compareStep() == 2);
     this.usingEffectShader = useEffect;
 
     if(this.originalObj != null) {
@@ -248,7 +274,7 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
         RENDERER != null ? RENDERER::isClutAnimated : null
       );
       this.effectBlockBuffer.position(0).limit(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
-      opts.effectTmdMode(mode);
+      opts.effectTmdMode(HdEffects.geometryPass() ? surfaceMode(plan.source()) : mode);
       opts.effectBlockCount(blockCount);
       opts.effectBlocks(this.effectBlockBuffer);
       return;

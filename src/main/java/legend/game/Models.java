@@ -448,11 +448,8 @@ public final class Models {
       return;
     }
 
-    if(legend.game.combat.hd.HdEffects.isSmooth()) {
-      final legend.core.gpu.Rect4i copy = new legend.core.gpu.Rect4i(x & 0xffff, y & 0xffff, w, h);
-      GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.markTextureBlockScrollingV(copy));
-    }
-    GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x & 0xffff, y & 0xffff, w, h, true));
+    final Runnable marker = legend.game.combat.hd.HdEffects.scrollMarker(x & 0xffff, y & 0xffff, w, h);
+    GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x & 0xffff, y & 0xffff, w, h, true, marker));
 
     secondaryYOffsetH /= 16;
     h -= secondaryYOffsetH;

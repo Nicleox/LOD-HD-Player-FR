@@ -41,12 +41,33 @@ public class TmdObjTable1c extends TmdPart {
     @Nullable final TmdRingSubdivider.FaceBlockMatcher faceBlockMatcher,
     @Nullable final Object planKey
   ) {
-    if(this.roundedChecked && this.roundedForTranslucent == drawTranslucent && Objects.equals(this.roundedPlanKey, planKey)) {
+    return this.getOrBuildRoundedObj(drawTranslucent, faceBlockMatcher, planKey, 0);
+  }
+
+  private int detail;
+  private float radius = -1;
+
+  public float effectRadius() {
+    if(this.radius < 0) {
+      this.radius = 0;
+      for(final var vertex : this.vert_top_00) {
+        this.radius = Math.max(this.radius, vertex.length());
+      }
+    }
+    return this.radius;
+  }
+
+  @Nullable
+  public Obj getOrBuildRoundedObj(final boolean drawTranslucent, @Nullable final TmdRingSubdivider.FaceBlockMatcher faceBlockMatcher,
+                                  @Nullable final Object planKey, final int target) {
+    // Retain the highest requested tier for this plan, including when several instances share a mesh.
+    if(this.roundedChecked && target <= this.detail && this.roundedForTranslucent == drawTranslucent && Objects.equals(this.roundedPlanKey, planKey)) {
       return this.roundedObj;
     }
 
     this.clearRoundedObj();
-    final TmdRingSubdivider.Result result = TmdRingSubdivider.subdivide(this, 0, 0, 0, drawTranslucent, faceBlockMatcher);
+    this.detail = target;
+    final TmdRingSubdivider.Result result = TmdRingSubdivider.subdivide(this, 0, 0, 0, drawTranslucent, faceBlockMatcher, target);
     this.roundedStats = result.stats();
     this.roundedPlanKey = planKey;
     this.roundedForTranslucent = drawTranslucent;

@@ -352,7 +352,10 @@ vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxX, float pxDiagLong
                + flareRay(d, 136.0 * deg, 0.54, 0.048, pxSize, 0.24, 1.38) * 1.25
                + flareRay(d, 224.0 * deg, 0.62, 0.052, pxSize, 0.20, 1.36) * 1.35
                + flareRay(d, 315.0 * deg, 0.57, 0.050, pxSize, 0.22, 1.38) * 1.30;
-    return clamp((rgb + vec3(rays)) * r4m, 0.0, 1.0);
+    // Four-point white sparkle. Diffuse a fraction of the ray energy around each diagonal.
+    float across = abs(abs(d.x) - abs(d.y)) * 0.70710678;
+    float halo = exp(-80.0 * across * across) * (1.0 - smoothstep(0.08, 0.56, r4));
+    return clamp((rgb + vec3(0.88 * rays + 0.16 * halo)) * r4m, 0.0, 1.0);
   }
   if(shape == 6) {
     vec3 rgb = radialRamp5(r,

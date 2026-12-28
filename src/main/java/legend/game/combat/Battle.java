@@ -7786,12 +7786,9 @@ public class Battle extends EngineState<Battle> {
 
   @Method(0x800ead44L)
   public void applyTextureAnimation(final Rect4i rect, final int h) {
-    if(legend.game.combat.hd.HdEffects.isSmooth()) {
-      final Rect4i copy = new Rect4i(rect.x, rect.y, rect.w, rect.h);
-      GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.markTextureBlockScrollingV(copy));
-    }
-    GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, rect.x, rect.y + rect.h - h, rect.w, h, true));
-    GPU.queueCommand(1, new GpuCommandCopyVramToVram(rect.x, rect.y + h, rect.x, rect.y, rect.w, rect.h - h, true));
+    final Runnable marker = legend.game.combat.hd.HdEffects.scrollMarker(rect.x, rect.y, rect.w, rect.h);
+    GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, rect.x, rect.y + rect.h - h, rect.w, h, true, marker));
+    GPU.queueCommand(1, new GpuCommandCopyVramToVram(rect.x, rect.y + h, rect.x, rect.y, rect.w, rect.h - h, true, marker));
     GPU.queueCommand(1, new GpuCommandCopyVramToVram(rect.x, rect.y, 960, 256, rect.w, h, false));
   }
 
@@ -8174,10 +8171,7 @@ public class Battle extends EngineState<Battle> {
 
     //LAB_800ebe94
     if(s0 != 0) {
-      if(legend.game.combat.hd.HdEffects.isSmooth()) {
-        final legend.core.gpu.Rect4i copy = new legend.core.gpu.Rect4i(x, y, w, h);
-        GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.markTextureBlockScrollingV(copy));
-      }
+      final Runnable marker = legend.game.combat.hd.HdEffects.scrollMarker(x, y, w, h);
       final int s1 = s0 / 16;
       final int s4 = h - s1;
 
@@ -8185,14 +8179,14 @@ public class Battle extends EngineState<Battle> {
       if(t1 == 0) {
         s6 = 256 + s1;
 
-        GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x, y, w, h, true));
+        GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x, y, w, h, true, marker));
         GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + s4, 960, 256, w, s1, false));
         GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, s6, w, s4, false));
       } else {
         //LAB_800ebf88
         s6 = 256 + s4;
 
-        GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x, y, w, h, true));
+        GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x, y, w, h, true, marker));
         GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, s6, w, s1, false));
         GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + s1, 960, 256, w, s4, false));
       }

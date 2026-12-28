@@ -141,8 +141,9 @@ public final class TmdRingSubdivider {
     final boolean closed;
     final int rowCount; // number of quad rows
     final int colCount; // number of quad columns
-    final int uSub;
-    final int vSub;
+    int uSub;
+    int vSub;
+    boolean torus;
     final int[][] gridPosIds; // closed: [rows+1][cols]; open: [rows+1][cols+1]
     final DecodedFace[][] quads; // [rows][cols]
     final int[][] tlCorner;
@@ -252,6 +253,11 @@ public final class TmdRingSubdivider {
     final boolean drawTranslucent,
     @Nullable final FaceBlockMatcher faceBlockMatcher
   ) {
+    return subdivide(objTable, specialFlags, textureWidth, textureHeight, drawTranslucent, faceBlockMatcher, 0);
+  }
+
+  static Result subdivide(final TmdPart objTable, final int specialFlags, final int textureWidth, final int textureHeight,
+                          final boolean drawTranslucent, @Nullable final FaceBlockMatcher faceBlockMatcher, final int targetSegments) {
     final List<Vector3f> uniquePositions = new ArrayList<>();
     final Map<PosKey, Integer> posMap = new HashMap<>();
     final List<DecodedFace> faces = new ArrayList<>();
@@ -542,6 +548,25 @@ public final class TmdRingSubdivider {
       return new Result(null, new Stats(0, trianglesBefore, trianglesBefore, reason));
     }
 
+    // Preserve the baseline mesh when extra detail would exceed the existing per-part budget.
+    long budget = MAX_ADDED_TRIANGLES_PER_PART;
+    for(final ShellGrid shell : shells) {
+      budget -= 2L * shell.rowCount * shell.colCount * (shell.uSub * shell.vSub - 1);
+    }
+    for(final ShellGrid shell : shells) {
+      if(targetSegments <= 0 || budget <= 0) {
+        break;
+      }
+      final int gridDetail = targetSegments >= 128 ? 8 : 6;
+      final int u = shell.closed ? Math.clamp(Math.ceilDiv(targetSegments, shell.colCount), shell.uSub, 16) : (shell.colCount > 1 ? gridDetail : shell.uSub);
+      final int v = shell.closed ? (shell.rowCount > 1 ? 4 : 1) : (shell.rowCount > 1 ? gridDetail : shell.vSub);
+      final long cost = 2L * shell.rowCount * shell.colCount * (u * v - shell.uSub * shell.vSub);
+      if(cost <= budget) {
+        shell.uSub = u;
+        shell.vSub = v;
+        budget -= cost;
+      }
+    }
     long addedTriangles = 0L;
     for(final ShellGrid shell : shells) {
       final long origQuads = (long)shell.rowCount * shell.colCount;
@@ -660,9 +685,11 @@ public final class TmdRingSubdivider {
             for(int r = 0; r < m; r++) {
               colOrig[r] = ringFine[r][fc];
             }
-            final Vector3f[] colFine = subdivideOpenCurveWithCorners(colOrig, vSub, null);
+            final Vector3f[] colFine = shell.torus
+              ? subdivideClosedRing(Arrays.copyOf(colOrig, rows), vSub, null)
+              : subdivideOpenCurveWithCorners(colOrig, vSub, null);
             for(int fr = 0; fr < fineRows; fr++) {
-              surface[fr][fc] = colFine[fr];
+              surface[fr][fc] = colFine[fr % colFine.length];
             }
           }
         }
@@ -834,7 +861,7 @@ public final class TmdRingSubdivider {
     }
 
     if(boundaryAdj.isEmpty()) {
-      return null;
+      return detectTorus(component, edgeMap, uniquePositions);
     }
     for(final List<Integer> nbrs : boundaryAdj.values()) {
       if(nbrs.size() != 2) {
@@ -1195,6 +1222,87 @@ public final class TmdRingSubdivider {
       grid.constrainedRight[r] = isEdgeConstrainedByOtherFace(grid.gridPosIds[r][cols], grid.gridPosIds[r + 1][cols], componentIds, allFaces, globalEdgeToFaces, uniquePositions);
     }
     return grid;
+  }
+
+  /** A closed tube has no boundary loops. Follow opposite edges through a complete quad lattice.
+   * Require circular major rings and an untwisted seam, leaving arbitrary closed models alone. */
+  @Nullable
+  private static ShellGrid detectTorus(final List<DecodedFace> faces, final Map<EdgeKey, List<DecodedFace>> edges,
+                                      final List<Vector3f> positions) {
+    if(faces.size() < 36 || faces.size() > MAX_ADDED_TRIANGLES_PER_PART / 14) {
+      return null;
+    }
+    final DecodedFace seed = faces.getFirst();
+    for(int axis = 0; axis < 2; axis++) {
+      final int start = seed.perimeter[axis];
+      final int side = seed.perimeter[axis + 1];
+      int a = start;
+      int b = side;
+      DecodedFace face = seed;
+      final List<Integer> loop = new ArrayList<>();
+      do {
+        loop.add(a);
+        final int[] p = face.perimeter;
+        int i = 0;
+        while(i < 4 && p[i] != a) {
+          i++;
+        }
+        if(i == 4 || loop.size() > faces.size() / 6) {
+          break;
+        }
+        final int nextA = p[(i + 1) % 4] == b ? p[(i + 3) % 4] : p[(i + 1) % 4];
+        b = p[(i + 2) % 4];
+        a = nextA;
+        final List<DecodedFace> adj = edges.get(EdgeKey.of(a, b));
+        face = adj.get(0) == face ? adj.get(1) : adj.get(0);
+      } while(face != seed);
+      final int cols = loop.size();
+      if(face != seed || a != start || b != side || cols < 6 || faces.size() % cols != 0) {
+        continue;
+      }
+      final int rows = faces.size() / cols;
+      if(rows < 6 || rows > cols) {
+        continue;
+      }
+      final ShellGrid grid = new ShellGrid(true, rows, cols, RING_SUBDIVISIONS, HEIGHT_SUBDIVISIONS);
+      grid.torus = true;
+      grid.gridPosIds[0] = loop.stream().mapToInt(Integer::intValue).toArray();
+      final Set<Integer> used = new HashSet<>();
+      final Set<Integer> vertices = new HashSet<>();
+      for(int r = 0; r < rows; r++) {
+        final int[] row = grid.gridPosIds[r];
+        final int[] next = grid.gridPosIds[r + 1];
+        final Vector3f[] loopPoints = Arrays.stream(row).mapToObj(positions::get).toArray(Vector3f[]::new);
+        if(tryFitCircle(loopPoints, true) == null && fitEllipse(loopPoints) == null) {
+          return null;
+        }
+        int expected = -1;
+        for(int c = 0; c < cols; c++) {
+          final int d = (c + 1) % cols;
+          final List<DecodedFace> adj = edges.get(EdgeKey.of(row[c], row[d]));
+          if(adj == null || !vertices.add(row[c])) {
+            return null;
+          }
+          final DecodedFace previous = r > 0 ? grid.quads[r - 1][c] : null;
+          final int anchor = c == 0 ? side : expected;
+          final DecodedFace f = previous != null ? (adj.get(0) == previous ? adj.get(1) : adj.get(0))
+            : (Arrays.stream(adj.get(0).perimeter).anyMatch(id -> id == anchor) ? adj.get(0) : adj.get(1));
+          if(!used.add(f.id) || !mapQuadToGridSlot(f, row[c], row[d], grid, r, c)) {
+            return null;
+          }
+          next[c] = f.corners[grid.blCorner[r][c]].posId;
+          if(c > 0 && next[c] != expected) {
+            return null;
+          }
+          expected = f.corners[grid.brCorner[r][c]].posId;
+        }
+        if(expected != next[0]) {
+          return null;
+        }
+      }
+      return Arrays.equals(grid.gridPosIds[0], grid.gridPosIds[rows]) ? grid : null;
+    }
+    return null;
   }
 
   private static boolean mapQuadToGridSlot(final DecodedFace chosen, final int a, final int b, final ShellGrid grid, final int r, final int c) {
@@ -1711,7 +1819,7 @@ public final class TmdRingSubdivider {
       final int runCount = end - start + 1;
       final Vector3f[] run = new Vector3f[runCount];
       System.arraycopy(points, start, run, 0, runCount);
-      final Vector3f[] sub = evalOpenCatmullRomRun(run, subdivisions);
+      final Vector3f[] sub = subdivideCurve(run, subdivisions, false);
       System.arraycopy(sub, 0, out, start * subdivisions, (runCount - 1) * subdivisions);
       start = end;
     }
@@ -1745,6 +1853,51 @@ public final class TmdRingSubdivider {
     return out;
   }
 
+  /** Fit the first harmonic of uniformly spaced ellipse samples. Retain small authored offsets. */
+  private record Ellipse(Vector3f centre, Vector3f cosine, Vector3f sine, double step) {
+    Vector3f position(final double sample) {
+      final double angle = sample * this.step;
+      return new Vector3f(this.centre).fma((float)Math.cos(angle), this.cosine).fma((float)Math.sin(angle), this.sine);
+    }
+
+    Vector3f interpolate(final Vector3f[] points, final int i, final float t) {
+      final int j = (i + 1) % points.length;
+      return this.position(i + t)
+        .fma(1 - t, new Vector3f(points[i]).sub(this.position(i)))
+        .fma(t, new Vector3f(points[j]).sub(this.position(j)));
+    }
+  }
+
+  @Nullable
+  private static Ellipse fitEllipse(final Vector3f[] points) {
+    final int n = points.length;
+    if(n < 8) {
+      return null;
+    }
+    final double step = 2 * Math.PI / n;
+    final Vector3f centre = new Vector3f(), cosine = new Vector3f(), sine = new Vector3f();
+    for(int i = 0; i < n; i++) {
+      centre.add(points[i]);
+      cosine.fma((float)Math.cos(step * i), points[i]);
+      sine.fma((float)Math.sin(step * i), points[i]);
+    }
+    centre.div(n);
+    cosine.mul(2.0f / n);
+    sine.mul(2.0f / n);
+    final float major = Math.max(cosine.length(), sine.length());
+    final float width = new Vector3f(cosine).cross(sine).length() / major;
+    if(!(width > 0.1f * major)) {
+      return null;
+    }
+    final Ellipse ellipse = new Ellipse(centre, cosine, sine, step);
+    for(int i = 0; i < n; i++) {
+      if(ellipse.position(i).distance(points[i]) > CIRCLE_FIT_TOLERANCE * width) {
+        return null;
+      }
+    }
+    return ellipse;
+  }
+
   /** Subdivides a closed ring (or open column curve) into {@code subdivisions} segments per span. */
   static Vector3f[] subdivideCurve(final Vector3f[] points, final int subdivisions, final boolean closed) {
     final int n = points.length;
@@ -1753,6 +1906,7 @@ public final class TmdRingSubdivider {
     final Vector3f[] out = new Vector3f[outLen];
 
     final CircleFit circle = (closed || n >= 4) ? tryFitCircle(points, closed) : null;
+    final Ellipse ellipse = closed && circle == null ? fitEllipse(points) : null;
 
     for(int i = 0; i < spans; i++) {
       final Vector3f p1 = points[i];
@@ -1774,6 +1928,8 @@ public final class TmdRingSubdivider {
           final double t = (double)s / subdivisions;
           if(circle != null) {
             out[i * subdivisions + s] = circle.eval(points, i, t, closed);
+          } else if(ellipse != null) {
+            out[i * subdivisions + s] = ellipse.interpolate(points, i, (float)t);
           } else {
             out[i * subdivisions + s] = evalCentripetalCatmullRom(p0, p1, p2, p3, t);
           }

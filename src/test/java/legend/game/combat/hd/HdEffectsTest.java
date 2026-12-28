@@ -566,8 +566,21 @@ class HdEffectsTest {
       gpu.updateVramTexture();
       assertNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
 
+      // A TIM upload can land between constructing a scroll command and running it.
+      final Rect4i area = new Rect4i(0, 0, 4, 2);
+      final var scroll = new legend.core.gpu.GpuCommandCopyVramToVram(0, 1, 0, 0, 4, 1, true,
+        () -> HdEffects.markTextureBlockScrollingVForMode(area, HdEffects.Mode.MATH));
+      gpu.uploadWithVramMetadata(() -> gpu.uploadData15(tim.getImageRect(), tim.getImageData()),
+        () -> HdEffects.registerTimForMode(tim, 4274, tok1, HdEffects.Mode.MATH));
+      scroll.render(gpu);
+      gpu.updateVramTexture();
+      assertNotNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
+
       // Deferred global teardown captured before Battle 2 starts must not erase Battle 2's newer token or part
       final long hudOld = HdEffects.beginPackageLoadForMode(4114, HdEffects.Mode.MATH);
+      assertTrue(HdEffects.registerTimForMode(tim, 4114, hudOld, HdEffects.Mode.MATH));
+      final TmdPart retired = buildTmdPart(List.of(quadPacket(10 << 6, 0x20, 0, 0, 8, 0, 0, 8, 8, 8)));
+      HdEffects.registerEffectPackagePartForMode(retired, 4114, 1, 0, HdEffects.Mode.MATH);
       final long clearEpoch = HdEffects.captureClearEpoch();
       final long hudNew = HdEffects.beginPackageLoadForMode(4114, HdEffects.Mode.MATH);
       final TmdPart hudPart = buildTmdPart(List.of(quadPacket(10 << 6, 0x20, 0, 0, 8, 0, 0, 8, 8, 8)));
@@ -575,6 +588,8 @@ class HdEffectsTest {
       HdEffects.clearEffectPackageParts(clearEpoch);
 
       assertNotNull(HdEffects.effectSourceOf(hudPart));
+      assertNull(HdEffects.effectSourceOf(retired));
+      assertNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
       assertFalse(HdEffects.registerTimForMode(tim, 4114, hudOld, HdEffects.Mode.MATH));
       assertTrue(HdEffects.registerTimForMode(tim, 4114, hudNew, HdEffects.Mode.MATH));
       assertNotNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
@@ -742,6 +757,27 @@ class HdEffectsTest {
     assertTrue(source.contains("float sourceFormulaCoverage(vec2 sampleUv, ivec2 iMin, ivec2 iMax)"));
     assertTrue(source.contains("layout(std140) uniform effectShapes"));
     assertTrue(source.contains("useSmooth ? 0.5 * smoothCoverage : 0.5"));
+  }
+
+  @Test
+  void roundsClosedTubeWithoutOpenBoundaries() {
+    final List<Vector3f> vertices = new ArrayList<>();
+    final List<byte[]> faces = new ArrayList<>();
+    for(int row = 0; row < 6; row++) {
+      final double minor = row * Math.PI / 3;
+      final double radius = 500 + 75 * Math.cos(minor);
+      for(int col = 0; col < 12; col++) {
+        final double angle = col * Math.PI / 6;
+        vertices.add(new Vector3f((float)Math.round(radius * Math.cos(angle)), (float)Math.round(radius * Math.sin(angle)), (float)Math.round(75 * Math.sin(minor))));
+        final int next = (col + 1) % 12;
+        final int a = row * 12, b = (row + 1) % 6 * 12;
+        faces.add(quadPacketWithVerts(10 << 6, 0x20, 0, 0, 8, 0, 0, 8, 8, 8, a + col, a + next, b + col, b + next));
+      }
+    }
+    final var result = TmdRingSubdivider.subdivide(buildTmdPartWithGeom(vertices, List.of(0x3e00_0001), faces), 0, 0, 0, false);
+    assertNotNull(result.part());
+    assertEquals(144, result.stats().trianglesBefore());
+    assertEquals(1152, result.stats().trianglesAfter());
   }
 
   @Test
