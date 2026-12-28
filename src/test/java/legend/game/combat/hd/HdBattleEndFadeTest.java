@@ -25,6 +25,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static legend.game.combat.bent.BattleEntity27c.FLAG_HIDE;
 import static org.junit.jupiter.api.Assertions.*;
@@ -236,6 +237,109 @@ class HdBattleEndFadeTest {
     mod.stateChanged(new EngineStateChangeEvent(null, new StubState()));
     assertEquals(1, enemy.deleted);
     assertEquals(1, player.deleted);
+    assertEquals(deletedBefore + 1, HdBattleMod.DELETED[0]);
+  }
+
+  private static DragoonPreload preloadOf(final StubBody body) {
+    final var preload = new DragoonPreload(CompletableFuture.completedFuture(new DragoonPreload.Decoded(null)));
+    assertSame(body, preload.advance((actor, textures) -> body));
+    return preload;
+  }
+
+  @Test
+  void dragoonTransformationSceneClosesOnTickerDeallocateAndKeepsNormalBodyUntilSlotDeallocates() {
+    final var mod = new HdBattleMod(index -> null, new StubQueue());
+    final var normalBody = new StubBody(1L << 14);
+    final var sceneBody = new StubBody(0);
+    final var hidden = new Model124("dragoon-opening");
+    hidden.partInvisible_f4 = ~0L;
+    final long deletedBefore = HdBattleMod.DELETED[0];
+
+    mod.registerForTest(6, null, normalBody, 0, null);
+    mod.openSceneForTest(6, 20, preloadOf(sceneBody), hidden, 1L << 2, 21);
+    assertTrue(mod.hasOpenSceneForTest());
+
+    // Effect script deallocates first: restores hidden native model while scene stays open
+    mod.lifecycle(event(21, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    assertEquals(1L << 2, hidden.partInvisible_f4);
+    assertTrue(mod.hasOpenSceneForTest());
+    assertEquals(0, sceneBody.deleted);
+    assertEquals(0, normalBody.deleted);
+
+    // DEFF ticker deallocates at fade start: closes transformation preload once, keeps normal body through fade
+    mod.lifecycle(event(20, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    assertFalse(mod.hasOpenSceneForTest());
+    assertEquals(1, sceneBody.deleted);
+    assertEquals(0, normalBody.deleted);
+
+    // Repeat ticker deallocate never double-frees
+    mod.lifecycle(event(20, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    assertEquals(1, sceneBody.deleted);
+
+    // Normal body deallocates at full black -> deleted once
+    mod.lifecycle(event(6, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    assertEquals(1, normalBody.deleted);
+    assertEquals(deletedBefore + 1, HdBattleMod.DELETED[0]);
+
+    mod.stateChanged(new EngineStateChangeEvent(null, new StubState()));
+    assertEquals(1, sceneBody.deleted);
+    assertEquals(1, normalBody.deleted);
+    assertEquals(deletedBefore + 1, HdBattleMod.DELETED[0]);
+  }
+
+  @Test
+  void dragoonSpellSceneBorrowsPartyBodyAndClosesOnTickerOrStateChangeWithoutDoubleFree() {
+    final var mod = new HdBattleMod(index -> null, new StubQueue());
+    final var dragoonBody = new StubBody(0);
+    final var hidden = new Model124("dragoon-spell");
+    hidden.partInvisible_f4 = ~0L;
+    final String label = "Dragoon lavitz";
+    final long releasedBefore = HdBattleMod.DRAGOON_STATS.getOrDefault(label, new long[4])[1];
+
+    mod.registerForTest(7, null, dragoonBody, 1, label, true);
+    mod.openSceneForTest(7, 22, null, hidden, 1L << 4, 23);
+
+    // DEFF ticker deallocates: restores native model and closes scene without deleting borrowed Dragoon body
+    mod.lifecycle(event(22, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    assertFalse(mod.hasOpenSceneForTest());
+    assertEquals(1L << 4, hidden.partInvisible_f4);
+    assertEquals(0, dragoonBody.deleted);
+
+    // Dragoon body deallocates at full black -> deleted once
+    mod.lifecycle(event(7, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    assertEquals(1, dragoonBody.deleted);
+    assertEquals(releasedBefore + 1, HdBattleMod.DRAGOON_STATS.get(label)[1]);
+
+    // Repeat deallocate and state change never double-free
+    mod.lifecycle(event(7, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
+    mod.stateChanged(new EngineStateChangeEvent(null, new StubState()));
+    assertEquals(1, dragoonBody.deleted);
+    assertEquals(releasedBefore + 1, HdBattleMod.DRAGOON_STATS.get(label)[1]);
+  }
+
+  @Test
+  void engineStateChangeClosesOpenDragoonScenePreloadAndRestoresHiddenModelOnce() {
+    final var mod = new HdBattleMod(index -> null, new StubQueue());
+    final var normalBody = new StubBody(1L << 14);
+    final var sceneBody = new StubBody(0);
+    final var hidden = new Model124("dragoon-state-change");
+    hidden.partInvisible_f4 = ~0L;
+    final long deletedBefore = HdBattleMod.DELETED[0];
+
+    mod.registerForTest(6, null, normalBody, 0, null);
+    mod.openSceneForTest(6, 24, preloadOf(sceneBody), hidden, 1L << 5, 25);
+
+    // Forced exit without DEFF or combatant deallocate: releaseAll() closes scene, restores model and deletes both bodies once
+    mod.stateChanged(new EngineStateChangeEvent(null, new StubState()));
+    assertFalse(mod.hasOpenSceneForTest());
+    assertEquals(1L << 5, hidden.partInvisible_f4);
+    assertEquals(1, sceneBody.deleted);
+    assertEquals(1, normalBody.deleted);
+    assertEquals(deletedBefore + 1, HdBattleMod.DELETED[0]);
+
+    mod.stateChanged(new EngineStateChangeEvent(null, new StubState()));
+    assertEquals(1, sceneBody.deleted);
+    assertEquals(1, normalBody.deleted);
     assertEquals(deletedBefore + 1, HdBattleMod.DELETED[0]);
   }
 }
