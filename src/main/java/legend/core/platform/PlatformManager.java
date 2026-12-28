@@ -116,6 +116,11 @@ public abstract class PlatformManager {
 
   }
 
+  /** Drains pending platform input events without running repeat, focus-loss clearing, rumble or action-state resets */
+  public void pollEvents() {
+
+  }
+
   protected abstract void tickInput();
   public abstract void rumble(final float intensity, final int ms);
   public abstract void rumble(final float bigIntensity, final float smallIntensity, final int ms);
