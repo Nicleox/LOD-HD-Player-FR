@@ -1,7 +1,9 @@
 package legend.game.combat.shana;
 
+import legend.game.combat.Battle;
 import legend.game.combat.bent.PlayerBattleEntity;
 import legend.game.modding.events.battle.*;
+import legend.game.modding.events.engine.EngineStateChangeEvent;
 import legend.game.scripting.ScriptLifecycleEvent;
 import org.legendofdragoon.modloader.Mod;
 import org.legendofdragoon.modloader.events.EventListener;
@@ -19,6 +21,7 @@ public final class ShanaMod {
     Entry(PlayerBattleEntity p,ShanaBattleModel m){player=p;mesh=m;}
   }
   private final Map<Integer,Entry> entries=new HashMap<>();
+  private Battle activeBattle;
   public static volatile long queuedFrames,modelsCreated,modelsDeleted;
   public ShanaMod(){if(legacyActive())EVENTS.register(this);}
   /** BB-1B ownership: production Battle HD owns Shana whenever -Dshana.battle.hdAssets is present (an invalid payload then leaves the native model). */
@@ -31,6 +34,8 @@ public final class ShanaMod {
     return true;
   }
   @EventListener public void loaded(CombatantModelLoadedEvent event) {
+    if(activeBattle!=null&&event.battle!=activeBattle)releaseAll();
+    activeBattle=event.battle;
     if(event.combatant.charSlot_19c<0)return;int index=6+event.combatant.charSlot_19c;remove(index);
     var player=SCRIPTS.getObject(index,PlayerBattleEntity.class);
     if(player==null||player.charId_272!=2||event.combatant.isDragoon())return;
@@ -54,5 +59,6 @@ public final class ShanaMod {
     }
   }
   private void remove(int index){var old=entries.remove(index);if(old!=null){if(old.replacing)old.player.model_148.partInvisible_f4=old.savedVisibility;old.mesh.delete();modelsDeleted++;}}
-  @EventListener public void ended(BattleEndedEvent event){for(int i:entries.keySet().toArray(Integer[]::new))remove(i);}
+  private void releaseAll(){for(int i:entries.keySet().toArray(Integer[]::new))remove(i);activeBattle=null;}
+  @EventListener public void stateChanged(EngineStateChangeEvent event){if(event.engineState!=activeBattle)releaseAll();}
 }

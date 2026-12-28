@@ -2,12 +2,13 @@ package legend.game.combat.hd;
 
 import legend.core.renderer.InterpolationMode;
 import legend.game.hdactor.HdActorRegistry;
+import legend.game.combat.Battle;
 import legend.game.combat.bent.BattleEntity27c;
 import legend.game.combat.bent.PlayerBattleEntity;
 import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.ModelEffect13c;
-import legend.game.modding.events.battle.BattleEndedEvent;
 import legend.game.modding.events.battle.CombatantModelLoadedEvent;
+import legend.game.modding.events.engine.EngineStateChangeEvent;
 import legend.game.scripting.ScriptLifecycleEvent;
 import legend.game.scripting.ScriptState;
 import legend.game.types.Model124;
@@ -169,6 +170,7 @@ public final class HdBattleMod {
   private final CloneQueue cloneQueue;
   private final Map<Integer, Entry> entries = new HashMap<>();
   private final Map<Integer, CloneEntry> clones = new HashMap<>();
+  private Battle activeBattle;
 
   HdBattleMod(final IntFunction<ScriptView> scriptLookup, final CloneQueue cloneQueue) {
     this.scriptLookup = scriptLookup;
@@ -319,6 +321,10 @@ public final class HdBattleMod {
   }
 
   @EventListener public void loaded(final CombatantModelLoadedEvent event) {
+    if(this.activeBattle != null && event.battle != this.activeBattle) {
+      this.releaseAll();
+    }
+    this.activeBattle = event.battle;
     if(event.combatant.charSlot_19c < 0) {
       if(this.actors.hasBattleActors() || enemyHdConfigured()) {
         this.loadEnemy(event);
@@ -401,9 +407,9 @@ public final class HdBattleMod {
       this.cloneLifecycle(event);
       return;
     }
-    final var model = entry.owner.model_148;
     switch(event.getLifecycle()) {
       case PRE_RENDER_CALLBACK -> {
+        final var model = entry.owner.model_148;
         final var state = SCRIPTS.getState(event.scriptIndex);
         if(!entry.checked && model.modelParts_00 != null) {
           entry.checked = true;
@@ -460,6 +466,7 @@ public final class HdBattleMod {
       }
       case POST_RENDER_CALLBACK -> {
         if(entry.replacing) {
+          final var model = entry.owner.model_148;
           model.partInvisible_f4 = entry.savedVisibility;
           entry.replacing = false;
           entry.body.clearNativeParts(entry.owner);
@@ -635,12 +642,20 @@ public final class HdBattleMod {
     }
   }
 
-  @EventListener public void ended(final BattleEndedEvent event) {
+  private void releaseAll() {
     for(final int cloneIndex : this.clones.keySet().toArray(Integer[]::new)) {
       this.removeClone(cloneIndex);
     }
     for(final int index : this.entries.keySet().toArray(Integer[]::new)) {
       this.remove(index);
+    }
+    this.activeBattle = null;
+  }
+
+  /** Keep HD models alive through Battle.fadeOutBattle() until PRE_DEALLOCATE in Battle.deallocateCombat(); release here only if the state changes without deallocating them. */
+  @EventListener public void stateChanged(final EngineStateChangeEvent event) {
+    if(event.engineState != this.activeBattle) {
+      this.releaseAll();
     }
   }
 }
