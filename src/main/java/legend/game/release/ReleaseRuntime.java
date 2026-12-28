@@ -191,7 +191,14 @@ public final class ReleaseRuntime {
     if(catalog.has("hd_actors")) {
       for(final var folder : catalog.getAsJsonArray("hd_actors")) {
         final String relative = folder.getAsString();
-        if(assets.has(relative + "/actor.json")) folders.add(ReleaseFiles.member(root, relative));
+        if(assets.has(relative + "/actor.json")) {
+          final Path actor = ReleaseFiles.member(root, relative);
+          // The registry discovers this optional file by name. Only listed files passed verifyFiles above.
+          require(assets.has(relative + "/dragoon-scenes.json")
+              || Files.notExists(actor.resolve("dragoon-scenes.json"), LinkOption.NOFOLLOW_LINKS),
+              "Unlisted release file: " + relative + "/dragoon-scenes.json");
+          folders.add(actor);
+        }
       }
     }
     return List.copyOf(folders);

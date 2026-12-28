@@ -78,6 +78,29 @@ final class FruegelReleaseTest {
     }
   }
 
+  @Test void releaseRequiresCatalogIntegrityForOptionalDragoonScenes(@TempDir final Path root) throws Exception {
+    final Path actor = HdActorManifestTest.writeActor(root.resolve("hero"), "hero", 11);
+    HdActorManifestTest.makeDragoon(actor, "lavitz", "a".repeat(64));
+    final JsonObject catalog = JsonParser.parseString("""
+      {"assets":{},"hd_actors":["hero"]}
+      """).getAsJsonObject();
+    final var assets = catalog.getAsJsonObject("assets");
+    for(final String file : List.of("actor.json", "body.glb", "rig.json")) {
+      assets.addProperty("hero/" + file, sha256(actor.resolve(file)));
+    }
+    assertEquals(List.of(actor), ReleaseRuntime.verifyAssetsAndSelectActorFolders(root, catalog));
+    final Path scenes = actor.resolve("dragoon-scenes.json");
+    Files.writeString(scenes, """
+      {"scenes":[{"package":123,"file":0,"sha256":"%s","fingerprint":"%s"}]}
+      """.formatted("b".repeat(64), "c".repeat(64)));
+    assertThrows(IOException.class, () -> ReleaseRuntime.verifyAssetsAndSelectActorFolders(root, catalog));
+    assets.addProperty("hero/dragoon-scenes.json", sha256(scenes));
+    final var registry = HdActorRegistry.forLaunch(ReleaseRuntime.verifyAssetsAndSelectActorFolders(root, catalog));
+    assertNotNull(registry.scene(Path.of("SECT/DRGN0.BIN/123"), Path.of("characters/lavitz/models/dragoon")));
+    Files.writeString(scenes, "{\"scenes\":[]}");
+    assertThrows(IOException.class, () -> ReleaseRuntime.verifyAssetsAndSelectActorFolders(root, catalog));
+  }
+
   private static void restoreProperty(final String key, final String previous) {
     if(previous == null) System.clearProperty(key);
     else System.setProperty(key, previous);
