@@ -2,6 +2,8 @@ package legend.game.combat.hd;
 
 import legend.core.gpu.Rect4i;
 import legend.core.renderer.InterpolationMode;
+import legend.core.renderer.QueuedModelStandard;
+import legend.core.renderer.Translucency;
 import legend.game.hdactor.HdActorManifest;
 import legend.game.hdactor.HdActorManifestTest;
 import legend.game.hdactor.HdActorRegistry;
@@ -24,6 +26,66 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Which form is picked, how often an HD Dragoon body is created and released, and that every bad input keeps the original. */
 class HdBattleDragoonTest {
   @TempDir Path root;
+
+  @Test void openingHasItsOwnFileAndGeometryAndOnlyBorrowsTheNormalSlot() throws Exception {
+    final var normal = this.modelDirectory("lavitz");
+    final var folder = this.actor("lavitz", normal);
+    final var pack = Files.createDirectories(this.root.resolve("SECT/DRGN0.BIN/123"));
+    final var file = Files.createDirectories(pack.resolve("0")).resolve("1");
+    Files.writeString(file, "opening");
+    final var model = HdBattleCloneHookTest.singleVertexModel((short)5);
+    final var parts = new legend.core.gte.ModelPart10[16];
+    java.util.Arrays.fill(parts, model.modelParts_00[0]);
+    model.modelParts_00 = parts;
+    final String config = """
+      {"scenes":[{"package":123,"file":2,"sha256":"%s","fingerprint":"%s",
+        "normal":{"file":1,"parts":16,"sha256":"%s","fingerprint":"%s"}}]}
+      """.formatted("a".repeat(64), "b".repeat(64), HdBattleFiles.hash(file), HdBattleFiles.fingerprint(model));
+    Files.writeString(folder.resolve("dragoon-scenes.json"), config);
+    final var registry = HdActorRegistry.forLaunch(List.of(folder));
+    final var scene = registry.scene(pack, normal.resolveSibling("combat"));
+    assertEquals(2, scene.file());
+    assertEquals(1, HdBattleMod.verifiedOpening(scene, pack).file());
+    assertFalse(HdBattleMod.matchesScene(scene, model));
+    final var mod = this.mod(folder);
+    assertNull(mod.openingBody(6, null, scene, model));
+    final var body = new Body();
+    mod.registerForTest(6, null, body, 1, "Lavitz");
+    assertSame(body, mod.openingBody(6, null, scene, model));
+    assertSame(body, mod.openingBody(6, null, scene, model));
+    assertEquals(0, body.deleted);
+    model.modelParts_00[0].tmd_08.vert_top_00[0].x++;
+    assertNull(mod.openingBody(6, null, scene, model));
+    model.modelParts_00[0].tmd_08.vert_top_00[0].x--;
+    mod.loadDragoon(6, null, 1, normal, this.factory);
+    assertEquals(1, body.deleted);
+    assertNull(mod.openingBody(6, null, scene, model));
+    end(mod);
+    assertEquals(1, body.deleted);
+    assertEquals(1, this.bodies.getFirst().deleted);
+    Files.writeString(file, "changed");
+    assertNull(HdBattleMod.verifiedOpening(scene, pack));
+    Files.writeString(folder.resolve("dragoon-scenes.json"), config.replace("\"file\":1", "\"file\":2"));
+    assertNull(HdActorRegistry.forLaunch(List.of(folder)).scene(pack, normal));
+  }
+
+  @Test void sceneColourHonoursNeutralFlagAndTranslucency() {
+    class Draw extends QueuedModelStandard {
+      final org.joml.Vector3f rgb = new org.joml.Vector3f(1);
+      Translucency mode;
+      Draw() { super(null, null, null, null); }
+      @Override public QueuedModelStandard colour(float r, float g, float b) { this.rgb.set(r,g,b); return this; }
+      @Override public QueuedModelStandard translucency(Translucency value) { this.mode = value; return this; }
+    }
+    final var tint = new org.joml.Vector3i(128, 64, 0);
+    final var draw = new Draw();
+    HdBattleBody.sceneColour(draw, 0x40, tint, false);
+    assertEquals(new org.joml.Vector3f(1), draw.rgb);
+    assertNull(draw.mode);
+    HdBattleBody.sceneColour(draw, 0x6000_0000, tint, false);
+    assertEquals(new org.joml.Vector3f(1, .5f, 0), draw.rgb);
+    assertEquals(Translucency.B_MINUS_F, draw.mode);
+  }
 
   @Test void sceneNeedsConfiguredPackageOwnerAndOrderedGeometry() throws Exception {
     final var dir = this.modelDirectory("lavitz");
@@ -79,8 +141,9 @@ class HdBattleDragoonTest {
     }
   }
 
-  private static final class Body implements HdBattleBody {
+  private static final class Body implements HdBattleBody.SceneBody {
     int deleted;
+    @Override public void queueScene(final Model124 model, final int flags, final org.joml.Vector3i tint) { fail("unexpected draw"); }
 
     @Override public boolean matches(final Model124 model) { return true; }
     @Override public long propMask() { return 0; }

@@ -18,7 +18,12 @@ public final class HdActorRegistry {
   public record Actor(HdActorManifest manifest, HdActorGlb.Asset mesh, String rig, List<Prop> props) { }
 
   /** Optional, independently validated identities for alternate animated models in effect packages. */
-  public record Scene(String form, int pack, int file, String sha256, String fingerprint, int parts, String archive) { }
+  public record Opening(int file, int parts, String sha256, String fingerprint) { }
+  public record Scene(String form, int pack, int file, String sha256, String fingerprint, int parts, String archive, Opening normal) {
+    public Scene(final String form, final int pack, final int file, final String sha256, final String fingerprint, final int parts, final String archive) {
+      this(form, pack, file, sha256, fingerprint, parts, archive, null);
+    }
+  }
 
   static List<Scene> scenes(final Path root, final HdActorManifest manifest) throws IOException {
     final Path file = root.resolve("dragoon-scenes.json");
@@ -29,13 +34,22 @@ public final class HdActorRegistry {
     final var seen = new HashSet<Integer>();
     for(final var value : config.getAsJsonArray("scenes")) {
       final var item = value.getAsJsonObject();
-      keys(item, "package file sha256 fingerprint");
+      keys(item, "package file sha256 fingerprint normal");
       final int pack = integer(item.get("package"), 0, 999999);
       final String hash = string(item, "sha256");
       final String fingerprint = string(item, "fingerprint");
       require(seen.add(pack) && hash.matches("[0-9a-f]{64}") && fingerprint.matches("[0-9a-f]{64}"), "scene identity");
-      result.add(new Scene(manifest.dragoon(), pack, integer(item.get("file"), 0, 65535), hash, fingerprint,
-        manifest.parts(), manifest.archiveSha()));
+      final int index = integer(item.get("file"), 0, 65535);
+      Opening opening = null;
+      if(item.has("normal")) {
+        final var normal = item.getAsJsonObject("normal");
+        keys(normal, "file parts sha256 fingerprint");
+        opening = new Opening(integer(normal.get("file"), 0, 65535), integer(normal.get("parts"), 1, 64),
+          string(normal, "sha256"), string(normal, "fingerprint"));
+        require(opening.file() != index && opening.sha256().matches("[0-9a-f]{64}")
+          && opening.fingerprint().matches("[0-9a-f]{64}"), "normal scene identity");
+      }
+      result.add(new Scene(manifest.dragoon(), pack, index, hash, fingerprint, manifest.parts(), manifest.archiveSha(), opening));
     }
     return List.copyOf(result);
   }

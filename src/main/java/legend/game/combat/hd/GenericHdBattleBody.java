@@ -16,7 +16,7 @@ import static legend.core.GameEngine.RENDERER;
 import static legend.game.Graphics.GsGetLw;
 
 /** Each draw owns its entire index buffer. A rigid socket is a one-influence primitive in bind space. */
-final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPoseBlend.Output {
+final class GenericHdBattleBody implements HdBattleBody.SceneBody, HdPoseBlend.Rig, HdPoseBlend.Output {
   private record Draw(HdGpuSkin gpu, HdActorGlb.Material material, long hide, boolean glow) { }
   private final ConstructionScope resources = new ConstructionScope();
   private final List<Draw> draws = new ArrayList<>();
@@ -196,7 +196,11 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
     this.queue(model, useScissor, scissor, 0x40, null);
   }
 
-  void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final int flags, final org.joml.Vector3i tint) {
+  @Override public void queueScene(final Model124 model, final int flags, final org.joml.Vector3i tint) {
+    this.queue(model, false, null, flags, tint);
+  }
+
+  private void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final int flags, final org.joml.Vector3i tint) {
     this.pose.solve(model, this.palette);
     GsGetLw(model.coord2_14, this.root);
     this.world.set(this.root).setTranslation(this.root.transfer);
@@ -208,8 +212,7 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
         : HdLighting.queueSkinned(RENDERER, draw.gpu().object, this.world, this.root);
       if(q instanceof QueuedModelSkinnedPbr surface) this.surface(surface, draw.material());
       blend(q, draw.glow());
-      if((flags & 0x40) == 0) q.colour(tint.x / 128f, tint.y / 128f, tint.z / 128f);
-      if((flags & 0x4000_0000) != 0 && !draw.glow()) q.translucency(Translucency.of(flags >>> 28 & 3));
+      HdBattleBody.sceneColour(q, flags, tint, draw.glow());
       q.palette(this.palette, this.joints());
       q.texture(this.textures.get(draw.material().baseColor()), 0).depthOffset(HdRenderContext.depthOffset(model));
       if(useScissor) q.scissor(scissor);

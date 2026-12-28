@@ -389,7 +389,7 @@ final class HdBattleProp {
   }
 
   /** As above; {@code override} (nullable) may then replace the carried world matrix (authored weapon replay) just before drawing. Null = exactly the production path. */
-  void queueCarried(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f gripWorld, final WorldOverride override) {
+  legend.core.renderer.QueuedModelStandard queueCarried(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f gripWorld, final WorldOverride override) {
     final Matrix4f part = this.partWorld(model);
     this.world.set(part);
     if(gripWorld != null) {
@@ -430,6 +430,7 @@ final class HdBattleProp {
       legend.game.submap.fieldparty.BattleAnimationCorrection.recordWeapon(this.world);
     }
     this.queueWorld(model, useScissor, scissor);
+    return this.lastQueued;
   }
 
   /**

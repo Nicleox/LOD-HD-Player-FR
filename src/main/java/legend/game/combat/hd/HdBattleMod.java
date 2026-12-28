@@ -333,6 +333,8 @@ public final class HdBattleMod {
     final PlayerBattleEntity owner;
     final int slot, ticker;
     final DragoonPreload preload;
+    HdActorRegistry.Opening opening;
+    boolean loggedOpening;
     GenericHdBattleBody body;
     Model124 hidden;
     long mask;
@@ -384,29 +386,45 @@ public final class HdBattleMod {
           if(index == this.rendering) this.restore();
         }
         case PRE_RENDER_CALLBACK -> {
-          if(this.body == null) return;
+          if(this.body == null && this.opening == null) return;
           final var state = HdBattleMod.this.scriptLookup.apply(index);
           if(state == null || !(state.innerStruct() instanceof EffectManagerData6c<?> manager)
             || !(manager.effect_44 instanceof ModelEffect13c effect) || effect.tmdType_04 == null
             || state.hasAnyFlag(FLAG_CHILD_SCRIPT | FLAG_RENDERER_NOT_SET) || manager.params_10 == null
             || manager.params_10.flags_00 < 0) return;
           final var parts = legend.game.combat.Battle.deffManager_800c693c.deffPackage_5a8;
-          if(parts == null || this.identity.file() >= parts.length || parts[this.identity.file()] != effect.tmdType_04) return;
+          if(parts == null) return;
+          final boolean normal = this.opening != null && this.opening.file() < parts.length && parts[this.opening.file()] == effect.tmdType_04;
+          if(!normal && (this.identity.file() >= parts.length || parts[this.identity.file()] != effect.tmdType_04)) return;
           final Model124 model = effect.model_134;
-          if(model == null || model.modelParts_00 == null || !this.body.supportsPartVisibility(model.partInvisible_f4)) return;
-          if(this.verified != model.modelParts_00) {
+          if(model == null || model.modelParts_00 == null) return;
+          // Look up the current slot on every opening draw. Only the slot owns and releases its normal body.
+          final HdBattleBody.SceneBody draw = normal
+            ? HdBattleMod.this.openingBody(this.slot, this.owner, this.identity, model) : this.body;
+          if(draw == null || !draw.supportsPartVisibility(model.partInvisible_f4)) return;
+          if(!normal && this.verified != model.modelParts_00) {
             if(!matchesScene(this.identity, model)) return;
             this.verified = model.modelParts_00;
           }
           final var ownerState = HdBattleMod.this.scriptLookup.apply(this.slot);
           if(ownerState == null || ownerState.innerStruct() != this.owner || ownerState.hasAnyFlag(BattleEntity27c.FLAG_DEAD)) return;
-          HdBattleMod.this.cloneQueue.renderInterpolated(effect, InterpolationMode.NONE,
-            () -> this.body.queue(model, false, null, manager.params_10.flags_00, manager.params_10.colour_1c));
+          try {
+            HdBattleMod.this.cloneQueue.renderInterpolated(effect, InterpolationMode.NONE,
+              () -> draw.queueScene(model, manager.params_10.flags_00, manager.params_10.colour_1c));
+          } catch(final RuntimeException failure) {
+            if(!normal) throw failure;
+            this.opening = null;
+            LOGGER.warn("Battle HD: keeping native transformation opening", failure);
+            return;
+          }
           this.mask = model.partInvisible_f4;
           this.hidden = model;
           this.rendering = index;
-          model.partInvisible_f4 = ~this.body.retainedNativeMask(this.mask);
-          if(!this.logged) {
+          model.partInvisible_f4 = ~draw.retainedNativeMask(this.mask);
+          if(normal && !this.loggedOpening) {
+            LOGGER.info("Battle HD: drawing normal scene {} package {} script {}", this.identity.form(), this.identity.pack(), index);
+            this.loggedOpening = true;
+          } else if(!normal && !this.logged) {
             LOGGER.info("Battle HD: drawing Dragoon scene {} package {} script {}", this.identity.form(), this.identity.pack(), index);
             this.logged = true;
           }
@@ -418,6 +436,31 @@ public final class HdBattleMod {
   static boolean matchesScene(final HdActorRegistry.Scene scene, final Model124 model) throws Exception {
     return model.modelParts_00 != null && model.modelParts_00.length == scene.parts()
       && scene.fingerprint().equals(HdBattleFiles.fingerprint(model));
+  }
+
+  static HdActorRegistry.Opening verifiedOpening(final HdActorRegistry.Scene scene, final Path directory) {
+    final var opening = scene.normal();
+    if(opening == null) return null;
+    try {
+      final Path file = directory.resolve("0").resolve(Integer.toString(opening.file()));
+      return opening.sha256().equals(HdBattleFiles.hash(file)) ? opening : null;
+    } catch(final java.io.IOException failure) {
+      LOGGER.warn("Battle HD: unavailable transformation opening", failure);
+      return null;
+    }
+  }
+
+  HdBattleBody.SceneBody openingBody(final int slot, final PlayerBattleEntity owner, final HdActorRegistry.Scene scene, final Model124 model) throws Exception {
+    final Entry entry = this.entries.get(slot);
+    final var opening = scene.normal();
+    if(opening == null || entry == null || entry.owner != owner || entry.dragoon || !entry.valid || entry.replacing
+      || !(entry.body instanceof HdBattleBody.SceneBody body)) return null;
+    final var character = BattleCharacters.byCharId(entry.charId);
+    final String form = scene.form().equals("divine") ? "dart" : scene.form();
+    if(character == null || !character.id().equals(form) || character.nativeParts() != opening.parts()
+      || model.modelParts_00.length != opening.parts()) return null;
+    // Alternate geometry is allowed only by the explicit ordered fingerprint, never by part count alone.
+    return opening.fingerprint().equals(HdBattleFiles.fingerprint(model)) ? body : null;
   }
 
   private void closeScene() {
@@ -442,6 +485,7 @@ public final class HdBattleMod {
       final Path original = model.getParent().getParent().resolveSibling(id.form()).resolve("models/dragoon/32");
       if(!id.archive().equals(HdBattleFiles.hash(original))) return;
       this.scene = new DragoonScene(id, player, loaded.scriptIndex_0c, loaded.managerState_18.index);
+      if(this.scene.preload != null) this.scene.opening = verifiedOpening(id, event.deff);
     } catch(final Exception failure) {
       LOGGER.warn("Battle HD: keeping native effect model", failure);
     }

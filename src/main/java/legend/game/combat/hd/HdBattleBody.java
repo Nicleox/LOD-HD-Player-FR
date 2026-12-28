@@ -6,6 +6,16 @@ import legend.game.types.Model124;
 
 /** One HD replacement body for a native battle model (Claude, 2026-11-23). */
 interface HdBattleBody {
+  /** Bodies that can draw an animated effect directly without blending it with the party pose. */
+  interface SceneBody extends HdBattleBody {
+    void queueScene(Model124 model, int flags, org.joml.Vector3i tint);
+  }
+
+  static void sceneColour(final legend.core.renderer.QueuedModelStandard draw, final int flags, final org.joml.Vector3i tint, final boolean glow) {
+    if((flags & 0x40) == 0) draw.colour(tint.x / 128f, tint.y / 128f, tint.z / 128f);
+    if((flags & 0x4000_0000) != 0 && !glow) draw.translucency(legend.core.renderer.Translucency.of(flags >>> 28 & 3));
+  }
+
   /** The native model in the scene must be the exact part set the payload was fitted to. */
   boolean matches(Model124 model) throws Exception;
 

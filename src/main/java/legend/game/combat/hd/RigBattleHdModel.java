@@ -35,7 +35,7 @@ import static legend.game.Graphics.GsGetLw;
  * frame (prepare_spear_battle_prop.py), carried so its shaft passes through the HD right fist; the HD hand is turned (neutral wrist, knuckle line along the shaft) and its
  * fingers curled round the shaft, as for Shana's bow. Native animation, timing and effects are untouched.
  */
-final class RigBattleHdModel implements HdBattleBody {
+final class RigBattleHdModel implements HdBattleBody.SceneBody {
   private static final Logger LOGGER = LogManager.getLogger(RigBattleHdModel.class);
   /** Accepted field sources (Lavitz112 and Albert689 runtime-rig-v3); the battle payload reuses their mesh, weights and texture byte for byte. */
   static final String LAVITZ_SHA = "0cb486f3878d5bc9d2fb3e82912b5728d2a9ca97f2c70162afe49e38a5710044";
@@ -355,6 +355,14 @@ final class RigBattleHdModel implements HdBattleBody {
 
   @Override
   public void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible) {
+    this.queue(model, useScissor, scissor, propVisible, 0x40, null);
+  }
+
+  @Override public void queueScene(final Model124 model, final int flags, final org.joml.Vector3i tint) {
+    this.queue(model, false, null, (model.partInvisible_f4 & this.propMask()) == 0, flags, tint);
+  }
+
+  private void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible, final int flags, final org.joml.Vector3i tint) {
     final long profileQueue = legend.core.renderer.BattleProfile.start();
     this.drawing = model;
     final boolean player = this.charId >= 0;
@@ -423,7 +431,7 @@ final class RigBattleHdModel implements HdBattleBody {
       this.measure(this.mesh.vertices());
     }
     // On an interpolated tick the first drawn frame uploads the mesh itself (blended, or exact if it cannot blend), so this upload would only be overwritten
-    final boolean deferUpload = !useCard && this.poseBlend != null && RENDERER.isInterpolating() && this.blendsPose() && !(this.spear != null && propVisible && !this.spear.canBlend());
+    final boolean deferUpload = tint == null && !useCard && this.poseBlend != null && RENDERER.isInterpolating() && this.blendsPose() && !(this.spear != null && propVisible && !this.spear.canBlend());
     if(!deferUpload && !useCard) {
       final long profileUpload = legend.core.renderer.BattleProfile.start();
       this.mesh.update();
@@ -452,6 +460,7 @@ final class RigBattleHdModel implements HdBattleBody {
       queued = legend.game.combat.trellis.HdLighting.queueStandard(RENDERER, this.object, this.world, this.root);
     }
     queued.texture(this.texture, 0).depthOffset(HdRenderContext.depthOffset(model));
+    if(tint != null) HdBattleBody.sceneColour(queued, flags, tint, false);
     if(useScissor) {
       queued.scissor(scissor);
     }
@@ -463,10 +472,12 @@ final class RigBattleHdModel implements HdBattleBody {
     }
     if(this.spear != null && propVisible) {
       // Weapon replay runs after the skeleton is final; native script visibility (propVisible) is never overridden.
-      this.spear.queueCarried(model, useScissor, scissor, this.holding ? this.palm() : null, this.replay == null ? null : this::replayWeapon);
+      final var weapon = this.spear.queueCarried(model, useScissor, scissor, this.holding ? this.palm() : null, this.replay == null ? null : this::replayWeapon);
+      if(tint != null) HdBattleBody.sceneColour(weapon, flags, tint, false);
     }
     final long profileRecord = legend.core.renderer.BattleProfile.start();
-    this.recordPoseBlend(queued, this.spear != null && propVisible);
+    if(tint == null) this.recordPoseBlend(queued, this.spear != null && propVisible);
+    else if(this.poseBlend != null) this.poseBlend.forget();
     if(deferUpload) {
       this.poseBlend.deferUpload();
       RENDERER.deferUpload(this.poseBlend::flushUpload);
