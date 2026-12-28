@@ -9,6 +9,7 @@ import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.ModelEffect13c;
 import legend.game.modding.events.battle.BattleEndedEvent;
 import legend.game.modding.events.battle.CombatantModelLoadedEvent;
+import legend.game.modding.events.battle.LoadDeffEvent;
 import legend.game.scripting.ScriptLifecycleEvent;
 import legend.game.scripting.ScriptState;
 import legend.game.types.Model124;
@@ -324,6 +325,127 @@ public final class HdBattleMod {
 
   private final java.util.Map<Integer, ImportedBattlePackage> imported = ImportedBattlePackage.forLaunch();
   private final HdActorRegistry actors;
+  private DragoonScene scene;
+
+  // Battle owns one current DEFF package. A spell borrows the party body, a transformation owns a preload.
+  private final class DragoonScene {
+    final HdActorRegistry.Scene identity;
+    final PlayerBattleEntity owner;
+    final int slot, ticker;
+    final DragoonPreload preload;
+    GenericHdBattleBody body;
+    Model124 hidden;
+    long mask;
+    int rendering;
+    boolean logged;
+    ModelPart10[] verified;
+
+    DragoonScene(final HdActorRegistry.Scene identity, final PlayerBattleEntity owner, final int slot, final int ticker) {
+      this.identity = identity;
+      this.owner = owner;
+      this.slot = slot;
+      this.ticker = ticker;
+      final Entry current = HdBattleMod.this.entries.get(slot);
+      if(current != null && current.owner == owner && current.dragoon) {
+        this.preload = null;
+        if(current.valid && current.label.equals("Dragoon " + identity.form()) && current.body instanceof GenericHdBattleBody body) {
+          this.body = body;
+        }
+      } else {
+        this.preload = DragoonPreload.start(HdBattleMod.this.actors, identity.form(), RENDERER.enablePbrSkinning());
+      }
+    }
+
+    void restore() {
+      if(this.hidden != null) this.hidden.partInvisible_f4 = this.mask;
+      this.hidden = null;
+    }
+
+    void lifecycle(final ScriptLifecycleEvent event) throws Exception {
+      final int index = event.scriptIndex;
+      switch(event.getLifecycle()) {
+        case PRE_DEALLOCATE -> {
+          if(index == this.rendering) this.restore();
+          // Successful swaps have already taken the preload before the ticker is freed.
+          if(index == this.slot || index == this.ticker) HdBattleMod.this.closeScene();
+        }
+        case PRE_TICK_CALLBACK -> {
+          if(index != this.ticker) return;
+          final var state = HdBattleMod.this.scriptLookup.apply(this.slot);
+          if(state == null || state.innerStruct() != this.owner || state.hasAnyFlag(BattleEntity27c.FLAG_DEAD)) {
+            HdBattleMod.this.closeScene();
+            return;
+          }
+          if(this.preload == null || this.body != null) return;
+          this.body = (GenericHdBattleBody)this.preload.advance(GenericHdBattleBody::new);
+          if(this.body != null) LOGGER.info("Battle HD: prepared Dragoon scene {}", this.identity.pack());
+        }
+        case POST_RENDER_CALLBACK -> {
+          if(index == this.rendering) this.restore();
+        }
+        case PRE_RENDER_CALLBACK -> {
+          if(this.body == null) return;
+          final var state = HdBattleMod.this.scriptLookup.apply(index);
+          if(state == null || !(state.innerStruct() instanceof EffectManagerData6c<?> manager)
+            || !(manager.effect_44 instanceof ModelEffect13c effect) || effect.tmdType_04 == null
+            || state.hasAnyFlag(FLAG_CHILD_SCRIPT | FLAG_RENDERER_NOT_SET) || manager.params_10 == null
+            || manager.params_10.flags_00 < 0) return;
+          final var parts = legend.game.combat.Battle.deffManager_800c693c.deffPackage_5a8;
+          if(parts == null || this.identity.file() >= parts.length || parts[this.identity.file()] != effect.tmdType_04) return;
+          final Model124 model = effect.model_134;
+          if(model == null || model.modelParts_00 == null || !this.body.supportsPartVisibility(model.partInvisible_f4)) return;
+          if(this.verified != model.modelParts_00) {
+            if(!matchesScene(this.identity, model)) return;
+            this.verified = model.modelParts_00;
+          }
+          final var ownerState = HdBattleMod.this.scriptLookup.apply(this.slot);
+          if(ownerState == null || ownerState.innerStruct() != this.owner || ownerState.hasAnyFlag(BattleEntity27c.FLAG_DEAD)) return;
+          HdBattleMod.this.cloneQueue.renderInterpolated(effect, InterpolationMode.NONE,
+            () -> this.body.queue(model, false, null, manager.params_10.flags_00, manager.params_10.colour_1c));
+          this.mask = model.partInvisible_f4;
+          this.hidden = model;
+          this.rendering = index;
+          model.partInvisible_f4 = ~this.body.retainedNativeMask(this.mask);
+          if(!this.logged) {
+            LOGGER.info("Battle HD: drawing Dragoon scene {} package {} script {}", this.identity.form(), this.identity.pack(), index);
+            this.logged = true;
+          }
+        }
+      }
+    }
+  }
+
+  static boolean matchesScene(final HdActorRegistry.Scene scene, final Model124 model) throws Exception {
+    return model.modelParts_00 != null && model.modelParts_00.length == scene.parts()
+      && scene.fingerprint().equals(HdBattleFiles.fingerprint(model));
+  }
+
+  private void closeScene() {
+    final var old = this.scene;
+    this.scene = null;
+    if(old == null) return;
+    old.restore();
+    if(old.preload != null) old.preload.close();
+  }
+
+  @EventListener public void deff(final LoadDeffEvent event) {
+    this.closeScene();
+    if(!this.actors.hasDragoonActors()) return;
+    try {
+      final var loaded = event.battle.loadedDeff_800c6938;
+      if(loaded == null || loaded.managerState_18 == null) return;
+      final var state = this.scriptLookup.apply(loaded.scriptIndex_0c);
+      if(state == null || !(state.innerStruct() instanceof PlayerBattleEntity player)) return;
+      final Path model = player.character.getBattleModelPath(player);
+      final var id = this.actors.scene(event.deff, model);
+      if(id == null || !id.sha256().equals(HdBattleFiles.hash(event.deff.resolve("0").resolve(Integer.toString(id.file()))))) return;
+      final Path original = model.getParent().getParent().resolveSibling(id.form()).resolve("models/dragoon/32");
+      if(!id.archive().equals(HdBattleFiles.hash(original))) return;
+      this.scene = new DragoonScene(id, player, loaded.scriptIndex_0c, loaded.managerState_18.index);
+    } catch(final Exception failure) {
+      LOGGER.warn("Battle HD: keeping native effect model", failure);
+    }
+  }
 
   public HdBattleMod() {
     this(HdBattleMod::liveScript, LIVE_CLONE_QUEUE);
@@ -413,6 +535,7 @@ public final class HdBattleMod {
     this.remove(index);
     final var player = SCRIPTS.getObject(index, PlayerBattleEntity.class);
     // CombatantStruct1a8.isDragoon tests the low bit of the legacy character index, which is set for every odd character id (Lavitz 1, Albert 5): ask the script state instead.
+    if(this.scene != null && this.scene.slot == index && (this.scene.owner != player || !player.isDragoon())) this.closeScene();
     if(player == null) {
       return;
     }
@@ -421,9 +544,19 @@ public final class HdBattleMod {
       if(this.actors.hasDragoonActors()) {
         try {
           // The path the game loads tells the form apart: Dart's Divine Dragoon is loaded from the divine folder
-          this.loadDragoon(index, player, player.charId_272, player.character.getBattleModelPath(player), GenericHdBattleBody::new);
+          final Path path = player.character.getBattleModelPath(player);
+          this.loadDragoon(index, player, player.charId_272, path, actor -> {
+            if(this.scene != null && this.scene.owner == player && this.scene.preload != null
+              && this.scene.identity.form().equals(dragoonForm(path))) {
+              final var prepared = this.scene.preload.take();
+              if(prepared != null) return prepared;
+            }
+            return new GenericHdBattleBody(actor);
+          });
         } catch(final Throwable e) {
           LOGGER.error("Battle HD Dragoon lookup failed for character {}; retaining the native model", player.charId_272, e);
+        } finally {
+          if(this.scene != null && this.scene.slot == index) this.closeScene();
         }
       }
       return;
@@ -530,6 +663,17 @@ public final class HdBattleMod {
   }
 
   @EventListener public void lifecycle(final ScriptLifecycleEvent event) {
+    if(this.scene != null) {
+      try {
+        final var active = this.scene;
+        active.lifecycle(event);
+        // Never queue the same model a second time through the addition clone hook.
+        if(active.hidden != null && active.rendering == event.scriptIndex) return;
+      } catch(final Exception | OutOfMemoryError failure) {
+        this.closeScene();
+        LOGGER.warn("Battle HD: keeping native scene", failure);
+      }
+    }
     final Entry entry = this.entries.get(event.scriptIndex);
     if(entry == null) {
       this.cloneLifecycle(event);
@@ -762,6 +906,7 @@ public final class HdBattleMod {
   }
 
   private void remove(final int index) {
+    if(this.scene != null && this.scene.slot == index && this.scene.preload == null) this.closeScene();
     for(final int cloneIndex : this.clones.keySet().toArray(Integer[]::new)) {
       final CloneEntry clone = this.clones.get(cloneIndex);
       if(clone != null && clone.sourceIndex == index) {
@@ -789,6 +934,7 @@ public final class HdBattleMod {
   }
 
   @EventListener public void ended(final BattleEndedEvent event) {
+    this.closeScene();
     for(final int cloneIndex : this.clones.keySet().toArray(Integer[]::new)) {
       this.removeClone(cloneIndex);
     }

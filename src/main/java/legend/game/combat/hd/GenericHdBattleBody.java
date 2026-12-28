@@ -32,6 +32,11 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
   private final long props, supported;
 
   GenericHdBattleBody(final HdActorRegistry.Actor actor) {
+    this(actor, Map.of());
+  }
+
+  GenericHdBattleBody(final HdActorRegistry.Actor actor, final Map<byte[], Texture> prepared) {
+    this.textures.putAll(prepared);
     this.manifest = actor.manifest();
     this.pose = HdPoseProducer.create(actor.rig());
     if(this.joints() != actor.mesh().joints().size()) throw new IllegalArgumentException("Rig and skin differ");
@@ -50,6 +55,8 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
         final var bind = matrix(actor.mesh().joints().get(j).restWorld()).mul(matrix(prop.anchor().offset()));
         this.upload(prop.mesh(), j, bind, prop.socket().bit());
       }
+      // Ownership passes only once every mesh has uploaded successfully.
+      for(final Texture texture : prepared.values()) this.resources.add(texture, Texture::delete);
     });
   }
 
@@ -186,6 +193,10 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
   }
 
   public void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible) {
+    this.queue(model, useScissor, scissor, 0x40, null);
+  }
+
+  void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final int flags, final org.joml.Vector3i tint) {
     this.pose.solve(model, this.palette);
     GsGetLw(model.coord2_14, this.root);
     this.world.set(this.root).setTranslation(this.root.transfer);
@@ -197,12 +208,14 @@ final class GenericHdBattleBody implements HdBattleBody, HdPoseBlend.Rig, HdPose
         : HdLighting.queueSkinned(RENDERER, draw.gpu().object, this.world, this.root);
       if(q instanceof QueuedModelSkinnedPbr surface) this.surface(surface, draw.material());
       blend(q, draw.glow());
+      if((flags & 0x40) == 0) q.colour(tint.x / 128f, tint.y / 128f, tint.z / 128f);
+      if((flags & 0x4000_0000) != 0 && !draw.glow()) q.translucency(Translucency.of(flags >>> 28 & 3));
       q.palette(this.palette, this.joints());
       q.texture(this.textures.get(draw.material().baseColor()), 0).depthOffset(HdRenderContext.depthOffset(model));
       if(useScissor) q.scissor(scissor);
       this.queued.add(q);
     }
-    if(RENDERER.isInterpolating()) {
+    if(tint == null && RENDERER.isInterpolating()) {
       this.blend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, null, -1);
       RENDERER.addPoseBlender(this.blend);
     } else {

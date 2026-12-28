@@ -45,7 +45,7 @@ class HdBattleCloneHookTest {
     @Override public void delete() { this.deleted++; }
   }
 
-  private static Model124 singleVertexModel(final short x) {
+  static Model124 singleVertexModel(final short x) {
     final var bytes = java.nio.ByteBuffer.allocate(36).order(java.nio.ByteOrder.LITTLE_ENDIAN);
     bytes.putInt(0, 28).putInt(4, 1).putShort(28, x);
     final var data = new FileData(bytes.array());

@@ -17,14 +17,59 @@ public final class HdActorRegistry {
   public record Prop(Socket socket, HdActorGlb.Socket anchor, HdActorGlb.Asset mesh) { }
   public record Actor(HdActorManifest manifest, HdActorGlb.Asset mesh, String rig, List<Prop> props) { }
 
+  /** Optional, independently validated identities for alternate animated models in effect packages. */
+  public record Scene(String form, int pack, int file, String sha256, String fingerprint, int parts, String archive) { }
+
+  static List<Scene> scenes(final Path root, final HdActorManifest manifest) throws IOException {
+    final Path file = root.resolve("dragoon-scenes.json");
+    if(manifest.dragoon() == null || !Files.exists(file, LinkOption.NOFOLLOW_LINKS)) return List.of();
+    final var config = json(read(file, 65536));
+    keys(config, "scenes");
+    final var result = new ArrayList<Scene>();
+    final var seen = new HashSet<Integer>();
+    for(final var value : config.getAsJsonArray("scenes")) {
+      final var item = value.getAsJsonObject();
+      keys(item, "package file sha256 fingerprint");
+      final int pack = integer(item.get("package"), 0, 999999);
+      final String hash = string(item, "sha256");
+      final String fingerprint = string(item, "fingerprint");
+      require(seen.add(pack) && hash.matches("[0-9a-f]{64}") && fingerprint.matches("[0-9a-f]{64}"), "scene identity");
+      result.add(new Scene(manifest.dragoon(), pack, integer(item.get("file"), 0, 65535), hash, fingerprint,
+        manifest.parts(), manifest.archiveSha()));
+    }
+    return List.copyOf(result);
+  }
+
+  public Scene scene(final Path directory, final Path model) {
+    Scene match = null;
+    for(final var candidate : this.dragoons.values()) {
+      if(candidate == null) continue;
+      for(final Scene scene : candidate.scenes) {
+        if(!directory.endsWith(Path.of("SECT", "DRGN0.BIN", Integer.toString(scene.pack())))) continue;
+        final String normal = scene.form().equals("divine") ? "dart" : scene.form();
+        if(!model.endsWith(Path.of("characters", normal, "models", "combat"))
+          && !model.endsWith(Path.of("characters", scene.form(), "models", "dragoon"))) continue;
+        if(match != null) return null;
+        match = scene;
+      }
+    }
+    return match;
+  }
+
   private static final class Candidate {
     final Path root;
     final HdActorManifest manifest;
+    List<Scene> scenes = List.of();
     private java.lang.ref.SoftReference<Actor> cached = new java.lang.ref.SoftReference<>(null);
 
     Candidate(final Path path) throws IOException {
       this.root = path;
       this.manifest = parse(read(path.resolve("actor.json"), 65536));
+      try {
+        this.scenes = scenes(path, this.manifest);
+      } catch(final IOException | RuntimeException invalid) {
+        LOGGER.warn("Keeping native effect models for {}", this.manifest.id(), invalid);
+      }
     }
 
     private HdActorGlb.Asset load(final FileRef file) throws IOException {

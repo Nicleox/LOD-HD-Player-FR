@@ -25,6 +25,60 @@ import static org.junit.jupiter.api.Assertions.*;
 class HdBattleDragoonTest {
   @TempDir Path root;
 
+  @Test void sceneNeedsConfiguredPackageOwnerAndOrderedGeometry() throws Exception {
+    final var dir = this.modelDirectory("lavitz");
+    final var folder = this.actor("lavitz", dir);
+    final var file = folder.resolve("dragoon-scenes.json");
+    final var pack = Path.of("files/SECT/DRGN0.BIN/123");
+    final String hash = "a".repeat(64);
+    final String config = """
+      {"scenes":[{"package":123,"file":2,"sha256":"%s","fingerprint":"%s"}]}
+      """.formatted(hash, hash);
+    Files.writeString(file, config);
+    final var registry = HdActorRegistry.forLaunch(List.of(folder));
+    assertNull(registry.scene(pack.resolveSibling("124"), dir));
+    assertNull(registry.scene(pack, this.modelDirectory("albert")));
+    final var scene = registry.scene(pack, dir.resolveSibling("combat"));
+    assertEquals(scene, registry.scene(pack, dir));
+    assertEquals(2, scene.file());
+    final var model = HdBattleCloneHookTest.singleVertexModel((short)5);
+    assertFalse(HdBattleMod.matchesScene(scene, model));
+    final var alternate = new HdActorRegistry.Scene("lavitz", 123, 2, hash, HdBattleFiles.fingerprint(model), 1, scene.archive());
+    assertTrue(HdBattleMod.matchesScene(alternate, model));
+    model.modelParts_00[0].tmd_08.vert_top_00[0].x++;
+    assertFalse(HdBattleMod.matchesScene(alternate, model));
+    Files.writeString(file, config.replace(hash, "bad"));
+    final var invalid = HdActorRegistry.forLaunch(List.of(folder));
+    assertNull(invalid.scene(pack, dir));
+    assertNotNull(invalid.dragoon("lavitz"));
+  }
+
+  @Test void preloadNeverWaitsAndCancellationBeforeDecodeCannotConstruct() {
+    final var future = new java.util.concurrent.CompletableFuture<DragoonPreload.Decoded>();
+    final var load = new DragoonPreload(future);
+    assertNull(load.advance((actor, textures) -> fail()));
+    load.close();
+    future.complete(new DragoonPreload.Decoded(null));
+    assertNull(load.advance((actor, textures) -> fail()));
+  }
+
+  @Test void cancellationAndTransferHaveExactlyOneOwner() {
+    for(final boolean transfer : List.of(true, false)) {
+      final var body = new Body();
+      final var load = new DragoonPreload(java.util.concurrent.CompletableFuture.completedFuture(new DragoonPreload.Decoded(null)));
+      assertSame(body, load.advance((actor, textures) -> body));
+      assertSame(body, load.advance((actor, textures) -> fail()));
+      if(transfer) {
+        assertSame(body, load.take());
+        assertEquals(0, body.deleted);
+        body.delete();
+      }
+      load.close();
+      assertNull(load.take());
+      assertEquals(1, body.deleted);
+    }
+  }
+
   private static final class Body implements HdBattleBody {
     int deleted;
 
