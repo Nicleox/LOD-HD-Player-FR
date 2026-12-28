@@ -9,9 +9,11 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -27,10 +29,41 @@ final class ChineseNativeData {
 
   private static final int FILES = 113_406;
   private static final String NAMES_AND_SIZES_SHA = "6c9fd6c1a9006f51f7a0cf5ac3c0be7c574a5ec37251dce8d28d8ab563cdc8da";
-  private static final String CONTENTS_SHA = "bac76369744fff0fcda898f5ff6bedce9bb37f71e4092ca2c2670627e72b5155";
+  private static final String CONTENTS_SHA = "238fa470405f715a6cd25a48d5107a01d8ae6186d046dbad451766e414b0ef55";
   private static final String EXECUTABLE_SHA = "b6873cd146d1385d36af67374468572205f535ac97bf9325f3f369a9f46defd6";
   private static final String COMBAT_SCRIPT_SHA = "0f24cd26638b67e658c206ed49bc9f8cc52f87197b021f427fcd9fb0c6fb836b";
   private static final String AGAIN = " To fix this, run Uninstall (your saves are kept), delete the extracted data folder, then run Setup with your four v1.0 Chinese discs.";
+
+  /**
+   * The scripts for the locked door in Bale's sewer, one on each of the first two discs. Versions up to 0.2.1 rebuilt them with the
+   * size pointer of the first message box set to 0, which crashed the game. Updates keep the extracted files, so they're fixed here.
+   */
+  static final List<String> SEWER_DOOR = List.of("SECT/DRGN21.BIN/270/1", "SECT/DRGN22.BIN/270/1");
+  private static final String SEWER_DOOR_BROKEN_SHA = "ae89cb2f10cec2d30e610dc34ede67d3cf42068c30774d7a2cb2464a9d96ac00";
+  private static final String SEWER_DOOR_FIXED_SHA = "b1f8f10a33372f9a370faa64712fcf2f2e82ed2c5b810dc883363e49fe655e6a";
+  private static final int SEWER_DOOR_POINTER = 0x1a24;
+
+  /** Restores the size pointer of a script that is exactly the broken one. Anything else is left alone. */
+  static void repair(final Path root, final String name, final String brokenSha, final String fixedSha) throws IOException {
+    final Path file = ReleaseFiles.member(root, name);
+    if(!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || !ReleaseFiles.sha256(file).equals(brokenSha)) {
+      return;
+    }
+
+    final byte[] data = Files.readAllBytes(file);
+    data[SEWER_DOOR_POINTER] = 7;
+    require(ReleaseFiles.sha256(data).equals(fixedSha), "Could not repair " + name);
+
+    // Not next to the script, where a leftover would count as an extra file
+    final Path temp = Files.createTempFile(Files.createDirectories(root.resolve("tmp")), "repair", null);
+    try {
+      Files.write(temp, data);
+      Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    } finally {
+      Files.deleteIfExists(temp);
+    }
+    System.out.println("Repaired the game script " + name);
+  }
 
   static void sentinels(final Path root) throws IOException {
     final Path marker = root.resolve(ChineseDiscs.MARKER);
@@ -38,6 +71,9 @@ final class ChineseNativeData {
         "Select a files directory extracted from the Chinese discs: " + root);
     final Path version = root.resolve("version");
     require(Files.isRegularFile(version, LinkOption.NOFOLLOW_LINKS) && Files.readString(version).strip().equals("5"), "The extracted files in " + root + " are out of date." + AGAIN);
+    for(final String name : SEWER_DOOR) {
+      repair(root, name, SEWER_DOOR_BROKEN_SHA, SEWER_DOOR_FIXED_SHA);
+    }
     ReleaseFiles.verifiedMember(root, RetailNativeProfile.DART, RetailNativeProfile.DART_SHA);
     ReleaseFiles.verifiedMember(root, "player_combat_script", COMBAT_SCRIPT_SHA);
     for(final String name : ChineseDiscs.EXECUTABLES) {
