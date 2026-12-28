@@ -5,21 +5,21 @@
       "七位龙骑士有了高清模型：达特、拉威兹、阿尔巴特、罗丝、米兰达、席娜和梅尔，战斗和龙骑士剧情里都能看到。康哥尔、哈谢尔和神龙王龙骑士暂时保留原版模型。",
       "六位主角平时走动的模型改进了，站姿更挺直。阿尔巴特的披风在战斗中会摆动，也有更多村民换上了高清模型。",
       "从战斗开始到结束时画面变黑，人物都会一直保持高清。",
-      "加入 Severed Chains 的五项小修复，涉及谢雷斯村后方的入口、场景里的箭头、到达大地图、卸下装备后的能力值，以及保存较大的设置文件。",
+      "修正了在王都贝尔的地下水道查看上锁的机械门时游戏崩溃的问题。另外加入 Severed Chains 的五项小修复，涉及谢雷斯村后方的入口、场景里的箭头、到达大地图、卸下装备后的能力值，以及保存较大的设置文件。",
       "根据台湾和大陆玩家的意见修正了中文用词，并把对话里的日文字形换成了中文字形。"
     ],
     "tw": [
       "七位龍騎士有了高畫質模型：達特、拉威茲、阿爾巴特、羅絲、米蘭達、席娜和梅爾，戰鬥和龍騎士劇情裡都能看到。康哥爾、哈謝爾和神龍王龍騎士暫時保留原版模型。",
       "六位主角平時走動的模型改進了，站姿更挺直。阿爾巴特的披風在戰鬥中會擺動，也有更多村民換上了高畫質模型。",
       "從戰鬥開始到結束時畫面變黑，人物都會一直維持高畫質。",
-      "加入 Severed Chains 的五項小修正，涉及謝雷斯村後方的入口、場景裡的箭頭、到達大地圖、卸下裝備後的能力值，以及儲存較大的設定檔。",
+      "修正了在王都貝爾的地下水道查看上鎖的機械門時遊戲當掉的問題。另外加入 Severed Chains 的五項小修正，涉及謝雷斯村後方的入口、場景裡的箭頭、到達大地圖、卸下裝備後的能力值，以及儲存較大的設定檔。",
       "根據台灣和中國大陸玩家的意見修正了中文用詞，並把對話裡的日文字形換成了中文字形。"
     ],
     "en": [
       "Seven HD Dragoons: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and the Divine Dragoon stay original for now.",
       "Better upright field models for six heroes, a swaying cape for Albert in battle, and more HD villagers.",
       "HD characters stay HD from the start of battle through the fade-out at the end.",
-      "Five Severed Chains fixes: Seles rear entrance, field map arrow, world map arrival, stats after unequipping, and larger settings files.",
+      "Fixed a crash at the locked door in Bale's sewer. Five Severed Chains fixes: Seles rear entrance, map arrows, world map arrival, unequip stats, settings.",
       "Better Chinese wording, thanks to players from Taiwan and mainland China. Japanese character forms in dialogue are now Chinese."
     ]
   },
