@@ -97,7 +97,9 @@ class ChineseMenusTest {
     final Properties traditional = lang(resource(OWN.get(1)));
     assertEquals(simplified.stringPropertyNames(), traditional.stringPropertyNames());
     for(final String key : simplified.stringPropertyNames()) {
-      assertEquals(simplified.getProperty(key).split("\n", -1).length, traditional.getProperty(key).split("\n", -1).length, "Lines of " + key);
+      // Traditional says "PS1 save", so it also has to say which saves are kept
+      final int more = "lod_core.ui.title.ps1_memcard_delete_confirm".equals(key) ? 1 : 0;
+      assertEquals(simplified.getProperty(key).split("\n", -1).length + more, traditional.getProperty(key).split("\n", -1).length, "Lines of " + key);
     }
   }
 
@@ -117,14 +119,14 @@ class ChineseMenusTest {
     drawable.add('\n');
     drawable.remove(ChineseDiscs.NO_CHARACTER);
 
+    for(final char chr : ChineseDiscs.traditionalCharacters().toCharArray()) {
+      drawable.add(chr);
+    }
     final Properties own = lang(resource("/chinese/menus.lang"));
     for(final String key : own.stringPropertyNames()) {
       for(final char chr : own.getProperty(key).toCharArray()) {
         assertTrue(drawable.contains(chr), "No character " + chr + " for " + key);
       }
-    }
-    for(final char chr : ChineseDiscs.traditionalCharacters().toCharArray()) {
-      drawable.add(chr);
     }
     final Properties traditional = lang(resource("/chinese/menus-tw.lang"));
     for(final String key : traditional.stringPropertyNames()) {
@@ -157,8 +159,8 @@ class ChineseMenusTest {
 
   @Test
   void titleMenusHaveTheLayoutOfTheEnglishOne() throws IOException {
-    checkTitleMenu("title_menu.png", ChineseMenus.TITLE_MENU_WIDTHS);
-    checkTitleMenu("title_menu-tw.png", ChineseMenus.TITLE_MENU_WIDTHS_TW);
+    checkTitleMenu("title_menu.png", ChineseMenus.TITLE_MENU_WIDTHS, ChineseMenus.TITLE_MEMCARD_HOTKEY_X);
+    checkTitleMenu("title_menu-tw.png", ChineseMenus.TITLE_MENU_WIDTHS_TW, ChineseMenus.TITLE_MEMCARD_HOTKEY_X_TW);
   }
 
   @Test
@@ -172,7 +174,7 @@ class ChineseMenusTest {
     }
   }
 
-  private static void checkTitleMenu(final String name, final int[] widths) throws IOException {
+  private static void checkTitleMenu(final String name, final int[] widths, final float memcardHotkeyX) throws IOException {
     final BufferedImage chinese = ImageIO.read(new ByteArrayInputStream(ChineseMenus.resource(name)));
     final BufferedImage english = ImageIO.read(Path.of("gfx/ui/title_menu.png").toFile());
     assertEquals(english.getWidth(), chinese.getWidth());
@@ -187,7 +189,7 @@ class ChineseMenusTest {
         assertEquals(right + 16, widths[row], "Width of row " + row);
       } else {
         // Ttle draws these two from x = 20 at a fifth of their size, with the key after them
-        final float gap = ChineseMenus.TITLE_HOTKEY_X - (20.0f + right * 0.2f);
+        final float gap = (row == 5 ? memcardHotkeyX : ChineseMenus.TITLE_HOTKEY_X) - (20.0f + right * 0.2f);
         assertTrue(gap >= 2.0f && gap <= 6.0f, "The key is " + gap + " after row " + row);
       }
     }

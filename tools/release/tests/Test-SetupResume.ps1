@@ -4,12 +4,14 @@
   Setup over an unfinished older install, extraction-folder collisions and disc messages, on small offline fixtures.
 .PARAMETER Record  Keep going after a failed case and list every failure (used to record how older code behaves).
 #>
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding=$false)]
 param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Scratch, [switch]$Record)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion -lt [version]'5.1') {
   throw 'Run with Windows PowerShell 5.1.'
 }
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 $Scratch = [IO.Path]::GetFullPath($Scratch)
 if (Test-Path -LiteralPath $Scratch) { throw 'Select a new fixture directory.' }
 [void][IO.Directory]::CreateDirectory($Scratch)

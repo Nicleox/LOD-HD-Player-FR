@@ -5,12 +5,15 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_player_chinese as chinese
+import test_folder
 
 parser = argparse.ArgumentParser()
 parser.add_argument('output', type=Path)
 parser.add_argument('--all', action='store_true')
 arguments = parser.parse_args()
+test_folder.check(arguments.output)
 if arguments.all:
     chinese.left_out = lambda: ([], [])
 chinese.configure()

@@ -328,7 +328,7 @@ public final class ChineseDiscs {
     return characters;
   }
 
-  /** Characters that only Traditional Chinese needs. They aren't on the discs, so they get the codes after the last one there. */
+  /** Characters that aren't on the discs, nearly all for Traditional Chinese. They get the codes after the last one there. */
   public static String traditionalCharacters() {
     return TraditionalCharacters.ALL;
   }

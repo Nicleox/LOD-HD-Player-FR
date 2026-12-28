@@ -1,8 +1,9 @@
 package legend.game.combat.trellis;
 
+import legend.game.combat.Battle;
 import legend.game.combat.bent.PlayerBattleEntity;
 import legend.game.modding.events.battle.CombatantModelLoadedEvent;
-import legend.game.modding.events.battle.BattleEndedEvent;
+import legend.game.modding.events.engine.EngineStateChangeEvent;
 import legend.game.scripting.ScriptLifecycleEvent;
 import org.legendofdragoon.modloader.Mod;
 import org.legendofdragoon.modloader.events.EventListener;
@@ -26,6 +27,7 @@ public final class TrellisDartMod {
     Entry(PlayerBattleEntity player, TrellisBattleModel mesh) { this.player=player;this.mesh=mesh; }
   }
   private final Map<Integer, Entry> entries = new HashMap<>();
+  private Battle activeBattle;
   public static volatile long eventRenderedFrames;
   public TrellisDartMod() {
     if(legacyActive()) EVENTS.register(this);
@@ -42,6 +44,8 @@ public final class TrellisDartMod {
   }
 
   @EventListener public void loaded(CombatantModelLoadedEvent event) {
+    if(activeBattle!=null && event.battle!=activeBattle) releaseAll();
+    activeBattle=event.battle;
     if(event.combatant.charSlot_19c < 0) return;
     final int index=6+event.combatant.charSlot_19c;
     remove(index);
@@ -88,7 +92,11 @@ public final class TrellisDartMod {
       old.mesh.delete();
     }
   }
-  @EventListener public void ended(BattleEndedEvent event) {
+  private void releaseAll() {
     for(int index:entries.keySet().toArray(Integer[]::new)) remove(index);
+    activeBattle=null;
+  }
+  @EventListener public void stateChanged(EngineStateChangeEvent event) {
+    if(event.engineState!=activeBattle) releaseAll();
   }
 }

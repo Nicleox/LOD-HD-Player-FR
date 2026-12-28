@@ -2,6 +2,7 @@
 # The HD Backgrounds windows of the Chinese build, with made-up scan results: texts in both scripts, the help panel in two languages, the
 # questions, errors, the thank-you card, the plain window, the start tip, and a mod left out by chinese/mods.json.
 # Windows PowerShell 5.1 with -STA. Needs no Java and no 4K pack, and shows no window. With -Pictures it also draws the windows as PNG files.
+[CmdletBinding(PositionalBinding=$false)]
 param([Parameter(Mandatory)][string]$Python,[Parameter(Mandatory)][string]$Scratch,[switch]$Pictures)
 $ErrorActionPreference = 'Stop'
 if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
@@ -9,6 +10,8 @@ if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
   & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File $MyInvocation.MyCommand.Path -Python $Python -Scratch $Scratch @more
   exit $LASTEXITCODE
 }
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 if (Test-Path -LiteralPath $Scratch) { throw 'Choose an unused test directory.' }
 $script:count = 0
 function Check($Value,[string]$Name) { if (!$Value) { throw "Failed: $Name" }; $script:count++; Write-Output "PASS $Name" }

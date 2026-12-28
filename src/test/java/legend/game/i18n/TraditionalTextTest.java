@@ -99,7 +99,7 @@ class TraditionalTextTest {
       drawable.add(chr);
     }
 
-    for(final String name : List.of("traditional.tsv", "traditional-own.tsv")) {
+    for(final String name : List.of("traditional.tsv", "traditional-own.tsv", "simplified-own.tsv")) {
       final Set<String> words = new HashSet<>();
       for(final String[] row : ChineseMenus.table(name)) {
         assertEquals(2, row.length, row[0]);
@@ -117,5 +117,52 @@ class TraditionalTextTest {
     assertEquals("乾淨的麵粉和一隻鳥", text.convert("干净的面粉和一只鸟"));
     // The project's own table wins, for names too
     assertEquals("亞格里斯的岩石好像在心裡", text.convert("亚格里斯的岩石好象在心里"));
+  }
+
+  /** Chosen by a player in Taiwan */
+  @Test
+  void everydayWordsOfTaiwan() {
+    final TraditionalText text = TraditionalText.instance();
+    assertEquals("追加技和追加技", text.convert("连击技和连续技"));
+    assertEquals("連擊數", text.convert("连击数"));
+    assertEquals("在櫃台和台階上，颱風", text.convert("在柜台和台阶上，台风"));
+    assertEquals("潮濕又凶惡", text.convert("潮湿又凶恶"));
+    assertEquals("砲台發砲，如法炮製，鞭炮", text.convert("炮台发炮，如法炮制，鞭炮"));
+  }
+
+  /** The discs have both forms */
+  @Test
+  void japaneseFormsAreReplacedInBothScripts() throws IOException {
+    final String characters = new String(ChineseDiscs.characters());
+    final int japanese = characters.indexOf('帯');
+    final int simplified = characters.indexOf('带');
+    final int other = characters.indexOf('头');
+    assertTrue(japanese != -1 && simplified != -1 && other != -1);
+
+    // Nothing else changes in Simplified
+    final int[] codes = {other, japanese, LINE, simplified, 0x9001, END, japanese};
+    TraditionalText.simplified().convert(codes);
+    assertArrayEquals(new int[] {other, simplified, LINE, simplified, 0x9001, END, japanese}, codes);
+    assertEquals("山地带的头发", TraditionalText.simplified().convert("山地帯的头发"));
+
+    assertEquals("山地帶，山地帶", TraditionalText.instance().convert("山地帯，山地带"));
+  }
+
+  @Test
+  void otherFormsAreReplacedInBothScripts() throws IOException {
+    final TraditionalText simplified = TraditionalText.simplified();
+    final TraditionalText traditional = TraditionalText.instance();
+    assertEquals("绿战晚斗每赝", simplified.convert("緑戦晩闘毎贋"));
+    assertEquals("綠戰晚鬥每贗", traditional.convert("緑戦晩闘毎贋"));
+
+    // Traditional ones are only wrong in Simplified
+    assertEquals("别阶员现骑场强胜诗钟爱长结呐", simplified.convert("別階員現騎場強勝詩鍾愛長結吶"));
+    assertEquals("別階員現騎場強勝詩鍾愛長結吶", traditional.convert("別階員現騎場強勝詩鍾愛長結吶"));
+    assertEquals("鐘乳石", traditional.convert("鍾乳石"));
+
+    // This one is only in the second font picture
+    final int[] codes = {new String(ChineseDiscs.characters()).indexOf('贋'), END};
+    simplified.convert(codes);
+    assertEquals('赝', ChineseDiscs.toChar(codes[0]));
   }
 }

@@ -102,6 +102,8 @@ UPGRADE_DEFAULTS = r'''    $previousRoot = ''
 '''
 
 # Each pair must match the Player manager template exactly once, so a changed template stops the build.
+SUPPORT_PROMPT = ("    if (!$LocalSupport -and !$receipt) { $LocalSupport = Read-RequiredPath "
+                  "'Severed Chains 3.0.0 folder containing gfx (not the files subfolder)' }\n")
 MANAGER = [
     ("ValidateSet('Setup','PlayHD','PlayNative','Verify',", "ValidateSet('Setup','PlayHD','PlayNative','LiveGame','Verify',"),
     ("Join-Path $env:LOCALAPPDATA 'LOD HD Player Beta'),", "Join-Path $env:LOCALAPPDATA 'LOD HD Studio Companion 0.4.0'),"),
@@ -129,12 +131,18 @@ MANAGER = [
     }
     foreach ($entry in $index.files) {
       if ($entry.kind -cne 'local') { continue }"""),
-    ("Invoke-Release $index $root $jdk @{RetailFiles=$RetailFiles; VerifyOnly=$true}",
-     """try { Invoke-Release $index $root $jdk @{RetailFiles=$RetailFiles; VerifyOnly=$true; Native=!$assets; HdAssets=$assets} }
-        catch {
-          if ($assets) { Write-Host 'HD assets must come from LOD HD Player v0.1.6-beta. Assets of other Player versions are not accepted.' }
-          throw
-        }"""),
+    ("""        $RetailFiles = Invoke-Fresh $index $root $jdk $selection
+      } else {
+        Invoke-Release $index $root $jdk @{RetailFiles=$RetailFiles; VerifyOnly=$true}
+      }""",
+     """        $RetailFiles = Invoke-Fresh $index $root $jdk $selection
+      }
+      try {
+        Invoke-Release $index $root $jdk @{RetailFiles=$RetailFiles; VerifyOnly=$true; Native=!$assets; HdAssets=$assets}
+      } catch {
+        Write-Host 'Setup verification failed. See the diagnostic above.'
+        throw
+      }"""),
     ("java=$jdk;native=$RetailFiles}", "java=$jdk;native=$RetailFiles;hdassets=$assets}"),
     ('Write-Host "Player installed at: $root"', 'Write-Host "Studio companion installed at: $root"'),
     ("      $mode = @{RetailFiles=$native; VerifyOnly=($VerifyOnly -or $Action -eq 'Verify'); Native=($Action -eq 'PlayNative')}\n",
@@ -169,8 +177,7 @@ MANAGER = [
 """),
     ('"LOD HD Player: $($_.Exception.Message)"', '"Studio companion: $($_.Exception.Message)"'),
     ("$zip = $null\n$mediaStream = $null\n", UPGRADE_FUNCTIONS + "$zip = $null\n$mediaStream = $null\n"),
-    ("    if (!$LocalSupport -and !$receipt) { $LocalSupport = Read-RequiredPath 'Folder containing Severed Chains 3.0.0' }\n",
-     UPGRADE_DEFAULTS + "    if (!$LocalSupport -and !$receipt) { $LocalSupport = Read-RequiredPath 'Folder containing Severed Chains 3.0.0' }\n"),
+    (SUPPORT_PROMPT, UPGRADE_DEFAULTS + SUPPORT_PROMPT),
     ("      $owned = @(Install-Managed $index $root $control $media $members $support $receipt)\n",
      "      $owned = @(Install-Managed $index $root $control $media $members $support $receipt)\n"
      "      if ($previousRoot) { Copy-UserData $previousRoot $root }\n"),
@@ -230,7 +237,8 @@ def main():
     lock = player.encoded({'schema': 'sc-hd-m3-2b-runtime-lock-v1', 'java_feature': 25, 'arch': 'windows-x64',
                            'classpath': classpath})
     add('runtime/runtime-lock.json', lock)
-    for name in ['Launch-HDRelease.ps1', 'Launch-ContributorLive.ps1']:
+    for name in ['Launch-HDRelease.ps1', 'Launch-ContributorLive.ps1', 'Scenery-Configuration.ps1',
+                 'scenery-seed.json', 'Scenery-Configurator.ps1']:
         add('runtime/' + name, (TOOL / name).read_bytes())
     for name in ['LICENSE', 'CREDITS', 'credits.txt']:
         add('runtime/notices/upstream-' + name, (REPO / name).read_bytes())

@@ -7,7 +7,7 @@
     },
     "dartfield.v3AssetDir": {
       "kind": "path",
-      "value": "assets/p218/runtime-rig-v4"
+      "value": "assets/p218/runtime-rig-v5"
     },
     "dartfield.v3WeaponAssetDir": {
       "kind": "path",
@@ -615,7 +615,7 @@
     },
     "albert.battle.hdAssets": {
       "kind": "path",
-      "value": "assets/p204/battle-rig-v2"
+      "value": "assets/p204/battle-rig-v3"
     },
     "albert.battle.hdSpear": {
       "kind": "path",
@@ -687,11 +687,11 @@
     },
     "builtinfield.shana.assets": {
       "kind": "path",
-      "value": "assets/p022/runtime-rig-v4"
+      "value": "assets/p022/runtime-rig-v5"
     },
     "builtinfield.rose.assets": {
       "kind": "path",
-      "value": "assets/p030/runtime-rig-v4"
+      "value": "assets/p030/runtime-rig-v5"
     },
     "builtinfield.haschel.assets": {
       "kind": "path",
@@ -699,15 +699,15 @@
     },
     "builtinfield.albert.assets": {
       "kind": "path",
-      "value": "assets/p042/runtime-rig-v4"
+      "value": "assets/p042/runtime-rig-v5"
     },
     "builtinfield.meru.assets": {
       "kind": "path",
-      "value": "assets/p066/runtime-rig-v4"
+      "value": "assets/p066/runtime-rig-v5"
     },
     "builtinfield.kongol.assets": {
       "kind": "path",
-      "value": "assets/p080/runtime-rig-v4"
+      "value": "assets/p080/runtime-rig-v5"
     },
     "builtinfield.miranda.assets": {
       "kind": "path",
@@ -831,6 +831,34 @@
     "assets/p220/native-field-runtime-v2/fruegelFieldUnarmed": "34ca13baf42db31cfbf9eda589f06bbcd6a9002eb3329b0dec085f7af9c172aa"
   },
   "assets": {
+    "assets/actors/albert-dragoon/actor.json": "e704c38e7193d887e6101e1f936db0744aa23c689ee6825bcf2bd12473f3bb3d",
+    "assets/actors/albert-dragoon/body.glb": "5f9da1e1c834dd63d0ea4f161896fd2c0a46be7e1a80309042fd851a52bbbdea",
+    "assets/actors/albert-dragoon/dragoon-scenes.json": "6f86ead60eef62f39f2142330660d37efb3084bb1401fe728428ed8f32efa5d7",
+    "assets/actors/albert-dragoon/rig.json": "ad62e2f31a9a6da8fbb70042b7888d098ad8c5211f5667a93235f3dbb2c10c9e",
+    "assets/actors/dart-dragoon/actor.json": "1c9a70da79020d1802bcbf6a3530866397a233787072b5ade456961d4c4d62f8",
+    "assets/actors/dart-dragoon/body.glb": "bbb8268fd8a3c2b5bf6452060ce445f7cfac3c06ca02f4d9c638ee5d397191d2",
+    "assets/actors/dart-dragoon/dragoon-scenes.json": "478c05bd9034c212a91ab5941bc28cbb575d2acb7b8970b5ebeb04e475fcfcce",
+    "assets/actors/dart-dragoon/rig.json": "b968f089e2b60b71f7299605f3cb2dd1114dacb023f888bec2c86af7ab45fc15",
+    "assets/actors/lavitz-dragoon/actor.json": "e68fa8f63b55115483df28bba57748c24fa2a3465fc71654a0fb314f23cb565e",
+    "assets/actors/lavitz-dragoon/body.glb": "53cdac6a577d7276346500fd6b464a41c7c1b69668f9253057c1fd1b923b4b24",
+    "assets/actors/lavitz-dragoon/dragoon-scenes.json": "dfbd494e49b39cf3e3d0b042adf500c08bd915e749d6b5146f4948d984c9d4a5",
+    "assets/actors/lavitz-dragoon/rig.json": "97c538e8d0b67f11f209e871272c24d2f6bf445ead9f009a823628d290005c5c",
+    "assets/actors/meru-dragoon/actor.json": "13e9be2ccb936c37610ab794c2e75557bd878d214b4ff5d24f73ed20d97e0422",
+    "assets/actors/meru-dragoon/body.glb": "7f0330318eabe83bd4a810e24be352f0e26528669e88584fb0d1965d98c2c0a8",
+    "assets/actors/meru-dragoon/dragoon-scenes.json": "496a1646990772bb88d31355811068e246328855df3856d555148b8753ff4e8d",
+    "assets/actors/meru-dragoon/rig.json": "46955b0f35b2e6b256575c2f480579007196a18195a462b48c533e07845c1346",
+    "assets/actors/miranda-dragoon/actor.json": "06c7964175953f9bb1c12ad0afdf3671ce1ac05e7cc9bf6d7775461c5beaadf9",
+    "assets/actors/miranda-dragoon/body.glb": "d1fb0d97a2c1be3dca601a2bb206a541ff0f4ee9b822794f5771b81caa52f2d2",
+    "assets/actors/miranda-dragoon/dragoon-scenes.json": "0acf1b3416c9c3c576b97a62ffc75642ccf5ee47092cc25f44557855d46a0d0f",
+    "assets/actors/miranda-dragoon/rig.json": "a5981e1586ce44311a327bb9a2a7cb5981ead281ab4631aeead0c2f2e73e4187",
+    "assets/actors/rose-dragoon/actor.json": "17f15091fdcda9968ade2f5720b2040790e08788b91d6d6070db81add2e6300a",
+    "assets/actors/rose-dragoon/body.glb": "5895aa8deaa2cb47529016251151fc8921220ab0a880f92910b71d42b72930ad",
+    "assets/actors/rose-dragoon/dragoon-scenes.json": "8d635a9085d0fd441469c27e8f5e5e50c2249e50abd93947d9adac7851772b38",
+    "assets/actors/rose-dragoon/rig.json": "bae83c86110e27ab2de4556234fabc8d6360869f77cc36802496627b4bebfe22",
+    "assets/actors/shana-dragoon/actor.json": "03e6046e4c415447809035cdc2338778111781573001693754fb5f199fac1730",
+    "assets/actors/shana-dragoon/body.glb": "184dd1b63b587a450cfa052d67ced50b40227a9c57523fae983bd788dbb94602",
+    "assets/actors/shana-dragoon/dragoon-scenes.json": "178260754d4d115bd17c079b03d82e83ce5834308dbe52adf9a99eaaa38c2911",
+    "assets/actors/shana-dragoon/rig.json": "e5434a05e450eb8ad242f3bfceb8c274a4f959a33c4077bff3b6ed41ef1aaca6",
     "assets/npc/farmers-v1/farmer-olive/manifest.json": "75780293ddf1dd840b319fc51bfa78ba361a31bbe4b3e4b129af157f5b6e49ad",
     "assets/npc/farmers-v1/farmer-olive/profile.json": "f1a110d9698a5d167644d801cc6b5d038edd705137cbfeaff91c89eee352d512",
     "assets/npc/farmers-v1/farmer-olive/source.glb": "dcacf87377490b819539862127cc2c02ff1f1de2f3a219d55abe6e7c215e5540",
@@ -840,6 +868,18 @@
     "assets/npc/farmers-v1/farmer-umber/manifest.json": "aaaba8403684a234e89fb660b66c1f8331c0368678a4dd6e456bf0dafdd4161f",
     "assets/npc/farmers-v1/farmer-umber/profile.json": "fdab0f4d4fb8526ae517a0e23521d9ab38988269f8a6179f35cce195968c0250",
     "assets/npc/farmers-v1/farmer-umber/source.glb": "9f003943063b177d40770f4c462c0fd11d331a305dcbc3e4b4f328350ec3c758",
+    "assets/npc/villagers-v10/villager-g105/manifest.json": "0d0ec9b8f87589afe54bc17caaced18a95d865bd8534e9992780d6e0f4f188cc",
+    "assets/npc/villagers-v10/villager-g105/profile.json": "401311bf8a67323e271b7d7dee070edb1d30423ea9899e30fe84ce6e73f8555f",
+    "assets/npc/villagers-v10/villager-g105/source.glb": "08ac09e009b3e8840ff5004e74852e069f77ac0e6837d1a8924ccd55af445bb1",
+    "assets/npc/villagers-v10/villager-g109/manifest.json": "9fae966059f7171e36b64a823f8b05ab2ec5254df5e937180d1635a5e1549e7b",
+    "assets/npc/villagers-v10/villager-g109/profile.json": "a9e8941c6f7ff7d3493ead3797bb0135009c01a707db2ff8fd9481af98a0ac0c",
+    "assets/npc/villagers-v10/villager-g109/source.glb": "1b96ee59e7865b897590707457f8d88588f492cb048a6978d72e7584271165e2",
+    "assets/npc/villagers-v10/villager-g131/manifest.json": "978c8c1648ac194143f755b546cb6a82501e72f46a5d60e95ad42eb796f89d10",
+    "assets/npc/villagers-v10/villager-g131/profile.json": "644a88c1df14655c9939ce6657a45eac576ecea48b12fe338bdeaf4acbf88afa",
+    "assets/npc/villagers-v10/villager-g131/source.glb": "f3d98a13b3feb3bffa832eedce9fb041b1c2a358d19460aeccac077efe3de17d",
+    "assets/npc/villagers-v10/villager-g143/manifest.json": "285bef7488d804521dbdb81c4e6f79ca9bbf443a7d78ffb2a902ffa95d5e1920",
+    "assets/npc/villagers-v10/villager-g143/profile.json": "2accad679e45493a1d94524462dcbc09d4e84ea934f7e2f1926b64a5b4f50da9",
+    "assets/npc/villagers-v10/villager-g143/source.glb": "e8ed3dc7f082cf3307166b02f296d61e51d26568d27cd9b4257c05b7a001562b",
     "assets/npc/villagers-v2/villager-cloaked-soldier/manifest.json": "0c4d7e3ef5a15c94b51bcf3f8f071beb0ebaa477190fdeaee76e19e9faa6e905",
     "assets/npc/villagers-v2/villager-cloaked-soldier/profile.json": "709aad3dacb65909e12e17e861d53e468d74fd4968b1da91e57fb293fc96de31",
     "assets/npc/villagers-v2/villager-cloaked-soldier/source.glb": "13c92894b48131bfc1768afc7ee8461f681034d736e76062dcac7f2e451da3ae",
@@ -906,6 +946,18 @@
     "assets/npc/villagers-v8/villager-g244/manifest.json": "f24e97fb0ffec3f75487ac46b943885945dad8b3629701813f71d7b1253be209",
     "assets/npc/villagers-v8/villager-g244/profile.json": "87c6ea8a4a109a3acfbc71c2eb4610d3aab5dcb541c9a90d77a94956807a169a",
     "assets/npc/villagers-v8/villager-g244/source.glb": "d89fdfb2e177636dde7cb8882394086fd2a92efe6ad55f64b3bff06c1d04077a",
+    "assets/npc/villagers-v9/villager-g77/manifest.json": "77c000526627c4aca6671f8a424b8da5babc584e4cac7ac808949a3f4901da1f",
+    "assets/npc/villagers-v9/villager-g77/profile.json": "e972d0854a54a6e1042095a349e611a8fec0161675dcbf66bb22451f966c5a85",
+    "assets/npc/villagers-v9/villager-g77/source.glb": "eeaaeb7e56dacdaedbca06494d4a560529d7feec300718f0e895fc91aff201dd",
+    "assets/npc/villagers-v9/villager-g83/manifest.json": "e01f060072a301a94f6148171b1b18c601f997f2570af1c7843cdd33ee8016d9",
+    "assets/npc/villagers-v9/villager-g83/profile.json": "5708d4e88304886fac479d0f45d4ba5090ab287a0833822cc636dbd6a7695757",
+    "assets/npc/villagers-v9/villager-g83/source.glb": "a04d0e0bc1d2b00c0f263e4ef68d66e73e2158ea7dd2dbd7a241c97df63845c1",
+    "assets/npc/villagers-v9/villager-g87/manifest.json": "b33b98f59ed9eb0375be3c3bdd36f84bc5d33133dd1147db0ef272f5f74793ce",
+    "assets/npc/villagers-v9/villager-g87/profile.json": "22683cfdda3f0d091dfe139806dfa71c7236f0a9415abf85c017042d31f59f24",
+    "assets/npc/villagers-v9/villager-g87/source.glb": "51e3d6343b6abe9965571d510d5ee6c55f2acdf729df6ae5181db728162cfa1c",
+    "assets/npc/villagers-v9/villager-g91/manifest.json": "c5b85cdf8053fb4fee2d2eb86cac139d1f22d1db29b5af9ef32b3a5cfb2a7594",
+    "assets/npc/villagers-v9/villager-g91/profile.json": "aef270caa19640d6e84e2871827a4addf44fb4ab9dbe0b1b6aceac5fa9b4562c",
+    "assets/npc/villagers-v9/villager-g91/source.glb": "3ccba09b7403a69ddb8ebcebe3c444d941efc090db90ae5f93dfb932ad6655c2",
     "assets/p003/native-bind-v2/authored-source.npz": "fa27d8f6848052459a59ed9524cf9b09bbea738b48c9d4727cf088d2f028969b",
     "assets/p003/native-bind-v2/basecolor.png": "751a694b37339a70e6e8c68c1b3048f4469e5d1e250253a50919f6eb66da9635",
     "assets/p003/native-bind-v2/bind.json": "a353069a52fe645c694ebc67492974db38cfc9a4aded1c8419b3dd9edc1089ae",
@@ -1011,12 +1063,12 @@
     "assets/p022/runtime-rig-v3/manifest.json": "2df9ef27b3a8c620eb56925362ace9c6aae26082725802e5bd658b29f7a8178c",
     "assets/p022/runtime-rig-v3/mesh.trls": "63611796b4751fbbc977e05b90bb7cdb5d03e6bea2558f41d329a8b4295c6ecb",
     "assets/p022/runtime-rig-v3/native-weights.bin": "0e91f8e04dfd704d93a57c953ed983fe638c5859ea32edcb3217ca84ea04670d",
-    "assets/p022/runtime-rig-v4/basecolor.png": "e326eaecb0b6469a19af597bc20bf0c31e1010879e3a6667ab18d2162010c891",
-    "assets/p022/runtime-rig-v4/bind.json": "6187414e70d1e0e33b36b2bba8953f820848f9c65afd36d50e54330f40d51308",
-    "assets/p022/runtime-rig-v4/manifest.json": "7caa8b1524b9a863de495ab5c7603970fe41efc1e225137d8eaeaede7b18c86d",
-    "assets/p022/runtime-rig-v4/mesh.trls": "63611796b4751fbbc977e05b90bb7cdb5d03e6bea2558f41d329a8b4295c6ecb",
-    "assets/p022/runtime-rig-v4/native-weights.bin": "0e91f8e04dfd704d93a57c953ed983fe638c5859ea32edcb3217ca84ea04670d",
-    "assets/p022/runtime-rig-v4/weight-derivative.json": "196d8acf057302b072d73ee975fae0b64e373ff9ed5081cb7b92c0bbd9f8c29c",
+    "assets/p022/runtime-rig-v5/basecolor.png": "e326eaecb0b6469a19af597bc20bf0c31e1010879e3a6667ab18d2162010c891",
+    "assets/p022/runtime-rig-v5/bind.json": "e80d48686c06fe1dfe59bcfc8bfa9a9972eea6abcc6176244ffcc43e7e96eb3e",
+    "assets/p022/runtime-rig-v5/manifest.json": "f7cb3fcd9a97f17b6d089a667b5656739f1bf3c7dc6a0a70060704cc0ac1b8ec",
+    "assets/p022/runtime-rig-v5/mesh.trls": "63611796b4751fbbc977e05b90bb7cdb5d03e6bea2558f41d329a8b4295c6ecb",
+    "assets/p022/runtime-rig-v5/native-weights.bin": "0e91f8e04dfd704d93a57c953ed983fe638c5859ea32edcb3217ca84ea04670d",
+    "assets/p022/runtime-rig-v5/weight-derivative.json": "196d8acf057302b072d73ee975fae0b64e373ff9ed5081cb7b92c0bbd9f8c29c",
     "assets/p024/runtime-rig-v3/basecolor.png": "bb658e46ba01d2682877870dae8731c872f40b02dc7dbb50699ba96fc7a0e853",
     "assets/p024/runtime-rig-v3/bind.json": "1ab05b6e3d246e595a7a7c35d830566a55f432ba6a42bd2d245b03faf8e70ea4",
     "assets/p024/runtime-rig-v3/manifest.json": "438d59753d8a87136d917360ef7686c4eb7e574976f1ba6c43990788de5820fe",
@@ -1037,12 +1089,12 @@
     "assets/p030/runtime-rig-v3/manifest.json": "e3d63de17058da5839f1542650dfa5b3bd4e20df8ee91e6a21e0926763dd54ae",
     "assets/p030/runtime-rig-v3/mesh.trls": "6aeb030981e768fe20d53551282d56fae85e9562bb2a366dbbe2a4cdff1dfdc7",
     "assets/p030/runtime-rig-v3/native-weights.bin": "feaee7c05ff498b60d26fd0d7b290c18b201e884f22ab5b0680e79328fbb8907",
-    "assets/p030/runtime-rig-v4/basecolor.png": "0d59df2db0ae8e817da49b915a8bdf7178d29789912421121798885b598defac",
-    "assets/p030/runtime-rig-v4/bind.json": "f560edec0789629a6d65396570d84b907e68671f61e2d47219d0c87f0d8ccad9",
-    "assets/p030/runtime-rig-v4/manifest.json": "383bd60c40a6962312418eff9c8d55a46012254c6adf01bb5bd56f81c261d0d0",
-    "assets/p030/runtime-rig-v4/mesh.trls": "6aeb030981e768fe20d53551282d56fae85e9562bb2a366dbbe2a4cdff1dfdc7",
-    "assets/p030/runtime-rig-v4/native-weights.bin": "de30ff6c6f0e5010c014577dd1918ba32e0de9f8f104554b0ee7ee46912c36fc",
-    "assets/p030/runtime-rig-v4/weight-derivative.json": "e0b1383f57c03945cfb01558c1947a850581d14961a02082cb4173a67738391f",
+    "assets/p030/runtime-rig-v5/basecolor.png": "0d59df2db0ae8e817da49b915a8bdf7178d29789912421121798885b598defac",
+    "assets/p030/runtime-rig-v5/bind.json": "c9a446f0bd28d6220ea0b3dd5fd25b1dd996191481fb04386f10b08725d4bc75",
+    "assets/p030/runtime-rig-v5/manifest.json": "a3384ec1d321457bb7962a40363161c141b9828dd517c52d18514249e41c5056",
+    "assets/p030/runtime-rig-v5/mesh.trls": "6aeb030981e768fe20d53551282d56fae85e9562bb2a366dbbe2a4cdff1dfdc7",
+    "assets/p030/runtime-rig-v5/native-weights.bin": "de30ff6c6f0e5010c014577dd1918ba32e0de9f8f104554b0ee7ee46912c36fc",
+    "assets/p030/runtime-rig-v5/weight-derivative.json": "e0b1383f57c03945cfb01558c1947a850581d14961a02082cb4173a67738391f",
     "assets/p032/runtime-rig-v3/basecolor.png": "b1fa45efb7098ca74145c58381bc464b9f22f3956203de5ee158787e12aba491",
     "assets/p032/runtime-rig-v3/bind.json": "1977dc34df49956970dd9f0326578402eea7541127fba75ecdec7db99ce9bb3c",
     "assets/p032/runtime-rig-v3/manifest.json": "13c876ac32073048bd00c971aff568aeb4c2e98176753a942b58a5c5d6f5e025",
@@ -1073,12 +1125,12 @@
     "assets/p042/runtime-rig-v3/manifest.json": "46da9ee5d133f6c450f4bf630bc31dec5ea622fd068638fd1f55a64f44e18d8d",
     "assets/p042/runtime-rig-v3/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
     "assets/p042/runtime-rig-v3/native-weights.bin": "8dee412df2084cd6ecd9b1a2ce9936e24e271025c724ae7a5dca543117a3ef24",
-    "assets/p042/runtime-rig-v4/basecolor.png": "bc765204a561e9a589bac32314ae193d514d848ceaa0a7facd0bddc7265d8165",
-    "assets/p042/runtime-rig-v4/bind.json": "404e20855f7ec6a89f09153d9f6d8bf9af1982eed1ede149c9201d65d896bb9c",
-    "assets/p042/runtime-rig-v4/manifest.json": "4e4e6752324e4086f39c00822be443e573849c6c930412f93e1b12ea93f9385b",
-    "assets/p042/runtime-rig-v4/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
-    "assets/p042/runtime-rig-v4/native-weights.bin": "8dee412df2084cd6ecd9b1a2ce9936e24e271025c724ae7a5dca543117a3ef24",
-    "assets/p042/runtime-rig-v4/weight-derivative.json": "9b5d612dd92584a3b4d8d3c6c8cb6102447474c05679abc701fe5b246246fe58",
+    "assets/p042/runtime-rig-v5/basecolor.png": "bc765204a561e9a589bac32314ae193d514d848ceaa0a7facd0bddc7265d8165",
+    "assets/p042/runtime-rig-v5/bind.json": "f45fe1aad36e738c3f8b8173cebf2c3627cbc363faa88118a0b88878e53ad7dd",
+    "assets/p042/runtime-rig-v5/manifest.json": "8dd8b4acfac30fe8bb3d0fc813fbaaf18e1d05bd4385ddb0f0eac11fe750be17",
+    "assets/p042/runtime-rig-v5/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
+    "assets/p042/runtime-rig-v5/native-weights.bin": "8dee412df2084cd6ecd9b1a2ce9936e24e271025c724ae7a5dca543117a3ef24",
+    "assets/p042/runtime-rig-v5/weight-derivative.json": "9b5d612dd92584a3b4d8d3c6c8cb6102447474c05679abc701fe5b246246fe58",
     "assets/p044/runtime-rig-v3/basecolor.png": "b15f819feda79bae52553a42612ebe41a4c2fde47c311a3bf4d046ec8d3de7ea",
     "assets/p044/runtime-rig-v3/bind.json": "f7ce6326f6ae6efdcb0db273057c642606279030064ecfa455f980ade5efa83a",
     "assets/p044/runtime-rig-v3/manifest.json": "4ef7ff7e7e1a0a981786ed3abbf739d1ac4af2f662ed4d8e2a786ecfb3d76cda",
@@ -1145,12 +1197,12 @@
     "assets/p066/runtime-rig-v3/manifest.json": "f1b6c0a31c80d93cd5912e221ddaa266bc799e623f1f04c4ea8f0e93990f4dce",
     "assets/p066/runtime-rig-v3/mesh.trls": "96b4d350b327427df15de382e62adad3a182c09772d5faedea84ab98693475d0",
     "assets/p066/runtime-rig-v3/native-weights.bin": "f69638e0ec05c617578ad0952cc3aa95ee12a4584a59c5100be78b520c840222",
-    "assets/p066/runtime-rig-v4/basecolor.png": "6c3f954038bf7857f59c5b80790cd82d9f3a94964613f2eacf3c68d391e23f45",
-    "assets/p066/runtime-rig-v4/bind.json": "1c39e5aa8744a0eb9fc268e8faaed454cc5c6c35f36bd94af85ab3ea8eb7e824",
-    "assets/p066/runtime-rig-v4/manifest.json": "35eab7e266e1ee4cb38e747aedafec13717a254721c82ab0728e16de0595be48",
-    "assets/p066/runtime-rig-v4/mesh.trls": "96b4d350b327427df15de382e62adad3a182c09772d5faedea84ab98693475d0",
-    "assets/p066/runtime-rig-v4/native-weights.bin": "abe55b9e1195fd8cbb4d39461c2add93d4ce198896e3c80919062a56ebae4da3",
-    "assets/p066/runtime-rig-v4/weight-derivative.json": "73aa801cd550ee7d0b446e6337422cc866d2a18c80284978c48e8e212664ca26",
+    "assets/p066/runtime-rig-v5/basecolor.png": "6c3f954038bf7857f59c5b80790cd82d9f3a94964613f2eacf3c68d391e23f45",
+    "assets/p066/runtime-rig-v5/bind.json": "2d3bf25313890da3335834702fa8f96ab6a818844506f5c9f9bad38ccb737fef",
+    "assets/p066/runtime-rig-v5/manifest.json": "d8286374c992f395a214ffda215e5cf8701b60f93da2baa2ff0ad6dcdc17a181",
+    "assets/p066/runtime-rig-v5/mesh.trls": "96b4d350b327427df15de382e62adad3a182c09772d5faedea84ab98693475d0",
+    "assets/p066/runtime-rig-v5/native-weights.bin": "abe55b9e1195fd8cbb4d39461c2add93d4ce198896e3c80919062a56ebae4da3",
+    "assets/p066/runtime-rig-v5/weight-derivative.json": "73aa801cd550ee7d0b446e6337422cc866d2a18c80284978c48e8e212664ca26",
     "assets/p068/runtime-rig-v3/basecolor.png": "e117026c1f1f29e1d625863f25031c20c3470ce14b94244e3d99f5084f141119",
     "assets/p068/runtime-rig-v3/bind.json": "974bfd31c8aa14e48a4352cb5915e69c905926a608d2c4c55462da7d3c2183e1",
     "assets/p068/runtime-rig-v3/manifest.json": "9e675267e0af45bd326454db35e8366c1d3e046402f16fdc299b3efa510fd381",
@@ -1186,12 +1238,12 @@
     "assets/p080/runtime-rig-v3/manifest.json": "1633ceceeeec576cd9cbb04d5cf0d3db60d5a21adbdffd3f446ced1fbdb5691c",
     "assets/p080/runtime-rig-v3/mesh.trls": "536d5dd9c14deadebe72e4364c35ca7cf7247e4151b2ada326ae824cf1ef3ac9",
     "assets/p080/runtime-rig-v3/native-weights.bin": "e46fedbee33ecd1ca9b4129a72c0ae37dd03e1e129c1590d98d6a59c769ac356",
-    "assets/p080/runtime-rig-v4/basecolor.png": "f28edcd6ac1920d837a3758903efa43e123acdf6940433f333400174929464e4",
-    "assets/p080/runtime-rig-v4/bind.json": "f4d502c038001a85d95d625fde8a41bbc5111ae28fa8a525167f044875ebdea8",
-    "assets/p080/runtime-rig-v4/manifest.json": "5f45ea1e15cb1502d1e7940eee839854bd7f894b906566557966c93b69f5b901",
-    "assets/p080/runtime-rig-v4/mesh.trls": "536d5dd9c14deadebe72e4364c35ca7cf7247e4151b2ada326ae824cf1ef3ac9",
-    "assets/p080/runtime-rig-v4/native-weights.bin": "e46fedbee33ecd1ca9b4129a72c0ae37dd03e1e129c1590d98d6a59c769ac356",
-    "assets/p080/runtime-rig-v4/weight-derivative.json": "7338492c4b568c292a003ef9729035c5e2613507b0f05367d21befd094fef0dd",
+    "assets/p080/runtime-rig-v5/basecolor.png": "f28edcd6ac1920d837a3758903efa43e123acdf6940433f333400174929464e4",
+    "assets/p080/runtime-rig-v5/bind.json": "53a3026e95fd7f6e1577d04692372e659389c19329d70cacd882ff34ff222bef",
+    "assets/p080/runtime-rig-v5/manifest.json": "afc1e20e196a480e8ac4fb3c03c0362af6c0642150418b62b9e83075fba44b46",
+    "assets/p080/runtime-rig-v5/mesh.trls": "536d5dd9c14deadebe72e4364c35ca7cf7247e4151b2ada326ae824cf1ef3ac9",
+    "assets/p080/runtime-rig-v5/native-weights.bin": "e46fedbee33ecd1ca9b4129a72c0ae37dd03e1e129c1590d98d6a59c769ac356",
+    "assets/p080/runtime-rig-v5/weight-derivative.json": "7338492c4b568c292a003ef9729035c5e2613507b0f05367d21befd094fef0dd",
     "assets/p082/runtime-rig-v3/basecolor.png": "7f6f5a353e6455b4ec3369c56edcaa6293ef5a641cee2bbc9c179ae9330a86ec",
     "assets/p082/runtime-rig-v3/bind.json": "3c00b90c28e10e0d84ff762867ff770271fc1b8643aaa27457f008a18b2d3e3e",
     "assets/p082/runtime-rig-v3/manifest.json": "0869736b8b818bbcf51c8c3a607e01730a8f2e2b8b6db659af29039f77f81e88",
@@ -1708,12 +1760,12 @@
     "assets/p204/battle-rig-td86-cape-v1/manifest.json": "74b3a479f2f4c9748676f67dface1e61c90c19ca13d1bab2d115533a46cf983f",
     "assets/p204/battle-rig-td86-cape-v1/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
     "assets/p204/battle-rig-td86-cape-v1/native-weights.bin": "8c98c32681937c70cb9bbc31fdd3991671c417fff888d051c8886991513de08c",
-    "assets/p204/battle-rig-v2/basecolor.png": "bc765204a561e9a589bac32314ae193d514d848ceaa0a7facd0bddc7265d8165",
-    "assets/p204/battle-rig-v2/bind.json": "ec72eb9b5440d9328adf5ce648f35f477b5ed5a7cdf3841ba63ee32b4ae5d567",
-    "assets/p204/battle-rig-v2/manifest.json": "9194fb76a3d0df3df957df226a1d6abcb2a0082281b6b7714fd4d6733b9b118f",
-    "assets/p204/battle-rig-v2/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
-    "assets/p204/battle-rig-v2/native-weights.bin": "8dee412df2084cd6ecd9b1a2ce9936e24e271025c724ae7a5dca543117a3ef24",
-    "assets/p204/battle-rig-v2/weight-derivative.json": "9b5d612dd92584a3b4d8d3c6c8cb6102447474c05679abc701fe5b246246fe58",
+    "assets/p204/battle-rig-v3/basecolor.png": "bc765204a561e9a589bac32314ae193d514d848ceaa0a7facd0bddc7265d8165",
+    "assets/p204/battle-rig-v3/bind.json": "a74838642b391d819150da6cc72dfece46d63befcb4d8ec95d476d36ca5d27a3",
+    "assets/p204/battle-rig-v3/manifest.json": "10866d30ec41f156cdf57753268b01dbc7d387cc74521bc7825c7a652411cf4f",
+    "assets/p204/battle-rig-v3/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
+    "assets/p204/battle-rig-v3/native-weights.bin": "fcb8de205d9b0ef0d4905e2daff31c3237e5b9b681422eba6093384f588af27c",
+    "assets/p204/battle-rig-v3/weight-derivative.json": "588de72e854a1d7f6176e574cdfeb2ff2e8da6913924054e91796e1b73051b11",
     "assets/p205/spear-battle-v1/attach.json": "b86a69ee7566051f872ad8d1d17b46ee280a77e2bf2cb848a249f1b0bc169f1b",
     "assets/p205/spear-battle-v1/basecolor.png": "1700aef318258775607ff3c894f77d09f68d71fdce3f69830a40f9c912fa8bdd",
     "assets/p205/spear-battle-v1/manifest.json": "be39b9c8e22d199fd0f3460b1c1b559b12ecc1328a2a25b6f05b30c36680e158",
@@ -1795,12 +1847,12 @@
     "assets/p218/runtime-rig-v3/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
     "assets/p218/runtime-rig-v3/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
     "assets/p218/runtime-rig-v3/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
-    "assets/p218/runtime-rig-v4/basecolor.png": "0aa35b2cb2132ab9b5c9116249630d365b2b117160d654d52e328b8f0c203ec7",
-    "assets/p218/runtime-rig-v4/bind.json": "85b334c497f35a88886a1ea8c9f26550970c5057864b8a96424d7e8f4519f260",
-    "assets/p218/runtime-rig-v4/manifest.json": "6fb4e0890e3834c16b61cb4c8eab91eedb26dfc799d924bdfa091da737ef5cd3",
-    "assets/p218/runtime-rig-v4/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
-    "assets/p218/runtime-rig-v4/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
-    "assets/p218/runtime-rig-v4/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
+    "assets/p218/runtime-rig-v5/basecolor.png": "0aa35b2cb2132ab9b5c9116249630d365b2b117160d654d52e328b8f0c203ec7",
+    "assets/p218/runtime-rig-v5/bind.json": "daf26c0363e3b5a372e0e6aecb406043b27c1ba531b84e120d1c0bb38a73f41b",
+    "assets/p218/runtime-rig-v5/manifest.json": "a5d6ed90697bae3c5e136759f1ca30e6a32fa8de536e4ffcef6e9b0a3dbb2b3d",
+    "assets/p218/runtime-rig-v5/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
+    "assets/p218/runtime-rig-v5/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
+    "assets/p218/runtime-rig-v5/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
     "assets/p219/battle-rig-v1/basecolor.png": "0aa35b2cb2132ab9b5c9116249630d365b2b117160d654d52e328b8f0c203ec7",
     "assets/p219/battle-rig-v1/bind.json": "5bbfbbe0974ecffeccaa1e20c13eb8bd5af916450b1eb10e1bb753ed0582e82f",
     "assets/p219/battle-rig-v1/manifest.json": "a258930427fce311b56ab0d626414ff33ce6a42354c009f8034787afa9742e4e",
@@ -1891,7 +1943,7 @@
     "gfx/ui/water.png": "c4a35dc274ed57d4d9070b13d927b90781f4fd4daff7a1dcdb082d50ce132afd",
     "gfx/ui/wind.png": "96d1ef3baec910f04ff17967bfdfb789b589cbee7bf51a660c6e18781ccdc5f8",
     "lang/core.pl.lang": "d5f84d15ab648efa544a285b6859be963bb446542b86e134492985424eab6962",
-    "lang/lod.pl.lang": "32b4358e15bec3f037af1a8814eb1186cab7a4dad553e77eab99dfe8e094fd89",
+    "lang/lod.pl.lang": "8c921f8881bdc860c34cd82fd3cba56b318b5cbd7b080e429ad3b2e69535b4ef",
     "lang/turnorder.pl.lang": "eef13572812ccc03ab45e7791f299b46305212f3426ca43062801f2e0140b217",
     "lang/unpacker.en.lang": "80a8b13adcb91e9850805479eba7afefafe8a968fef3be3fcd0b2048af7c75c0",
     "lang/unpacker.pl.lang": "0541d09c0f313fcafe0fb422d5bc9f42c650b9495bf0c8630af7f1863f479a06",
@@ -2296,6 +2348,44 @@
         "packageSha": "aaaba8403684a234e89fb660b66c1f8331c0368678a4dd6e456bf0dafdd4161f"
       }
     ],
+    "villagers-v10": [
+      {
+        "id": "villager-g105",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "d0743a391ce28538b908af7c5f018eeb8ffa68230ad061d9bc8c6476cb6a8cd8",
+        "timSha": "e9d4619a60adce071570ee9f1bc0772067452d79eb837e75134c0aff0cb613da",
+        "qualifiers": {},
+        "packageId": "villager-g105",
+        "packageSha": "0d0ec9b8f87589afe54bc17caaced18a95d865bd8534e9992780d6e0f4f188cc"
+      },
+      {
+        "id": "villager-g109",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "10b5c2a5662069bf6dad55f616473ec1bf251566feed24e738871f1d2221653c",
+        "timSha": "1c689b2541039064377da4604feab640efc14a9394d65712283967417b964e9c",
+        "qualifiers": {},
+        "packageId": "villager-g109",
+        "packageSha": "9fae966059f7171e36b64a823f8b05ab2ec5254df5e937180d1635a5e1549e7b"
+      },
+      {
+        "id": "villager-g131",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "0b6fb9b85a85fef25ed1e2b93815fac7651a20c60ba40d47581e6655e1a19893",
+        "timSha": "a7ed832fe346e44a7b9aa72473e65fed8da46d17d6893afece00db5a53ad73d5",
+        "qualifiers": {},
+        "packageId": "villager-g131",
+        "packageSha": "978c8c1648ac194143f755b546cb6a82501e72f46a5d60e95ad42eb796f89d10"
+      },
+      {
+        "id": "villager-g143",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "d2134684c12976f33cbd2058e55693350d4d781fd0dfd8264e7c4627ad8d392a",
+        "timSha": "a436bf4a096f832f66337db0112a97e27638ac3fd004e3c745eaf614de3fd94b",
+        "qualifiers": {},
+        "packageId": "villager-g143",
+        "packageSha": "285bef7488d804521dbdb81c4e6f79ca9bbf443a7d78ffb2a902ffa95d5e1920"
+      }
+    ],
     "villagers-v2": [
       {
         "id": "villager-tan-cloak-woman",
@@ -2507,6 +2597,53 @@
         "packageId": "villager-g244",
         "packageSha": "f24e97fb0ffec3f75487ac46b943885945dad8b3629701813f71d7b1253be209"
       }
+    ],
+    "villagers-v9": [
+      {
+        "id": "villager-g77",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "8031d7081465fc813fa62275c0cd5f0084c3876ea3bb392fee22c82b7d849eee",
+        "timSha": "af8fca64d36c41edd0d280dfbe5518b9d0c20cb36cf8b06b8a0361d4620973b7",
+        "qualifiers": {},
+        "packageId": "villager-g77",
+        "packageSha": "77c000526627c4aca6671f8a424b8da5babc584e4cac7ac808949a3f4901da1f"
+      },
+      {
+        "id": "villager-g83",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "624c78354c94c0ec8bc3907597100a75500188dddd7bca3814b9432a797d90fc",
+        "timSha": "5f5539b65abb8327b32b458d792b771bf105daab26822e5ab6eff9a9d5e342ca",
+        "qualifiers": {},
+        "packageId": "villager-g83",
+        "packageSha": "e01f060072a301a94f6148171b1b18c601f997f2570af1c7843cdd33ee8016d9"
+      },
+      {
+        "id": "villager-g87",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "5a6d489ffe0df4994e3683502d9b8e3e2c76084979308a71e94fd8f6989ee910",
+        "timSha": "1fae8afbf72b67833900502ec623d9d32685220bc5ad4498dbce2e27b2bdd23d",
+        "qualifiers": {},
+        "packageId": "villager-g87",
+        "packageSha": "b33b98f59ed9eb0375be3c3bdd36f84bc5d33133dd1147db0ef272f5f74793ce"
+      },
+      {
+        "id": "villager-g91",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "719f36faf01b942232782a181b2dbdb68b0087fdb965b929ceea555d3a34b659",
+        "timSha": "4522c121deac2e2b939a928b672a7c3f7ed9c97f3e63cb810ae8b96207f03369",
+        "qualifiers": {},
+        "packageId": "villager-g91",
+        "packageSha": "c5b85cdf8053fb4fee2d2eb86cac139d1f22d1db29b5af9ef32b3a5cfb2a7594"
+      }
     ]
-  }
+  },
+  "hd_actors": [
+    "assets/actors/albert-dragoon",
+    "assets/actors/dart-dragoon",
+    "assets/actors/lavitz-dragoon",
+    "assets/actors/meru-dragoon",
+    "assets/actors/miranda-dragoon",
+    "assets/actors/rose-dragoon",
+    "assets/actors/shana-dragoon"
+  ]
 }

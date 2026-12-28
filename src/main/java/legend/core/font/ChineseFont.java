@@ -18,7 +18,7 @@ import java.nio.file.Path;
 /**
  * Smooth characters for the Chinese discs and menus, from images made by tools/lang/chinese_font.py. They take up the same space on
  * screen as the characters of the disc font, which is used instead if the image can't be loaded. One image has the characters of the
- * discs, and another one those that only Traditional Chinese needs. They're only loaded when one of their characters is drawn.
+ * discs, and another one those that aren't on them, nearly all for Traditional Chinese. They're only loaded when one of their characters is drawn.
  */
 class ChineseFont extends Font {
   private static final Logger LOGGER = LogManager.getFormatterLogger(ChineseFont.class);

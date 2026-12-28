@@ -1,10 +1,12 @@
 #requires -Version 5.1
 # The "new version available" message at Play HD: the check, its limits and every way out. Local fixtures only, no real network:
 # the release download function is replaced by a fixture for the manifest cases, and the real one runs against a local listener for the time limit.
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding=$false)]
 param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Scratch)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion -lt [version]'5.1') { throw 'Run with Windows PowerShell 5.1.' }
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 $Scratch = [IO.Path]::GetFullPath($Scratch)
 if (Test-Path -LiteralPath $Scratch) { throw 'Select a new fixture directory.' }
 [void][IO.Directory]::CreateDirectory($Scratch)

@@ -131,7 +131,7 @@ public final class FieldPartyMod {
     smap=event.getEngineState();
     org.apache.logging.log4j.LogManager.getLogger(FieldPartyMod.class).info("FieldParty load: cut={} objects={} matchedTargets={}",retail.cut,event.submapObjects.size(),targets.size());
   }
-  @EventListener public void render(RenderEvent event){if(smap!=null&&(currentEngineState_8004dd04!=smap||switch(smap.smapLoadingStage_800cb430){case TRANSITION_TO_ENGINE_STATE_18,TRANSITION_TO_COMBAT_19,TRANSITION_TO_TITLE_20,TRANSITION_TO_FMV_21 -> true;default -> false;})){clear();targets.clear();smap=null;}}
+  @EventListener public void render(RenderEvent event){if(smap!=null&&currentEngineState_8004dd04!=smap){clear();targets.clear();smap=null;}}
   @EventListener public void state(EngineStateChangeEvent event){if(smap!=null&&event.engineState!=smap){clear();targets.clear();smap=null;}}
   @EventListener public void lifecycle(ScriptLifecycleEvent event){
     int index=event.scriptIndex;

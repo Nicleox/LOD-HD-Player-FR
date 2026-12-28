@@ -1,9 +1,11 @@
 #requires -Version 5.1
 # The what's-new list: what the builder accepts, and what the updater shows from good, damaged and hostile lists. No network, no files changed.
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding=$false)]
 param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Scratch)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'Run with Windows PowerShell 5.1.' }
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 $Scratch = [IO.Path]::GetFullPath($Scratch)
 if (Test-Path -LiteralPath $Scratch) { throw 'Select a new fixture directory.' }
 [void][IO.Directory]::CreateDirectory($Scratch)

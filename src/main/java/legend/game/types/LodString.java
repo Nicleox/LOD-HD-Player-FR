@@ -44,8 +44,8 @@ public class LodString {
       chars[charIndex] = p.get() >>> ((charIndex & 1) * 16) & 0xffff;
     }
 
-    if(ChineseScript.traditional()) {
-      TraditionalText.instance().convert(chars);
+    if(ChineseDiscs.enabled()) {
+      (ChineseScript.traditional() ? TraditionalText.instance() : TraditionalText.simplified()).convert(chars);
     }
 
     return new LodString(chars);

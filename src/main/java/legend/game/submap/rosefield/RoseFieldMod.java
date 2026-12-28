@@ -155,10 +155,7 @@ public final class RoseFieldMod {
 
   @EventListener
   public void rendering(RenderEvent event) {
-    if(map != null && (map != currentEngineState_8004dd04 || switch(map.smapLoadingStage_800cb430) {
-      case TRANSITION_TO_ENGINE_STATE_18, TRANSITION_TO_COMBAT_19, TRANSITION_TO_TITLE_20, TRANSITION_TO_FMV_21 -> true;
-      default -> false;
-    })) leave();
+    if(map != null && map != currentEngineState_8004dd04) leave();
   }
 
   @EventListener

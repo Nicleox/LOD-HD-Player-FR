@@ -8,10 +8,10 @@
   <img alt="龙骑士传说高清中文版" src="assets/chinese/banner-dark-zh.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64 位</b> &nbsp;·&nbsp; 基于 <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.2.1 测试版</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a></sub><br />
+<sub><b>Windows 10/11 64 位</b> &nbsp;·&nbsp; 基于 <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.0 测试版</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a></sub><br />
 <sub>非官方、非商业的爱好者项目。不包含任何游戏数据，请使用你自己的中文汉化版光盘镜像。</sub>
 
-### [下载中文版 v0.2.1（Windows）](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.2.1-beta/LOD-HD-Player-Chinese-v0.2.1-beta-win64.zip)
+### [下载中文版 v0.3.0-beta（Windows）](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.0-beta/LOD-HD-Player-Chinese-v0.3.0-beta-win64.zip)
 
 </div>
 
@@ -19,7 +19,15 @@
 > **这是非官方的测试版，还没有人从头到尾通关测试过。** 请经常存档。有问题请在[这里反馈](https://github.com/daemon2007/LOD-HD-Player-Chinese/issues)，不要报告给 Severed Chains 或汉化组。
 
 > [!IMPORTANT]
-> **已经装了 0.1.9？** 0.1.9 没有更新功能。请下载上面的新压缩包，全部解压到一个新文件夹，再运行里面的 `Setup` 一次。不要先卸载，也不需要光盘镜像，存档会保留。如果更新中途停止了，请再运行一次新压缩包里的 `Setup`。以后有新版本时，`Play HD` 会告诉你，按一下就能更新。
+> **已经装了 0.2.1？** 在 `Play HD` 的提示里点一下就能更新，也可以打开 `Update`。如果是 0.1.9 或更旧的版本，请下载上面的新压缩包，全部解压到一个新文件夹，再运行里面的 `Setup` 一次。不要先卸载。更新不需要光盘镜像，存档会保留。如果更新中途停止了，请再运行一次新压缩包里的 `Setup`。
+
+## v0.3.0-beta 更新内容
+
+- 七位龙骑士有了高清模型：达特、拉威兹、阿尔巴特、罗丝、米兰达、席娜和梅尔，战斗和龙骑士剧情里都能看到。康哥尔、哈谢尔和神龙王龙骑士暂时保留原版模型。
+- 六位主角平时走动的模型改进了，站姿更挺直。阿尔巴特的披风在战斗中会摆动，也有更多村民换上了高清模型。
+- 从战斗开始到结束时画面变黑，人物都会一直保持高清。达特胜利动作里的左手也不再反着。
+- 修正了在王都贝尔的地下水道查看上锁的机械门时游戏崩溃的问题。另外加入 Severed Chains 的五项小修复，涉及谢雷斯村后方的入口、场景里的箭头、到达大地图、卸下装备后的能力值，以及保存较大的设置文件。
+- 根据台湾和大陆玩家的意见修正了中文用词，并把对话里的日文字形换成了中文字形。
 
 ## 有什么
 

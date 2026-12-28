@@ -78,8 +78,8 @@
     "installed": { "zh": "安装完成！", "tw": "安裝完成！", "en": "Finished! The game is installed." },
     "updated": { "zh": "更新完成！存档已保留。", "tw": "更新完成！存檔已保留。", "en": "Finished! The game is updated and your saves were kept." },
     "howToPlay": { "zh": "开始游戏：打开这个文件夹，双击 Play HD：{0}", "tw": "開始遊戲：開啟這個資料夾，按兩下 Play HD：{0}", "en": "To play, open this folder and double-click Play HD: {0}" },
-    "otherFiles": { "zh": "   Play HD：开始游戏（高清人物）\n   Play Native：开始游戏（原版人物）\n   HD Backgrounds：4K 资源包、60 FPS 和其他设置\n   Update：检查并安装新版本\n   Repair or Verify：检查文件\n   Uninstall：卸载，保留存档", "tw": "   Play HD：開始遊戲（高畫質人物）\n   Play Native：開始遊戲（原版人物）\n   HD Backgrounds：4K 資源包、60 FPS 和其他設定\n   Update：檢查並安裝新版本\n   Repair or Verify：檢查檔案\n   Uninstall：解除安裝，保留存檔", "en": "   Play HD: play with HD characters. Play Native: original characters. HD Backgrounds: 4K pack, 60 FPS and other settings.\n   Update: look for a new version. Repair or Verify: check the files. Uninstall: remove the game and keep your saves." },
-    "backgroundsHint": { "zh": "qmqz 的 4K 资源包（可选）需要另外下载：", "tw": "qmqz 的 4K 資源包（選用）需要另外下載：", "en": "qmqz's 4K pack (optional) is a separate download:" },
+    "otherFiles": { "zh": "   Play HD：开始游戏（高清人物）\n   Play Native：开始游戏（原版人物）\n   HD Backgrounds：4K 资源包、60 FPS 和其他设置\n   Update：检查并安装新版本\n   Repair or Verify：检查文件\n   Uninstall：卸载，保留存档", "tw": "   Play HD：開始遊戲（高畫質人物）\n   Play Native：開始遊戲（原版人物）\n   HD Backgrounds：4K 材質包、60 FPS 和其他設定\n   Update：檢查並安裝新版本\n   Repair or Verify：檢查檔案\n   Uninstall：解除安裝，保留存檔", "en": "   Play HD: play with HD characters. Play Native: original characters. HD Backgrounds: 4K pack, 60 FPS and other settings.\n   Update: look for a new version. Repair or Verify: check the files. Uninstall: remove the game and keep your saves." },
+    "backgroundsHint": { "zh": "qmqz 的 4K 资源包（可选）需要另外下载：", "tw": "qmqz 的 4K 材質包（選用）需要另外下載：", "en": "qmqz's 4K pack (optional) is a separate download:" },
     "backgroundsLinks": { "zh": "   Google Drive: {0}\n   OneDrive: {1}", "tw": "   Google Drive: {0}\n   OneDrive: {1}", "en": "" },
 
     "starting": { "zh": "正在检查游戏文件，游戏很快就会打开……", "tw": "正在檢查遊戲檔案，遊戲很快就會開啟……", "en": "Checking the game files. The game will open shortly..." },
@@ -87,7 +87,7 @@
     "gameNotStarted": { "zh": "游戏没能打开。", "tw": "遊戲沒能開啟。", "en": "The game couldn't start." },
     "gameStopped": { "zh": "游戏意外停止了。请重新打开再试一次。", "tw": "遊戲意外停止了。請重新開啟再試一次。", "en": "The game stopped unexpectedly. Open it again to retry." },
     "verified": { "zh": "检查完成，没有发现问题。", "tw": "檢查完成，沒有發現問題。", "en": "Check finished. No problems found." },
-    "openingBackgrounds": { "zh": "正在打开 4K 资源包、60 FPS 和其他设置……这个窗口会自动关闭。", "tw": "正在開啟 4K 資源包、60 FPS 和其他設定……這個視窗會自動關閉。", "en": "Opening the 4K pack, 60 FPS and other settings... This window closes by itself." },
+    "openingBackgrounds": { "zh": "正在打开 4K 资源包、60 FPS 和其他设置……这个窗口会自动关闭。", "tw": "正在開啟 4K 材質包、60 FPS 和其他設定……這個視窗會自動關閉。", "en": "Opening the 4K pack, 60 FPS and other settings... This window closes by itself." },
     "uninstalling": { "zh": "正在卸载，请稍等。", "tw": "正在解除安裝，請稍候。", "en": "Uninstalling. Please wait." },
     "uninstalled": { "zh": "卸载完成。存档和设置保留在：{0}", "tw": "解除安裝完成。存檔和設定保留在：{0}", "en": "Uninstalled. Your saves and settings are kept in: {0}" },
     "uninstalledData": { "zh": "解包好的游戏数据也还在，不需要时可以自己删除：{0}", "tw": "解開的遊戲資料也還在，不需要時可以自己刪除：{0}", "en": "The unpacked game data is also still there. Delete it yourself if you don't need it: {0}" },
@@ -101,11 +101,11 @@
     "filesWrong": { "zh": "这不是用中文光盘解包好的 files 文件夹：{0}", "tw": "這不是用中文光碟解開的 files 資料夾：{0}", "en": "This isn't a files folder unpacked from the Chinese discs: {0}" },
     "damagedData": { "zh": "游戏数据缺失或损坏。请运行安装文件夹里的 Uninstall（存档会保留），删除下面的文件夹，再运行压缩包里的 Setup：{0}", "tw": "遊戲資料缺少或損壞。請執行安裝資料夾裡的 Uninstall（存檔會保留），刪除下面的資料夾，再執行壓縮檔裡的 Setup：{0}", "en": "Game data is missing or damaged. Run Uninstall in the install folder (your saves are kept), delete the folder below, then run Setup from the ZIP: {0}" },
 
-    "bgTitle": { "zh": "龙骑士传说 HD 中文版 | 4K 资源包、60 FPS 和其他设置", "tw": "龍騎士傳說 HD 中文版 | 4K 資源包、60 FPS 和其他設定", "en": "4K pack, 60 FPS and other settings" },
+    "bgTitle": { "zh": "龙骑士传说 HD 中文版 | 4K 资源包、60 FPS 和其他设置", "tw": "龍騎士傳說 HD 中文版 | 4K 材質包、60 FPS 和其他設定", "en": "4K pack, 60 FPS and other settings" },
     "bgCancel": { "zh": "取消", "tw": "取消", "en": "Cancel" },
     "bgOldProfile": { "zh": "这里有旧格式的背景设置，没有动它：{0}", "tw": "這裡有舊格式的背景設定，沒有更動它：{0}", "en": "There is an old settings file here. It was left alone: {0}" },
 
-    "bgProblem": { "zh": "4K 资源包有问题。你的设置没有改变。\n可以这次不用资源包直接玩，或者打开设置检查文件夹。", "tw": "4K 資源包有問題。你的設定沒有改變。\n可以這次不用資源包直接玩，或開啟設定檢查資料夾。", "en": "There is a problem with your 4K pack. Your settings are unchanged. Play once without it, or open the settings to check the folder." },
+    "bgProblem": { "zh": "4K 资源包有问题。你的设置没有改变。\n可以这次不用资源包直接玩，或者打开设置检查文件夹。", "tw": "4K 材質包有問題。你的設定沒有改變。\n可以這次不用材質包直接玩，或開啟設定檢查資料夾。", "en": "There is a problem with your 4K pack. Your settings are unchanged. Play once without it, or open the settings to check the folder." },
     "bgPlayWithout": { "zh": "这次不用", "tw": "這次不用", "en": "Play without" },
     "bgOpenSettings": { "zh": "打开设置", "tw": "開啟設定", "en": "Settings" }
   },
@@ -167,14 +167,14 @@
 
     { "when": "^Cannot find drive\\. A drive with the name '(.+)' does not exist", "zh": "这台电脑上没有 {1} 盘。", "tw": "這台電腦上沒有 {1} 磁碟機。", "en": "This PC has no drive {1}." },
     { "when": "^Cannot find path '(.+)' because it does not exist", "zh": "找不到这个文件夹：{1}", "tw": "找不到這個資料夾：{1}", "en": "That folder doesn't exist: {1}" },
-    { "when": "^Paste the extracted pack folder or choose Browse", "zh": "请先选择解压好的 4K 资源包文件夹。", "tw": "請先選擇解壓縮好的 4K 資源包資料夾。", "en": "Choose the extracted 4K pack folder first." },
+    { "when": "^Paste the extracted pack folder or choose Browse", "zh": "请先选择解压好的 4K 资源包文件夹。", "tw": "請先選擇解壓縮好的 4K 材質包資料夾。", "en": "Choose the extracted 4K pack folder first." },
     { "when": "^Choose the parent folder: (.+)$", "zh": "请选择它的上一层文件夹：{1}", "tw": "請選擇它的上一層資料夾：{1}", "en": "Choose the folder above it: {1}" },
     { "when": "^Select a local path without traversal", "zh": "请选择这台电脑上的文件夹，不能用网络位置。", "tw": "請選擇這台電腦上的資料夾，不能用網路位置。", "en": "Choose a folder on this PC. Network locations don't work." },
     { "when": "^Linked scenery path: (.+)$", "zh": "不能使用链接文件夹或 OneDrive 里的文件夹：{1}", "tw": "不能使用連結資料夾或 OneDrive 裡的資料夾：{1}", "en": "Linked folders and OneDrive folders can't be used: {1}" },
     { "when": "^Unexpected scenery path type: (.+)$", "zh": "这不是预期的文件或文件夹：{1}", "tw": "這不是預期的檔案或資料夾：{1}", "en": "This isn't the expected kind of file or folder: {1}" },
-    { "when": "^Could not inspect mod declarations", "zh": "没能检查模组文件。请确认 4K 资源包已经完整解压。", "tw": "無法檢查模組檔案。請確認 4K 資源包已經完整解壓縮。", "en": "The mod files couldn't be checked. Make sure the 4K pack was extracted completely." },
-    { "when": "Missing, conflicting or changed scenery provider: ([^.]+)\\.", "zh": "4K 资源包的文件缺失、重复或有变化（{1}）。请打开设置重新检查。", "tw": "4K 資源包的檔案缺少、重複或有變化（{1}）。請開啟設定重新檢查。", "en": "A file of the 4K pack is missing, duplicated or changed ({1}). Open the settings and check again." },
-    { "when": "^(.+) skipped: (.+)\\. Open HD Backgrounds and press Rescan", "zh": "这次没有使用 4K 资源包里的 {1}：它或同组的文件缺失、有变化，或者还没有得到你的同意。请打开 HD Backgrounds，按“重新检查”。", "tw": "這次沒有使用 4K 資源包裡的 {1}：它或同組的檔案缺少、有變化，或者還沒有得到你的同意。請開啟 HD Backgrounds，按「重新檢查」。", "en": "{1} from the 4K pack was not used this time: it or a file of its set is missing, changed or not approved. Open HD Backgrounds and press Rescan." },
+    { "when": "^Could not inspect mod declarations", "zh": "没能检查模组文件。请确认 4K 资源包已经完整解压。", "tw": "無法檢查模組檔案。請確認 4K 材質包已經完整解壓縮。", "en": "The mod files couldn't be checked. Make sure the 4K pack was extracted completely." },
+    { "when": "Missing, conflicting or changed scenery provider: ([^.]+)\\.", "zh": "4K 资源包的文件缺失、重复或有变化（{1}）。请打开设置重新检查。", "tw": "4K 材質包的檔案缺少、重複或有變化（{1}）。請開啟設定重新檢查。", "en": "A file of the 4K pack is missing, duplicated or changed ({1}). Open the settings and check again." },
+    { "when": "^(.+) skipped: (.+)\\. Open HD Backgrounds and press Rescan", "zh": "这次没有使用 4K 资源包里的 {1}：它或同组的文件缺失、有变化，或者还没有得到你的同意。请打开 HD Backgrounds，按“重新检查”。", "tw": "這次沒有使用 4K 材質包裡的 {1}：它或同組的檔案缺少、有變化，或者還沒有得到你的同意。請開啟 HD Backgrounds，按「重新檢查」。", "en": "{1} from the 4K pack was not used this time: it or a file of its set is missing, changed or not approved. Open HD Backgrounds and press Rescan." },
     { "when": "Consent required for ", "zh": "有未验证的模组还没有得到你的同意。请打开设置重新检查。", "tw": "有未驗證的模組還沒有得到你的同意。請開啟設定重新檢查。", "en": "An unverified mod still needs your approval. Open the settings and check again." }
   ],
   "links": {

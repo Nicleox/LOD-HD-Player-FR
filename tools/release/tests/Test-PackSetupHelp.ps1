@@ -1,10 +1,13 @@
 #requires -Version 5.1
 # The 4K pack setup help: the one-time Play HD tip (matrix), the setup page (one source, the approved links, no personal paths, no unsafe undo wording, nothing that
 # calls out), and the builder hook that puts the tip behind the shared updater's Show-StartTip. Windows PowerShell 5.1.
+[CmdletBinding(PositionalBinding=$false)]
 param([Parameter(Mandatory)][string]$Scratch,[Parameter(Mandatory)][string]$Python)
 $ErrorActionPreference = 'Stop'
 $tool = Split-Path $PSScriptRoot
 $repo = Split-Path (Split-Path $tool)
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 if (Test-Path -LiteralPath $Scratch) { throw 'Choose an unused test directory.' }
 [void][IO.Directory]::CreateDirectory($Scratch)
 function Assert-Case($Value,$Name) { if (!$Value) { throw "Failed: $Name" }; Write-Output "PASS $Name" }

@@ -1,4 +1,4 @@
-# LOD HD Player 简体中文光盘版（测试版） / LOD HD Player for the Simplified Chinese discs (beta)
+# LOD HD Player 简体中文光盘版（v0.3.0-beta） / LOD HD Player for the Simplified Chinese discs (v0.3.0-beta)
 
 用 LOD HD Player 玩《龙骑士传说》简体中文汉化版：高清人物、可选的 4K 背景、菜单和特效，以及中文菜单。
 
@@ -6,9 +6,19 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 - **这是非官方的测试版**。它与索尼、Severed Chains 和汉化组都没有关系，请不要向他们报告问题，请到下载本程序的地方反馈。/ **This is an unofficial beta.** It isn't connected with Sony, Severed Chains or the translators. Please don't report its problems to them, but where you downloaded it.
 - **需要你自己的四张中文光盘镜像**。这里不包含游戏数据，也不提供下载链接。/ **You need your own four Chinese disc images.** No game files are included or linked here.
-- **更新**：有新版本时 `Play HD` 会告诉你，不会自己安装。**0.1.9 版没有更新功能**：请下载新的压缩包，运行里面的 `Setup` 一次，步骤见“更新旧版”。以后 `Play HD` 就会告诉你新版本。/ **Updates:** `Play HD` tells you about a new version and never installs one by itself. **Version 0.1.9 has no update function:** download the new ZIP and run its `Setup` once, as described under "Updating an older build". After that, `Play HD` tells you about new versions.
+- **更新**：从 0.2.1 开始，在 `Play HD` 的提示里点一下就能更新，也可以打开 `Update`。0.1.9 或更旧的版本需要下载新的压缩包，运行里面的 `Setup` 一次。详情见“更新旧版”。/ **Updates** work with one click in the `Play HD` prompt from 0.2.1 onward. You can also open `Update`. On 0.1.9 or older, download the new ZIP and run its `Setup` once. See “Updating an older build” for steps.
 - **与英文版是两个独立的程序**。即使版本号相同，也不能互相更新或共用存档。/ **It is separate from the English version.** Even with the same version number, one can't update the other, and saves aren't shared.
 - **没有从头到尾通关测试过**。请经常存档，并看看下面的“测试情况”。/ **Nobody has played it from start to finish.** Save often, and see "What has been tested" below.
+
+[下载中文版 v0.3.0-beta（Windows） / Download the Chinese v0.3.0-beta ZIP (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.0-beta/LOD-HD-Player-Chinese-v0.3.0-beta-win64.zip)
+
+## v0.3.0-beta 更新内容 / What’s new in v0.3.0-beta
+
+- 七位龙骑士有了高清模型：达特、拉威兹、阿尔巴特、罗丝、米兰达、席娜和梅尔，战斗和龙骑士剧情里都能看到。康哥尔、哈谢尔和神龙王龙骑士暂时保留原版模型。 / Seven HD Dragoons in battle and Dragoon scenes: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and the Divine Dragoon keep their original models for now.
+- 六位主角平时走动的模型改进了，站姿更挺直。阿尔巴特的披风在战斗中会摆动，也有更多村民换上了高清模型。 / Better upright field models for six heroes, a swaying cape for Albert in battle, and more HD villagers.
+- 从战斗开始到结束时画面变黑，人物都会一直保持高清。达特胜利动作里的左手也不再反着。 / HD characters stay HD from the start of battle through the fade-out at the end, and Dart's left hand turns the right way in his victory pose.
+- 修正了在王都贝尔的地下水道查看上锁的机械门时游戏崩溃的问题。另外加入 Severed Chains 的五项小修复，涉及谢雷斯村后方的入口、场景里的箭头、到达大地图、卸下装备后的能力值，以及保存较大的设置文件。 / Fixed a crash when inspecting the locked mechanical door in Bale's sewer. Five small fixes from Severed Chains cover the Seles rear entrance, field map arrow, world map arrival, stats when unequipping, and saving larger settings files.
+- 根据台湾和大陆玩家的意见修正了中文用词，并把对话里的日文字形换成了中文字形。 / Chinese wording was corrected with players from Taiwan and mainland China. Japanese character forms in dialogue were replaced with Chinese ones.
 
 ## 需要准备 / What you need
 
@@ -78,7 +88,7 @@ Windows 可能会在这些名字后面显示 `.cmd`。/ Windows may show `.cmd` 
 2. 点“浏览”，选择整个 4K 资源包文件夹，也就是里面能看到 `mods` 的那个。不要再进入子文件夹。/ Choose Browse and select the whole pack folder, the one where you can see `mods`. Don't go into a subfolder.
 3. 检查完以后打开需要的开关，点“保存”，然后打开 `Play HD`。把鼠标移到开关上，下面会显示它的说明，中英文都有。/ After the check, turn on the switches you want, save, and open `Play HD`. Rest the mouse on a switch to read about it at the bottom, in Chinese and English.
 
-八个开关是：背景、界面和菜单、战斗场景、大地图、探索场景的特效、魔法和光效、首领特效和召唤、战斗画面特效。60 FPS 战斗（实验性）也在这个窗口里，不需要资源包。全部内容在你打开之前都是关闭的，并且只在 `Play HD` 里使用。/ The eight switches are backgrounds, interface and menus, battle arenas, world map, field effects, spells and light, boss effects and summons, and battle screen effects. 60 FPS battles (experimental) are in the same window and need no pack. Everything is off until you turn it on, and is used only in `Play HD`.
+八个开关是：背景、界面和菜单、战斗场景、大地图、探索场景的特效、魔法和光效、BOSS 特效和召唤、战斗画面特效。60 FPS 战斗（实验性）也在这个窗口里，不需要资源包。全部内容在你打开之前都是关闭的，并且只在 `Play HD` 里使用。/ The eight switches are backgrounds, interface and menus, battle arenas, world map, field effects, spells and light, boss effects and summons, and battle screen effects. 60 FPS battles (experimental) are in the same window and need no pack. Everything is off until you turn it on, and is used only in `Play HD`.
 
 ## 修复 / Fixing problems
 
@@ -103,11 +113,11 @@ Windows 可能会在这些名字后面显示 `.cmd`。/ Windows may show `.cmd` 
 只在一台英文版 Windows 11 电脑上测试过。/ All testing was done on one PC with an English Windows 11.
 
 - **第一张光盘**：正常玩过开头，包括对话、第一场剧情战斗、存档和读取。之后的剧情没有玩过，只用测试工具看过商店和少数几个地方。/ **Disc 1:** the beginning was played normally, with dialogue, the first story battle, saving and loading. The story after that wasn't played. A shop and a few other places were only checked with a test tool.
-- **第二至第四张光盘**：只用测试工具直接跳到少数几个地方看过：地图、对话、每张光盘一场战斗，以及存档和读取。也试过从一章进入下一章时的换盘，不需要手动换盘。战斗时用工具改过体力（HP）。首领战只试过第四张光盘的一场，打赢后剧情正常继续。没有按剧情玩过。/ **Discs 2 to 4:** only a few places were checked, by jumping there with a test tool: maps, dialogue, one battle on each disc, and saving and loading. The change to the next disc at the end of a chapter was tried too, and it needs no action from you. The tool changed the HP in these battles. Only one boss battle was tried, on disc 4; after the win the story went on normally. The story wasn't played through.
+- **第二至第四张光盘**：只用测试工具直接跳到少数几个地方看过：地图、对话、每张光盘一场战斗，以及存档和读取。也试过从一章进入下一章时的换盘，不需要手动换盘。战斗时用工具改过体力（HP）。BOSS 战只试过第四张光盘的一场，打赢后剧情正常继续。没有按剧情玩过。/ **Discs 2 to 4:** only a few places were checked, by jumping there with a test tool: maps, dialogue, one battle on each disc, and saving and loading. The change to the next disc at the end of a chapter was tried too, and it needs no action from you. The tool changed the HP in these battles. Only one boss battle was tried, on disc 4; after the win the story went on normally. The story wasn't played through.
 - **没有测试过**：中文版 Windows、中文的 Windows 用户名、手柄、声音、过场动画、魔法、龙骑士变身、4K 屏幕。/ **Not tested:** a Chinese Windows, a Windows account with a Chinese name, controllers, sound, films, magic, Dragoon forms and a 4K screen.
 - **4K 资源包，在游戏里看过的**：标题画面、菜单、一家商店、战斗、战斗结算、对话框和大地图，简体和繁体都看过，中文显示正常。都是用测试工具跳到选好的地方看的，没有在正常游玩中测试。/ **The 4K pack, seen in the game:** title screen, menus, one shop, battles, battle results, dialogue boxes and the world map, in Simplified and Traditional. The Chinese text was fine. These places were reached with a test tool, not in natural play.
 - **4K 资源包，战斗场景**：战斗场景的地面和天空单独看过一处，比原版清晰得多，中文不受影响。/ **The 4K pack, battle arenas:** the battle ground and sky were looked at on their own in one place. They are much sharper than the original, and the Chinese text is not affected.
-- **4K 资源包，只根据文件判断的**：背景、探索场景的特效、魔法和光效、首领特效和召唤。它们的文件里没有文字，所以不会影响中文。它们只和其他模组全部打开时一起运行过，没有逐个看过。/ **The 4K pack, judged from its files only:** backgrounds, field effects, spells and light, boss effects and summons. Their files hold no text, so they can't change the Chinese. They only ran together with everything else turned on and weren't looked at one by one.
+- **4K 资源包，只根据文件判断的**：背景、探索场景的特效、魔法和光效、BOSS 特效和召唤。它们的文件里没有文字，所以不会影响中文。它们只和其他模组全部打开时一起运行过，没有逐个看过。/ **The 4K pack, judged from its files only:** backgrounds, field effects, spells and light, boss effects and summons. Their files hold no text, so they can't change the Chinese. They only ran together with everything else turned on and weren't looked at one by one.
 - **4K 资源包，没有看过的**：其他商店、龙骑士变身后的战斗画面、过场动画、飞龙和船的地图。`HD Backgrounds` 里写的测试结果，例如显存和战斗地点，来自英文版的测试。/ **The 4K pack, not seen:** other shops, the battle display in Dragoon form, films, and the maps for flying and sailing. Test results named in `HD Backgrounds`, such as graphics memory and battle places, come from tests with the English version.
 - **已知的小问题**：打开“高清界面和菜单”后，存档卡片左上角的边框显示不完整，数字和英文字母的字体也不同。/ **Known small flaws:** with "HD interface and menus" on, the top left corner of the save card's frame is incomplete, and digits and English letters use a different font.
 - **不会启用的**：资源包里的人物，以及它的章节标题、Game Over 画面和制作人员名单。那份制作人员名单和中文版的光盘不相配。/ **Never turned on:** the characters in the pack, and its chapter titles, Game Over screen and credits. Those credits don't fit the Chinese discs.

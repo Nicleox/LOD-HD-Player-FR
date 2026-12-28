@@ -4,6 +4,8 @@
 param([Parameter(Mandatory)][string]$Scratch)
 $ErrorActionPreference = 'Stop'
 $release = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch
 $Scratch = [IO.Path]::GetFullPath($Scratch)
 if (Test-Path -LiteralPath $Scratch) { throw 'Choose an unused test directory.' }
 [void][IO.Directory]::CreateDirectory($Scratch)

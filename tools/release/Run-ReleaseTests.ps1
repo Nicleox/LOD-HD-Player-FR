@@ -14,6 +14,7 @@
 .PARAMETER Log          Log file. Defaults to <EngineRoot>\build\release-tests.log.
 .PARAMETER Online       Allow Gradle to use the network (default is --offline).
 #>
+[CmdletBinding(PositionalBinding=$false)]
 param(
   [Parameter(Mandatory)][string]$Build,
   [Parameter(Mandatory)][string]$RetailFiles,
@@ -56,6 +57,11 @@ $lock = (Get-FileHash -LiteralPath (Join-Path $package 'runtime-lock.json') -Alg
 function Encode([string]$v) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($v)) }
 
 $root = (Resolve-Path -LiteralPath $EngineRoot).Path
+# Gradle writes into the engine folder, so it is checked like an output folder.
+. (Join-Path $PSScriptRoot 'tests\Test-Folder.ps1')
+$readOnly = @($Build, $retail, $development, $jdk)
+Assert-TestFolder $root $readOnly
+if ($Log) { Assert-TestFolder (Split-Path $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Log)) $readOnly }
 if (-not $Log) { New-Item -ItemType Directory -Force -Path (Join-Path $root 'build') | Out-Null; $Log = Join-Path $root 'build\release-tests.log' }
 $gradleArgs = @('--no-daemon', '--console=plain')
 if (-not $Online) { $gradleArgs = @('--offline') + $gradleArgs }

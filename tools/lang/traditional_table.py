@@ -1,11 +1,13 @@
 """Make src/main/resources/chinese/traditional.tsv (Simplified to Traditional) and characters-tw.txt (what the font needs for it).
 
     python traditional_table.py <OpenCC dictionary folder>    both files
-    python traditional_table.py                               only characters-tw.txt, after changing traditional-own.tsv or menus-tw.lang
+    python traditional_table.py                               only characters-tw.txt, after changing an -own.tsv or .lang file
 
 The folder needs STCharacters.txt, STPhrases.txt and TWVariants.txt from OpenCC (Apache License 2.0, https://github.com/BYVoid/OpenCC).
 Nothing here comes from the discs. A word is kept if it only has characters that the game can show, and at least one of them has more
 than one Traditional form. All other words come out right one character at a time. Afterwards, run chinese_font.py.
+
+characters-tw.txt also has the few characters that Simplified needs and that aren't on the discs.
 """
 import sys
 from pathlib import Path
@@ -15,6 +17,8 @@ HEADER = '''# Simplified to Traditional Chinese (Taiwan), made by tools/lang/tra
 # From the OpenCC dictionaries, https://github.com/BYVoid/OpenCC, Apache License 2.0. Only what the game can need, with Taiwan's variants.
 '''
 COLUMNS = 64
+# OpenCC has the forms of the school books. Players in Taiwan prefer these.
+EVERYDAY = str.maketrans('臺檯溼兇', '台台濕凶')
 
 
 def rows(path):
@@ -32,13 +36,13 @@ def table(folder, known):
     variants = {source: targets[0] for source, targets in rows(folder / 'TWVariants.txt')}
 
     def taiwan(text):
-        return ''.join(variants.get(character, character) for character in text)
+        return ''.join(variants.get(character, character) for character in text).translate(EVERYDAY)
 
     result = {}
     ambiguous = set()
     # Some are already Traditional on the discs, and may still have another form in Taiwan
     for character in known & variants.keys():
-        result[character] = variants[character]
+        result[character] = taiwan(character)
     for source, targets in rows(folder / 'STCharacters.txt'):
         if source in known:
             result[source] = taiwan(targets[0])
@@ -52,12 +56,13 @@ def table(folder, known):
 
 def extra_characters(known):
     needed = set()
-    for name in 'traditional.tsv', 'traditional-own.tsv':
+    for name in 'traditional.tsv', 'traditional-own.tsv', 'simplified-own.tsv':
         for _, targets in rows(RESOURCES / name):
             needed.update(targets[0])
-    for line in (RESOURCES / 'menus-tw.lang').read_text(encoding='utf-8').splitlines():
-        if not line.startswith('#'):
-            needed.update(character for character in line if character > '\x7f')
+    for name in 'menus.lang', 'menus-tw.lang':
+        for line in (RESOURCES / name).read_text(encoding='utf-8').splitlines():
+            if not line.startswith('#'):
+                needed.update(character for character in line if character > '\x7f')
     return sorted(needed - known)
 
 

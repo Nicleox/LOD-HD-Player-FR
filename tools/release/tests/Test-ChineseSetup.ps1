@@ -6,10 +6,12 @@
   Answers Setup's real questions. Never looks at, or writes to, the usual folders of this PC. The fixture game shows a
   small window for a few seconds. Needs the full Git history (for the 0.0.4 and 0.0.5 releases) and a JDK 25.
 #>
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding=$false)]
 param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$JavaHome, [Parameter(Mandatory)][string]$Scratch, [string]$Only = '')
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'Run with Windows PowerShell 5.1.' }
+. (Join-Path $PSScriptRoot 'Test-Folder.ps1')
+Assert-TestFolder $Scratch @($JavaHome)
 $Scratch = [IO.Path]::GetFullPath($Scratch)
 if (Test-Path -LiteralPath $Scratch) { throw 'Select a new fixture directory.' }
 [void][IO.Directory]::CreateDirectory("$Scratch\temp")
