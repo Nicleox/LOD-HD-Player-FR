@@ -132,6 +132,7 @@ import legend.game.tim.Tim;
 import legend.game.tmd.Renderer;
 import legend.game.tmd.Tmd;
 import legend.game.tmd.TmdObjLoader;
+import legend.game.tmd.TmdObjTable1c;
 import legend.game.tmd.TmdWithId;
 import legend.game.tmd.UvAdjustmentMetrics14;
 import legend.game.types.CContainer;
@@ -6796,6 +6797,7 @@ public class Battle extends EngineState<Battle> {
     this.deffLoadingStage_800fafe8 = 1;
 
     final LoadDeffEvent event = EVENTS.postEvent(new LoadDeffEvent(this, tims, deff));
+    final int packageId = legend.game.combat.hd.HdEffects.parsePackageId(event.deff);
 
     Loader
       .loadDirectory(event.tims)
@@ -6805,7 +6807,7 @@ public class Battle extends EngineState<Battle> {
     Loader
       .loadDirectory(event.deff.resolve("0"))
       .thenAccept(files -> {
-        this.loadDeffPackage(files, this.loadedDeff_800c6938.managerState_18);
+        this.loadDeffPackage(files, this.loadedDeff_800c6938.managerState_18, packageId);
 
         // We don't want the script to load before the DEFF package, so queueing this file inside of the DEFF package callback forces serialization
         Loader
@@ -6957,10 +6959,20 @@ public class Battle extends EngineState<Battle> {
 
   @Method(0x800e7060L)
   public void loadDeffPackage(final List<FileData> files, final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
+    this.loadDeffPackage(files, state, -1);
+  }
+
+  public void loadDeffPackage(final List<FileData> files, final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state, final int packageId) {
     LOGGER.info(DEFF, "Loading DEFF files");
 
     deffManager_800c693c.deffPackage_5a8 = new DeffPart[files.size()];
-    Arrays.setAll(deffManager_800c693c.deffPackage_5a8, i -> DeffPart.getDeffPart(files, i));
+    Arrays.setAll(deffManager_800c693c.deffPackage_5a8, i -> {
+      final DeffPart part = DeffPart.getDeffPart(files, i);
+      if(packageId >= 0) {
+        legend.game.combat.hd.HdEffects.registerDeffPart(part, packageId, i);
+      }
+      return part;
+    });
     this.prepareDeffFiles(files, state);
   }
 
@@ -7629,7 +7641,9 @@ public class Battle extends EngineState<Battle> {
       final int index = flags & 0xff;
       if(index >= 5) {
         final DeffPart.TmdType tmdType = new DeffPart.TmdType("HUD DEFF file " + i, files.get(i));
-        struct7cc.tmds_2f8[index] = tmdType.tmd_0c.tmdPtr_00.tmd.objTable[0];
+        final TmdObjTable1c objTable = tmdType.tmd_0c.tmdPtr_00.tmd.objTable[0];
+        struct7cc.tmds_2f8[index] = objTable;
+        legend.game.combat.hd.HdEffects.registerEffectPackagePart(objTable, 4114, index, 0);
       }
 
       //LAB_800ea928

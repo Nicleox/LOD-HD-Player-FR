@@ -8,6 +8,7 @@ import legend.core.memory.Method;
 import legend.core.renderer.Obj;
 import legend.core.renderer.QuadBuilder;
 import legend.core.renderer.Translucency;
+import legend.game.combat.hd.EffectShapeCatalog;
 import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.combat.hd.HdEffects;
 import org.joml.Vector3f;
@@ -136,6 +137,9 @@ public class GenericSpriteEffect24 {
             }
             if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
               model.mathSprite(this.mathShape, rect[0], rect[1], rect[2], rect[3], this.clutX_10, this.clutY_12);
+              if(this.mathShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
+                model.spriteUsedClutMask(HdEffects.resolveSpriteUsedClutMask(GPU, this.u_0e, this.v_0f, this.w_08, this.h_0a, vramX, vramY, this.clutX_10, this.clutY_12));
+              }
             } else {
               model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);
             }

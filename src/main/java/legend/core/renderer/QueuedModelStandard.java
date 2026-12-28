@@ -21,6 +21,7 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
   private int spriteMode;
   private int spriteClutX;
   private int spriteClutY;
+  private int spriteUsedClutMask;
   private final Vector4f spriteRect = new Vector4f();
   /** Test aid: while this says true the model is queued but not drawn (used to draw the same scene two ways, one after the other) */
   @Nullable
@@ -75,6 +76,12 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     return this;
   }
 
+  /** Sets the 16-bit mask of CLUT indices referenced by visible pixels of a data-driven sprite shape. */
+  public QueuedModelStandard spriteUsedClutMask(final int mask) {
+    this.spriteUsedClutMask = mask;
+    return this;
+  }
+
   @Override
   void acquire(final Obj obj, final int sequence) {
     super.acquire(obj, sequence);
@@ -84,6 +91,7 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     this.spriteMode = 0;
     this.spriteClutX = 0;
     this.spriteClutY = 0;
+    this.spriteUsedClutMask = 0;
     this.spriteRect.zero();
     this.hideWhen = null;
   }
@@ -198,8 +206,12 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
         spriteMode = 1;
       }
     }
-    this.shaderOptions.smoothSpriteMode(HdEffects.resolveSpriteMode(HdEffects.MODE, spriteMode, HdEffects.compareStep()));
+    final int resolvedMode = HdEffects.resolveSpriteMode(HdEffects.MODE, spriteMode, HdEffects.compareStep());
+    this.shaderOptions.smoothSpriteMode(resolvedMode);
     this.shaderOptions.spriteRect(this.spriteRect);
+    if(resolvedMode >= 100) {
+      this.shaderOptions.spriteUsedClutMask(this.spriteUsedClutMask);
+    }
 
     if(this.hasTranslucencyOverride) {
       // Translucency override

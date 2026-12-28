@@ -17,6 +17,7 @@ import legend.core.platform.input.InputKey;
 import legend.core.platform.input.InputMod;
 import legend.game.EngineState;
 import legend.game.combat.Battle;
+import legend.game.combat.hd.EffectShapeCatalog;
 import legend.game.combat.hd.HdEffects;
 import legend.game.debugger.Debugger;
 import legend.game.scripting.FlowControl;
@@ -118,12 +119,14 @@ public class RenderEngine {
   private ShaderUniformBuffer projectionUniform;
   ShaderUniformBuffer scissorUniform;
   private ShaderUniformBuffer clutAnimationUniform;
+  private ShaderUniformBuffer effectShapesUniform;
   private final FloatBuffer transformsBuffer = BufferUtils.createFloatBuffer(4 * 4 * 2);
   private final FloatBuffer transforms2Buffer = BufferUtils.createFloatBuffer((4 * 4 + 4) * 128);
   private final FloatBuffer lightBuffer = BufferUtils.createFloatBuffer((4 * 4 + 3 * 4 + 4) * 128); // 3*4 since glsl std140 means mat3's are basically 3 vec4s
   private final FloatBuffer projectionBuffer = BufferUtils.createFloatBuffer(4);
   final FloatBuffer scissorBuffer = BufferUtils.createFloatBuffer(4);
   private final FloatBuffer clutAnimationBuffer = BufferUtils.createFloatBuffer(2 * 2 * 1024); // 2 sets of 2 vectors
+  private final FloatBuffer effectShapesBuffer = BufferUtils.createFloatBuffer(EffectShapeCatalog.BUFFER_FLOATS);
   private int clutAnimationBufferIndex;
   private boolean frameSkip = true;
   private TurnOrderMod turnOrderMod;
@@ -160,6 +163,7 @@ public class RenderEngine {
       shader.bindUniformBlock("projectionInfo", ShaderUniformBuffer.PROJECTION_INFO);
       shader.bindUniformBlock("scissor", ShaderUniformBuffer.SCISSOR);
       shader.bindUniformBlock("clutAnimation", ShaderUniformBuffer.CLUT_ANIMATION);
+      shader.bindUniformBlock("effectShapes", ShaderUniformBuffer.EFFECT_SHAPES);
       final ShaderUniformFloat modelIndex = shader.uniformFloat("modelIndex");
       final ShaderUniformVec3 recolour = shader.uniformVec3("recolour");
       final ShaderUniformVec2 uvOffset = shader.uniformVec2("uvOffset");
@@ -171,7 +175,8 @@ public class RenderEngine {
       final ShaderUniformFloat useTextureAlpha = shader.uniformFloat("useTextureAlpha");
       final ShaderUniformFloat smoothSprite = shader.uniformFloat("smoothSprite");
       final ShaderUniformVec4 spriteRect = shader.uniformVec4("spriteRect");
-      return () -> new ShaderOptionsStandard(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, translucency, alpha, useTextureAlpha, smoothSprite, spriteRect);
+      final ShaderUniformInt spriteUsedClutMask = shader.uniformInt("spriteUsedClutMask");
+      return () -> new ShaderOptionsStandard(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, translucency, alpha, useTextureAlpha, smoothSprite, spriteRect, spriteUsedClutMask);
     }
   );
 
@@ -193,6 +198,7 @@ public class RenderEngine {
       shader.bindUniformBlock("projectionInfo", ShaderUniformBuffer.PROJECTION_INFO);
       shader.bindUniformBlock("scissor", ShaderUniformBuffer.SCISSOR);
       shader.bindUniformBlock("clutAnimation", ShaderUniformBuffer.CLUT_ANIMATION);
+      shader.bindUniformBlock("effectShapes", ShaderUniformBuffer.EFFECT_SHAPES);
       final ShaderUniformFloat modelIndex = shader.uniformFloat("modelIndex");
       final ShaderUniformVec3 recolour = shader.uniformVec3("recolour");
       final ShaderUniformVec2 uvOffset = shader.uniformVec2("uvOffset");
@@ -303,6 +309,37 @@ public class RenderEngine {
     }
   );
 
+  public static final ShaderType<ShaderOptionsBattleTmdEffect> BATTLE_TMD_EFFECT_SHADER = new ShaderType<>(
+    options -> loadShader("Battle TMD Effect", "battle_tmd", "battle_tmd_effect", "battle_tmd_effect", options),
+    shader -> {
+      shader.use();
+      shader.uniformInt("tex24").set(0);
+      shader.uniformInt("tex15").set(1);
+      shader.bindUniformBlock("transforms", ShaderUniformBuffer.TRANSFORM);
+      shader.bindUniformBlock("transforms2", ShaderUniformBuffer.TRANSFORM2);
+      shader.bindUniformBlock("lighting", ShaderUniformBuffer.LIGHTING);
+      shader.bindUniformBlock("projectionInfo", ShaderUniformBuffer.PROJECTION_INFO);
+      shader.bindUniformBlock("scissor", ShaderUniformBuffer.SCISSOR);
+      shader.bindUniformBlock("clutAnimation", ShaderUniformBuffer.CLUT_ANIMATION);
+      shader.bindUniformBlock("effectShapes", ShaderUniformBuffer.EFFECT_SHAPES);
+      final ShaderUniformFloat modelIndex = shader.uniformFloat("modelIndex");
+      final ShaderUniformVec3 recolour = shader.uniformVec3("recolour");
+      final ShaderUniformVec2 uvOffset = shader.uniformVec2("uvOffset");
+      final ShaderUniformVec2 clutOverride = shader.uniformVec2("clutOverride");
+      final ShaderUniformVec2 tpageOverride = shader.uniformVec2("tpageOverride");
+      final ShaderUniformFloat discardTranslucency = shader.uniformFloat("discardTranslucency");
+      final ShaderUniformInt tmdTranslucency = shader.uniformInt("tmdTranslucency");
+      final ShaderUniformInt usePs1Depth = shader.uniformInt("usePs1Depth");
+      final ShaderUniformInt ctmdFlags = shader.uniformInt("ctmdFlags");
+      final ShaderUniformVec3 battleColour = shader.uniformVec3("battleColour");
+      final ShaderUniformInt effectTmdMode = shader.uniformInt("effectTmdMode");
+      final ShaderUniformInt effectRectCount = shader.uniformInt("effectRectCount");
+      final ShaderUniformInt effectRectOverflowMode = shader.uniformInt("effectRectOverflowMode");
+      final ShaderUniformVec4 effectRects = shader.uniformVec4("effectRects");
+      return () -> new ShaderOptionsBattleTmdEffect(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, tmdTranslucency, usePs1Depth, ctmdFlags, battleColour, effectTmdMode, effectRectCount, effectRectOverflowMode, effectRects);
+    }
+  );
+
   public static final ShaderType<ShaderOptionsScreen> SCREEN_SHADER = new ShaderType<>(
     options -> loadShader("Post", "post", "screen", options),
     shader -> {
@@ -348,6 +385,8 @@ public class RenderEngine {
   ShaderOptionsTmd tmdShaderOptions;
   Shader<ShaderOptionsBattleTmd> battleTmdShader;
   ShaderOptionsBattleTmd battleTmdShaderOptions;
+  Shader<ShaderOptionsBattleTmdEffect> battleTmdEffectShader;
+  ShaderOptionsBattleTmdEffect battleTmdEffectShaderOptions;
   private final FrameBuffer[] renderBuffers = new FrameBuffer[RENDER_BUFFER_COUNT];
   private final Texture[] renderTextures = new Texture[RENDER_BUFFER_COUNT];
   private Texture depthTexture;
@@ -876,6 +915,10 @@ public class RenderEngine {
     this.tmdShaderOptions = this.tmdShader.makeOptions();
     this.battleTmdShader = ShaderManager.addShader(BATTLE_TMD_SHADER);
     this.battleTmdShaderOptions = this.battleTmdShader.makeOptions();
+    if(HdEffects.isSmooth()) {
+      this.battleTmdEffectShader = ShaderManager.addShader(BATTLE_TMD_EFFECT_SHADER);
+      this.battleTmdEffectShaderOptions = this.battleTmdEffectShader.makeOptions();
+    }
 
     this.transformsUniform = this.api.makeUniformBuffer((long)this.transformsBuffer.capacity() * Float.BYTES, ShaderUniformBuffer.TRANSFORM);
     this.transforms2Uniform = ShaderManager.addUniformBuffer("transforms2", this.api.makeUniformBuffer((long)this.transforms2Buffer.capacity() * Float.BYTES, ShaderUniformBuffer.TRANSFORM2));
@@ -883,6 +926,9 @@ public class RenderEngine {
     this.projectionUniform = ShaderManager.addUniformBuffer("projectionInfo", this.api.makeUniformBuffer((long)this.projectionBuffer.capacity() * Float.BYTES, ShaderUniformBuffer.PROJECTION_INFO));
     this.scissorUniform = ShaderManager.addUniformBuffer("scissor", this.api.makeUniformBuffer((long)this.scissorBuffer.capacity() * Float.BYTES, ShaderUniformBuffer.SCISSOR));
     this.clutAnimationUniform = ShaderManager.addUniformBuffer("clutAnimation", this.api.makeUniformBuffer((long)this.clutAnimationBuffer.capacity() * Float.BYTES, ShaderUniformBuffer.CLUT_ANIMATION));
+    this.effectShapesUniform = ShaderManager.addUniformBuffer("effectShapes", this.api.makeUniformBuffer((long)this.effectShapesBuffer.capacity() * Float.BYTES, ShaderUniformBuffer.EFFECT_SHAPES));
+    EffectShapeCatalog.defaultCatalog().packGpuBuffer(this.effectShapesBuffer);
+    this.effectShapesUniform.set(this.effectShapesBuffer);
 
     final Mesh postQuad = this.api.makeMesh("Screen quad", VertexOrder.TRIANGLES, new float[] {
       -1.0f, -1.0f,  0.0f, 0.0f,

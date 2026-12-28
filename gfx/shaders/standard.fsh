@@ -29,6 +29,10 @@ layout(std140) uniform scissor {
   float scissorH;
 };
 
+layout(std140) uniform effectShapes {
+  vec4 effectShapeData[1024];
+};
+
 uniform vec3 recolour;
 uniform vec2 uvOffset;
 uniform float translucency;
@@ -37,6 +41,7 @@ uniform float alpha;
 uniform float useTextureAlpha;
 uniform float smoothSprite;
 uniform vec4 spriteRect;
+uniform int spriteUsedClutMask;
 uniform sampler2D tex24;
 uniform usampler2D tex15;
 
@@ -54,6 +59,30 @@ vec4 fetch4bit(ivec2 txTy) {
     float(pixel >> 10u & 0x1fu) / 31.0,
     float(pixel >> 15u & 0x1fu) / 31.0
   );
+}
+
+float texelCoverage(vec4 c) {
+  return (c.r == 0.0 && c.g == 0.0 && c.b == 0.0 && c.a == 0.0) ? 0.0 : 1.0;
+}
+
+float sourceFormulaCoverage(vec2 sampleUv, ivec2 iMin, ivec2 iMax) {
+  ivec2 iNearest = clamp(ivec2(floor(sampleUv)), iMin, iMax);
+  if(texelCoverage(fetch4bit(iNearest)) <= 0.0) {
+    return 0.0;
+  }
+  vec2 coord = sampleUv - 0.5;
+  vec2 baseUv = floor(coord);
+  vec2 f = coord - baseUv;
+  ivec2 iBase = ivec2(baseUv);
+  float c00 = texelCoverage(fetch4bit(clamp(iBase, iMin, iMax)));
+  float c10 = texelCoverage(fetch4bit(clamp(iBase + ivec2(1, 0), iMin, iMax)));
+  float c01 = texelCoverage(fetch4bit(clamp(iBase + ivec2(0, 1), iMin, iMax)));
+  float c11 = texelCoverage(fetch4bit(clamp(iBase + ivec2(1, 1), iMin, iMax)));
+  float w00 = (1.0 - f.x) * (1.0 - f.y);
+  float w10 = f.x * (1.0 - f.y);
+  float w01 = (1.0 - f.x) * f.y;
+  float w11 = f.x * f.y;
+  return w00 * c00 + w10 * c10 + w01 * c01 + w11 * c11;
 }
 
 float linStep(float e0, float e1, float x) {
@@ -185,6 +214,108 @@ vec3 evalStar12(vec2 p, float pxDiagLong, float pxDiagShort, float pxR) {
   starRgb += vec3(0.072, 0.066, 0.285) * ringVal;
 
   return clamp(starRgb * quadMask, 0.0, 1.0);
+}
+
+float sampleShapeCurve(vec4 c0, vec4 c1, float x) {
+  float t = clamp(x, 0.0, 1.0) * 7.0;
+  int i0 = min(int(floor(t)), 6);
+  float f = t - float(i0);
+  float stops[8] = float[8](c0.x, c0.y, c0.z, c0.w, c1.x, c1.y, c1.z, c1.w);
+  return mix(stops[i0], stops[i0 + 1], f);
+}
+
+float evalDataShapeBrightness(int shapeIndex, vec2 uv) {
+  int base = shapeIndex * 4;
+  vec4 header = effectShapeData[base];
+  vec4 params = effectShapeData[base + 1];
+  vec4 c0 = effectShapeData[base + 2];
+  vec4 c1 = effectShapeData[base + 3];
+  int kind = int(header.x + 0.5);
+  float edge = max(abs(uv.x - 0.5), abs(uv.y - 0.5));
+
+  if(kind == 1) {
+    float rn = clamp(length(uv - header.yz) / max(header.w, 1e-4), 0.0, 1.0);
+    float edgeMask = 1.0 - smoothstep(0.46, 0.495, edge);
+    return clamp(sampleShapeCurve(c0, c1, rn) * edgeMask, 0.0, 1.0);
+  }
+  if(kind == 2) {
+    float b = sampleShapeCurve(c0, c1, uv.x);
+    if(params.x > 0.0) {
+      b *= smoothstep(0.0, params.x, uv.y) * (1.0 - smoothstep(1.0 - params.x, 1.0, uv.y));
+    }
+    return clamp(b, 0.0, 1.0);
+  }
+  if(kind == 3) {
+    float b = sampleShapeCurve(c0, c1, uv.y);
+    if(params.x > 0.0) {
+      b *= smoothstep(0.0, params.x, uv.x) * (1.0 - smoothstep(1.0 - params.x, 1.0, uv.x));
+    }
+    return clamp(b, 0.0, 1.0);
+  }
+  if(kind == 4) {
+    vec2 d = uv - header.yz;
+    float rn = clamp(length(d) / max(header.w, 1e-4), 0.0, 1.0);
+    float b = sampleShapeCurve(c0, c1, rn);
+    if(params.x > 0.0 && params.y != 0.0) {
+      float angle = atan(d.y, d.x);
+      float lobe = pow(max(0.5 + 0.5 * cos(params.x * (angle - params.w)), 0.0), max(params.z, 0.01));
+      float env = smoothstep(0.02, 0.15, rn) * (1.0 - smoothstep(0.4, 1.0, rn));
+      b += params.y * lobe * env;
+    }
+    float edgeMask = 1.0 - smoothstep(0.46, 0.495, edge);
+    return clamp(b * edgeMask, 0.0, 1.0);
+  }
+  return 0.0;
+}
+
+vec3 samplePaletteRamp(float brightness, int usedMask) {
+  float b = clamp(brightness, 0.0, 1.0);
+  if(b <= 0.0 || usedMask == 0) {
+    return vec3(0.0);
+  }
+  float maxLum = 0.0;
+  for(int i = 0; i < 16; i++) {
+    if(((usedMask >> i) & 1) == 0) {
+      continue;
+    }
+    uint px = texelFetch(tex15, ivec2(int(vertClut.x) + i, int(vertClut.y)), 0).r;
+    if(px == 0u) {
+      continue;
+    }
+    vec3 c = vec3(float(px & 0x1fu), float((px >> 5u) & 0x1fu), float((px >> 10u) & 0x1fu)) / 31.0;
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    maxLum = max(maxLum, lum);
+  }
+  if(maxLum <= 0.0) {
+    return vec3(0.0);
+  }
+  float lowL = 0.0;
+  vec3 lowC = vec3(0.0);
+  float highL = 2.0;
+  vec3 highC = vec3(0.0);
+  for(int i = 0; i < 16; i++) {
+    if(((usedMask >> i) & 1) == 0) {
+      continue;
+    }
+    uint px = texelFetch(tex15, ivec2(int(vertClut.x) + i, int(vertClut.y)), 0).r;
+    if(px == 0u) {
+      continue;
+    }
+    vec3 c = vec3(float(px & 0x1fu), float((px >> 5u) & 0x1fu), float((px >> 10u) & 0x1fu)) / 31.0;
+    float l = dot(c, vec3(0.299, 0.587, 0.114)) / maxLum;
+    if(l <= b && l >= lowL) {
+      lowL = l;
+      lowC = c;
+    }
+    if(l >= b && l <= highL) {
+      highL = l;
+      highC = c;
+    }
+  }
+  if(highL > 1.5 || highL - lowL <= 1e-5) {
+    return lowC;
+  }
+  return mix(lowC, highC, clamp((b - lowL) / (highL - lowL), 0.0, 1.0));
 }
 
 vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxX, float pxDiagLong, float pxDiagShort, float pxR) {
@@ -431,19 +562,40 @@ void main() {
       }
 
       vec2 spriteUv = (vertUv + uvOffset - spriteRect.xy) / max(spriteRect.zw, vec2(1.0));
-      vec2 p = spriteUv - 0.5;
-      float pxDiagLong = fwidth(p.x - p.y) * 0.70710678;
-      float pxDiagShort = fwidth(p.x + p.y) * 0.70710678;
-      float pxR = max(fwidth(p.x), fwidth(p.y));
-      float pxX = fwidth(spriteUv.x);
-      float pxSize = max(pxX, fwidth(spriteUv.y));
+      if(mathShape >= 100 && mathShape < 356) {
+        vec2 sampleUv = vertUv + uvOffset;
+        vec2 minUv = spriteRect.xy + uvOffset;
+        vec2 maxUv = minUv + max(spriteRect.zw - 1.0, 0.0);
+        ivec2 iMin = ivec2(floor(minUv + 0.5));
+        ivec2 iMax = ivec2(floor(maxUv + 0.5));
+        float sourceCoverage = sourceFormulaCoverage(sampleUv, iMin, iMax);
+        if(sourceCoverage <= 0.0) {
+          discard;
+        }
+        float brightness = evalDataShapeBrightness(mathShape - 100, spriteUv);
+        if(brightness <= 0.001) {
+          discard;
+        }
+        vec3 shapeRgb = samplePaletteRamp(brightness, spriteUsedClutMask);
+        bool isAdditive = translucencyMode == 2 || translucencyMode == 3 || translucencyMode == 4;
+        texColour = vec4(isAdditive ? shapeRgb * sourceCoverage : shapeRgb, 1.0 / 31.0);
+        smoothCoverage = sourceCoverage;
+        useSmooth = true;
+      } else {
+        vec2 p = spriteUv - 0.5;
+        float pxDiagLong = fwidth(p.x - p.y) * 0.70710678;
+        float pxDiagShort = fwidth(p.x + p.y) * 0.70710678;
+        float pxR = max(fwidth(p.x), fwidth(p.y));
+        float pxX = fwidth(spriteUv.x);
+        float pxSize = max(pxX, fwidth(spriteUv.y));
 
-      vec3 shapeRgb = evalMathShape(mathShape, spriteUv, pxSize, pxX, pxDiagLong, pxDiagShort, pxR);
-      if(shapeRgb.r <= 0.0 && shapeRgb.g <= 0.0 && shapeRgb.b <= 0.0) {
-        discard;
+        vec3 shapeRgb = evalMathShape(mathShape, spriteUv, pxSize, pxX, pxDiagLong, pxDiagShort, pxR);
+        if(shapeRgb.r <= 0.0 && shapeRgb.g <= 0.0 && shapeRgb.b <= 0.0) {
+          discard;
+        }
+
+        texColour = vec4(shapeRgb, 1.0 / 31.0);
       }
-
-      texColour = vec4(shapeRgb, 1.0 / 31.0);
     } else if(useSmooth) {
       vec2 sampleUv = vertUv + uvOffset;
       vec2 minUv = spriteRect.xy + uvOffset;

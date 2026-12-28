@@ -10,6 +10,7 @@ import legend.game.combat.deff.DeffPart;
 import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.EffectManagerParams;
 import legend.game.combat.effects.SpriteMetrics08;
+import legend.game.combat.hd.EffectShapeCatalog;
 import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.combat.hd.HdEffects;
 import legend.game.combat.types.BattleObject;
@@ -190,6 +191,9 @@ public class QuadParticle extends ParticleEffectData98 {
           if(smoothRect != null) {
             if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
               model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3], clutX, clutY);
+              if(this.mathShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
+                model.spriteUsedClutMask(HdEffects.resolveSpriteUsedClutMask(GPU, spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY));
+              }
             } else {
               model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
             }
@@ -234,6 +238,9 @@ public class QuadParticle extends ParticleEffectData98 {
               if(smoothRect != null) {
                 if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
                   model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3], clutX, clutY);
+                  if(this.mathShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
+                    model.spriteUsedClutMask(HdEffects.resolveSpriteUsedClutMask(GPU, spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY));
+                  }
                 } else {
                   model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
                 }

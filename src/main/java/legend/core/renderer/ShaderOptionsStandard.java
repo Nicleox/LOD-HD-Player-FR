@@ -6,6 +6,7 @@ import java.nio.FloatBuffer;
 
 public class ShaderOptionsStandard extends ShaderOptionsBase {
   private static final ShaderUniformFloat NO_UNIFORM_FLOAT = value -> { };
+  private static final ShaderUniformInt NO_UNIFORM_INT = value -> { };
   private static final ShaderUniformVec4 NO_UNIFORM_VEC4 = new ShaderUniformVec4() {
     @Override
     public void set(final FloatBuffer buffer) { }
@@ -22,18 +23,24 @@ public class ShaderOptionsStandard extends ShaderOptionsBase {
   private final ShaderUniformFloat useTextureAlpha;
   private final ShaderUniformFloat smoothSprite;
   private final ShaderUniformVec4 spriteRect;
+  private final ShaderUniformInt spriteUsedClutMask;
 
   public ShaderOptionsStandard(final ShaderUniformFloat modelIndex, final ShaderUniformVec3 colourUniform, final ShaderUniformVec2 uvOffsetUniform, final ShaderUniformVec2 clutUniform, final ShaderUniformVec2 tpageUniform, final ShaderUniformFloat discardTranslucency, final ShaderUniformFloat translucency, final ShaderUniformFloat alpha, final ShaderUniformFloat useTextureAlpha) {
-    this(modelIndex, colourUniform, uvOffsetUniform, clutUniform, tpageUniform, discardTranslucency, translucency, alpha, useTextureAlpha, NO_UNIFORM_FLOAT, NO_UNIFORM_VEC4);
+    this(modelIndex, colourUniform, uvOffsetUniform, clutUniform, tpageUniform, discardTranslucency, translucency, alpha, useTextureAlpha, NO_UNIFORM_FLOAT, NO_UNIFORM_VEC4, NO_UNIFORM_INT);
   }
 
   public ShaderOptionsStandard(final ShaderUniformFloat modelIndex, final ShaderUniformVec3 colourUniform, final ShaderUniformVec2 uvOffsetUniform, final ShaderUniformVec2 clutUniform, final ShaderUniformVec2 tpageUniform, final ShaderUniformFloat discardTranslucency, final ShaderUniformFloat translucency, final ShaderUniformFloat alpha, final ShaderUniformFloat useTextureAlpha, final ShaderUniformFloat smoothSprite, final ShaderUniformVec4 spriteRect) {
+    this(modelIndex, colourUniform, uvOffsetUniform, clutUniform, tpageUniform, discardTranslucency, translucency, alpha, useTextureAlpha, smoothSprite, spriteRect, NO_UNIFORM_INT);
+  }
+
+  public ShaderOptionsStandard(final ShaderUniformFloat modelIndex, final ShaderUniformVec3 colourUniform, final ShaderUniformVec2 uvOffsetUniform, final ShaderUniformVec2 clutUniform, final ShaderUniformVec2 tpageUniform, final ShaderUniformFloat discardTranslucency, final ShaderUniformFloat translucency, final ShaderUniformFloat alpha, final ShaderUniformFloat useTextureAlpha, final ShaderUniformFloat smoothSprite, final ShaderUniformVec4 spriteRect, final ShaderUniformInt spriteUsedClutMask) {
     super(modelIndex, colourUniform, uvOffsetUniform, clutUniform, tpageUniform, discardTranslucency);
     this.translucency = translucency;
     this.alpha = alpha;
     this.useTextureAlpha = useTextureAlpha;
     this.smoothSprite = smoothSprite;
     this.spriteRect = spriteRect;
+    this.spriteUsedClutMask = spriteUsedClutMask;
   }
 
   public ShaderOptionsStandard opaque() {
@@ -64,6 +71,11 @@ public class ShaderOptionsStandard extends ShaderOptionsBase {
 
   public ShaderOptionsStandard spriteRect(final Vector4fc rect) {
     this.spriteRect.set(rect);
+    return this;
+  }
+
+  public ShaderOptionsStandard spriteUsedClutMask(final int mask) {
+    this.spriteUsedClutMask.set(mask);
     return this;
   }
 }

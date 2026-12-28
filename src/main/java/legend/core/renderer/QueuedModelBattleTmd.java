@@ -2,15 +2,29 @@ package legend.core.renderer;
 
 import legend.core.LitModel;
 import legend.core.gte.MV;
+import legend.game.combat.hd.HdEffectSpriteLogger;
+import legend.game.combat.hd.HdEffects;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.lwjgl.BufferUtils;
 
 import javax.annotation.Nullable;
 import java.nio.FloatBuffer;
 
+import static legend.core.GameEngine.GPU;
+import static legend.core.GameEngine.RENDERER;
+
 public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, QueuedModelBattleTmd> implements LitModel {
+  @Nullable
+  private final Shader<ShaderOptionsBattleTmdEffect> effectShader;
+  @Nullable
+  private final ShaderOptionsBattleTmdEffect effectShaderOptions;
+  @Nullable
+  private FloatBuffer effectRectBuffer;
+  private final Vector3f tempColour = new Vector3f();
+
   private final Matrix4f lightTransforms = new Matrix4f();
   private final FloatBuffer lightingBuffer;
 
@@ -25,9 +39,25 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
 
   private int ctmdFlags;
   private final Vector3f battleColour = new Vector3f();
+  @Nullable
+  private HdEffects.TmdEffectPlan effectPlan;
+  private boolean usingEffectShader;
 
   public QueuedModelBattleTmd(final RenderBatch batch, final Shader<ShaderOptionsBattleTmd> shader, final ShaderOptionsBattleTmd shaderOptions, final FloatBuffer lightingBuffer) {
+    this(batch, shader, shaderOptions, null, null, lightingBuffer);
+  }
+
+  public QueuedModelBattleTmd(
+    final RenderBatch batch,
+    final Shader<ShaderOptionsBattleTmd> shader,
+    final ShaderOptionsBattleTmd shaderOptions,
+    @Nullable final Shader<ShaderOptionsBattleTmdEffect> effectShader,
+    @Nullable final ShaderOptionsBattleTmdEffect effectShaderOptions,
+    final FloatBuffer lightingBuffer
+  ) {
     super(batch, shader, shaderOptions);
+    this.effectShader = effectShader;
+    this.effectShaderOptions = effectShaderOptions;
     this.lightingBuffer = lightingBuffer;
   }
 
@@ -69,6 +99,17 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     return this;
   }
 
+  /** Attaches a verified per-face effect plan to this draw; {@code null} leaves it on the original shader. */
+  public QueuedModelBattleTmd effectTmdPlan(@Nullable final HdEffects.TmdEffectPlan plan) {
+    this.effectPlan = plan;
+    return this;
+  }
+
+  @Nullable
+  public HdEffects.TmdEffectPlan effectTmdPlan() {
+    return this.effectPlan;
+  }
+
   public boolean isTranslucent() {
     return (this.ctmdFlags & 0x2) != 0;
   }
@@ -91,6 +132,8 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     this.usePs1Depth = false;
     this.ctmdFlags = 0;
     this.battleColour.zero();
+    this.effectPlan = null;
+    this.usingEffectShader = false;
   }
 
   @Override
@@ -122,11 +165,61 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
 
   @Override
   public void useShader(final int modelIndex, final int discardMode) {
+    final boolean hasOverrides = this.clutOverride.x != 0.0f || this.tpageOverride.x != 0.0f || this.uvOffset.x != 0.0f || this.uvOffset.y != 0.0f;
+    final HdEffects.TmdEffectPlan plan = this.effectPlan;
+    final boolean hasAnimatedClut = plan != null && RENDERER != null && HdEffects.hasAnimatedClut(plan, RENDERER::isClutAnimated);
+    final int mode = HdEffects.resolveBattleTmdMode(HdEffects.MODE, plan != null && plan.hasAnyEligible() && !hasOverrides && !hasAnimatedClut, HdEffects.compareStep());
+    final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
+    final boolean useEffect = mode != 0 && discardMode != 1 && shaderUsable;
+    this.usingEffectShader = useEffect;
+
+    if(plan != null && discardMode != 1 && HdEffectSpriteLogger.ENABLED && GPU != null) {
+      HdEffects.logTmdDraw(GPU, plan, HdEffects.MODE, mode, useEffect, hasOverrides, hasAnimatedClut, shaderUsable);
+    }
+
+    if(useEffect) {
+      this.effectShader.use();
+      final ShaderOptionsBattleTmdEffect opts = this.effectShaderOptions;
+      opts.discardMode(discardMode);
+      opts.modelIndex(modelIndex);
+      opts.clut(this.clutOverride);
+      opts.tpage(this.tpageOverride);
+      opts.uvOffset(this.uvOffset);
+      opts.tmdTranslucency(this.tmdTranslucency);
+      opts.usePs1Depth(this.usePs1Depth);
+      opts.ctmdFlags(this.ctmdFlags);
+      opts.battleColour(this.battleColour);
+      if(this.effectRectBuffer == null) {
+        this.effectRectBuffer = BufferUtils.createFloatBuffer(HdEffects.TMD_RECT_BUFFER_FLOATS);
+      }
+      final int rectCount = HdEffects.packTmdRectBuffer(
+        plan,
+        mode,
+        this.effectRectBuffer,
+        RENDERER != null ? RENDERER::isClutAnimated : null
+      );
+      this.effectRectBuffer.position(0).limit(HdEffects.TMD_RECT_BUFFER_FLOATS);
+      opts.effectTmdMode(mode);
+      opts.effectRectCount(rectCount);
+      opts.effectRectOverflowMode(plan.overflowMode());
+      opts.effectRects(this.effectRectBuffer);
+      return;
+    }
+
     super.useShader(modelIndex, discardMode);
     this.shaderOptions.tmdTranslucency(this.tmdTranslucency);
     this.shaderOptions.usePs1Depth(this.usePs1Depth);
     this.shaderOptions.ctmdFlags(this.ctmdFlags);
     this.shaderOptions.battleColour(this.battleColour);
+  }
+
+  @Override
+  protected void updateColours(@Nullable final Translucency translucency) {
+    final ShaderOptionsBattleTmd active = this.usingEffectShader && this.effectShaderOptions != null ? this.effectShaderOptions : this.shaderOptions;
+    switch(translucency) {
+      case B_PLUS_QUARTER_F -> active.colour(this.colour.mul(0.25f, this.tempColour));
+      case null, default -> active.colour(this.colour);
+    }
   }
 
   @Override

@@ -69,6 +69,7 @@ import legend.game.combat.effects.WsDragoonTransformationFeathersEffect14;
 import legend.game.combat.environment.BattleLightStruct64;
 import legend.game.combat.environment.BattleStageDarkening1800;
 import legend.game.combat.hd.HdBattleRenderHooks;
+import legend.game.combat.hd.EffectShapeCatalog;
 import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.combat.hd.HdEffects;
 import legend.game.combat.particles.ParticleEffectData98;
@@ -363,7 +364,7 @@ public final class SEffe {
     zMax_1f8003cc = oldZMax;
     zMin = oldZMin;
 
-    RENDERER.queueModel(obj, seffeTransforms, QueuedModelBattleTmd.class)
+    final QueuedModelBattleTmd queued = RENDERER.queueModel(obj, seffeTransforms, QueuedModelBattleTmd.class)
       .depthOffset(effectParams.z_22 * 4)
       .lightDirection(lightDirectionMatrix_800c34e8)
       .lightColour(lightColourMatrix_800c3508)
@@ -371,6 +372,7 @@ public final class SEffe {
       .ctmdFlags(0x20 | ((dobj2.attribute_00 & 0x4000_0000) != 0 ? 0x12 : 0x0))
       .tmdTranslucency(tmdGp0Tpage_1f8003ec >>> 5 & 0b11)
       .battleColour(((Battle)currentEngineState_8004dd04)._800c6930.colour_00);
+    HdEffects.applyTmdEffect(queued, GPU, objTable);
 
     //LAB_800de528
   }
@@ -505,6 +507,9 @@ public final class SEffe {
         final int shape = HdEffects.resolveSpriteShape(GPU, spriteEffect.u_0e, spriteEffect.v_0f, spriteEffect.w_08, spriteEffect.h_0a, vramX, vramY, spriteEffect.clutX_10, spriteEffect.clutY_12);
         if(HdEffects.allowsMathTranslucency(shape, translucency)) {
           model.mathSprite(shape, rect[0], rect[1], rect[2], rect[3], spriteEffect.clutX_10, spriteEffect.clutY_12);
+          if(shape >= EffectShapeCatalog.BASE_SHAPE_ID) {
+            model.spriteUsedClutMask(HdEffects.resolveSpriteUsedClutMask(GPU, spriteEffect.u_0e, spriteEffect.v_0f, spriteEffect.w_08, spriteEffect.h_0a, vramX, vramY, spriteEffect.clutX_10, spriteEffect.clutY_12));
+          }
         } else {
           model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);
         }
@@ -4399,6 +4404,7 @@ public final class SEffe {
     final DeffTmdRenderer14 effect = (DeffTmdRenderer14)manager.effect_44;
 
     effect._00 = s1 | 0x300_0000;
+    effect.effectPackageEligible = true;
 
     if((s1 & 0xf_ff00) == 0xf_ff00) {
       effect.tmdType_04 = null;
@@ -4429,6 +4435,7 @@ public final class SEffe {
     final int objIndex = script.params_20[2].get();
 
     final TmdObjTable1c objTable;
+    final boolean fromEffectPackage;
 
     final int type = flags & 0xff00_0000;
     if(type == 0x100_0000) {
@@ -4436,14 +4443,17 @@ public final class SEffe {
       final DeffPart.AnimatedTmdType animatedTmdType = (DeffPart.AnimatedTmdType)deffManager_800c693c.getDeffPart(flags);
       final Tmd tmd = animatedTmdType.tmd_0c.tmdPtr_00.tmd;
       objTable = tmd.objTable[0];
+      fromEffectPackage = true;
     } else if(type == 0x200_0000) {
       //LAB_801185c0
       final DeffPart.AnimatedTmdType animatedTmdType = (DeffPart.AnimatedTmdType)deffManager_800c693c.getDeffPart(flags);
       objTable = animatedTmdType.tmd_0c.tmdPtr_00.optimisePacketsIfNecessary(objIndex);
+      fromEffectPackage = true;
       //LAB_801185b0
     } else if(type == 0x700_0000) {
       //LAB_80118610
       objTable = battlePreloadedEntities_1f8003f4.stage_963c.dobj2s_00[objIndex].tmd_08;
+      fromEffectPackage = false;
     } else {
       //LAB_80118634
       final BattleObject bobj = SCRIPTS.getObject(flags, BattleObject.class);
@@ -4452,14 +4462,18 @@ public final class SEffe {
         final int v1 = effects.flags_04 & 0xff00_0000;
         if(v1 == 0x100_0000 || v1 == 0x200_0000) {
           //LAB_8011867c
-          objTable = ((ModelEffect13c)effects.effect_44).model_134.modelParts_00[objIndex].tmd_08;
+          final ModelEffect13c modelEffect = (ModelEffect13c)effects.effect_44;
+          objTable = modelEffect.model_134.modelParts_00[objIndex].tmd_08;
+          fromEffectPackage = modelEffect.tmdType_04 != null;
         } else {
           objTable = null;
+          fromEffectPackage = false;
         }
       } else {
         //LAB_801186a4
         //LAB_801186b4
         objTable = ((BattleEntity27c)bobj).model_148.modelParts_00[objIndex].tmd_08;
+        fromEffectPackage = false;
       }
     }
 
@@ -4478,6 +4492,7 @@ public final class SEffe {
     s0._00 = 0x300_0000;
     s0.tmdType_04 = null;
     s0.tmd_08 = objTable;
+    s0.effectPackageEligible = fromEffectPackage;
 
     //LAB_801186bc
     //LAB_801186c0
