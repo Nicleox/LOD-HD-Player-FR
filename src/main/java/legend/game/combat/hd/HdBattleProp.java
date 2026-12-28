@@ -433,15 +433,20 @@ final class HdBattleProp {
     return this.lastQueued;
   }
 
+  /** Whether {@link #queue} can build a valid frame for this prop in the current pose (without queueing). */
+  boolean canQueue(final Model124 model) {
+    return !this.twoPart || this.twoPartFrame(model);
+  }
+
   /**
    * {@code gripWorld}: where the holding hand's palm is (world space) or null. When set the bow is carried by that hand: the frame keeps its native orientation and the grip
    * (frame origin) moves to the palm, so the HD hand really holds the HD handle instead of wherever the native bow parts are.
    */
-  void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f drawPointWorld, final Vector3f gripWorld) {
+  boolean queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f drawPointWorld, final Vector3f gripWorld) {
     if(this.twoPart) {
       this.lastQueued = null;
       if(!this.twoPartFrame(model)) {
-        return;
+        return false;
       }
       if(gripWorld != null) {
         this.world.setTranslation(gripWorld);
@@ -455,6 +460,7 @@ final class HdBattleProp {
       this.world.set(this.mvA).setTranslation(this.mvA.transfer);
     }
     this.queueWorld(model, useScissor, scissor);
+    return true;
   }
 
   private void queueWorld(final Model124 model, final boolean useScissor, final Rect4i scissor) {

@@ -470,8 +470,8 @@ public final class HdBattleMod {
           this.hidden = model;
           this.rendering = index;
           model.partInvisible_f4 = normal
-            ? ~draw.retainedNativeMask(savedMask)
-            : ~(this.identity.sceneMask(draw.retainedNativeMask(actorSaved)) | (this.identity.extraMask() & ~savedMask));
+            ? ~draw.retainedSceneMask(savedMask)
+            : ~(this.identity.sceneMask(draw.retainedSceneMask(actorSaved)) | (this.identity.extraMask() & ~savedMask));
           if(normal && !this.loggedOpening) {
             LOGGER.info("Battle HD: drawing normal scene {} package {} script {}", this.identity.form(), this.identity.pack(), index);
             this.loggedOpening = true;

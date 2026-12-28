@@ -9,6 +9,11 @@ interface HdBattleBody {
   /** Bodies that can draw an animated effect directly without blending it with the party pose. */
   interface SceneBody extends HdBattleBody {
     void queueScene(Model124 model, int flags, org.joml.Vector3i tint);
+
+    /** Native part bits to keep drawing after the latest {@link #queueScene} call. */
+    default long retainedSceneMask(final long savedVisibility) {
+      return this.retainedNativeMask(savedVisibility);
+    }
   }
 
   static void sceneColour(final legend.core.renderer.QueuedModelStandard draw, final int flags, final org.joml.Vector3i tint, final boolean glow) {

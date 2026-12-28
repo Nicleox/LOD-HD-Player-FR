@@ -70,7 +70,7 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
   /** The bow hand stays open instead of curling: the user's choice, else a finger joint is missing. */
   private final boolean openHand;
   private Vector3f palmPoint;
-  private boolean holding, gripCurled;
+  private boolean holding, gripCurled, sceneBowQueued;
   private final String importedPackageId;
   private boolean reportedImportedDraw;
 
@@ -200,15 +200,22 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
 
   @Override
   public void queueScene(final Model124 model, final int flags, final org.joml.Vector3i tint) {
-    this.queue(model, false, null, (model.partInvisible_f4 & this.propMask()) == 0, flags, tint);
+    this.sceneBowQueued = false;
+    this.sceneBowQueued = this.queue(model, false, null, (model.partInvisible_f4 & this.propMask()) == 0, flags, tint);
   }
 
-  private void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible, final int flags, final org.joml.Vector3i tint) {
+  @Override
+  public long retainedSceneMask(final long savedVisibility) {
+    return this.sceneBowQueued ? 0L : this.propMask() & ~savedVisibility;
+  }
+
+  private boolean queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible, final int flags, final org.joml.Vector3i tint) {
     if(legend.game.devbridge.DevBridge.ON && this.live != null) {
       this.live.beginDraw(model);
     }
     GsGetLw(model.coord2_14, this.root);
-    this.holding = this.bow != null && propVisible && this.palmPoint != null;
+    final boolean bowDrawable = this.bow != null && propVisible && this.bow.canQueue(model);
+    this.holding = bowDrawable && this.palmPoint != null;
     if(this.holding != this.gripCurled) {
       if(this.holding && !this.openHand) {
         this.skin.setAvailableGrip("LeftHand", BowJoints.CURL_FINGERS, CURL);
@@ -272,14 +279,15 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
         this.label, this.importedPackageId, this.bow != null, this.palmPoint != null);
       legend.game.release.ReleaseRuntime.recordBattleReplacementDraw(this.importedPackageId);
     }
-    if(this.bow != null && propVisible) {
-      this.bow.queue(model, useScissor, scissor, this.drawPoint(), this.holding ? this.palm() : null);
-      if(tint != null && this.bow.lastQueued() != null) {
+    boolean bowQueued = false;
+    if(bowDrawable) {
+      bowQueued = this.bow.queue(model, useScissor, scissor, this.drawPoint(), this.holding ? this.palm() : null);
+      if(tint != null && bowQueued) {
         HdBattleBody.sceneColour(this.bow.lastQueued(), flags, tint, false);
       }
     }
     if(tint == null) {
-      this.recordPoseBlend(queued, this.bow != null && propVisible && this.bow.queuedThisTick());
+      this.recordPoseBlend(queued, bowQueued);
     } else if(this.poseBlend != null) {
       this.poseBlend.forget();
     }
@@ -287,6 +295,7 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
       this.poseBlend.deferUpload();
       RENDERER.deferUpload(this.poseBlend::flushUpload);
     }
+    return bowQueued;
   }
 
   /** Decided once, on the first draw (see RigBattleHdModel.cardSkinning). The bow class has no capture or measuring telemetry; the live bridge needs the CPU vertices. */

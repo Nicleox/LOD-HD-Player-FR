@@ -159,6 +159,36 @@ class HdBattleDragoonTest {
     assertTrue(HdBattleBody.SceneBody.class.isAssignableFrom(RigBowBattleHdModel.class));
   }
 
+  @Test void sceneBowMaskKeepsVisibleNativeBowUnlessQueuedThisDraw() throws Exception {
+    final var theUnsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+    theUnsafe.setAccessible(true);
+    final var bow = (RigBowBattleHdModel)((sun.misc.Unsafe)theUnsafe.get(null)).allocateInstance(RigBowBattleHdModel.class);
+    final var queued = RigBowBattleHdModel.class.getDeclaredField("sceneBowQueued");
+    queued.setAccessible(true);
+
+    queued.setBoolean(bow, true);
+    assertEquals(0L, bow.retainedSceneMask(0L));
+    assertEquals(~0L, ~bow.retainedSceneMask(0L));
+
+    queued.setBoolean(bow, false);
+    assertEquals((1L << 3) | (1L << 4), bow.retainedSceneMask(1L << 2));
+    assertEquals(~((1L << 3) | (1L << 4)), ~bow.retainedSceneMask(1L << 2));
+
+    assertEquals(RigBowBattleHdModel.BOW_MASK, bow.retainedSceneMask(0L));
+    assertEquals(~RigBowBattleHdModel.BOW_MASK, ~bow.retainedSceneMask(0L));
+
+    final HdBattleBody.SceneBody other = new HdBattleBody.SceneBody() {
+      @Override public void queueScene(final Model124 model, final int flags, final org.joml.Vector3i tint) { }
+      @Override public boolean matches(final Model124 model) { return true; }
+      @Override public long propMask() { return RigBowBattleHdModel.BOW_MASK; }
+      @Override public boolean hasProp() { return true; }
+      @Override public void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible) { }
+      @Override public void delete() { }
+    };
+    assertEquals(0L, other.retainedSceneMask(0L));
+    assertEquals(0L, other.retainedSceneMask(1L << 2));
+  }
+
   @Test void sceneNeedsConfiguredPackageOwnerAndOrderedGeometry() throws Exception {
     final var dir = this.modelDirectory("lavitz");
     final var folder = this.actor("lavitz", dir);
