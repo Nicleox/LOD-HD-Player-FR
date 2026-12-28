@@ -1,4 +1,4 @@
-# LOD HD Player 简体中文光盘版（测试版） / LOD HD Player for the Simplified Chinese discs (beta)
+# LOD HD Player 简体中文光盘版（v0.3.0-beta） / LOD HD Player for the Simplified Chinese discs (v0.3.0-beta)
 
 用 LOD HD Player 玩《龙骑士传说》简体中文汉化版：高清人物、可选的 4K 背景、菜单和特效，以及中文菜单。
 
@@ -6,9 +6,19 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 - **这是非官方的测试版**。它与索尼、Severed Chains 和汉化组都没有关系，请不要向他们报告问题，请到下载本程序的地方反馈。/ **This is an unofficial beta.** It isn't connected with Sony, Severed Chains or the translators. Please don't report its problems to them, but where you downloaded it.
 - **需要你自己的四张中文光盘镜像**。这里不包含游戏数据，也不提供下载链接。/ **You need your own four Chinese disc images.** No game files are included or linked here.
-- **更新**：有新版本时 `Play HD` 会告诉你，不会自己安装。**0.1.9 版没有更新功能**：请下载新的压缩包，运行里面的 `Setup` 一次，步骤见“更新旧版”。以后 `Play HD` 就会告诉你新版本。/ **Updates:** `Play HD` tells you about a new version and never installs one by itself. **Version 0.1.9 has no update function:** download the new ZIP and run its `Setup` once, as described under "Updating an older build". After that, `Play HD` tells you about new versions.
+- **更新**：从 0.2.1 开始，在 `Play HD` 的提示里点一下就能更新，也可以打开 `Update`。0.1.9 或更旧的版本需要下载新的压缩包，运行里面的 `Setup` 一次。详情见“更新旧版”。/ **Updates** work with one click in the `Play HD` prompt from 0.2.1 onward. You can also open `Update`. On 0.1.9 or older, download the new ZIP and run its `Setup` once. See “Updating an older build” for steps.
 - **与英文版是两个独立的程序**。即使版本号相同，也不能互相更新或共用存档。/ **It is separate from the English version.** Even with the same version number, one can't update the other, and saves aren't shared.
 - **没有从头到尾通关测试过**。请经常存档，并看看下面的“测试情况”。/ **Nobody has played it from start to finish.** Save often, and see "What has been tested" below.
+
+[下载中文版 v0.3.0-beta（Windows） / Download the Chinese v0.3.0-beta ZIP (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.0-beta/LOD-HD-Player-Chinese-v0.3.0-beta-win64.zip)
+
+## v0.3.0-beta 更新内容 / What’s new in v0.3.0-beta
+
+- 七位龙骑士有了高清模型：达特、拉威兹、阿尔巴特、罗丝、米兰达、席娜和梅尔，战斗和龙骑士剧情里都能看到。康哥尔、哈谢尔和神龙王龙骑士暂时保留原版模型。 / Seven HD Dragoons in battle and Dragoon scenes: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and the Divine Dragoon keep their original models for now.
+- 六位主角平时走动的模型改进了，站姿更挺直。阿尔巴特的披风在战斗中会摆动，也有更多村民换上了高清模型。 / Better upright field models for six heroes, a swaying cape for Albert in battle, and more HD villagers.
+- 从战斗开始到结束时画面变黑，人物都会一直保持高清。 / HD characters stay HD from the start of battle through the fade-out at the end.
+- 加入 Severed Chains 的五项小修复，涉及谢雷斯村后方的入口、场景里的箭头、到达大地图、卸下装备后的能力值，以及保存较大的设置文件。 / Five small fixes from Severed Chains cover the Seles rear entrance, field map arrow, world map arrival, stats when unequipping, and saving larger settings files.
+- 根据台湾和大陆玩家的意见修正了中文用词，并把对话里的日文字形换成了中文字形。 / Chinese wording was corrected with players from Taiwan and mainland China. Japanese character forms in dialogue were replaced with Chinese ones.
 
 ## 需要准备 / What you need
 

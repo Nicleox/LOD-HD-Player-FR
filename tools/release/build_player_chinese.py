@@ -5,7 +5,7 @@ changed to take the Chinese discs, install to its own folder under its own ident
 releases (chinese/update-settings.json), and talk to players in Chinese and English. The texts are in chinese/player-text.json and the questions in chinese/Chinese-Player.ps1.in.
 The HD Backgrounds window is the shared one with the texts of this build, and chinese/mods.json can leave mods of the 4K pack out.
 
-    python -I build_player_chinese.py <Windows x64 Java 25 folder> <English v0.2.1 ZIP> <new output folder>
+    python -I build_player_chinese.py <Windows x64 Java 25 folder> <English v0.3.0 ZIP> <new output folder>
 """
 import argparse
 import json
@@ -20,12 +20,14 @@ import build_player_v014 as release
 import whats_new
 from build_player_v013 import CATALOG, REPO, TOOL, require, sha
 from build_player_v021 import LAUNCHERS, check_state_files
+from build_player_v030 import MAX_INDEX_BYTES
 from stage_player_v016 import build_jar
 
+# TODO: SHA-256 of the final English 0.3.0 ZIP
 BASE_SHA = '9346edb5babe455414bd052896664828f570310489e5fc49fefa4bf2ff8341a6'
-BASE_RELEASE = 'sc-hd-player-v0.2.1-beta'
-VERSION = '0.2.1-beta'
-SUMMARY = 'HD Backgrounds window with the whole 4K pack, 60 FPS battles, sharper numbers, Traditional Chinese, updates from Play HD, save backups.'
+BASE_RELEASE = 'sc-hd-player-v0.3.0-beta'
+VERSION = '0.3.0-beta'
+SUMMARY = "Seven HD Dragoons, improved field models, Albert's swaying cape, more HD villagers, battle fixes, and revised Chinese dialogue."
 # Setup takes these from the player's own Severed Chains 3.0.0 folder.
 HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
 # Pictures and tables made for this build, and the licences of what they were made from
@@ -382,6 +384,12 @@ def build(jdk, base_path, output):
         index.update(built_commit=commit, runtime_lock_sha256=rows['runtime/runtime-lock.json']['sha256'],
                      catalog_sha256=sha(CATALOG), files=list(rows.values()))
         package = write(output, index, sources, base, news=news)
+    with zipfile.ZipFile(package) as bundle:
+        index_size = bundle.getinfo('distribution-index.json').file_size
+    if index_size > MAX_INDEX_BYTES:
+        for written in (package, output / 'latest.json', output / 'SHA256SUMS.txt'):
+            written.unlink(missing_ok=True)
+        sys.exit(f'distribution-index.json is too large for the updaters ({index_size} bytes > {MAX_INDEX_BYTES})')
     source = output / f'LOD-HD-Player-Chinese-v{VERSION}-engine-source.zip'
     subprocess.run(['git', '-C', str(REPO), 'archive', '--format=zip', f'--output={source.resolve()}', commit,
                     '--', '.', *(f':(exclude){path}' for path in HELD)], check=True)

@@ -8,10 +8,10 @@
   <img alt="LOD HD Player, Chinese edition" src="assets/chinese/banner-dark-en.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.2.1 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a></sub><br />
+<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.0 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a></sub><br />
 <sub>An unofficial, noncommercial fan project. No game data is included. Use your own disc images of the Chinese fan translation.</sub>
 
-### [Download the Chinese version v0.2.1 (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.2.1-beta/LOD-HD-Player-Chinese-v0.2.1-beta-win64.zip)
+### [Download the Chinese version v0.3.0-beta (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.0-beta/LOD-HD-Player-Chinese-v0.3.0-beta-win64.zip)
 
 </div>
 
@@ -19,7 +19,15 @@
 > **This is an unofficial beta, and nobody has played it from start to finish.** Save often. Report problems [here](https://github.com/daemon2007/LOD-HD-Player-Chinese/issues), not to Severed Chains or the translators.
 
 > [!IMPORTANT]
-> **Already have 0.1.9?** It has no update function. Download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Don't uninstall first. You don't need the disc images, and your saves are kept. If the update was interrupted, run `Setup` from the new ZIP again. After that, `Play HD` tells you about new versions, and one click updates.
+> **Already have 0.2.1?** Update with one click when `Play HD` prompts you, or open `Update`. If you have 0.1.9 or older, download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Keep your current installation in place. The update keeps your saves and needs no disc images. If the update was interrupted, run `Setup` from the new ZIP again.
+
+## What’s new in v0.3.0-beta
+
+- Seven HD Dragoons in battle and Dragoon scenes: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and the Divine Dragoon keep their original models for now.
+- Better upright field models for six heroes, a swaying cape for Albert in battle, and more HD villagers.
+- HD characters stay HD from the start of battle through the fade-out at the end.
+- Five small fixes from Severed Chains cover the Seles rear entrance, field map arrow, world map arrival, stats when unequipping, and saving larger settings files.
+- Chinese wording was corrected with players from Taiwan and mainland China. Japanese character forms in dialogue were replaced with Chinese ones.
 
 ## What you get
 
