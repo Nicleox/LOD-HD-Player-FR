@@ -3,13 +3,14 @@ package legend.game.combat.hd;
 import legend.core.renderer.InterpolationMode;
 import legend.game.hdactor.HdActorManifest;
 import legend.game.hdactor.HdActorRegistry;
+import legend.game.combat.Battle;
 import legend.game.combat.bent.BattleEntity27c;
 import legend.game.combat.bent.PlayerBattleEntity;
 import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.ModelEffect13c;
-import legend.game.modding.events.battle.BattleEndedEvent;
 import legend.game.modding.events.battle.CombatantModelLoadedEvent;
 import legend.game.modding.events.battle.LoadDeffEvent;
+import legend.game.modding.events.engine.EngineStateChangeEvent;
 import legend.game.scripting.ScriptLifecycleEvent;
 import legend.game.scripting.ScriptState;
 import legend.game.types.Model124;
@@ -245,6 +246,7 @@ public final class HdBattleMod {
   private final CloneQueue cloneQueue;
   private final Map<Integer, Entry> entries = new HashMap<>();
   private final Map<Integer, CloneEntry> clones = new HashMap<>();
+  private Battle activeBattle;
 
   HdBattleMod(final IntFunction<ScriptView> scriptLookup, final CloneQueue cloneQueue) {
     this(scriptLookup, cloneQueue, HdActorRegistry.forLaunch());
@@ -327,6 +329,15 @@ public final class HdBattleMod {
   private final HdActorRegistry actors;
   private DragoonScene scene;
 
+  void openSceneForTest(final int slot, final int ticker, final DragoonPreload preload, final Model124 hidden, final long mask, final int rendering) {
+    this.closeScene();
+    this.scene = new DragoonScene(null, null, slot, ticker, preload, hidden, mask, rendering);
+  }
+
+  boolean hasOpenSceneForTest() {
+    return this.scene != null;
+  }
+
   // Battle owns one current DEFF package. A spell borrows the party body, a transformation owns a preload.
   private final class DragoonScene {
     final HdActorRegistry.Scene identity;
@@ -356,6 +367,17 @@ public final class HdBattleMod {
       } else {
         this.preload = DragoonPreload.start(HdBattleMod.this.actors, identity.form(), RENDERER.enablePbrSkinning());
       }
+    }
+
+    DragoonScene(final HdActorRegistry.Scene identity, final PlayerBattleEntity owner, final int slot, final int ticker, final DragoonPreload preload, final Model124 hidden, final long mask, final int rendering) {
+      this.identity = identity;
+      this.owner = owner;
+      this.slot = slot;
+      this.ticker = ticker;
+      this.preload = preload;
+      this.hidden = hidden;
+      this.mask = mask;
+      this.rendering = rendering;
     }
 
     void restore() {
@@ -392,8 +414,9 @@ public final class HdBattleMod {
             || !(manager.effect_44 instanceof ModelEffect13c effect) || effect.tmdType_04 == null
             || state.hasAnyFlag(FLAG_CHILD_SCRIPT | FLAG_RENDERER_NOT_SET) || manager.params_10 == null
             || manager.params_10.flags_00 < 0) return;
-          final var parts = legend.game.combat.Battle.deffManager_800c693c.deffPackage_5a8;
-          if(parts == null) return;
+          final var deffManager = legend.game.combat.Battle.deffManager_800c693c;
+          if(deffManager == null || deffManager.deffPackage_5a8 == null) return;
+          final var parts = deffManager.deffPackage_5a8;
           final boolean normal = this.opening != null && this.opening.file() < parts.length && parts[this.opening.file()] == effect.tmdType_04;
           if(!normal && (this.identity.file() >= parts.length || parts[this.identity.file()] != effect.tmdType_04)) return;
           final Model124 model = effect.model_134;
@@ -569,6 +592,10 @@ public final class HdBattleMod {
   }
 
   @EventListener public void loaded(final CombatantModelLoadedEvent event) {
+    if(this.activeBattle != null && event.battle != this.activeBattle) {
+      this.releaseAll();
+    }
+    this.activeBattle = event.battle;
     if(event.combatant.charSlot_19c < 0) {
       if(this.actors.hasBattleActors() || enemyHdConfigured()) {
         this.loadEnemy(event);
@@ -723,9 +750,9 @@ public final class HdBattleMod {
       this.cloneLifecycle(event);
       return;
     }
-    final var model = entry.owner.model_148;
     switch(event.getLifecycle()) {
       case PRE_RENDER_CALLBACK -> {
+        final var model = entry.owner.model_148;
         final var state = SCRIPTS.getState(event.scriptIndex);
         if(!entry.checked && model.modelParts_00 != null) {
           entry.checked = true;
@@ -785,6 +812,7 @@ public final class HdBattleMod {
       }
       case POST_RENDER_CALLBACK -> {
         if(entry.replacing) {
+          final var model = entry.owner.model_148;
           model.partInvisible_f4 = entry.savedVisibility;
           entry.replacing = false;
           entry.body.clearNativeParts(entry.owner);
@@ -977,13 +1005,21 @@ public final class HdBattleMod {
     }
   }
 
-  @EventListener public void ended(final BattleEndedEvent event) {
+  private void releaseAll() {
     this.closeScene();
     for(final int cloneIndex : this.clones.keySet().toArray(Integer[]::new)) {
       this.removeClone(cloneIndex);
     }
     for(final int index : this.entries.keySet().toArray(Integer[]::new)) {
       this.remove(index);
+    }
+    this.activeBattle = null;
+  }
+
+  /** Keep HD models alive through Battle.fadeOutBattle() until PRE_DEALLOCATE in Battle.deallocateCombat(); release here only if the state changes without deallocating them. */
+  @EventListener public void stateChanged(final EngineStateChangeEvent event) {
+    if(event.engineState != this.activeBattle) {
+      this.releaseAll();
     }
   }
 }

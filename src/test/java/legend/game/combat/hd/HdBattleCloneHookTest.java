@@ -6,7 +6,6 @@ import legend.core.renderer.InterpolationMode;
 import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.EffectManagerParams;
 import legend.game.combat.effects.ModelEffect13c;
-import legend.game.modding.events.battle.BattleEndedEvent;
 import legend.game.scripting.ScriptLifecycleEvent;
 import legend.game.types.Model124;
 import legend.game.tmd.TmdObjTable1c;
@@ -356,10 +355,10 @@ class HdBattleCloneHookTest {
     assertEquals(1L << 3, model.partInvisible_f4);
     assertEquals(0, body.deleted);
 
-    // Battle ends -> deletes main body exactly once
-    mod.ended(new BattleEndedEvent(null, null));
+    // Source script deallocates when battle ends -> deletes main body exactly once
+    mod.lifecycle(event(11, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
     assertEquals(1, body.deleted);
-    mod.ended(new BattleEndedEvent(null, null));
+    mod.lifecycle(event(11, ScriptLifecycleEvent.Lifecycle.PRE_DEALLOCATE));
     assertEquals(1, body.deleted);
   }
 }

@@ -840,6 +840,18 @@
     "assets/npc/farmers-v1/farmer-umber/manifest.json": "aaaba8403684a234e89fb660b66c1f8331c0368678a4dd6e456bf0dafdd4161f",
     "assets/npc/farmers-v1/farmer-umber/profile.json": "fdab0f4d4fb8526ae517a0e23521d9ab38988269f8a6179f35cce195968c0250",
     "assets/npc/farmers-v1/farmer-umber/source.glb": "9f003943063b177d40770f4c462c0fd11d331a305dcbc3e4b4f328350ec3c758",
+    "assets/npc/villagers-v10/villager-g105/manifest.json": "0d0ec9b8f87589afe54bc17caaced18a95d865bd8534e9992780d6e0f4f188cc",
+    "assets/npc/villagers-v10/villager-g105/profile.json": "401311bf8a67323e271b7d7dee070edb1d30423ea9899e30fe84ce6e73f8555f",
+    "assets/npc/villagers-v10/villager-g105/source.glb": "08ac09e009b3e8840ff5004e74852e069f77ac0e6837d1a8924ccd55af445bb1",
+    "assets/npc/villagers-v10/villager-g109/manifest.json": "9fae966059f7171e36b64a823f8b05ab2ec5254df5e937180d1635a5e1549e7b",
+    "assets/npc/villagers-v10/villager-g109/profile.json": "a9e8941c6f7ff7d3493ead3797bb0135009c01a707db2ff8fd9481af98a0ac0c",
+    "assets/npc/villagers-v10/villager-g109/source.glb": "1b96ee59e7865b897590707457f8d88588f492cb048a6978d72e7584271165e2",
+    "assets/npc/villagers-v10/villager-g131/manifest.json": "978c8c1648ac194143f755b546cb6a82501e72f46a5d60e95ad42eb796f89d10",
+    "assets/npc/villagers-v10/villager-g131/profile.json": "644a88c1df14655c9939ce6657a45eac576ecea48b12fe338bdeaf4acbf88afa",
+    "assets/npc/villagers-v10/villager-g131/source.glb": "f3d98a13b3feb3bffa832eedce9fb041b1c2a358d19460aeccac077efe3de17d",
+    "assets/npc/villagers-v10/villager-g143/manifest.json": "285bef7488d804521dbdb81c4e6f79ca9bbf443a7d78ffb2a902ffa95d5e1920",
+    "assets/npc/villagers-v10/villager-g143/profile.json": "2accad679e45493a1d94524462dcbc09d4e84ea934f7e2f1926b64a5b4f50da9",
+    "assets/npc/villagers-v10/villager-g143/source.glb": "e8ed3dc7f082cf3307166b02f296d61e51d26568d27cd9b4257c05b7a001562b",
     "assets/npc/villagers-v2/villager-cloaked-soldier/manifest.json": "0c4d7e3ef5a15c94b51bcf3f8f071beb0ebaa477190fdeaee76e19e9faa6e905",
     "assets/npc/villagers-v2/villager-cloaked-soldier/profile.json": "709aad3dacb65909e12e17e861d53e468d74fd4968b1da91e57fb293fc96de31",
     "assets/npc/villagers-v2/villager-cloaked-soldier/source.glb": "13c92894b48131bfc1768afc7ee8461f681034d736e76062dcac7f2e451da3ae",
@@ -906,6 +918,18 @@
     "assets/npc/villagers-v8/villager-g244/manifest.json": "f24e97fb0ffec3f75487ac46b943885945dad8b3629701813f71d7b1253be209",
     "assets/npc/villagers-v8/villager-g244/profile.json": "87c6ea8a4a109a3acfbc71c2eb4610d3aab5dcb541c9a90d77a94956807a169a",
     "assets/npc/villagers-v8/villager-g244/source.glb": "d89fdfb2e177636dde7cb8882394086fd2a92efe6ad55f64b3bff06c1d04077a",
+    "assets/npc/villagers-v9/villager-g77/manifest.json": "77c000526627c4aca6671f8a424b8da5babc584e4cac7ac808949a3f4901da1f",
+    "assets/npc/villagers-v9/villager-g77/profile.json": "e972d0854a54a6e1042095a349e611a8fec0161675dcbf66bb22451f966c5a85",
+    "assets/npc/villagers-v9/villager-g77/source.glb": "eeaaeb7e56dacdaedbca06494d4a560529d7feec300718f0e895fc91aff201dd",
+    "assets/npc/villagers-v9/villager-g83/manifest.json": "e01f060072a301a94f6148171b1b18c601f997f2570af1c7843cdd33ee8016d9",
+    "assets/npc/villagers-v9/villager-g83/profile.json": "5708d4e88304886fac479d0f45d4ba5090ab287a0833822cc636dbd6a7695757",
+    "assets/npc/villagers-v9/villager-g83/source.glb": "a04d0e0bc1d2b00c0f263e4ef68d66e73e2158ea7dd2dbd7a241c97df63845c1",
+    "assets/npc/villagers-v9/villager-g87/manifest.json": "b33b98f59ed9eb0375be3c3bdd36f84bc5d33133dd1147db0ef272f5f74793ce",
+    "assets/npc/villagers-v9/villager-g87/profile.json": "22683cfdda3f0d091dfe139806dfa71c7236f0a9415abf85c017042d31f59f24",
+    "assets/npc/villagers-v9/villager-g87/source.glb": "51e3d6343b6abe9965571d510d5ee6c55f2acdf729df6ae5181db728162cfa1c",
+    "assets/npc/villagers-v9/villager-g91/manifest.json": "c5b85cdf8053fb4fee2d2eb86cac139d1f22d1db29b5af9ef32b3a5cfb2a7594",
+    "assets/npc/villagers-v9/villager-g91/profile.json": "aef270caa19640d6e84e2871827a4addf44fb4ab9dbe0b1b6aceac5fa9b4562c",
+    "assets/npc/villagers-v9/villager-g91/source.glb": "3ccba09b7403a69ddb8ebcebe3c444d941efc090db90ae5f93dfb932ad6655c2",
     "assets/p003/native-bind-v2/authored-source.npz": "fa27d8f6848052459a59ed9524cf9b09bbea738b48c9d4727cf088d2f028969b",
     "assets/p003/native-bind-v2/basecolor.png": "751a694b37339a70e6e8c68c1b3048f4469e5d1e250253a50919f6eb66da9635",
     "assets/p003/native-bind-v2/bind.json": "a353069a52fe645c694ebc67492974db38cfc9a4aded1c8419b3dd9edc1089ae",
@@ -2296,6 +2320,44 @@
         "packageSha": "aaaba8403684a234e89fb660b66c1f8331c0368678a4dd6e456bf0dafdd4161f"
       }
     ],
+    "villagers-v10": [
+      {
+        "id": "villager-g105",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "d0743a391ce28538b908af7c5f018eeb8ffa68230ad061d9bc8c6476cb6a8cd8",
+        "timSha": "e9d4619a60adce071570ee9f1bc0772067452d79eb837e75134c0aff0cb613da",
+        "qualifiers": {},
+        "packageId": "villager-g105",
+        "packageSha": "0d0ec9b8f87589afe54bc17caaced18a95d865bd8534e9992780d6e0f4f188cc"
+      },
+      {
+        "id": "villager-g109",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "10b5c2a5662069bf6dad55f616473ec1bf251566feed24e738871f1d2221653c",
+        "timSha": "1c689b2541039064377da4604feab640efc14a9394d65712283967417b964e9c",
+        "qualifiers": {},
+        "packageId": "villager-g109",
+        "packageSha": "9fae966059f7171e36b64a823f8b05ab2ec5254df5e937180d1635a5e1549e7b"
+      },
+      {
+        "id": "villager-g131",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "0b6fb9b85a85fef25ed1e2b93815fac7651a20c60ba40d47581e6655e1a19893",
+        "timSha": "a7ed832fe346e44a7b9aa72473e65fed8da46d17d6893afece00db5a53ad73d5",
+        "qualifiers": {},
+        "packageId": "villager-g131",
+        "packageSha": "978c8c1648ac194143f755b546cb6a82501e72f46a5d60e95ad42eb796f89d10"
+      },
+      {
+        "id": "villager-g143",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "d2134684c12976f33cbd2058e55693350d4d781fd0dfd8264e7c4627ad8d392a",
+        "timSha": "a436bf4a096f832f66337db0112a97e27638ac3fd004e3c745eaf614de3fd94b",
+        "qualifiers": {},
+        "packageId": "villager-g143",
+        "packageSha": "285bef7488d804521dbdb81c4e6f79ca9bbf443a7d78ffb2a902ffa95d5e1920"
+      }
+    ],
     "villagers-v2": [
       {
         "id": "villager-tan-cloak-woman",
@@ -2506,6 +2568,44 @@
         "qualifiers": {},
         "packageId": "villager-g244",
         "packageSha": "f24e97fb0ffec3f75487ac46b943885945dad8b3629701813f71d7b1253be209"
+      }
+    ],
+    "villagers-v9": [
+      {
+        "id": "villager-g77",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "8031d7081465fc813fa62275c0cd5f0084c3876ea3bb392fee22c82b7d849eee",
+        "timSha": "af8fca64d36c41edd0d280dfbe5518b9d0c20cb36cf8b06b8a0361d4620973b7",
+        "qualifiers": {},
+        "packageId": "villager-g77",
+        "packageSha": "77c000526627c4aca6671f8a424b8da5babc584e4cac7ac808949a3f4901da1f"
+      },
+      {
+        "id": "villager-g83",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "624c78354c94c0ec8bc3907597100a75500188dddd7bca3814b9432a797d90fc",
+        "timSha": "5f5539b65abb8327b32b458d792b771bf105daab26822e5ab6eff9a9d5e342ca",
+        "qualifiers": {},
+        "packageId": "villager-g83",
+        "packageSha": "e01f060072a301a94f6148171b1b18c601f997f2570af1c7843cdd33ee8016d9"
+      },
+      {
+        "id": "villager-g87",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "5a6d489ffe0df4994e3683502d9b8e3e2c76084979308a71e94fd8f6989ee910",
+        "timSha": "1fae8afbf72b67833900502ec623d9d32685220bc5ad4498dbce2e27b2bdd23d",
+        "qualifiers": {},
+        "packageId": "villager-g87",
+        "packageSha": "b33b98f59ed9eb0375be3c3bdd36f84bc5d33133dd1147db0ef272f5f74793ce"
+      },
+      {
+        "id": "villager-g91",
+        "scope": "GLOBAL_APPEARANCE",
+        "modelSha": "719f36faf01b942232782a181b2dbdb68b0087fdb965b929ceea555d3a34b659",
+        "timSha": "4522c121deac2e2b939a928b672a7c3f7ed9c97f3e63cb810ae8b96207f03369",
+        "qualifiers": {},
+        "packageId": "villager-g91",
+        "packageSha": "c5b85cdf8053fb4fee2d2eb86cac139d1f22d1db29b5af9ef32b3a5cfb2a7594"
       }
     ]
   }

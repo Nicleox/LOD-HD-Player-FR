@@ -4,10 +4,14 @@ import legend.core.gpu.Rect4i;
 import legend.core.renderer.InterpolationMode;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.renderer.Translucency;
+import legend.core.tags.Tag;
+import legend.game.EngineState;
 import legend.game.hdactor.HdActorManifest;
 import legend.game.hdactor.HdActorManifestTest;
 import legend.game.hdactor.HdActorRegistry;
-import legend.game.modding.events.battle.BattleEndedEvent;
+import legend.game.modding.events.engine.EngineStateChangeEvent;
+import legend.game.types.GameState52c;
+import legend.game.types.GsRVIEW2;
 import legend.game.types.Model124;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -186,8 +190,15 @@ class HdBattleDragoonTest {
     return HdBattleMod.DRAGOON_STATS.computeIfAbsent("Dragoon " + form, k -> new long[4]).clone();
   }
 
+  private static final class EndState extends EngineState<EndState> {
+    EndState() { super(null); }
+    @Override public Tag writeSaveData(final GameState52c gameState) { return null; }
+    @Override public void readSaveData(final GameState52c gameState, final Tag tag) { }
+    @Override public GsRVIEW2 getCamera() { return null; }
+  }
+
   private static void end(final HdBattleMod mod) {
-    mod.ended(new BattleEndedEvent(null, null));
+    mod.stateChanged(new EngineStateChangeEvent(null, new EndState()));
   }
 
   @Test void formComesFromTheDirectoryTheGameLoads() {
