@@ -64,10 +64,12 @@ def restore(keep, root):
     shutil.copytree(keep, root)
 
 
-def press(pid, has, button='', key='', picture=None, kill=False):
+def press(pid, has, button='', key='', picture=None, kill=False, read_focus=False):
     command = [*POWERSHELL, '-File', HERE / 'Press-UpdateWindow.ps1', '-Under', str(pid), '-Has', has]
     command += ['-Press', button] if button else ['-Key', key] if key else ['-Kill'] if kill else []
     command += ['-Picture', str(picture)] if picture else []
+    if read_focus:
+        command.append('-ReadFocus')
     result = subprocess.run(command, capture_output=True, creationflags=NO_CONSOLE)
     assert not result.returncode, (has, result.stdout.decode('utf-8', 'replace'), result.stderr.decode('utf-8', 'replace'))
     return json.loads(result.stdout)
@@ -124,14 +126,15 @@ def keys():
         print(f'     the window was ready after {time.time() - started:.1f} s', flush=True)
         for number, (key, answer) in enumerate((('Enter', 'play'), ('Y', 'update'), ('Esc', 'play'), ('Close', 'play'), ('Space', 'play'), ('N', 'play')), 1):
             window.page(number)
-            shown = press(window.child.pid, f'Page {number}', key=key)
+            shown = press(window.child.pid, f'Page {number}', key=key, read_focus=True)
             assert shown['focus'] == ['play'], shown
             # This test runs behind other programs, like an update whose player has switched to one of them.
+            assert shown['background'], f'Page {number}: another program must be foreground to check window order'
             assert not shown['over'], 'The window lies over another program'
             assert window.answer() == f'{number} {answer}', key
         window.page(16)
-        press(window.child.pid, 'Page 16', key='Tab')
-        assert press(window.child.pid, 'Page 16', key='Space')['focus'] == ['update'] and window.answer() == '16 update'
+        press(window.child.pid, 'Page 16', key='Tab', read_focus=True)
+        assert press(window.child.pid, 'Page 16', key='Space', read_focus=True)['focus'] == ['update'] and window.answer() == '16 update'
         done('Enter, Y, N, Esc, Tab, Space and the close button each give the right answer')
 
         window.page(17, buttons=(), close='', progress=dict(percent=-1, left='busy', right='', detail=''))
@@ -264,7 +267,7 @@ def main(scratch, pictures=None):
 
         (served / 'latest.txt').write_text('v0.1.15-beta')
         start('Play HD.cmd', 'ok 1')
-        shown = step('New version 0.1.15-beta', 'play')
+        shown = step('New version 0.1.15-beta', 'play', read_focus=True)
         assert shown['buttons'] == ['update', 'play'] and shown['focus'] == ['play'] and 'News of 15' in shown['text'], shown
         window.wait(game)
         window.close()
@@ -283,7 +286,7 @@ def main(scratch, pictures=None):
         start('Play HD.cmd', 'slow 3')
         step('New version', 'update')
         step('MB/s', 'cancel')
-        assert step('Download stopped', 'keep')['focus'] == ['keep']
+        assert step('Download stopped', 'keep', read_focus=True)['focus'] == ['keep']
         window.wait(game)
         window.close()
         assert list((control / 'downloads').glob('*.partial')) and installed().endswith('14-beta')
@@ -301,7 +304,7 @@ def main(scratch, pictures=None):
         step('New version')
         (served / 'mode.txt').write_text('offline')
         step('New version', 'update')
-        shown = step('Could not reach GitHub, so the new version was not downloaded.', key='Enter')
+        shown = step('Could not reach GitHub, so the new version was not downloaded.', key='Enter', read_focus=True)
         assert 'Your current version is unchanged.' in shown['text'] and shown['focus'] == ['play'], shown
         window.wait(game)
         window.close()
@@ -349,7 +352,7 @@ def main(scratch, pictures=None):
 
         (served / 'latest.txt').write_text('v0.1.16-beta')
         start('Update.cmd', 'ok 9')
-        shown = step('New version 0.1.16-beta', key='N')
+        shown = step('New version 0.1.16-beta', key='N', read_focus=True)
         assert 'Update  (Enter)' in shown['text'] and shown['focus'] == ['update'], shown
         window.wait('Update cancelled.')
         window.close()
@@ -380,7 +383,7 @@ def main(scratch, pictures=None):
 
         start('Update.cmd', 'ok 10')
         step('New version 0.1.16-beta', 'update')
-        shown = step('Add shortcuts?')
+        shown = step('Add shortcuts?', read_focus=True)
         assert shown['buttons'] == ['desktop', 'startmenu', 'both', 'no'] and shown['focus'] == ['no'], shown
         step('Add shortcuts?', 'startmenu')
         step('Updated to version 0.1.16-beta', 'close')

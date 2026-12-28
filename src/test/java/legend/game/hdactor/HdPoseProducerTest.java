@@ -67,6 +67,36 @@ class HdPoseProducerTest {
     return rig;
   }
 
+  @Test void blendsAcrossWrapAndHalfTurnWithoutChangingOtherDrivers() {
+    final var rig = live(4);
+    rig.addProperty("scale", 1);
+    final var model = model(4);
+    final float[] before = new float[84], after = new float[84];
+    final var original = HdPoseProducer.create(rig.toString());
+    rig.add("rotation_blends", JsonParser.parseString("[{\"joint\":2,\"second\":1,\"weight\":0.5}]"));
+    final var pose = HdPoseProducer.create(rig.toString());
+    for(final int start : new int[]{170, 0}) {
+      model.modelParts_00[2].coord2_04.coord.rotationZ((float)Math.toRadians(start));
+      model.modelParts_00[1].coord2_04.coord.rotationZ((float)Math.toRadians(start == 0 ? 180 : -170));
+      original.solve(model, before);
+      pose.solve(model, after);
+      for(int i = 0; i < 42; i++) assertEquals(before[i], after[i]);
+      assertEquals(start == 0 ? 0 : -1, after[42], 1e-5f);
+      assertEquals(start == 0 ? 1 : 0, Math.abs(after[46]), 1e-5f);
+      assertEquals(-1, after[52], 1e-5f);
+    }
+  }
+
+  @Test void rejectsAmbiguousOrInvalidBlends() {
+    final var rig = live(4);
+    for(final String entry : new String[]{"2,1,1.1", "2,1,-0.1", "4,1,0.5", "2,4,0.5", "2,1,0.5"}) {
+      final var v = entry.split(",");
+      final String b = "{\"joint\":" + v[0] + ",\"second\":" + v[1] + ",\"weight\":" + v[2] + "}";
+      rig.add("rotation_blends", JsonParser.parseString("[" + b + (entry.equals("2,1,0.5") ? "," + b : "") + "]"));
+      assertThrows(IllegalArgumentException.class, () -> HdPoseProducer.create(rig.toString()));
+    }
+  }
+
   @Test void matchesFieldRigPalette() throws Exception {
     final var rig = live(40);
     final var pose = HdPoseProducer.create(rig.toString());
@@ -86,6 +116,55 @@ class HdPoseProducerTest {
     legacy.capturePalette(expected);
     pose.solve(model, actual);
     assertArrayEquals(expected, actual, 1e-5f);
+  }
+
+  @Test void nearHalfTurnKeepsTheJointLimit() {
+    final var rig = live(4);
+    rig.addProperty("scale", 1);
+    rig.getAsJsonArray("joint_limits").get(0).getAsJsonObject().addProperty("max_degrees", 30);
+    final var pose = HdPoseProducer.create(rig.toString());
+    final var model = model(4);
+    final float[] out = new float[84];
+    final var random = new java.util.Random(9);
+    for(int i = 0; i < 5000; i++) {
+      for(final int joint : new int[]{0, 3}) {
+        model.modelParts_00[joint].coord2_04.coord.rotationZYX(random.nextFloat() * 6, random.nextFloat() * 6, random.nextFloat() * 6);
+        random.nextInt(100); // retain the translation draw from the regression sequence
+      }
+      pose.solve(model, out);
+      double trace = 0;
+      for(int r = 0; r < 3; r++) for(int c = 0; c < 3; c++) trace += out[r * 4 + c] * out[63 + r * 4 + c];
+      assertTrue(Math.toDegrees(Math.acos(Math.clamp((trace - 1) / 2, -1, 1))) <= 30.01, "pose " + i);
+    }
+  }
+
+  @Test void jointLimitPreservesDirectionAcrossAHalfTurnAndLeavesSmallTurnsAlone() {
+    final var rig = live(4);
+    rig.addProperty("scale", 1);
+    rig.getAsJsonArray("joint_limits").get(0).getAsJsonObject().addProperty("max_degrees", 30);
+    final var bases = rig.getAsJsonArray("rotation_bases");
+    for(int j = 0; j < bases.size(); j++) bases.set(j, JsonParser.parseString("[[1,0,0],[0,1,0],[0,0,1]]"));
+    final var pose = HdPoseProducer.create(rig.toString());
+    final var model = model(4);
+    model.modelParts_00[0].coord2_04.coord.identity();
+    final var joint = model.modelParts_00[3].coord2_04.coord;
+    final float[] palette = new float[84];
+
+    // Rotate about the unit axis (3/5, 4/5, 0). Its half-turn matrix is 2aaᵀ - I.
+    for(final double degrees : new double[]{17, 179.999, 180, 180.001}) {
+      if(degrees == 180) joint.set(-.28f, .96f, 0, .96f, .28f, 0, 0, 0, -1);
+      else joint.rotation((float)Math.toRadians(degrees), .6f, .8f, 0);
+      pose.solve(model, palette);
+
+      final double capped = Math.toRadians(degrees == 17 ? 17 : 30);
+      // Third column: where the joint actually sends the unit Z direction.
+      final float x = palette[65], y = palette[69], z = palette[73];
+      // At precisely 180 degrees both directions are equally short.
+      final int sign = degrees > 180 || degrees == 180 && x < 0 ? -1 : 1;
+      assertEquals(sign * .8 * Math.sin(capped), x, 1e-5, "x at " + degrees);
+      assertEquals(-sign * .6 * Math.sin(capped), y, 1e-5, "y at " + degrees);
+      assertEquals(Math.cos(capped), z, 1e-5, "z at " + degrees);
+    }
   }
 
   @Test void detachedNativePartTranslatesIndependently() {

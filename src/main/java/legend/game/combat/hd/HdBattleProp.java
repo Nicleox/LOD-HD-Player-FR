@@ -389,7 +389,7 @@ final class HdBattleProp {
   }
 
   /** As above; {@code override} (nullable) may then replace the carried world matrix (authored weapon replay) just before drawing. Null = exactly the production path. */
-  void queueCarried(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f gripWorld, final WorldOverride override) {
+  legend.core.renderer.QueuedModelStandard queueCarried(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f gripWorld, final WorldOverride override) {
     final Matrix4f part = this.partWorld(model);
     this.world.set(part);
     if(gripWorld != null) {
@@ -430,17 +430,23 @@ final class HdBattleProp {
       legend.game.submap.fieldparty.BattleAnimationCorrection.recordWeapon(this.world);
     }
     this.queueWorld(model, useScissor, scissor);
+    return this.lastQueued;
+  }
+
+  /** Whether {@link #queue} can build a valid frame for this prop in the current pose (without queueing). */
+  boolean canQueue(final Model124 model) {
+    return !this.twoPart || this.twoPartFrame(model);
   }
 
   /**
    * {@code gripWorld}: where the holding hand's palm is (world space) or null. When set the bow is carried by that hand: the frame keeps its native orientation and the grip
    * (frame origin) moves to the palm, so the HD hand really holds the HD handle instead of wherever the native bow parts are.
    */
-  void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f drawPointWorld, final Vector3f gripWorld) {
+  boolean queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f drawPointWorld, final Vector3f gripWorld) {
     if(this.twoPart) {
       this.lastQueued = null;
       if(!this.twoPartFrame(model)) {
-        return;
+        return false;
       }
       if(gripWorld != null) {
         this.world.setTranslation(gripWorld);
@@ -454,6 +460,7 @@ final class HdBattleProp {
       this.world.set(this.mvA).setTranslation(this.mvA.transfer);
     }
     this.queueWorld(model, useScissor, scissor);
+    return true;
   }
 
   private void queueWorld(final Model124 model, final boolean useScissor, final Rect4i scissor) {
@@ -486,6 +493,10 @@ final class HdBattleProp {
   /** Smooth battles: whether the latest queue call drew this prop (a bow whose limb frame could not be built is not drawn) */
   boolean queuedThisTick() {
     return this.lastQueued != null;
+  }
+
+  QueuedModelStandard lastQueued() {
+    return this.lastQueued;
   }
 
   /** Smooth battles, bows: places the entry the tick queued at a blended world transform and re-lights it from the blended body root */

@@ -208,6 +208,35 @@ class HdActorGlbTest {
     return model(1).bytes();
   }
 
+  /**
+   * As {@link #fixture}, with one material per name (null for a material without a name). The first {@code drawn} materials get a triangle each;
+   * any others are used by nothing.
+   */
+  static byte[] materialFixture(final int drawn, final String... names) {
+    final Glb glb = model(1);
+    for(final String name : names) {
+      glb.add("materials", name == null ? object() : object("name", name));
+    }
+    final var primitives = glb.array("meshes").get(0).getAsJsonObject().getAsJsonArray("primitives");
+    for(int i = 0; i < drawn; i++) {
+      if(i > 0) primitives.add(triangle(glb, 1));
+      primitives.get(i).getAsJsonObject().addProperty("material", i);
+    }
+    return glb.bytes();
+  }
+
+  @Test
+  void materialsKeepTheirNamesAndBlendingStaysRefused() throws IOException {
+    final var materials = HdActorGlb.read(materialFixture(2, "membrane", null), "test.glb").materials();
+    assertEquals("membrane", materials.get(0).name());
+    assertNull(materials.get(1).name());
+    assertNull(read(model(1)).materials().get(0).name());
+    assertTrue(refused(1, glb -> {
+      glb.add("materials", object("name", "membrane", "alphaMode", "BLEND"));
+      primitive(glb).addProperty("material", 0);
+    }).contains("BLEND"));
+  }
+
   private static HdActorGlb.Asset read(final Glb glb) throws IOException {
     return HdActorGlb.read(glb.bytes(), "test.glb");
   }
