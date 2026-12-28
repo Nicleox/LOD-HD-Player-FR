@@ -58,6 +58,11 @@ class PlayerCatalogAdditivityTest {
     "gfx/shaders/tmd.vsh", "ec616ac1d31f6756fd9de5e0f4618ff389179750877bc889281ba5ba2a380677"
   );
 
+  // v0.3 updated the Polish translation for a new final addition name.
+  private static final Map<String, String> UPDATED_TRANSLATION_HASHES = Map.of(
+    "lang/lod.pl.lang", "8c921f8881bdc860c34cd82fd3cba56b318b5cbd7b080e429ad3b2e69535b4ef"
+  );
+
   private static byte[] read(final InputStream in, final String name) throws IOException {
     assertNotNull(in, name);
     try(in) {
@@ -92,6 +97,8 @@ class PlayerCatalogAdditivityTest {
           assertEquals(pathProperty(RECALIBRATED_BATTLE_RIGS.get(key)), now, "battle rig changed: " + key);
         } else if(section.equals("state_files") && CORRECTED_SHADER_HASHES.containsKey(key)) {
           assertEquals(new JsonPrimitive(CORRECTED_SHADER_HASHES.get(key)), now, "shader pin changed: " + key);
+        } else if(section.equals("state_files") && UPDATED_TRANSLATION_HASHES.containsKey(key)) {
+          assertEquals(new JsonPrimitive(UPDATED_TRANSLATION_HASHES.get(key)), now, "translation pin changed: " + key);
         } else {
           assertNotNull(now, section + " lost " + key);
           assertEquals(entry.getValue(), now, section + " changed " + key);
@@ -109,7 +116,8 @@ class PlayerCatalogAdditivityTest {
       assertTrue(current.getAsJsonArray("removed_masters").contains(new JsonPrimitive(master)), "removed master dropped: " + master);
     }
     assertEquals(762 + 433 + 167 + 53 - RETIRED_DART_FIELD_SELECTORS.size()
-      - RECALIBRATED_BATTLE_RIGS.size() - CORRECTED_SHADER_HASHES.size(), kept);
+      - RECALIBRATED_BATTLE_RIGS.size() - CORRECTED_SHADER_HASHES.size()
+      - UPDATED_TRANSLATION_HASHES.size(), kept);
 
     final JsonObject properties = current.getAsJsonObject("properties");
     assertEquals(pathProperty("assets/p218/runtime-rig-v5"), properties.get("dartfield.v3AssetDir"));

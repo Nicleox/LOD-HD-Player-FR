@@ -378,30 +378,86 @@ class HdBattleDragoonTest {
 
   @Test void sevenShippedDragoonsLoadWhileKongolHaschelAndDivineFallBackSilently() throws Exception {
     final List<String> shipped = List.of("dart", "lavitz", "albert", "rose", "miranda", "shana", "meru");
+    final int[] shippedCharIds = {0, 1, 5, 3, 8, 2, 6};
     final List<String> excluded = List.of("kongol", "haschel", "divine");
+    final int[] excludedCharIds = {7, 4, 0};
+
     final List<Path> actorFolders = new ArrayList<>();
     final List<Path> shippedDirs = new ArrayList<>();
-    for(final String form : shipped) {
+    final long[][] shippedBefore = new long[shipped.size()][];
+    for(int i = 0; i < shipped.size(); i++) {
+      final String form = shipped.get(i);
+      shippedBefore[i] = stats(form);
       final Path dir = this.modelDirectory(form);
       shippedDirs.add(dir);
       actorFolders.add(this.actor(form, dir));
     }
+    final long[][] excludedBefore = new long[excluded.size()][];
+    final List<Path> excludedDirs = new ArrayList<>();
+    for(int i = 0; i < excluded.size(); i++) {
+      final String form = excluded.get(i);
+      excludedBefore[i] = stats(form);
+      excludedDirs.add(this.modelDirectory(form));
+    }
     final var mod = this.mod(actorFolders.toArray(Path[]::new));
 
     for(int i = 0; i < shipped.size(); i++) {
-      mod.loadDragoon(6, null, i, shippedDirs.get(i), this.factory);
+      mod.loadDragoon(6 + i, null, shippedCharIds[i], shippedDirs.get(i), this.factory);
     }
     assertEquals(7, this.bodies.size());
+    for(final Body body : this.bodies) {
+      assertEquals(0, body.deleted);
+    }
+    for(int i = 0; i < shipped.size(); i++) {
+      final long[] after = stats(shipped.get(i));
+      assertEquals(shippedBefore[i][0] + 1, after[0], "created count for " + shipped.get(i));
+      assertEquals(shippedBefore[i][1], after[1], "released count before end for " + shipped.get(i));
+    }
 
-    for(final String form : excluded) {
-      final Path dir = this.modelDirectory(form);
-      assertDoesNotThrow(() -> mod.loadDragoon(6, null, 0, dir, this.factory));
+    final List<String> warningsAndErrors = new ArrayList<>();
+    final var modLogger = (org.apache.logging.log4j.core.Logger)org.apache.logging.log4j.LogManager.getLogger(HdBattleMod.class);
+    final var registryLogger = (org.apache.logging.log4j.core.Logger)org.apache.logging.log4j.LogManager.getLogger(HdActorRegistry.class);
+    final var appender = new org.apache.logging.log4j.core.appender.AbstractAppender(
+        "dragoon-excluded-check", null, null, false, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+      @Override public void append(final org.apache.logging.log4j.core.LogEvent event) {
+        if(event.getLevel().isMoreSpecificThan(org.apache.logging.log4j.Level.WARN)) {
+          warningsAndErrors.add(event.getLevel() + ": " + event.getMessage().getFormattedMessage());
+        }
+      }
+    };
+    appender.start();
+    modLogger.addAppender(appender);
+    registryLogger.addAppender(appender);
+    try {
+      for(int i = 0; i < excluded.size(); i++) {
+        final int scriptIndex = 13 + i;
+        final int charId = excludedCharIds[i];
+        final Path dir = excludedDirs.get(i);
+        assertDoesNotThrow(() -> mod.loadDragoon(scriptIndex, null, charId, dir, this.factory));
+      }
+    } finally {
+      modLogger.removeAppender(appender);
+      registryLogger.removeAppender(appender);
+      appender.stop();
     }
+
     assertEquals(7, this.bodies.size());
+    assertTrue(warningsAndErrors.isEmpty(), "Expected no warnings or errors for excluded Dragoons, got: " + warningsAndErrors);
+    for(int i = 0; i < excluded.size(); i++) {
+      final long[] after = stats(excluded.get(i));
+      assertEquals(excludedBefore[i][0], after[0], "Excluded Dragoon must keep native model: " + excluded.get(i));
+      assertEquals(excludedBefore[i][1], after[1], "Excluded Dragoon must not release HD body: " + excluded.get(i));
+    }
+    for(final Body body : this.bodies) {
+      assertEquals(0, body.deleted);
+    }
 
     end(mod);
     for(final Body body : this.bodies) {
       assertEquals(1, body.deleted);
+    }
+    for(int i = 0; i < shipped.size(); i++) {
+      assertEquals(shippedBefore[i][1] + 1, stats(shipped.get(i))[1], "released count after end for " + shipped.get(i));
     }
   }
 }

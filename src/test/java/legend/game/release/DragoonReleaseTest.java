@@ -11,16 +11,20 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -103,12 +107,33 @@ final class DragoonReleaseTest {
       assertNull(hdRegistry.dragoon(excluded), "Excluded Dragoon must stay native: " + excluded);
     }
 
-    // Play Native passes an empty list and must stay fully PS1.
-    final HdActorRegistry nativeRegistry = HdActorRegistry.forLaunch(List.of());
-    assertFalse(nativeRegistry.hasDragoonActors());
-    assertFalse(nativeRegistry.hasBattleActors());
-    for(final String form : HdActorManifest.DRAGOON_FORMS) {
-      assertNull(nativeRegistry.dragoon(form), "Play Native must not load Dragoon: " + form);
+    // Play Native goes through ReleaseRuntime with HD off and must stay fully PS1 even with actors prepared.
+    final Field activeField = ReleaseRuntime.class.getDeclaredField("active");
+    final Field hdLaunchField = ReleaseRuntime.class.getDeclaredField("hdLaunch");
+    activeField.setAccessible(true);
+    hdLaunchField.setAccessible(true);
+    final Object previousActive = activeField.get(null);
+    final boolean previousHdLaunch = hdLaunchField.getBoolean(null);
+    final ReleaseRuntime.Prepared prepared = new ReleaseRuntime.Prepared(
+      root, root, Map.of(), Map.of(), null, null, null, false, null, false,
+      Map.of(), Map.of(), legend.game.npc.BuiltInNpcs.NONE, folders);
+    try {
+      ReleaseRuntime.activate(prepared, true);
+      assertEquals(7, ReleaseRuntime.actorFolders().size());
+      assertTrue(HdActorRegistry.forLaunch().hasDragoonActors());
+
+      ReleaseRuntime.activate(prepared, false);
+      assertEquals(List.of(), ReleaseRuntime.actorFolders());
+      final HdActorRegistry nativeRegistry = HdActorRegistry.forLaunch();
+      assertFalse(nativeRegistry.hasDragoonActors());
+      assertFalse(nativeRegistry.hasBattleActors());
+      for(final String form : HdActorManifest.DRAGOON_FORMS) {
+        assertNull(nativeRegistry.dragoon(form), "Play Native must not load Dragoon: " + form);
+      }
+    } finally {
+      activeField.set(null, previousActive);
+      hdLaunchField.setBoolean(null, previousHdLaunch);
+      legend.game.npc.UserNpcReplacement.activate(root, false, legend.game.npc.BuiltInNpcs.NONE);
     }
   }
 
@@ -197,13 +222,45 @@ final class DragoonReleaseTest {
         "Release catalog must list all seven 0.3 Dragoons");
     }
     if(runtime != null) {
+      final Set<String> catalogActorFiles = new HashSet<>();
       for(final String key : assets.keySet()) {
         if(key.startsWith(ACTOR_PREFIX)) {
+          catalogActorFiles.add(key);
           final Path file = runtime.resolve(key);
-          assertTrue(Files.isRegularFile(file), "Missing staged Dragoon asset: " + key);
+          assertTrue(Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS), "Missing staged Dragoon asset: " + key);
           assertEquals(assets.get(key).getAsString(), sha256(file), "Staged Dragoon hash mismatch: " + key);
         }
       }
+
+      final Path actorsRoot = runtime.resolve("assets/actors");
+      assertTrue(Files.isDirectory(actorsRoot, LinkOption.NOFOLLOW_LINKS), "Missing staged actors folder");
+      final Set<String> diskActorFiles = new HashSet<>();
+      try(Stream<Path> walk = Files.walk(actorsRoot)) {
+        for(final Path entry : walk.toList()) {
+          if(entry.equals(actorsRoot)) continue;
+          assertFalse(Files.isSymbolicLink(entry), "Linked entry under staged actors: " + entry);
+          if(Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) continue;
+          assertTrue(Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS), "Unexpected entry under staged actors: " + entry);
+          diskActorFiles.add(runtime.relativize(entry).toString().replace('\\', '/'));
+        }
+      }
+      assertEquals(catalogActorFiles, diskActorFiles,
+        "Files on disk under assets/actors/ must match catalog entries exactly");
+
+      final Set<String> targetForms = new HashSet<>();
+      for(final String folder : hdActors) {
+        final Path actorJson = runtime.resolve(folder).resolve("actor.json");
+        final JsonObject manifest = JsonParser.parseString(Files.readString(actorJson, StandardCharsets.UTF_8)).getAsJsonObject();
+        assertTrue(manifest.has("target") && manifest.get("target").isJsonObject(), "Missing target in " + actorJson);
+        final JsonObject target = manifest.getAsJsonObject("target");
+        assertTrue(target.has("dragoon") && target.get("dragoon").isJsonPrimitive(), "Missing target.dragoon in " + actorJson);
+        final String form = target.get("dragoon").getAsString();
+        assertFalse(THREE_EXCLUDED_FORMS.contains(form), "Excluded Dragoon target in " + actorJson + ": " + form);
+        assertTrue(SEVEN_SHIPPED_FORMS.contains(form), "Unexpected Dragoon target in " + actorJson + ": " + form);
+        assertEquals(ACTOR_PREFIX + form + "-dragoon", folder, "Folder name must match actor.json target in " + actorJson);
+        assertTrue(targetForms.add(form), "Duplicate Dragoon target in staged actors: " + form);
+      }
+      assertEquals(Set.copyOf(SEVEN_SHIPPED_FORMS), targetForms, "Staged actor.json targets must match all seven shipped Dragoons");
     }
   }
 }

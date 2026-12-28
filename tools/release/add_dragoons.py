@@ -13,6 +13,7 @@ target folder under <actors folder> is updated atomically only when its contents
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -21,7 +22,9 @@ from pathlib import Path
 
 CATALOG = Path(__file__).resolve().parents[2] / 'src/main/resources/legend/game/release/release-catalog-v1.json'
 ACTOR_PREFIX = 'assets/actors/'
-DRAGOON_FORMS = frozenset(('dart', 'divine', 'lavitz', 'albert', 'shana', 'miranda', 'rose', 'haschel', 'meru', 'kongol'))
+SHIPPED_DRAGOON_FORMS = frozenset(('dart', 'lavitz', 'albert', 'shana', 'miranda', 'rose', 'meru'))
+EXCLUDED_DRAGOON_FORMS = frozenset(('kongol', 'haschel', 'divine'))
+DRAGOON_FORMS = SHIPPED_DRAGOON_FORMS | EXCLUDED_DRAGOON_FORMS
 ACTOR_ID = re.compile(r'[a-z0-9_-]+')
 FILE_NAME = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9_.-]{0,126}')
 HEX64 = re.compile(r'[0-9a-f]{64}')
@@ -165,7 +168,8 @@ def read_dragoon_package(folder):
     require(isinstance(target, dict) and set(target) == {'dragoon', 'native_parts', 'native_fingerprint', 'native_model_sha256'},
             f'Invalid Dragoon target in {actor_path}')
     form = target['dragoon']
-    require(form in DRAGOON_FORMS, f'Unknown Dragoon form {form!r} in {actor_path}')
+    require(form not in EXCLUDED_DRAGOON_FORMS, f'Excluded Dragoon form {form!r} in {actor_path}')
+    require(form in SHIPPED_DRAGOON_FORMS, f'Unknown Dragoon form {form!r} in {actor_path}')
     parts = target['native_parts']
     require(isinstance(parts, int) and not isinstance(parts, bool) and 1 <= parts <= 64,
             f'Invalid native_parts in {actor_path}')
@@ -205,7 +209,9 @@ def read_dragoon_package(folder):
             f'Rig metadata disagrees with actor.json in {rig_path}')
     expected_files[rig_name] = driver['rig_sha256']
 
-    for socket in manifest.get('sockets', []):
+    sockets = manifest.get('sockets', [])
+    require(isinstance(sockets, list), f'Invalid sockets list in {actor_path}')
+    for socket in sockets:
         require(isinstance(socket, dict), f'Invalid socket entry in {actor_path}')
         prop_name = socket.get('prop_glb')
         prop_sha = socket.get('prop_sha256')
@@ -245,40 +251,49 @@ def matches_destination(target_dir, expected_files):
     return True
 
 
-def sync_actor_folder(package, actors_root):
-    actors_root.mkdir(parents=True, exist_ok=True)
+def write_catalog_atomic(catalog_path, catalog):
+    payload = (json.dumps(catalog, indent=2) + '\n').encode('utf-8')
+    fd, tmp_name = tempfile.mkstemp(prefix=f'.{catalog_path.name}.', suffix='.tmp', dir=catalog_path.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp_path, catalog_path)
+    except BaseException:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+        raise
+
+
+def stage_actor_folder(package, actors_root):
     target = actors_root / package['folder_name']
-    if target.resolve() == package['source'].resolve():
+    if target.exists() and target.resolve() == package['source'].resolve():
         require(matches_destination(target, package['files']), f'In-place verification failed: {target}')
-        return 'unchanged'
+        return None
     if matches_destination(target, package['files']):
-        return 'unchanged'
+        return None
+    if target.exists() or target.is_symlink():
+        require(not target.is_symlink() and target.is_dir(), f'Refusing non-directory destination: {target}')
+    actors_root.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f".{package['folder_name']}-", dir=actors_root))
-    backup = None
     try:
         for name, expected_sha in sorted(package['files'].items()):
             src = package['source'] / name
             dst = stage / name
             shutil.copyfile(src, dst)
             require(sha(dst) == expected_sha, f'Copied file hash mismatch: {dst}')
-        if target.exists() or target.is_symlink():
-            require(not target.is_symlink() and target.is_dir(), f'Refusing non-directory destination: {target}')
-            backup = actors_root / f".{package['folder_name']}.old-{stage.name.split('-')[-1]}"
-            target.rename(backup)
-        stage.rename(target)
-        if backup is not None:
-            shutil.rmtree(backup)
     except BaseException:
-        if stage.exists():
-            shutil.rmtree(stage, ignore_errors=True)
-        if backup is not None and backup.exists() and not target.exists():
-            backup.rename(target)
+        shutil.rmtree(stage, ignore_errors=True)
         raise
-    require(matches_destination(target, package['files']), f'Post-copy verification failed: {target}')
-    return 'updated'
+    return stage
 
 
-def add_dragoons(actors_root, package_folders, catalog_path):
+def add_dragoons(actors_root, package_folders, catalog_path, replace_set=False):
     require(bool(package_folders), 'Give at least one Dragoon package folder.')
     packages = {}
     for folder in package_folders:
@@ -289,22 +304,73 @@ def add_dragoons(actors_root, package_folders, catalog_path):
                 if form in packages else '')
         packages[form] = package
 
-    catalog = json.loads(catalog_path.read_bytes())
-    assets = {path: digest for path, digest in catalog['assets'].items() if not path.startswith(ACTOR_PREFIX)}
-    hd_actors = []
+    catalog = parse_strict_json(catalog_path.read_bytes(), str(catalog_path))
+    existing_actors = catalog.get('hd_actors', [])
+    require(isinstance(existing_actors, list) and all(isinstance(entry, str) for entry in existing_actors),
+            f'Invalid hd_actors in {catalog_path}')
+    new_actor_dirs = {f"{ACTOR_PREFIX}{pkg['folder_name']}" for pkg in packages.values()}
+    dropped = sorted(set(existing_actors) - new_actor_dirs)
+    require(replace_set or not dropped,
+            f'Refusing to drop existing Dragoon(s) from catalog without --replace-set: {", ".join(dropped)}')
+
+    # Stage all changed folders first so a staging error never leaves partial folder updates.
+    staged = {}
+    try:
+        for form in sorted(packages):
+            staged[form] = stage_actor_folder(packages[form], actors_root)
+    except BaseException:
+        for stage in staged.values():
+            if stage is not None and stage.exists():
+                shutil.rmtree(stage, ignore_errors=True)
+        raise
+
+    swapped = []
     statuses = {}
+    try:
+        for form in sorted(packages):
+            package = packages[form]
+            stage = staged[form]
+            if stage is None:
+                statuses[form] = 'unchanged'
+                continue
+            target = actors_root / package['folder_name']
+            backup = None
+            if target.exists() or target.is_symlink():
+                require(not target.is_symlink() and target.is_dir(), f'Refusing non-directory destination: {target}')
+                backup = actors_root / f".{package['folder_name']}.old-{stage.name.split('-')[-1]}"
+                target.rename(backup)
+            swapped.append((target, backup))
+            stage.rename(target)
+            require(matches_destination(target, package['files']), f'Post-copy verification failed: {target}')
+            statuses[form] = 'updated'
 
-    for form in sorted(packages):
-        package = packages[form]
-        statuses[form] = sync_actor_folder(package, actors_root)
-        rel_dir = f"{ACTOR_PREFIX}{package['folder_name']}"
-        hd_actors.append(rel_dir)
-        for name, digest in sorted(package['files'].items()):
-            assets[f'{rel_dir}/{name}'] = digest
+        assets = {path: digest for path, digest in catalog['assets'].items() if not path.startswith(ACTOR_PREFIX)}
+        hd_actors = []
+        for form in sorted(packages):
+            package = packages[form]
+            rel_dir = f"{ACTOR_PREFIX}{package['folder_name']}"
+            hd_actors.append(rel_dir)
+            for name, digest in sorted(package['files'].items()):
+                assets[f'{rel_dir}/{name}'] = digest
 
-    catalog['assets'] = dict(sorted(assets.items()))
-    catalog['hd_actors'] = sorted(hd_actors)
-    catalog_path.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf-8', newline='\n')
+        catalog['assets'] = dict(sorted(assets.items()))
+        catalog['hd_actors'] = sorted(hd_actors)
+        write_catalog_atomic(catalog_path, catalog)
+    except BaseException:
+        for stage in staged.values():
+            if stage is not None and stage.exists():
+                shutil.rmtree(stage, ignore_errors=True)
+        for target, backup in reversed(swapped):
+            if target.exists():
+                shutil.rmtree(target, ignore_errors=True)
+            if backup is not None and backup.exists():
+                backup.rename(target)
+        raise
+
+    for _, backup in swapped:
+        if backup is not None and backup.exists():
+            shutil.rmtree(backup)
+
     return packages, statuses
 
 
@@ -313,8 +379,13 @@ if __name__ == '__main__':
     parser.add_argument('actors_folder', type=Path, help='destination folder for shipped actors (e.g. AI_Models/Actors)')
     parser.add_argument('packages', nargs='+', type=Path, help='Dragoon package folders')
     parser.add_argument('--catalog', type=Path, default=CATALOG)
+    parser.add_argument('--replace-set', action='store_true',
+                        help='allow dropping Dragoon actors already listed in the catalog')
     arguments = parser.parse_args()
-    packages, statuses = add_dragoons(arguments.actors_folder.resolve(), [p.resolve() for p in arguments.packages], arguments.catalog)
+    packages, statuses = add_dragoons(arguments.actors_folder.resolve(),
+                                      [p.resolve() for p in arguments.packages],
+                                      arguments.catalog,
+                                      replace_set=arguments.replace_set)
     for form in sorted(packages):
         pkg = packages[form]
         print(f"DRAGOON_ACTOR form={form} id={pkg['id']} files={len(pkg['files'])} status={statuses[form]}")

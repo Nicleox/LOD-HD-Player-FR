@@ -1872,6 +1872,7 @@ tasks.register('studioUnitTest', Test) {
   requireStudioResults(delegate)
   maxHeapSize = '2g'
   maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
+  systemProperty 'release.expectAllSevenDragoons', System.getProperty('release.expectAllSevenDragoons', '')
   include studioUnitClasses
   useJUnitPlatform { excludeTags 'filesystem-junction', 'filesystem-privilege' }
 }

@@ -15,19 +15,21 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import add_dragoons
 import build_player_v014 as release
 import build_player_v021 as v021
 import whats_new
-from build_player_v013 import CATALOG, TOOL, require, sha
+from build_player_v013 import CATALOG, TOOL, encoded, require, sha
 from stage_player_v016 import build_jar
 
 release.wrapper = v021.wrapper
 
-# Published v0.2.1-beta ZIP SHA-256 (from release-prep/v0.2.1-published.md and release-prep/published/REVIEW-RC4.md).
+# Published v0.2.1-beta ZIP SHA-256.
 BASE_SHA = '9346edb5babe455414bd052896664828f570310489e5fc49fefa4bf2ff8341a6'
 BASE_RELEASE = 'sc-hd-player-v0.2.1-beta'
 VERSION = '0.3.0-beta'
 SUMMARY = 'Seven HD Dragoons, updated upright field heroes, Albert swaying battle cape, more HD villagers, and battle and Severed Chains fixes.'
+MAX_INDEX_BYTES = 1 << 20
 
 STATE_PREFIXES = v021.STATE_PREFIXES
 LAUNCHERS = v021.LAUNCHERS
@@ -77,8 +79,21 @@ def index_promoted_files(ai_models):
         if folder.is_dir() and not folder.is_symlink() and folder.name in PROMOTED_FOLDERS:
             for path in folder.rglob('*'):
                 if path.is_file() and not path.is_symlink():
-                    found[(path.parent.name, path.name, sha(path))] = path
+                    key = (path.parent.name, path.name, sha(path))
+                    matches = found.setdefault(key, [])
+                    resolved = path.resolve()
+                    if all(existing.resolve() != resolved for existing in matches):
+                        matches.append(path)
     return found
+
+
+def resolve_promoted_file(promoted_index, path, digest):
+    parts = path.split('/')
+    matches = promoted_index.get((parts[-2], parts[-1], digest), [])
+    require(bool(matches), f'No hash-matching promoted asset under --ai-models for {path}')
+    require(len(matches) == 1,
+            f'Multiple files match promoted asset {path}: {", ".join(str(match) for match in matches)}')
+    return matches[0]
 
 
 def validate_hd_actors(catalog, actors_dir, allow_partial_dragoons=False):
@@ -100,15 +115,18 @@ def validate_hd_actors(catalog, actors_dir, allow_partial_dragoons=False):
     assets = catalog['assets']
     actor_folders = set(hd_actors)
     for folder in hd_actors:
+        folder_prefix = f'{folder}/'
+        catalog_files = {path.removeprefix(folder_prefix): digest
+                         for path, digest in assets.items() if path.startswith(folder_prefix)}
         for required_file in ('actor.json', 'body.glb', 'rig.json'):
-            require(f'{folder}/{required_file}' in assets, f'Missing catalog asset for actor: {folder}/{required_file}')
+            require(required_file in catalog_files, f'Missing catalog asset for actor: {folder}/{required_file}')
         if actors_dir is not None:
             on_disk = actors_dir / folder.removeprefix(ACTOR_PREFIX)
-            require(on_disk.is_dir() and not on_disk.is_symlink(), f'Missing actor folder: {on_disk}')
-            scenes_key = f'{folder}/dragoon-scenes.json'
-            scenes_file = on_disk / 'dragoon-scenes.json'
-            require(scenes_key in assets or not (scenes_file.exists() or scenes_file.is_symlink()),
-                    f'Unlisted dragoon-scenes.json on disk: {scenes_file}')
+            pkg = add_dragoons.read_dragoon_package(on_disk)
+            require(f"{ACTOR_PREFIX}{pkg['folder_name']}" == folder,
+                    f"Actor folder {on_disk} targets {pkg['form']!r}, expected {folder}")
+            require(pkg['files'] == catalog_files,
+                    f"Actor folder {on_disk} does not match catalog: disk={sorted(pkg['files'])}, catalog={sorted(catalog_files)}")
 
     for path in assets:
         if path.startswith(ACTOR_PREFIX):
@@ -128,6 +146,27 @@ def check_unlisted_rows(rows, catalog, engine_path):
             rel = path.removeprefix('state/')
             require(rel in catalog_state or rel == '.hd-state-v1', f'Unlisted state file in package: {path}')
     require(f'runtime/{engine_path}' in rows, f'Missing engine JAR in package: {engine_path}')
+
+
+def check_index_size(index, version):
+    """Refuse an oversized distribution-index.json before write_release writes any output file."""
+    settings = release.update_settings()
+    preview_rows = list(index['files'])
+    if any(row['path'] == 'runtime/HD Backgrounds.cmd' for row in preview_rows):
+        command = release.wrapper('Backgrounds')
+        preview_rows.append(dict(path='runtime/commands/backgrounds.cmd.txt', installAs='HD Backgrounds.cmd',
+                                 bytes=len(command), kind='object', sha256=sha(command)))
+    for name, data in release.installed_front().items():
+        preview_rows.append(dict(path=name, bytes=len(data), kind='object', sha256=sha(data)))
+    for name, data in (('Update-Check.ps1', release.update_check()),
+                       *((name, (TOOL / name).read_bytes()) for name in ('Player-Window.ps1', 'Style.xaml'))):
+        preview_rows.append(dict(path=f'runtime/{name}', bytes=len(data), kind='object', sha256=sha(data)))
+    preview_rows.sort(key=lambda row: row['path'].encode('utf-8'))
+    preview = dict(index, release=f"{settings['releasePrefix']}{version}", files=preview_rows)
+    index_size = len(encoded(preview))
+    require(index_size <= MAX_INDEX_BYTES,
+            f'distribution-index.json is too large for the updaters ({index_size} bytes > {MAX_INDEX_BYTES})')
+    return index_size
 
 
 def build(jdk, base_path, output, npc_packages=None, actors_dir=None, ai_models=None, allow_partial_dragoons=False):
@@ -181,9 +220,7 @@ def build(jdk, base_path, output, npc_packages=None, actors_dir=None, ai_models=
                         require(ai_models is not None, f'Give --ai-models for the promoted asset {path}')
                         if promoted_index is None:
                             promoted_index = index_promoted_files(ai_models)
-                        parts = path.split('/')
-                        source_file = promoted_index.get((parts[-2], parts[-1], digest))
-                        require(source_file is not None, f'No hash-matching promoted asset under --ai-models for {path}')
+                        source_file = resolve_promoted_file(promoted_index, path, digest)
                         add_file(prefix + path, source_file, digest)
                 if prefix == 'state/' and path.startswith(STATE_PREFIXES) and current != digest:
                     committed = v021.blobs(commit, [path])[path]
@@ -222,7 +259,16 @@ def build(jdk, base_path, output, npc_packages=None, actors_dir=None, ai_models=
             require(text.isascii() and not any(item in text for item in ('Player-Chinese', 'player-chinese')),
                     f'Chinese text or address in {part}')
         news = whats_new.read(TOOL / 'whats-new.json', VERSION, ['en'])
-        return release.write_release(output, index, sources, base, VERSION, SUMMARY, news=news, edit=v021.add_start_tip)
+        check_index_size(index, VERSION)
+        target_path = release.write_release(output, index, sources, base, VERSION, SUMMARY, news=news, edit=v021.add_start_tip)
+        with zipfile.ZipFile(target_path) as bundle:
+            index_size = bundle.getinfo('distribution-index.json').file_size
+        if index_size > MAX_INDEX_BYTES:
+            for written in (target_path, output / 'latest.json', output / 'SHA256SUMS.txt'):
+                if written.exists():
+                    written.unlink()
+            sys.exit(f'distribution-index.json is too large for the updaters ({index_size} bytes > {MAX_INDEX_BYTES})')
+        return target_path
 
 
 if __name__ == '__main__':
