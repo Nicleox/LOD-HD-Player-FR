@@ -1,10 +1,24 @@
 package legend.game.combat.hd;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import legend.core.gte.GsCOORDINATE2;
+import legend.core.gte.MV;
+import legend.core.gte.ModelPart10;
+import legend.game.submap.fieldparty.FieldPartyRigSkin;
+import legend.game.types.Model124;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -55,6 +69,80 @@ class HdCapeSwayTest {
   private static float angleBetween(final Vector3f a, final Vector3f b) {
     final float dot = Math.max(-1.0f, Math.min(1.0f, a.dot(b)));
     return (float)Math.acos(dot);
+  }
+
+  @TempDir Path tempDir;
+
+  private static Vector3f[] drawnPositions(final HdCapeSway.Chain chain) {
+    final int n = chain.segmentCount();
+    final Vector3f[] drawn = new Vector3f[n + 1];
+    drawn[0] = chain.point(0);
+    for(int i = 0; i < n; i++) {
+      drawn[i + 1] = new Vector3f(drawn[i]).fma(chain.segmentLength(i), chain.direction(i));
+    }
+    return drawn;
+  }
+
+  private FieldPartyRigSkin makeSmallRig() throws Exception {
+    final int joints = 40;
+    final JsonObject rig = JsonParser.parseString("""
+      {"version":3,"mode":"source_rig_preserve_lengths","source_sha256":"test","native_parts":4,"scale":1.0,
+       "hips_part":0,"native_hips_reference":[0,0,0],"root_target":[0,0,0],
+       "joint_names":[],"parents":[],"source_pivots":[],"native_drivers":[],"rotation_bases":[]}
+      """).getAsJsonObject();
+    final JsonArray names = rig.getAsJsonArray("joint_names");
+    final JsonArray parents = rig.getAsJsonArray("parents");
+    final JsonArray pivots = rig.getAsJsonArray("source_pivots");
+    final JsonArray drivers = rig.getAsJsonArray("native_drivers");
+    final JsonArray bases = rig.getAsJsonArray("rotation_bases");
+    final JsonArray identity = JsonParser.parseString("[[1,0,0],[0,1,0],[0,0,1]]").getAsJsonArray();
+    for(int j = 0; j < joints; j++) {
+      final String name = switch(j) {
+        case 0 -> "Hips";
+        case 1 -> "Spine2";
+        case 2 -> "Cape1";
+        case 3 -> "Cape2";
+        case 4 -> "Cape3";
+        default -> "J" + j;
+      };
+      final int parent = switch(j) {
+        case 0 -> -1;
+        case 1 -> 0;
+        case 2 -> 1;
+        case 3 -> 2;
+        case 4 -> 3;
+        default -> 0;
+      };
+      final String pivot = switch(j) {
+        case 0 -> "[0,0,0]";
+        case 1 -> "[0,-1,0]";
+        case 2 -> "[0,-1,-0.2]";
+        case 3 -> "[0,-2,-0.2]";
+        case 4 -> "[0,-3,-0.2]";
+        default -> "[" + (j * 0.1f) + ",0,0]";
+      };
+      names.add(name);
+      parents.add(parent);
+      pivots.add(JsonParser.parseString(pivot));
+      drivers.add(0);
+      bases.add(identity);
+    }
+    Files.writeString(this.tempDir.resolve("bind.json"), rig.toString());
+    Files.write(this.tempDir.resolve("native-weights.bin"), ByteBuffer.allocate(20).order(ByteOrder.LITTLE_ENDIAN)
+      .putInt(0x52574754).putInt(1).putInt(0).putInt(4).putInt(joints).array());
+    return new FieldPartyRigSkin(new float[0], this.tempDir, "test");
+  }
+
+  private static Model124 makeModel(final int parts) {
+    final Model124 model = new Model124("test");
+    model.modelParts_00 = new ModelPart10[parts];
+    for(int j = 0; j < parts; j++) {
+      final ModelPart10 part = model.modelParts_00[j] = new ModelPart10();
+      part.coord2_04 = new GsCOORDINATE2();
+      part.coord2_04.coord.identity();
+      part.coord2_04.coord.transfer.zero();
+    }
+    return model;
   }
 
   private static float distanceToSegment(final Vector3f p, final Vector3f a, final Vector3f b) {
@@ -134,11 +222,16 @@ class HdCapeSwayTest {
       torso.a.z -= 15.0f;
       torso.b.z -= 15.0f;
       chain.update(step, false, DT, anchor, id, null, capsules);
+      final Vector3f[] drawn = drawnPositions(chain);
       for(int i = 1; i <= JOINTS; i++) {
         final Vector3f pt = chain.point(i);
         final float d = distanceToSegment(pt, torso.a, torso.b);
         assertTrue(d >= torso.radius - 0.1f, "joint " + i + " entered capsule: " + d);
         assertTrue(pt.z <= anchor.z + 0.1f, "joint " + i + " crossed in front of back plane");
+        assertEquals(0.0f, pt.distance(drawn[i]), 1.0e-3f, "joint " + i + " diverged from drawn chain");
+        final float drawnDist = distanceToSegment(drawn[i], torso.a, torso.b);
+        assertTrue(drawnDist >= torso.radius - 0.1f, "drawn joint " + i + " entered capsule: " + drawnDist);
+        assertTrue(drawn[i].z <= anchor.z + 0.1f, "drawn joint " + i + " crossed in front of back plane");
       }
     }
   }
@@ -175,6 +268,128 @@ class HdCapeSwayTest {
         prevDirs[i] = curDir;
       }
     }
+  }
+
+  @Test
+  void bendAndTurnLimitsAndBoneLengthsHoldWithCapsuleContact() {
+    final float bendDeg = 20.0f;
+    final float turnDeg = 15.0f;
+    final HdCapeSway.Chain chain = makeChain(new Vector3f(0.0f, 1.0f, 0.0f), 981.0f, 1.0f, 10.0f, 1.0f, bendDeg, turnDeg, 4, 500.0f, 1);
+    final Matrix3f id = new Matrix3f();
+    final Vector3f anchor = new Vector3f(0.0f, 0.0f, -10.0f);
+    // Radius 40 cannot be cleared on step 2 (15 deg turn reaches z = -35.88), then clears at 20 deg (z = -44.20).
+    final HdCapeSway.CapsuleWorld torso = new HdCapeSway.CapsuleWorld(
+      new Vector3f(0.0f, 20.0f, 0.0f),
+      new Vector3f(0.0f, 420.0f, 0.0f),
+      40.0f,
+      true
+    );
+    final HdCapeSway.CapsuleWorld[] capsules = {torso};
+    final Vector3f[] flare = new Vector3f[JOINTS];
+    for(int i = 0; i < JOINTS; i++) {
+      flare[i] = new Vector3f(0.0f, 0.0f, -1.0f);
+    }
+    chain.update(1, false, DT, anchor, id, flare, capsules);
+    final Vector3f[] prevDirs = new Vector3f[JOINTS];
+    for(int i = 0; i < JOINTS; i++) {
+      prevDirs[i] = chain.direction(i);
+    }
+    final float bendRad = (float)Math.toRadians(bendDeg) + 1.0e-3f;
+    final float turnRad = (float)Math.toRadians(turnDeg) + 1.0e-3f;
+    for(int step = 2; step <= 25; step++) {
+      final float dz = (step % 2 == 0) ? 40.0f : -40.0f;
+      anchor.z += dz;
+      torso.a.z += dz;
+      torso.b.z += dz;
+      chain.update(step, false, DT, anchor, id, flare, capsules);
+      final Vector3f[] drawn = drawnPositions(chain);
+      for(int i = 0; i < JOINTS; i++) {
+        final Vector3f curDir = chain.direction(i);
+        assertTrue(angleBetween(prevDirs[i], curDir) <= turnRad, "turn limit exceeded at step " + step + " joint " + i);
+        if(i > 0) {
+          assertTrue(angleBetween(chain.direction(i - 1), curDir) <= bendRad, "bend limit exceeded at step " + step + " joint " + i);
+        }
+        assertEquals(SEG, chain.point(i).distance(chain.point(i + 1)), 0.01f, "segment length changed");
+        assertEquals(0.0f, chain.point(i + 1).distance(drawn[i + 1]), 1.0e-3f, "joint diverged from drawn chain");
+        assertTrue(drawn[i + 1].z <= anchor.z + 0.1f, "drawn joint crossed in front of back plane");
+        prevDirs[i] = curDir;
+      }
+      if(step == 2) {
+        assertTrue(distanceToSegment(drawn[1], torso.a, torso.b) < torso.radius, "turn limit must win on first conflicting step");
+      } else {
+        for(int i = 1; i <= JOINTS; i++) {
+          final float drawnDist = distanceToSegment(drawn[i], torso.a, torso.b);
+          assertTrue(drawnDist >= torso.radius - 0.1f, "drawn joint " + i + " stayed in capsule at step " + step + ": " + drawnDist);
+        }
+      }
+    }
+  }
+
+  @Test
+  void resetToSafeRestFollowedByValidStepDoesNotSweepCapsules() {
+    final Matrix3f id = new Matrix3f();
+    final HdCapeSway.CapsuleWorld stale = new HdCapeSway.CapsuleWorld(
+      new Vector3f(-2000.0f, 20.0f, 0.0f),
+      new Vector3f(-2000.0f, 520.0f, 0.0f),
+      150.0f,
+      false
+    );
+    final HdCapeSway.CapsuleWorld farRight = new HdCapeSway.CapsuleWorld(
+      new Vector3f(2000.0f, 20.0f, 0.0f),
+      new Vector3f(2000.0f, 520.0f, 0.0f),
+      150.0f,
+      false
+    );
+    // Origin -> farRight crosses x = 500 at alpha = 0.25 if prevCapsules stays at origin.
+    final HdCapeSway.Chain fromOrigin = makeChain(new Vector3f(0.0f, 1.0f, 0.0f), 981.0f, 4.0f, 18.0f, 0.0f, 45.0f, 45.0f, 4, 5000.0f, 1);
+    final Vector3f anchor1 = new Vector3f(500.0f, 0.0f, 0.0f);
+    assertFalse(fromOrigin.update(1, false, Float.NaN, anchor1, id, null, null));
+    assertTrue(fromOrigin.update(2, false, DT, anchor1, id, null, new HdCapeSway.CapsuleWorld[] {farRight}));
+    assertEquals(anchor1.x, fromOrigin.point(JOINTS).x, 1.0e-3f, "origin capsule swept across cape");
+
+    // stale (-2000) -> farRight (+2000) crosses x = 0 at alpha = 0.50 if prevCapsules stays stale.
+    final HdCapeSway.Chain fromStale = makeChain(new Vector3f(0.0f, 1.0f, 0.0f), 981.0f, 4.0f, 18.0f, 0.0f, 45.0f, 45.0f, 4, 5000.0f, 1);
+    final Vector3f anchor2 = new Vector3f(0.0f, 0.0f, 0.0f);
+    assertFalse(fromStale.update(1, false, DT, anchor2, id, null, new HdCapeSway.CapsuleWorld[] {stale}));
+    assertTrue(fromStale.update(2, false, DT, anchor2, id, null, new HdCapeSway.CapsuleWorld[] {stale}));
+    assertEquals(anchor2.x, fromStale.point(JOINTS).x, 1.0e-3f);
+    assertFalse(fromStale.update(3, false, Float.NaN, anchor2, id, null, null));
+    assertTrue(fromStale.update(4, false, DT, anchor2, id, null, new HdCapeSway.CapsuleWorld[] {farRight}));
+    assertEquals(anchor2.x, fromStale.point(JOINTS).x, 1.0e-3f, "stale capsule swept across cape");
+  }
+
+  @Test
+  void appendFinalCorrectorRunsEarlierCorrectorFirst() throws Exception {
+    final FieldPartyRigSkin rig = makeSmallRig();
+    final Model124 model = makeModel(4);
+    final List<String> order = new ArrayList<>();
+    rig.setFinalCorrector((r, mappings, m) -> order.add("first"));
+    rig.appendFinalCorrector(null);
+    rig.appendFinalCorrector((r, mappings, m) -> order.add("second"));
+    rig.solve(model);
+    assertEquals(List.of("first", "second"), order);
+  }
+
+  @Test
+  void createBuildsCorrectorForSmallRigAndRejectsInvalidRigs() throws Exception {
+    final FieldPartyRigSkin rig = makeSmallRig();
+    final Model124 model = makeModel(4);
+    final MV root = new MV();
+    final JsonObject valid = JsonParser.parseString(
+      "{\"sway\": {\"joints\": [\"Cape1\", \"Cape2\", \"Cape3\"], \"capsules\": [{\"from\": \"Spine2\", \"to\": \"Hips\", \"radius\": 0.1, \"bias_back\": true}]}}"
+    ).getAsJsonObject();
+    final FieldPartyRigSkin.Corrector corrector = HdCapeSway.create(rig, valid, () -> root);
+    assertNotNull(corrector);
+    rig.appendFinalCorrector(corrector);
+    rig.solve(model);
+    for(int j = 2; j <= 4; j++) {
+      final Matrix3f m = rig.jointMapping(j);
+      assertTrue(m.isFinite());
+      assertTrue(m.determinant() > 0.0f);
+    }
+    assertNull(HdCapeSway.create(rig, JsonParser.parseString("{\"sway\": {\"joints\": [\"Cape1\", \"Cape3\"]}}").getAsJsonObject(), () -> root));
+    assertNull(HdCapeSway.create(rig, JsonParser.parseString("{\"sway\": {\"joints\": [\"Missing\"]}}").getAsJsonObject(), () -> root));
+    assertNull(HdCapeSway.create(rig, JsonParser.parseString("{\"sway\": {\"root\": \"Missing\", \"joints\": [\"Cape1\"]}}").getAsJsonObject(), () -> root));
   }
 
   @Test

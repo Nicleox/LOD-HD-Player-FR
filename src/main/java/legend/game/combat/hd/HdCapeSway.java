@@ -41,6 +41,7 @@ final class HdCapeSway {
   static final float DEFAULT_JUMP_DISTANCE = 0.5f;
 
   private static final int CONSTRAINT_ITERATIONS = 6;
+  private static final int FINAL_PROJECTION_ITERATIONS = 16;
   private static final float MAX_TURN_LIMIT_DEG = 90.0f;
   private static final float MAX_BEND_LIMIT_DEG = 90.0f;
   private static final int MAX_SUBSTEPS = 16;
@@ -502,11 +503,14 @@ final class HdCapeSway {
     private final Vector3f tmpC = new Vector3f();
     private final Vector3f tmpD = new Vector3f();
     private final Vector3f tmpSide = new Vector3f();
+    private final Vector3f tmpBendDir = new Vector3f();
+    private final Vector3f tmpAxis = new Vector3f();
     private final Quaternionf tmpQuat = new Quaternionf();
     private final Matrix3f tmpInvRoot = new Matrix3f();
 
     private boolean initialized;
     private long lastStep = Long.MIN_VALUE;
+    private int prevCapsuleCount;
     private int resetCount;
 
     Chain(
@@ -613,6 +617,7 @@ final class HdCapeSway {
     void reset() {
       this.initialized = false;
       this.lastStep = Long.MIN_VALUE;
+      this.prevCapsuleCount = 0;
     }
 
     /**
@@ -695,8 +700,13 @@ final class HdCapeSway {
         }
 
         for(int c = 0; c < capCount; c++) {
-          this.prevCapsules[c].a.lerp(capsules[c].a, alpha, this.subCapsules[c].a);
-          this.prevCapsules[c].b.lerp(capsules[c].b, alpha, this.subCapsules[c].b);
+          if(c < this.prevCapsuleCount) {
+            this.prevCapsules[c].a.lerp(capsules[c].a, alpha, this.subCapsules[c].a);
+            this.prevCapsules[c].b.lerp(capsules[c].b, alpha, this.subCapsules[c].b);
+          } else {
+            this.subCapsules[c].a.set(capsules[c].a);
+            this.subCapsules[c].b.set(capsules[c].b);
+          }
           this.subCapsules[c].radius = capsules[c].radius;
           this.subCapsules[c].biasBack = capsules[c].biasBack;
         }
@@ -719,8 +729,18 @@ final class HdCapeSway {
           for(int i = 1; i <= this.count; i++) {
             final float len = this.segLen[i - 1];
             projectDistance(this.p[i - 1], this.p[i], len, this.subRestDirs[i - 1]);
-            final Vector3f ref = i == 1 ? this.subRestDirs[0] : this.tmpD.set(this.p[i - 1]).sub(this.p[i - 2]).normalize();
-            applyBendLimit(this.p[i - 1], this.p[i], ref, len, this.bendLimitRad, this.tmpSide);
+            final Vector3f ref;
+            if(i == 1) {
+              ref = this.subRestDirs[0];
+            } else {
+              ref = this.tmpD.set(this.p[i - 1]).sub(this.p[i - 2]);
+              if(ref.isFinite() && ref.lengthSquared() > EPS * EPS) {
+                ref.normalize();
+              } else {
+                ref.set(this.subRestDirs[i - 2]);
+              }
+            }
+            this.applyBendLimit(this.p[i - 1], this.p[i], ref, len, this.bendLimitRad, this.tmpSide);
             applyBackPlane(subAnchor, subBackNormal, this.p[i]);
             projectDistance(this.p[i - 1], this.p[i], len, this.subRestDirs[i - 1]);
             for(int c = 0; c < capCount; c++) {
@@ -753,32 +773,48 @@ final class HdCapeSway {
         } else {
           d.set(this.lastDir[i]);
         }
-        clampAngle(this.lastDir[i], d, this.turnLimitRad, this.tmpSide);
+        this.clampAngle(this.lastDir[i], d, this.turnLimitRad, this.tmpSide);
       }
       for(int pass = 0; pass < 2; pass++) {
         for(int i = 0; i < this.count; i++) {
           final Vector3f ref = i == 0 ? this.subRestDirs[0] : this.dir[i - 1];
-          clampAngle(ref, this.dir[i], this.bendLimitRad, this.tmpSide);
-          clampAngle(this.lastDir[i], this.dir[i], this.turnLimitRad, this.tmpSide);
+          this.clampAngle(ref, this.dir[i], this.bendLimitRad, this.tmpSide);
+          this.clampAngle(this.lastDir[i], this.dir[i], this.turnLimitRad, this.tmpSide);
         }
       }
+      // Walk from anchor down on the fixed-length chain, correcting dir for back-plane and capsule contact.
+      // Turn limit remains the hard limit when limits and capsules conflict.
       this.p[0].set(anchorWorld);
       for(int i = 0; i < this.count; i++) {
+        final Vector3f ref = i == 0 ? this.subRestDirs[0] : this.dir[i - 1];
+        this.clampAngle(ref, this.dir[i], this.bendLimitRad, this.tmpSide);
+        this.clampAngle(this.lastDir[i], this.dir[i], this.turnLimitRad, this.tmpSide);
+        final float tol = Math.max(EPS, this.segLen[i] * 1.0e-5f);
+        final float tolSq = tol * tol;
+        for(int iter = 0; iter < FINAL_PROJECTION_ITERATIONS; iter++) {
+          this.p[i + 1].set(this.p[i]).fma(this.segLen[i], this.dir[i]);
+          this.tmpA.set(this.p[i + 1]);
+          applyBackPlane(anchorWorld, endBackNormal, this.p[i + 1]);
+          for(int c = 0; c < capCount; c++) {
+            pushOutOfCapsule(this.p[i + 1], capsules[c], endBackNormal, 0.0f);
+          }
+          if(this.tmpA.distanceSquared(this.p[i + 1]) <= tolSq) {
+            break;
+          }
+          final Vector3f d = this.tmpA.set(this.p[i + 1]).sub(this.p[i]);
+          if(d.isFinite() && d.lengthSquared() > EPS * EPS) {
+            d.normalize();
+          } else {
+            d.set(this.lastDir[i]);
+          }
+          this.clampAngle(ref, d, this.bendLimitRad, this.tmpSide);
+          this.clampAngle(this.lastDir[i], d, this.turnLimitRad, this.tmpSide);
+          if(d.distanceSquared(this.dir[i]) <= 1.0e-10f) {
+            break;
+          }
+          this.dir[i].set(d);
+        }
         this.p[i + 1].set(this.p[i]).fma(this.segLen[i], this.dir[i]);
-      }
-
-      // Ensure final positions do not cross the back plane or enter a capsule.
-      for(int i = 1; i <= this.count; i++) {
-        applyBackPlane(anchorWorld, endBackNormal, this.p[i]);
-        for(int c = 0; c < capCount; c++) {
-          pushOutOfCapsule(this.p[i], capsules[c], endBackNormal, 0.0f);
-        }
-        final Vector3f d = this.dir[i - 1].set(this.p[i]).sub(this.p[i - 1]);
-        if(d.isFinite() && d.lengthSquared() > EPS * EPS) {
-          d.normalize();
-        } else {
-          d.set(this.lastDir[i - 1]);
-        }
       }
 
       if(!this.stateFinite()) {
@@ -797,6 +833,7 @@ final class HdCapeSway {
       for(int c = 0; c < capCount; c++) {
         this.prevCapsules[c].set(capsules[c]);
       }
+      this.prevCapsuleCount = capCount;
       this.prevAnchor.set(anchorWorld);
       this.prevBodyRot.set(bodyWorldRot);
       this.lastStep = step;
@@ -869,6 +906,7 @@ final class HdCapeSway {
       for(int c = 0; c < capCount; c++) {
         this.prevCapsules[c].set(capsules[c]);
       }
+      this.prevCapsuleCount = capCount;
       this.prevAnchor.set(anchorWorld);
       this.prevBodyRot.set(bodyWorldRot);
       this.lastStep = step;
@@ -959,24 +997,24 @@ final class HdCapeSway {
       }
     }
 
-    private static void applyBendLimit(final Vector3fc parent, final Vector3f child, final Vector3fc refDir, final float len, final float maxRad, final Vector3fc fallbackAxis) {
-      final Vector3f d = new Vector3f(child).sub(parent);
+    private void applyBendLimit(final Vector3fc parent, final Vector3f child, final Vector3fc refDir, final float len, final float maxRad, final Vector3fc fallbackAxis) {
+      final Vector3f d = this.tmpBendDir.set(child).sub(parent);
       if(d.lengthSquared() <= EPS * EPS) {
         child.set(parent).fma(len, refDir);
         return;
       }
       d.normalize();
-      clampAngle(refDir, d, maxRad, fallbackAxis);
+      this.clampAngle(refDir, d, maxRad, fallbackAxis);
       child.set(parent).fma(len, d);
     }
 
-    private static void clampAngle(final Vector3fc refDir, final Vector3f dir, final float maxRad, final Vector3fc fallbackAxis) {
+    private void clampAngle(final Vector3fc refDir, final Vector3f dir, final float maxRad, final Vector3fc fallbackAxis) {
       final float dot = clamp(refDir.dot(dir), -1.0f, 1.0f);
       final float cosMax = (float)Math.cos(maxRad);
       if(dot >= cosMax) {
         return;
       }
-      final Vector3f axis = new Vector3f(refDir).cross(dir);
+      final Vector3f axis = this.tmpAxis.set(refDir).cross(dir);
       if(axis.lengthSquared() <= EPS * EPS) {
         axis.set(fallbackAxis);
         if(axis.lengthSquared() <= EPS * EPS) {
@@ -984,7 +1022,7 @@ final class HdCapeSway {
         }
       }
       axis.normalize();
-      new Quaternionf().rotationAxis(maxRad, axis.x, axis.y, axis.z).transform(refDir, dir).normalize();
+      this.tmpQuat.rotationAxis(maxRad, axis.x, axis.y, axis.z).transform(refDir, dir).normalize();
     }
 
     private static void applyBackPlane(final Vector3fc anchor, final Vector3fc backNormal, final Vector3f p) {
