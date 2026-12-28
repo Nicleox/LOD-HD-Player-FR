@@ -210,6 +210,16 @@ if ($narrowSource -ceq $source) { throw 'Narrow catalog substitution failed' }
     Assert-Case ($stacked -and $extras.Bottom -le ($extraBoxes | Measure-Object -Property Top -Minimum).Minimum -and $fps.Top -ge ($extraBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $note.Top -ge $fps.Bottom -and $note.Bottom -lt $summary.Top) 'extras, 60 FPS and its note stack without overlap, the button on the header row'
     $cut = @($form.Controls | Where-Object { $_.Bottom -gt $form.ClientSize.Height -or $_.Right -gt $form.ClientSize.Width })
     Assert-Case ($cut.Count -eq 0 -and $form.ClientSize.Height -eq 680 -and $form.Height -lt 720 -and $save.Bottom -lt $form.ClientSize.Height) 'every control sits inside the window and the window stays under 720 px high'
+    Assert-Case ($fps120.Text -ceq '120 FPS (Experimental)' -and !$fps120.Checked) '120 FPS box is off by default'
+    Assert-Case ($fps120.Top -eq $fps.Top -and $fps120.Left -ge $fps.Right -and !$fps.Bounds.IntersectsWith($fps120.Bounds) -and $fps120.Right -le $form.ClientSize.Width -and $fps120.Top -ge ($extraBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $fps120.Bottom -lt $summary.Top -and $note.Top -ge $fps120.Bottom -and !$fps120.Bounds.IntersectsWith($note.Bounds)) '120 FPS box sits beside 60 FPS without overlap, under the extras and above the note and summary'
+    $fps.Checked = $true
+    Assert-Case ($fps.Checked -and !$fps120.Checked) '60 FPS on leaves 120 FPS off'
+    $fps120.Checked = $true
+    Assert-Case ($fps120.Checked -and !$fps.Checked) 'ticking 120 FPS turns 60 FPS off'
+    $fps.Checked = $true
+    Assert-Case ($fps.Checked -and !$fps120.Checked) 'ticking 60 FPS turns 120 FPS off'
+    $fps.Checked = $false
+    Assert-Case (!$fps.Checked -and !$fps120.Checked) 'clearing 60 FPS leaves 120 FPS off'
     $fps.Checked = $true
     Invoke-Click $off
     Assert-Case ($fps.Checked) 'turning every pack box off leaves 60 FPS on'
@@ -292,6 +302,7 @@ $realState = Join-Path $Scratch 'real-window-state'
     Assert-Case ($cut.Count -eq 0 -and $updateCheck.Bottom -lt $form.ClientSize.Height -and $updateCheck.Right -lt $cancel.Left) 'with the third column every control, the new-version box included, stays inside the window'
     $overlap = @($form.Controls | Where-Object { $_ -ne $updateCheck -and $_.Bounds.IntersectsWith($updateCheck.Bounds) })
     Assert-Case ($overlap.Count -eq 0) 'the new-version box overlaps no other control'
+    Assert-Case (!$fps120.Checked -and $fps120.Top -eq $fps.Top -and $fps120.Left -ge $fps.Right -and !$fps.Bounds.IntersectsWith($fps120.Bounds) -and $fps120.Right -le 726) '120 FPS sits beside 60 FPS without overlap and stays left of column 3'
     Assert-Case ($effects -and $effects.Right -le $form.ClientSize.Width -and $summary.Text -match 'field and battle effects') 'the battle entry brings its header button and the summary counts it'
   } finally { $form.Dispose() }
 }
@@ -329,6 +340,7 @@ $wideState = Join-Path $Scratch 'wide-state'
     function Test-Stacked($Items) { $sorted = @($Items | Sort-Object Top); for ($i = 1; $i -lt $sorted.Count; $i++) { if ($sorted[$i].Top -lt $sorted[$i-1].Bottom) { return $false } }; return $true }
     $columnTwo = @($extraBoxes + $extras + $fps + $wideNote)
     Assert-Case ($wideNote -and (Test-Stacked $columnTwo) -and $extras.Top -lt 232 -and $fps.Top -ge ($extraBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $wideNote.Top -ge $fps.Bottom -and $wideNote.Bottom -lt $summary.Top) 'column 2 stacks extras, 60 FPS and its note without overlap in the wide window too'
+    Assert-Case ((Test-Stacked @($extraBoxes + $extras + $fps120 + $wideNote)) -and !$fps120.Checked -and $fps120.Top -eq $fps.Top -and $fps120.Left -ge $fps.Right -and !$fps.Bounds.IntersectsWith($fps120.Bounds) -and $fps120.Right -le 726) '120 FPS sits beside 60 FPS in column 2 of the wide window without overlapping column 3'
     $probe = New-Object Windows.Forms.CheckBox; $probe.SetBounds($fps.Left, $fps.Top, $fps.Width, $fps.Height)
     Assert-Case (!(Test-Stacked @($columnTwo + $probe))) 'the overlap check fails when a control overlaps another (self-test)'
     $probe.Dispose()
