@@ -64,7 +64,7 @@ if ($Case -like 'v2-*') {
   & "$javaHomeDir/bin/javac.exe" -proc:none -d $inspOut $inspSrc
   if ($LASTEXITCODE) { throw 'Failed to compile SceneryInspect' }
   $sceneryInspectorCp = $inspOut
-  $multiCase = $Case -in 'v2-old-ten','v2-extras-only','v2-all-eighteen','v2-extra-changed','v2-extras-native','v2-excluded-catalog','v2-fps-with-pack','v2-fps-native','v2-fps120-with-pack','v2-fps120-native','v2-fps-both-on','v2-hd-menus-only','v2-hd-menus-native','v2-battle-text-only','v2-battle-text-native','v2-dialogue-only','v2-dialogue-native','v2-all-nineteen','v2-arena-only','v2-arena-native','v2-arena-no-module','v2-arena-bad-leaf','v2-arena-no-key','v2-arena-extra-file','v2-arena-missing-file','v2-arena-size','v2-arena-link','v2-arena-swap','v2-arena-locked','v2-arena-no-folder'
+  $multiCase = $Case -in 'v2-old-ten','v2-extras-only','v2-all-eighteen','v2-extra-changed','v2-extras-native','v2-excluded-catalog','v2-fps-with-pack','v2-fps-native','v2-fps120-with-pack','v2-fps120-native','v2-fps-both-on','v2-hdeffects-on','v2-hdeffects-off','v2-hdeffects-with-120','v2-hdeffects-off-with-120','v2-hdeffects-native','v2-hd-menus-only','v2-hd-menus-native','v2-battle-text-only','v2-battle-text-native','v2-dialogue-only','v2-dialogue-native','v2-all-nineteen','v2-arena-only','v2-arena-native','v2-arena-no-module','v2-arena-bad-leaf','v2-arena-no-key','v2-arena-extra-file','v2-arena-missing-file','v2-arena-size','v2-arena-link','v2-arena-swap','v2-arena-locked','v2-arena-no-folder'
   if ($multiCase) {
     # One fixture jar per catalog entry, each declaring that entry's ID and entry class and never loaded.
     $seedObj = Get-Content -LiteralPath (Join-Path (Split-Path $PSScriptRoot) 'scenery-seed.json') -Raw | ConvertFrom-Json
@@ -118,7 +118,9 @@ if ($Case -like 'v2-*') {
     }
     $multiModules = @($chosenIds | ForEach-Object { @{ id=$_; file=('mods' + $_ + '.jar'); sha256=$shaByModule[$_]; enabled=$true } })
     $multiProfile = [ordered]@{ schemaVersion=2; enabled=$true; packRoot=$external; preset='custom'; smoothBattles=($Case -in 'v2-fps-with-pack','v2-fps-native','v2-fps-both-on'); modules=$multiModules }
-    if ($Case -in 'v2-fps120-with-pack','v2-fps120-native','v2-fps-both-on') { $multiProfile.smoothBattles120 = $true }
+    if ($Case -in 'v2-fps120-with-pack','v2-fps120-native','v2-fps-both-on','v2-hdeffects-with-120','v2-hdeffects-off-with-120') { $multiProfile.smoothBattles120 = $true }
+    if ($Case -in 'v2-hdeffects-on','v2-hdeffects-with-120','v2-hdeffects-native') { $multiProfile.hdEffects = $true }
+    if ($Case -in 'v2-hdeffects-off','v2-hdeffects-off-with-120') { $multiProfile.hdEffects = $false }
     if ('disc1_scenery' -in $chosenIds) { $multiProfile.disc1 = 'Disc1-4K' }
     if ('later_scenery' -in $chosenIds) { $multiProfile.later = 'Discs2-4-4K' }
     if ('seraphim_arenas' -in $chosenIds -and $Case -cne 'v2-arena-no-key') { $multiProfile.arena = 'ArenaHD' }
@@ -234,7 +236,7 @@ try {
     $stateRoot = $sourceRoot = $root = $payloadRoot = $javaRoot = $state
     if ($Case -like 'v2-*') { $javaRoot = $javaHomeDir }
     if ($Case -eq 'overlap') { $sourceRoot = $Fixture }
-    [switch]$Native = $Case -in 'native','profile-native','v2-native','v2-extras-native','v2-fps-native','v2-fps120-native','v2-hd-menus-native','v2-battle-text-native','v2-dialogue-native','v2-arena-native'
+    [switch]$Native = $Case -in 'native','profile-native','v2-native','v2-extras-native','v2-fps-native','v2-fps120-native','v2-hdeffects-native','v2-hd-menus-native','v2-battle-text-native','v2-dialogue-native','v2-arena-native'
     $sceneryLocks = [Collections.Generic.List[IO.FileStream]]::new()
     $EngineJar = $sceneryInspectorCp
     if ($Case -like 'v2-*') {
@@ -349,7 +351,7 @@ if (Get-Command Get-FileHash -ErrorAction SilentlyContinue) { throw 'Expected Ge
           $expected = ('"-Dscenery.module.seles_village={0}\mods\SelesVillage-v01.jar" "-Dscenery.managed=seles_village" @baseline.args' -f $external)
           if ($start.Arguments -cne $expected) { throw "Unexpected v2-verified args for $name : $($start.Arguments)" }
           if ($sceneryLocks.Count -ne 1) { throw "Expected 1 pinned read lock for $name, got $($sceneryLocks.Count)" }
-        } elseif ($Case -in 'v2-old-ten','v2-extras-only','v2-all-eighteen','v2-all-nineteen','v2-fps-with-pack','v2-fps120-with-pack','v2-fps-both-on','v2-hd-menus-only','v2-battle-text-only','v2-dialogue-only','v2-arena-only','v2-arena-swap','v2-arena-locked') {
+        } elseif ($Case -in 'v2-old-ten','v2-extras-only','v2-all-eighteen','v2-all-nineteen','v2-fps-with-pack','v2-fps120-with-pack','v2-fps-both-on','v2-hdeffects-on','v2-hdeffects-off','v2-hdeffects-with-120','v2-hdeffects-off-with-120','v2-hd-menus-only','v2-battle-text-only','v2-dialogue-only','v2-arena-only','v2-arena-swap','v2-arena-locked') {
           if ($failure) { throw $failure }
           $expected = ''
           if ('disc1_scenery' -in $chosenIds) { $expected += ('"-Ddisc1.textures={0}\Disc1-4K" "-Dlater.textures={0}\Discs2-4-4K" ' -f $external) }
@@ -371,13 +373,16 @@ if (Get-Command Get-FileHash -ErrorAction SilentlyContinue) { throw 'Expected Ge
             [IO.File]::Open((Join-Path $external 'ArenaHD\Sky\001.png'),'Open','Read','ReadWrite').Dispose()
           }
           if ($Case -eq 'v2-arena-swap') { Write-Output 'NOTE a same-size picture swapped after Save is not caught at launch (documented)' }
-          # 60/120 FPS are read on their own: on only when saved on (60 wins if both), and they never change the pack arguments checked above.
+          # 60/120 FPS are off unless saved on (60 wins if both); HD Effects is on unless saved as false. Neither changes the pack arguments checked above.
           $fpsArgs = @(Get-ExtrasArguments $stateRoot $false)
-          if ($Case -in 'v2-fps-with-pack','v2-fps-both-on') {
-            if (($fpsArgs -join ' ') -cne '-Dhdbattle.fps=60 -Dhdbattle.gpuskin=all') { throw "60 FPS arguments missing for $name : $($fpsArgs -join ' ')" }
-          } elseif ($Case -eq 'v2-fps120-with-pack') {
-            if (($fpsArgs -join ' ') -cne '-Dhdbattle.fps=120 -Dhdbattle.gpuskin=all') { throw "120 FPS arguments missing for $name : $($fpsArgs -join ' ')" }
-          } elseif ($fpsArgs.Count) { throw "60/120 FPS must be off unless saved on for $name" }
+          $expectedExtras = switch ($Case) {
+            { $_ -in 'v2-fps-with-pack','v2-fps-both-on' } { '-Dhdbattle.fps=60 -Dhdbattle.gpuskin=all -Dhdbattle.effects=math' }
+            { $_ -in 'v2-fps120-with-pack','v2-hdeffects-with-120' } { '-Dhdbattle.fps=120 -Dhdbattle.gpuskin=all -Dhdbattle.effects=math' }
+            'v2-hdeffects-off-with-120' { '-Dhdbattle.fps=120 -Dhdbattle.gpuskin=all' }
+            'v2-hdeffects-off' { '' }
+            default { '-Dhdbattle.effects=math' }
+          }
+          if (($fpsArgs -join ' ') -cne $expectedExtras) { throw "Unexpected extras arguments for $Case / $name : expected '$expectedExtras', got '$($fpsArgs -join ' ')'" }
           if ($Case -eq 'v2-hd-menus-only' -and ($chosenIds.Count -ne 1 -or $start.Arguments -notmatch 'scenery.module.hd_menus=' -or $start.Arguments -match 'textures')) { throw 'HD menus alone must pass exactly its own module' }
           if ($Case -eq 'v2-extras-only' -and $start.Arguments -match 'textures') { throw 'Extras alone must not select a texture folder' }
           if ($Case -eq 'v2-battle-text-only' -and ($chosenIds.Count -ne 1 -or $start.Arguments -notmatch 'scenery.module.battle_text=' -or $start.Arguments -match 'textures')) { throw 'Battle text alone must pass exactly its own module' }
@@ -420,13 +425,14 @@ if (Get-Command Get-FileHash -ErrorAction SilentlyContinue) { throw 'Expected Ge
           if ($sceneryLocks.Count -ne 0) { throw "A refused profile must hold no locks for $name" }
         } elseif ($Case -eq 'v2-arena-no-key') {
           if (!$failure -or $failure.Exception.Message -notmatch 'Invalid arena texture root') { throw "Wrong $Case rejection for $name : $failure" }
-        } elseif ($Case -in 'v2-native','v2-extras-native','v2-fps-native','v2-fps120-native','v2-hd-menus-native','v2-battle-text-native','v2-dialogue-native','v2-arena-native') {
+        } elseif ($Case -in 'v2-native','v2-extras-native','v2-fps-native','v2-fps120-native','v2-hdeffects-native','v2-hd-menus-native','v2-battle-text-native','v2-dialogue-native','v2-arena-native') {
           if ($failure) { throw $failure }
-          # Native never gets 60 or 120 FPS, even when saved on (the same profile gives it to Play HD).
-          if (@(Get-ExtrasArguments $stateRoot $true).Count) { throw "Native must not get 60/120 FPS for $name" }
+          # Native never gets 60 FPS, 120 FPS or HD Effects, even when saved on (the same profile gives them to Play HD).
+          if (@(Get-ExtrasArguments $stateRoot $true).Count) { throw "Native must not get 60/120 FPS or HD Effects for $name" }
           $hdExtras = (@(Get-ExtrasArguments $stateRoot $false) -join ' ')
-          if ($Case -eq 'v2-fps-native' -and $hdExtras -cne '-Dhdbattle.fps=60 -Dhdbattle.gpuskin=all') { throw "The saved 60 FPS choice was not read for $name" }
-          if ($Case -eq 'v2-fps120-native' -and $hdExtras -cne '-Dhdbattle.fps=120 -Dhdbattle.gpuskin=all') { throw "The saved 120 FPS choice was not read for $name" }
+          if ($Case -eq 'v2-fps-native' -and $hdExtras -cne '-Dhdbattle.fps=60 -Dhdbattle.gpuskin=all -Dhdbattle.effects=math') { throw "The saved 60 FPS choice was not read for $name" }
+          if ($Case -eq 'v2-fps120-native' -and $hdExtras -cne '-Dhdbattle.fps=120 -Dhdbattle.gpuskin=all -Dhdbattle.effects=math') { throw "The saved 120 FPS choice was not read for $name" }
+          if ($Case -eq 'v2-hdeffects-native' -and $hdExtras -cne '-Dhdbattle.effects=math') { throw "The saved HD Effects choice was not read for $name" }
           if ($start.Arguments -cne '@baseline.args') { throw "Native must ignore v2 profile for $name : $($start.Arguments)" }
           if ($sceneryLocks.Count -ne 0) { throw "Native must hold 0 locks for $name" }
         } elseif ($Case -eq 'v2-changed') {

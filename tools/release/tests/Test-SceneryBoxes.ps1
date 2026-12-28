@@ -159,7 +159,7 @@ Assert-Case (!(@($plan.modules | ForEach-Object { $_.id }) -contains 'box_c') -a
 Save-SceneryProfile $state $pack @($changedRow) @($changedRow.sha256)
 Assert-Case ((Test-Path (Join-Path $state 'scenery-trust\box_c.json')) -and !(Test-Path (Join-Path $state 'scenery-trust\box_a.json'))) 'the receipt is written for that module only'
 $profileNow = Read-SceneryJson (Join-Path $state 'scenery.json')
-Assert-Case ((@($profileNow.PSObject.Properties.Name | Sort-Object) -join ',') -ceq 'enabled,modules,packRoot,preset,schemaVersion,smoothBattles,updateCheck' -and
+Assert-Case ((@($profileNow.PSObject.Properties.Name | Sort-Object) -join ',') -ceq 'enabled,hdEffects,modules,packRoot,preset,schemaVersion,smoothBattles,updateCheck' -and
   (@($profileNow.modules[0].PSObject.Properties.Name | Sort-Object) -join ',') -ceq 'enabled,file,id,sha256') 'the saved profile format has no new keys'
 $plan = Get-ScenerySelection $profile $pack $state $JavaHome $null $insp $seedPath
 Assert-Case (@($plan.modules).Count -eq 5 -and !@($plan.skipped).Count) 'with a receipt for that exact file the module loads'

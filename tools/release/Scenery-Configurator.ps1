@@ -137,6 +137,19 @@ $fps.Name = 'smooth_battles'
 $fps120 = Add-Control CheckBox '120 FPS (Experimental)' 534 $fpsTop 170 24
 $fps120.Name = 'smooth_battles_120'
 $null = Add-Control Label 'Smoother HD battles only. 120 FPS needs a 120 Hz screen and a fast PC. Turn off if you see problems.' 368 $noteTop 336 48
+# HD Effects sits in the free room in column 3 when three columns are shown, or under the background boxes (still above the summary) in the two-column window.
+$hdEffectsX = if ($hasEffects) { 726 } else { 22 }
+$hdEffectsW = if ($hasEffects) { 300 } else { 340 }
+$hdEffectsTop = if ($hasEffects) { [Math]::Max($fpsTop, 232 + 24*$third + 4) } else { 232 + 24*$left + 3 }
+$hdEffects = Add-Control CheckBox 'HD Effects' $hdEffectsX $hdEffectsTop $hdEffectsW 24
+$hdEffects.Name = 'hd_effects'
+$hdEffects.Checked = $true
+$toolTip.SetToolTip($hdEffects, 'Sharper spell and battle effects. No pack needed.')
+$hdEffectsNote = $null
+if ($hasEffects) {
+  $hdEffectsNote = Add-Control Label 'Sharper spell and battle effects. No pack needed.' 726 ($hdEffectsTop + 24) 300 44
+  $hdEffectsNote.Name = 'hd_effects_note'
+}
 $summary = Add-Control Label '' 18 $summaryTop (680 + $dx) 25
 $status = Add-Control TextBox '' 18 (504 + $shift) (678 + $dx) 54
 $status.Multiline=$true
@@ -213,6 +226,7 @@ $fps120.Add_CheckedChanged({
   }
   if (!$ui.loading) { $ui.dirty = $true }
 })
+$hdEffects.Add_CheckedChanged({ if (!$ui.loading) { $ui.dirty = $true } })
 $path = Join-Path $State 'scenery.json'
 $saved = $null
 if (Test-Path -LiteralPath $path) {
@@ -223,6 +237,7 @@ if (Test-Path -LiteralPath $path) {
   $ui.loading = $true
   $fps.Checked = Get-SmoothBattles $saved
   $fps120.Checked = Get-SmoothBattles120 $saved
+  $hdEffects.Checked = Get-HdEffects $saved
   $ui.loading = $false
   $updateCheck.Checked = Get-UpdateCheck $saved
 }
@@ -375,7 +390,7 @@ $save.Add_Click({
     }
     $preset = Get-SceneryPreset $selection $catalog.modules
     $packToSave = if ($ui.root) { $ui.root } elseif ($saved -and $saved.packRoot -is [string]) { $saved.packRoot } else { '' }
-    Save-SceneryProfile $State $packToSave $selection $approved $preset $fps.Checked $updateCheck.Checked $fps120.Checked
+    Save-SceneryProfile $State $packToSave $selection $approved $preset $fps.Checked $updateCheck.Checked $fps120.Checked $hdEffects.Checked
     # The profile is already written. Nothing about the card may undo that, so any drawing error falls back to the plain message.
     $shown = $false
     if ((Get-SaveNotice $selection) -eq 'card') {

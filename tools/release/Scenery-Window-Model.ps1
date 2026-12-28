@@ -103,7 +103,7 @@ function Invoke-WindowScan([string]$Text,[string]$State,[string]$JavaHome,[scrip
 # Returns 'saved' or 'cancelled'; any failure is thrown with a message for the status line.
 function Invoke-WindowSave {
   param($Catalog,[string]$State,[string]$JavaHome,[string]$FolderText,[string]$Root,$Rows,$Checked,$Saved,[bool]$Smooth,[bool]$UpdateCheck,
-    [scriptblock]$Ask,[scriptblock]$Progress,[scriptblock]$Busy = { param($on) },[bool]$Smooth120=$false)
+    [scriptblock]$Ask,[scriptblock]$Progress,[scriptblock]$Busy = { param($on) },[bool]$Smooth120=$false,[bool]$HdEffects=$true)
   $selection = @(Get-WindowSelection $Catalog $Rows $Checked)
   $approved = @()
   # Nothing ticked and the saved pack could not be checked: saving would quietly turn the 4K mods off.
@@ -133,6 +133,6 @@ function Invoke-WindowSave {
   }
   $preset = Get-SceneryPreset $selection $Catalog.modules
   $packToSave = if ($Root) { $Root } elseif ($Saved -and $Saved.packRoot -is [string]) { $Saved.packRoot } else { '' }
-  Save-SceneryProfile $State $packToSave $selection $approved $preset $Smooth $UpdateCheck $Smooth120
+  Save-SceneryProfile $State $packToSave $selection $approved $preset $Smooth $UpdateCheck $Smooth120 $HdEffects
   return 'saved'
 }

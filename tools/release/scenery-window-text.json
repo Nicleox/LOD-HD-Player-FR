@@ -46,8 +46,8 @@
     "help": {
       "browse": { "title": "Browse...", "text": "Pick the folder you unzipped. It must contain mods, Disc1-4K and Discs2-4-4K. Player checks the files offline and never changes them." },
       "rescan": { "title": "Rescan", "text": "Checks the folder again. Do this after you change anything in it." },
-      "allVerified": { "title": "Turn on all verified", "text": "Switches on every part of every switch whose files match the checked versions. It does not touch 60 FPS or 120 FPS, and it never switches on a Missing or Experimental file." },
-      "off": { "title": "Turn everything off", "text": "Switches off every 4K pack switch. Save to keep it. 60 FPS and 120 FPS are not changed." },
+      "allVerified": { "title": "Turn on all verified", "text": "Switches on every part of every switch whose files match the checked versions. It does not touch 60 FPS, 120 FPS or HD Effects, and it never switches on a Missing or Experimental file." },
+      "off": { "title": "Turn everything off", "text": "Switches off every 4K pack switch. Save to keep it. 60 FPS, 120 FPS and HD Effects are not changed." },
       "save": { "title": "Save", "text": "Keeps your choices for Play HD. Play Native never uses any of this." },
       "cancel": { "title": "Cancel", "text": "Closes the window without saving." },
       "thanks": { "title": "Thank you, qmqz", "text": "Everything in the 4K pack is the work of qmqz, who made it and shared it with the community." },
@@ -112,8 +112,14 @@
       "smooth_battles_120": {
         "name": "120 FPS (Experimental)", "desc": "Needs a 120 Hz screen and a fast PC.",
         "title": "120 FPS (Experimental)",
-        "text": "Draws HD battles at 120 frames a second (six per game step). Needs a 120 Hz screen and a fast PC, needs no 4K pack and turns 60 FPS off. Haschel and the Urobolus enemy still move 20 steps a second.",
+        "text": "Draws HD battles at 120 frames a second. Needs a 120 Hz screen and a fast PC, needs no 4K pack and turns 60 FPS off. Haschel and the Urobolus enemy still move 20 steps a second.",
         "cost": "Takes more work to draw than 60 FPS. On a slow PC or 60 Hz screen a battle may run slower or stutter. Turn it off if you see problems."
+      },
+      "hd_effects": {
+        "name": "HD Effects", "desc": "Sharper spell and battle effects. No pack needed.",
+        "title": "HD Effects",
+        "text": "Redraws many of the original battle effects, such as glows, beams, rings and weapon trails, with smooth shapes instead of pixels. Some effects keep their original look. Used only in Play HD. On unless you turn it off.",
+        "cost": "Works with or without 60 FPS, 120 FPS or the 4K pack. Turn it off if an effect looks wrong."
       }
     }
   },

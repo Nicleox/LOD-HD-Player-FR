@@ -210,6 +210,13 @@ function Get-SmoothBattles120($Settings) {
   return ($null -ne $flag -and $flag.Value -is [bool] -and $flag.Value)
 }
 
+# The saved HD Effects choice. Missing, or anything that is not exactly false, is on.
+function Get-HdEffects($Settings) {
+  if ($null -eq $Settings) { return $true }
+  $flag = $Settings.PSObject.Properties['hdEffects']
+  return !($null -ne $flag -and $flag.Value -is [bool] -and !$flag.Value)
+}
+
 # The saved "tell me about new versions" choice. Missing, or anything that is not exactly false, is on.
 function Get-UpdateCheck($Settings) {
   if ($null -eq $Settings) { return $true }
@@ -531,9 +538,9 @@ function Test-SceneryConsent([string]$State,$Entry) {
   return $true
 }
 
-function Save-SceneryProfile([string]$State,[string]$Pack,[object[]]$Selection,[string[]]$Approved,[string]$Preset='custom',[bool]$SmoothBattles=$false,[bool]$UpdateCheck=$true,[bool]$SmoothBattles120=$false) {
+function Save-SceneryProfile([string]$State,[string]$Pack,[object[]]$Selection,[string[]]$Approved,[string]$Preset='custom',[bool]$SmoothBattles=$false,[bool]$UpdateCheck=$true,[bool]$SmoothBattles120=$false,[bool]$HdEffects=$true) {
   $statePath = Resolve-SceneryPath $State $true
-  $settings = [ordered]@{schemaVersion=2;enabled=($Selection.Count -gt 0);packRoot=$Pack;preset=$Preset;smoothBattles=$SmoothBattles;updateCheck=$UpdateCheck;modules=@()}
+  $settings = [ordered]@{schemaVersion=2;enabled=($Selection.Count -gt 0);packRoot=$Pack;preset=$Preset;smoothBattles=$SmoothBattles;updateCheck=$UpdateCheck;hdEffects=$HdEffects;modules=@()}
   if ($SmoothBattles120 -and !$SmoothBattles) { $settings.smoothBattles120 = $true }
   $seen = @{}
   foreach ($entry in $Selection) {

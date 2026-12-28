@@ -1,5 +1,5 @@
 #requires -Version 5.1
-# 60 FPS (Experimental) and the thank-you card: everything that needs no pack and no game.
+# 60 FPS (Experimental), 120 FPS (Experimental), HD Effects and the thank-you card: everything that needs no pack and no game.
 param([Parameter(Mandatory)][string]$Scratch)
 $ErrorActionPreference = 'Stop'
 $release = Split-Path $PSScriptRoot
@@ -24,76 +24,116 @@ function New-State([string]$Name,[string]$Json) {
   if ($null -ne $Json) { [IO.File]::WriteAllText((Join-Path $dir 'scenery.json'),$Json,[Text.UTF8Encoding]::new($false)) }
   return $dir
 }
+$fx = '-Dhdbattle.effects=math'
 $on = '-Dhdbattle.fps=60 -Dhdbattle.gpuskin=all'
 $on120 = '-Dhdbattle.fps=120 -Dhdbattle.gpuskin=all'
+$onFx = "$on $fx"
+$on120Fx = "$on120 $fx"
 function Extras($State,[bool]$Native=$false) { (@(Get-ExtrasArguments $State $Native) -join ' ') }
 
-# Default off and everything that must stay off
-Assert-Case ((Extras (New-State 'none' $null)) -ceq '') 'no profile: 60 FPS off'
-Assert-Case ((Extras (New-State 'old' '{"schemaVersion":2,"enabled":true,"packRoot":"X:\\p","preset":"custom","modules":[]}')) -ceq '') 'old profile without the field: off'
-Assert-Case ((Extras (New-State 'false' '{"schemaVersion":2,"enabled":false,"smoothBattles":false}')) -ceq '') 'field false: off'
-Assert-Case ((Extras (New-State 'false120' '{"schemaVersion":2,"enabled":false,"smoothBattles120":false}')) -ceq '') '120 FPS field false: off'
+# Default: FPS off and everything that must keep FPS off; HD Effects on unless schemaVersion is 2 and hdEffects is a real false
+Assert-Case ((Extras (New-State 'none' $null)) -ceq $fx) 'no profile: 60/120 FPS off, HD Effects on'
+Assert-Case ((Extras (Join-Path $Scratch 'none') $true) -ceq '') 'no profile in Play Native: nothing passed'
+Assert-Case ((Extras (New-State 'old' '{"schemaVersion":2,"enabled":true,"packRoot":"X:\\p","preset":"custom","modules":[]}')) -ceq $fx) 'old profile without the fields: FPS off, HD Effects on'
+Assert-Case ((Extras (New-State 'false' '{"schemaVersion":2,"enabled":false,"smoothBattles":false}')) -ceq $fx) 'field false: FPS off, HD Effects on'
+Assert-Case ((Extras (New-State 'false120' '{"schemaVersion":2,"enabled":false,"smoothBattles120":false}')) -ceq $fx) '120 FPS field false: FPS off, HD Effects on'
 foreach ($bad in '"true"','1','0','null','[true]','{"a":true}') {
-  Assert-Case ((Extras (New-State ('bad' + [Guid]::NewGuid().ToString('N')) ('{"schemaVersion":2,"enabled":false,"smoothBattles":' + $bad + '}'))) -ceq '') "field $bad is not a real true: off"
-  Assert-Case ((Extras (New-State ('bad120' + [Guid]::NewGuid().ToString('N')) ('{"schemaVersion":2,"enabled":false,"smoothBattles120":' + $bad + '}'))) -ceq '') "120 FPS field $bad is not a real true: off"
+  Assert-Case ((Extras (New-State ('bad' + [Guid]::NewGuid().ToString('N')) ('{"schemaVersion":2,"enabled":false,"smoothBattles":' + $bad + '}'))) -ceq $fx) "field $bad is not a real true: FPS off, HD Effects on"
+  Assert-Case ((Extras (New-State ('bad120' + [Guid]::NewGuid().ToString('N')) ('{"schemaVersion":2,"enabled":false,"smoothBattles120":' + $bad + '}'))) -ceq $fx) "120 FPS field $bad is not a real true: FPS off, HD Effects on"
 }
-Assert-Case ((Extras (New-State 'v3' '{"schemaVersion":3,"enabled":false,"smoothBattles":true}')) -ceq '') 'unknown profile version: off'
-Assert-Case ((Extras (New-State 'v3_120' '{"schemaVersion":3,"enabled":false,"smoothBattles120":true}')) -ceq '') 'unknown profile version for 120 FPS: off'
-Assert-Case ((Extras (New-State 'legacy' '{"smoothBattles":true,"disc1":"x"}')) -ceq '') 'legacy profile without a version: off'
-Assert-Case ((Extras (New-State 'legacy120' '{"smoothBattles120":true,"disc1":"x"}')) -ceq '') 'legacy profile without a version for 120 FPS: off'
-Assert-Case ((Extras (New-State 'broken' '{"schemaVersion":2,')) -ceq '') 'unreadable profile: off, no error'
-Assert-Case ((Extras (New-State 'array' '[]')) -ceq '') 'profile that is not an object: off, no error'
+Assert-Case ((Extras (New-State 'v3' '{"schemaVersion":3,"enabled":false,"smoothBattles":true}')) -ceq $fx) 'unknown profile version: FPS off, HD Effects on'
+Assert-Case ((Extras (New-State 'v3_120' '{"schemaVersion":3,"enabled":false,"smoothBattles120":true}')) -ceq $fx) 'unknown profile version for 120 FPS: FPS off, HD Effects on'
+Assert-Case ((Extras (New-State 'legacy' '{"smoothBattles":true,"disc1":"x"}')) -ceq $fx) 'legacy profile without a version: FPS off, HD Effects on'
+Assert-Case ((Extras (New-State 'legacy120' '{"smoothBattles120":true,"disc1":"x"}')) -ceq $fx) 'legacy profile without a version for 120 FPS: FPS off, HD Effects on'
+Assert-Case ((Extras (New-State 'broken' '{"schemaVersion":2,')) -ceq $fx) 'unreadable profile: FPS off, HD Effects on, no error'
+Assert-Case ((Extras (Join-Path $Scratch 'broken') $true) -ceq '') 'unreadable profile in Play Native: nothing passed'
+Assert-Case ((Extras (New-State 'array' '[]')) -ceq $fx) 'profile that is not an object: FPS off, HD Effects on, no error'
 
 # On
-Assert-Case ((Extras (New-State 'nopack' '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"modules":[]}')) -ceq $on) 'on without any pack'
-Assert-Case ((Extras (New-State 'withpack' '{"schemaVersion":2,"enabled":true,"packRoot":"X:\\p","preset":"custom","smoothBattles":true,"modules":[{"id":"hd_markers","file":"mods\\x.jar","sha256":"0","enabled":true}]}')) -ceq $on) 'on beside a pack profile (the pack part is tested by the launcher cases)'
+Assert-Case ((Extras (New-State 'nopack' '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"modules":[]}')) -ceq $onFx) 'on without any pack (HD Effects on by default)'
+Assert-Case ((Extras (New-State 'withpack' '{"schemaVersion":2,"enabled":true,"packRoot":"X:\\p","preset":"custom","smoothBattles":true,"modules":[{"id":"hd_markers","file":"mods\\x.jar","sha256":"0","enabled":true}]}')) -ceq $onFx) 'on beside a pack profile (the pack part is tested by the launcher cases)'
 Assert-Case ((Extras (New-State 'nativeon' '{"schemaVersion":2,"enabled":false,"smoothBattles":true}') $true) -ceq '') 'Play Native never gets it, whatever is saved'
-Assert-Case ((Extras (Join-Path $Scratch 'nopack') $false) -ceq $on) 'the same saved profile gives it to Play HD'
+Assert-Case ((Extras (Join-Path $Scratch 'nopack') $false) -ceq $onFx) 'the same saved profile gives it to Play HD'
 
 # 120 FPS on, both on, old settings unchanged
-Assert-Case ((Extras (New-State 'nopack120' '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":false,"smoothBattles120":true,"modules":[]}')) -ceq $on120) '120 FPS on without any pack'
-Assert-Case ((Extras (New-State 'withpack120' '{"schemaVersion":2,"enabled":true,"packRoot":"X:\\p","preset":"custom","smoothBattles120":true,"modules":[{"id":"hd_markers","file":"mods\\x.jar","sha256":"0","enabled":true}]}')) -ceq $on120) '120 FPS on beside a pack profile'
+Assert-Case ((Extras (New-State 'nopack120' '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":false,"smoothBattles120":true,"modules":[]}')) -ceq $on120Fx) '120 FPS on without any pack (HD Effects on by default)'
+Assert-Case ((Extras (New-State 'withpack120' '{"schemaVersion":2,"enabled":true,"packRoot":"X:\\p","preset":"custom","smoothBattles120":true,"modules":[{"id":"hd_markers","file":"mods\\x.jar","sha256":"0","enabled":true}]}')) -ceq $on120Fx) '120 FPS on beside a pack profile'
 Assert-Case ((Extras (New-State 'nativeon120' '{"schemaVersion":2,"enabled":false,"smoothBattles120":true}') $true) -ceq '') 'Play Native never gets 120 FPS, whatever is saved'
-Assert-Case ((Extras (Join-Path $Scratch 'nopack120') $false) -ceq $on120) 'the same saved profile gives 120 FPS to Play HD'
+Assert-Case ((Extras (Join-Path $Scratch 'nopack120') $false) -ceq $on120Fx) 'the same saved profile gives 120 FPS to Play HD'
 $bothState = New-State 'bothon' '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"smoothBattles120":true,"modules":[]}'
 $bothObj = Read-SceneryJson (Join-Path $bothState 'scenery.json')
-Assert-Case ((Extras $bothState) -ceq $on) 'both saved on: launcher uses 60 FPS'
-Assert-Case ((Extras $bothState $true) -ceq '') 'both saved on: Play Native ignores both'
-Assert-Case ((Get-SmoothBattles $bothObj) -and !(Get-SmoothBattles120 $bothObj)) 'both saved on: helpers select 60 FPS and clear 120 FPS'
+Assert-Case ((Extras $bothState) -ceq $onFx) 'both saved on: launcher uses 60 FPS and HD Effects'
+Assert-Case ((Extras $bothState $true) -ceq '') 'both saved on: Play Native ignores all'
+Assert-Case ((Get-SmoothBattles $bothObj) -and !(Get-SmoothBattles120 $bothObj) -and (Get-HdEffects $bothObj)) 'both saved on: helpers select 60 FPS, clear 120 FPS and keep HD Effects on'
 $old60State = New-State 'old60' '{"schemaVersion":2,"enabled":false,"smoothBattles":true}'
 $old60Before = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $old60State 'scenery.json')))
 $old60Obj = Read-SceneryJson (Join-Path $old60State 'scenery.json')
-Assert-Case ((Get-SmoothBattles $old60Obj) -and !(Get-SmoothBattles120 $old60Obj) -and (Extras $old60State) -ceq $on) 'old 60 FPS profile without new entry keeps 60 FPS on and 120 FPS off'
+Assert-Case ((Get-SmoothBattles $old60Obj) -and !(Get-SmoothBattles120 $old60Obj) -and (Get-HdEffects $old60Obj) -and (Extras $old60State) -ceq $onFx) 'old 60 FPS profile without new entries keeps 60 FPS on, 120 FPS off and HD Effects on'
 Assert-Case (([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $old60State 'scenery.json')))) -ceq $old60Before) 'reading old settings does not rewrite the file'
+
+# HD Effects: on unless schemaVersion is 2 and hdEffects is a real false
+Assert-Case ((Extras (New-State 'fxon' '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","hdEffects":true,"modules":[]}')) -ceq $fx) 'HD Effects true without any pack'
+Assert-Case ((Extras (New-State 'fxoff' '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","hdEffects":false,"modules":[]}')) -ceq '') 'HD Effects false alone passes nothing'
+Assert-Case ((Extras (New-State 'fxoffv3' '{"schemaVersion":3,"enabled":false,"hdEffects":false}')) -ceq $fx) 'HD Effects false with schemaVersion 3 stays on'
+Assert-Case ((Extras (New-State 'fxofflegacy' '{"hdEffects":false,"disc1":"x"}')) -ceq $fx) 'HD Effects false with legacy profile stays on'
+foreach ($bad in '"false"','"true"','1','0','null','[false]','{"a":false}') {
+  Assert-Case ((Extras (New-State ('badfx' + [Guid]::NewGuid().ToString('N')) ('{"schemaVersion":2,"enabled":false,"hdEffects":' + $bad + '}'))) -ceq $fx) "HD Effects field $bad is not a real false: on"
+}
+Assert-Case ((Extras (New-State 'fxon60' '{"schemaVersion":2,"enabled":false,"smoothBattles":true,"hdEffects":true}')) -ceq $onFx) 'HD Effects on with 60 FPS'
+Assert-Case ((Extras (New-State 'fxoff60' '{"schemaVersion":2,"enabled":false,"smoothBattles":true,"hdEffects":false}')) -ceq $on) 'HD Effects off with 60 FPS'
+Assert-Case ((Extras (New-State 'fxon120' '{"schemaVersion":2,"enabled":false,"smoothBattles120":true,"hdEffects":true}')) -ceq $on120Fx) 'HD Effects on with 120 FPS'
+Assert-Case ((Extras (New-State 'fxoff120' '{"schemaVersion":2,"enabled":false,"smoothBattles120":true,"hdEffects":false}')) -ceq $on120) 'HD Effects off with 120 FPS'
+Assert-Case ((Extras (New-State 'fxoffboth' '{"schemaVersion":2,"enabled":false,"smoothBattles":true,"smoothBattles120":true,"hdEffects":false}')) -ceq $on) 'HD Effects off with both FPS on uses 60 FPS only'
+Assert-Case ((Extras (New-State 'fxnativeon' '{"schemaVersion":2,"enabled":false,"hdEffects":true}') $true) -ceq '') 'Play Native never gets HD Effects when saved on'
+Assert-Case ((Extras (New-State 'fxnativeoff' '{"schemaVersion":2,"enabled":false,"hdEffects":false}') $true) -ceq '') 'Play Native passes nothing when HD Effects is saved off'
+Assert-Case ((Extras (New-State 'fxpack' '{"schemaVersion":2,"enabled":true,"packRoot":"X:\\p","preset":"custom","hdEffects":true,"modules":[{"id":"hd_markers","file":"mods\\x.jar","sha256":"0","enabled":true}]}')) -ceq $fx) 'HD Effects on beside a pack profile'
 
 # Saving and an older Player
 $state = New-State 'save' $null
 Save-SceneryProfile $state '' @() @() 'off' $true
 $saved = Read-SceneryJson (Join-Path $state 'scenery.json')
-Assert-Case ($saved.schemaVersion -eq 2 -and !$saved.enabled -and $saved.smoothBattles -eq $true -and !$saved.PSObject.Properties['smoothBattles120'] -and $saved.packRoot -ceq '' -and @($saved.modules).Count -eq 0) 'save with no pack writes the field and a pack-free profile'
-Assert-Case ((Get-SmoothBattles $saved) -and !(Get-SmoothBattles120 $saved)) 'saved field reads back on with 120 FPS off'
-Assert-Case ((Extras $state) -ceq $on) 'saved no-pack profile launches with 60 FPS'
+Assert-Case ($saved.schemaVersion -eq 2 -and !$saved.enabled -and $saved.smoothBattles -eq $true -and !$saved.PSObject.Properties['smoothBattles120'] -and $saved.hdEffects -is [bool] -and $saved.hdEffects -eq $true -and $saved.packRoot -ceq '' -and @($saved.modules).Count -eq 0) 'save with no pack writes the field, hdEffects true, and a pack-free profile'
+Assert-Case ((Get-SmoothBattles $saved) -and !(Get-SmoothBattles120 $saved) -and (Get-HdEffects $saved)) 'saved field reads back on with 120 FPS off and HD Effects on'
+Assert-Case ((Extras $state) -ceq $onFx) 'saved no-pack profile launches with 60 FPS and HD Effects'
 Save-SceneryProfile $state '' @() @() 'off' $false $true $true
 $saved120 = Read-SceneryJson (Join-Path $state 'scenery.json')
-Assert-Case ($saved120.schemaVersion -eq 2 -and !$saved120.enabled -and $saved120.smoothBattles -eq $false -and $saved120.smoothBattles120 -eq $true -and $saved120.packRoot -ceq '' -and @($saved120.modules).Count -eq 0) 'save 120 FPS with no pack writes smoothBattles120 and a pack-free profile'
-Assert-Case (!(Get-SmoothBattles $saved120) -and (Get-SmoothBattles120 $saved120)) 'saved 120 FPS reads back on with 60 FPS off'
-Assert-Case ((Extras $state) -ceq $on120) 'saved no-pack 120 FPS profile launches with 120 FPS'
+Assert-Case ($saved120.schemaVersion -eq 2 -and !$saved120.enabled -and $saved120.smoothBattles -eq $false -and $saved120.smoothBattles120 -eq $true -and $saved120.hdEffects -is [bool] -and $saved120.hdEffects -eq $true -and $saved120.packRoot -ceq '' -and @($saved120.modules).Count -eq 0) 'save 120 FPS with no pack writes smoothBattles120, hdEffects true, and a pack-free profile'
+Assert-Case (!(Get-SmoothBattles $saved120) -and (Get-SmoothBattles120 $saved120) -and (Get-HdEffects $saved120)) 'saved 120 FPS reads back on with 60 FPS off and HD Effects on'
+Assert-Case ((Extras $state) -ceq $on120Fx) 'saved no-pack 120 FPS profile launches with 120 FPS and HD Effects'
 Save-SceneryProfile $state '' @() @() 'off' $true $true $true
 $savedBoth = Read-SceneryJson (Join-Path $state 'scenery.json')
-Assert-Case ($savedBoth.smoothBattles -eq $true -and !$savedBoth.PSObject.Properties['smoothBattles120'] -and (Extras $state) -ceq $on) 'saving both on keeps 60 FPS and drops 120 FPS'
+Assert-Case ($savedBoth.smoothBattles -eq $true -and !$savedBoth.PSObject.Properties['smoothBattles120'] -and $savedBoth.hdEffects -eq $true -and (Extras $state) -ceq $onFx) 'saving both on keeps 60 FPS, drops 120 FPS and defaults HD Effects on'
 Save-SceneryProfile $state '' @() @() 'off'
 $savedOff = Read-SceneryJson (Join-Path $state 'scenery.json')
-Assert-Case (!(Get-SmoothBattles $savedOff) -and !(Get-SmoothBattles120 $savedOff) -and !$savedOff.PSObject.Properties['smoothBattles120']) 'saving without the choice writes off'
-Assert-Case (!(Get-SmoothBattles ([pscustomobject]@{a=1})) -and !(Get-SmoothBattles120 ([pscustomobject]@{a=1}))) 'missing field reads as off'
-Assert-Case (!(Get-SmoothBattles $null) -and !(Get-SmoothBattles120 $null)) 'no profile reads as off'
+Assert-Case (!(Get-SmoothBattles $savedOff) -and !(Get-SmoothBattles120 $savedOff) -and !$savedOff.PSObject.Properties['smoothBattles120'] -and $savedOff.hdEffects -is [bool] -and $savedOff.hdEffects -eq $true -and (Get-HdEffects $savedOff) -and (Extras $state) -ceq $fx) 'saving without choices writes FPS off and HD Effects true'
+Save-SceneryProfile $state '' @() @() 'off' $false $true $false $false
+$savedFxOff = Read-SceneryJson (Join-Path $state 'scenery.json')
+Assert-Case ($savedFxOff.PSObject.Properties['hdEffects'] -and $savedFxOff.hdEffects -is [bool] -and $savedFxOff.hdEffects -eq $false -and !(Get-HdEffects $savedFxOff) -and (Extras $state) -ceq '') 'saving HD Effects false writes false and launches without the argument'
+Save-SceneryProfile $state '' @() @() 'off' $false $true $false $true
+$savedFxOn = Read-SceneryJson (Join-Path $state 'scenery.json')
+Assert-Case ($savedFxOn.PSObject.Properties['hdEffects'] -and $savedFxOn.hdEffects -is [bool] -and $savedFxOn.hdEffects -eq $true -and (Get-HdEffects $savedFxOn) -and (Extras $state) -ceq $fx) 'saving HD Effects true writes true and launches with the argument'
+Save-SceneryProfile $state '' @() @() 'off' $true $true $false $false
+Assert-Case ((Extras $state) -ceq $on) 'saving 60 FPS on with HD Effects false launches with 60 FPS only'
+Save-SceneryProfile $state '' @() @() 'off' $false $true $true $false
+Assert-Case ((Extras $state) -ceq $on120) 'saving 120 FPS on with HD Effects false launches with 120 FPS only'
+Save-SceneryProfile $state '' @() @() 'off' $false $true $true $true
+Assert-Case ((Extras $state) -ceq $on120Fx) 'saving 120 FPS on with HD Effects true launches with both'
+Assert-Case (!(Get-SmoothBattles ([pscustomobject]@{a=1})) -and !(Get-SmoothBattles120 ([pscustomobject]@{a=1})) -and (Get-HdEffects ([pscustomobject]@{a=1}))) 'missing fields: FPS off, HD Effects on'
+Assert-Case (!(Get-SmoothBattles $null) -and !(Get-SmoothBattles120 $null) -and (Get-HdEffects $null)) 'no profile: FPS off, HD Effects on'
 foreach ($badVal in 'true',1,0,$null,[bool[]]@($true),([pscustomobject]@{a=$true})) {
   Assert-Case (!(Get-SmoothBattles120 ([pscustomobject]@{smoothBattles=$false;smoothBattles120=$badVal}))) "Get-SmoothBattles120 treats $badVal as off"
 }
+foreach ($badVal in 'false','true',1,0,$null,[bool[]]@($false),([pscustomobject]@{a=$false})) {
+  Assert-Case ((Get-HdEffects ([pscustomobject]@{hdEffects=$badVal}))) "Get-HdEffects treats $badVal as on"
+}
+Assert-Case ((Get-HdEffects ([pscustomobject]@{hdEffects=$true})) -and !(Get-HdEffects ([pscustomobject]@{hdEffects=$false}))) 'Get-HdEffects reads real true as on and real false as off'
 # An older Player reads only the fields it knows. This profile has enabled=false, so it stops before packRoot or the new field is used.
 $older = '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"modules":[]}' | ConvertFrom-Json
 Assert-Case ($older.schemaVersion -eq 2 -and $older.enabled -is [bool] -and !$older.enabled) 'an older launcher sees a normal disabled version 2 profile'
 $older120 = '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":false,"smoothBattles120":true,"modules":[]}' | ConvertFrom-Json
 Assert-Case ($older120.schemaVersion -eq 2 -and $older120.enabled -is [bool] -and !$older120.enabled) 'an older launcher sees a normal disabled version 2 profile with 120 FPS'
+$olderFx = '{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":false,"hdEffects":false,"modules":[]}' | ConvertFrom-Json
+Assert-Case ($olderFx.schemaVersion -eq 2 -and $olderFx.enabled -is [bool] -and !$olderFx.enabled) 'an older launcher sees a normal disabled version 2 profile with hdEffects'
 
 # The thank-you card
 Assert-Case ((Get-SaveNotice @()) -ceq 'message' -and (Get-SaveNotice $null) -ceq 'message') 'card is not shown with no pack module'

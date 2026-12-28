@@ -48,7 +48,7 @@ try {
           <Button x:Name="SetupSteps" Style="{DynamicResource Main}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
         </StackPanel></Border>
         <Border Style="{DynamicResource Panel}" Padding="16,8" Margin="0,8,0,0"><UniformGrid x:Name="Switches" Columns="2"/></Border>
-        <Border Style="{DynamicResource Panel}" Padding="16,2" Margin="0,8,0,0"><UniformGrid x:Name="FpsHost" Columns="2"/></Border>
+        <Border Style="{DynamicResource Panel}" Padding="16,2" Margin="0,8,0,0"><StackPanel><UniformGrid x:Name="FpsHost" Columns="2"/><StackPanel x:Name="EffectsHost"/></StackPanel></Border>
       </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="1" Background="#0D1017" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="28,6,28,8">
@@ -97,7 +97,7 @@ try {
 } catch { Write-Host "The new window could not be built ($($_.Exception.Message))."; return 'fallback' }
 
 $ctl = @{}
-foreach ($name in 'Scroll','FolderHint','Heading','Subtitle','Links','Lettering','Folder','Browse','Rescan','Status','Warn','Banner','BannerTitle','BannerSteps','SetupSteps','Switches','FpsHost',
+foreach ($name in 'Scroll','FolderHint','Heading','Subtitle','Links','Lettering','Folder','Browse','Rescan','Status','Warn','Banner','BannerTitle','BannerSteps','SetupSteps','Switches','FpsHost','EffectsHost',
   'HelpGrid','AllVerified','Off','Summary','ThanksHost','UpdateCheck','Cast','Cancel','Save') { $ctl[$name] = $window.FindName($name) }
 $ui = @{ rows=$null; checked=@{}; root=''; saved=$null; dirty=$false; scanned=$false; changed=$false; loading=$false; items=@{}; result='cancelled' }
 $setupPage = Join-Path (Split-Path $PSScriptRoot) 'Set up the 4K pack.html'
@@ -202,7 +202,7 @@ function New-SwitchItem($Switch) {
   return $item
 }
 foreach ($switch in $switches) { [void]$ctl.Switches.Children.Add((New-SwitchItem $switch)) }
-# 60 FPS and 120 FPS are not pack mods: they share a card, need no folder, are off unless saved on, and exclude each other.
+# 60 FPS, 120 FPS and HD Effects are not pack mods: they share a card and need no folder. 60 FPS and 120 FPS are off unless saved on and exclude each other; HD Effects is independent and on unless saved off.
 function New-FpsCheck($Info) {
   $check = [Windows.Controls.CheckBox]::new()
   $row = [Windows.Controls.WrapPanel]::new()
@@ -225,8 +225,14 @@ $fps120 = New-FpsCheck $fps120Info
 $fps120.Name = 'smooth_battles_120'
 $fps120.Margin = '0,0,0,0'
 [void]$ctl.FpsHost.Children.Add($fps120)
+$hdEffectsInfo = $w.switches.hd_effects
+$hdEffects = New-FpsCheck $hdEffectsInfo
+$hdEffects.Name = 'hd_effects'
+$hdEffects.Margin = '0,2,0,0'
+[void]$ctl.EffectsHost.Children.Add($hdEffects)
 $fps.Add_Click({ if ($fps.IsChecked) { $fps120.IsChecked = $false }; $ui.dirty = $true })
 $fps120.Add_Click({ if ($fps120.IsChecked) { $fps.IsChecked = $false }; $ui.dirty = $true })
+$hdEffects.Add_Click({ $ui.dirty = $true })
 $ctl.UpdateCheck.Add_Click({ $ui.dirty = $true })
 
 # --- showing the model ---
@@ -326,7 +332,7 @@ function Invoke-SaveClick {
   try {
     $ask = { param($title,$text,$kind) Show-Question $title $text $kind }
     $outcome = Invoke-WindowSave -Catalog $catalog -State $State -JavaHome $JavaHome -FolderText $ctl.Folder.Text -Root $ui.root -Rows $ui.rows -Checked $ui.checked -Saved $ui.saved `
-      -Smooth ([bool]$fps.IsChecked) -Smooth120 ([bool]$fps120.IsChecked) -UpdateCheck ([bool]$ctl.UpdateCheck.IsChecked) -Ask $ask -Progress $progress `
+      -Smooth ([bool]$fps.IsChecked) -Smooth120 ([bool]$fps120.IsChecked) -HdEffects ([bool]$hdEffects.IsChecked) -UpdateCheck ([bool]$ctl.UpdateCheck.IsChecked) -Ask $ask -Progress $progress `
       -Busy { param($on) if ($on) { $ctl.Status.Text = $w.arenaChecking }; Set-Busy $on; Invoke-Pump }
     if ($outcome -ceq 'saved') {
       $ui.result = 'saved'
@@ -404,8 +410,9 @@ if (Test-Path -LiteralPath $path) {
   $ui.loading = $false
   $fps.IsChecked = Get-SmoothBattles $ui.saved
   $fps120.IsChecked = Get-SmoothBattles120 $ui.saved
+  $hdEffects.IsChecked = Get-HdEffects $ui.saved
   $ctl.UpdateCheck.IsChecked = Get-UpdateCheck $ui.saved
-} else { $ctl.UpdateCheck.IsChecked = $true; $fps.IsChecked = $false; $fps120.IsChecked = $false }
+} else { $ctl.UpdateCheck.IsChecked = $true; $fps.IsChecked = $false; $fps120.IsChecked = $false; $hdEffects.IsChecked = $true }
 $ui.dirty = $false
 # Hidden cards still take part in layout. The grid reserves the tallest at the current width.
 $helpCards = @{}
