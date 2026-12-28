@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import legend.core.gpu.Rect4i;
 import legend.core.gte.MV;
 import legend.core.renderer.*;
+import legend.game.combat.bent.BattleEntity27c;
 import legend.game.combat.trellis.HdRenderContext;
 import legend.game.combat.trellis.TrellisMeshData;
 import legend.game.release.ReleaseRuntime;
@@ -71,6 +72,7 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
   /** Phase 11B live preview target; null unless the development bridge is on. */
   private final legend.game.devbridge.LiveTarget live;
   private Model124 drawing;
+  private BattleEntity27c victoryOwner;
 
   /** Joint index of the hand the native logic holds the prop with this frame (HD "RightHand"/"LeftHand"), or -1 when not holding; HAND_RELATIVE weapon keys apply only for their authored hand. */
   private int holderHandJoint() {
@@ -318,6 +320,9 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
       this.live = null;
     }
     this.replay = installed;
+    if(charId == 0 && !imported && legend.game.submap.dartfield.DartV3Field.SOURCE_SHA.equals(bodySource)) {
+      this.skin.appendFinalCorrector(this::victoryHand);
+    }
     final FieldPartyRigSkin.Corrector sway = HdCapeSway.create(this.skin, bind, () -> this.root);
     if(sway != null) {
       this.skin.appendFinalCorrector(sway);
@@ -343,6 +348,41 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
   @Override
   public boolean hasProp() {
     return this.spear != null;
+  }
+
+  @Override
+  public void prepareNativeParts(final BattleEntity27c owner) {
+    // The active slot is 26e. The pending slot (270) can change before the pose does.
+    this.victoryOwner = owner;
+  }
+
+  static float victoryWeight(final int charId, final int slot, final float tick, final int fade) {
+    if(charId != 0 || slot != 15 && slot != 31) {
+      return 0f;
+    }
+    // The hold loops. Only the battle fade releases the roll, never a key counter reset.
+    final float weight = slot == 15 ? smooth(tick, 0f, 6f) : 1f;
+    return weight * (1f - smooth(fade, 0f, 255f));
+  }
+
+  private void victoryHand(final FieldPartyRigSkin rig, final Matrix3f[] mappings, final Model124 model) {
+    if(this.victoryOwner == null || this.victoryOwner.model_148 != model || this.holding && this.holder == 1) {
+      return;
+    }
+    final float weight = victoryWeight(this.charId, this.victoryOwner.loadingAnimIndex_26e,
+      model.currentKeyframe_94 * 2 + model.subFrameIndex, legend.game.FullScreenEffects.fullScreenEffect_800bb140.currentColour_28);
+    if(weight > 0f) {
+      applyVictoryRoll(rig, mappings, model, weight);
+    }
+  }
+
+  static void applyVictoryRoll(final FieldPartyRigSkin rig, final Matrix3f[] mappings, final Model124 model, final float weight) {
+    // Part 5: the fist spans +Y towards the thumb. V3's orthogonalized pinky-to-index
+    // direction projects to (0.036, -0.999) in YZ. Roll about the hand's own +X.
+    final int hand = rig.jointIndex("LeftHand");
+    final Vector3f axis = model.modelParts_00[rig.driverOf(hand)].coord2_04.coord.getColumn(0, new Vector3f()).normalize();
+    rig.rotateSubtree(mappings, hand, new Matrix3f().rotation((float)Math.toRadians(87.95) * weight, axis));
+    rig.shareTwist(rig.jointIndex("LeftForeArm"), hand, 0.5f * weight);
   }
 
   void prepareNativePropPose(final Model124 model) {

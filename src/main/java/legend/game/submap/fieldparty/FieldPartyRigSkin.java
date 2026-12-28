@@ -430,6 +430,23 @@ public final class FieldPartyRigSkin {
   public void setMotionSlot(int slot){motionSlot=slot;}
   /** Where the sword handle belongs in the curled right hand after the latest apply(), or null without usable fingers. */
   public Vector3f swordGrip(){return legend.game.combat.hd.FieldMotionFixes.swordGrip(names,pivots,mappings,positions,scale);}
+  /** Split the signed axial roll of the solved hand without moving the wrist. */
+  public void shareTwist(int fore,int hand,float share){
+    var axisLocal=new Vector3f(pivots[hand]).sub(pivots[fore]);
+    if(axisLocal.lengthSquared()>1e-12f){
+      axisLocal.normalize();
+      var rel=new Matrix3f(mappings[fore]).transpose().mul(mappings[hand]);
+      var q=new org.joml.Quaternionf().setFromNormalized(rel);
+      float tw=2f*(float)Math.atan2(q.x*axisLocal.x+q.y*axisLocal.y+q.z*axisLocal.z,q.w);
+      while(tw>Math.PI)tw-=(float)(2.0*Math.PI);
+      while(tw<-Math.PI)tw+=(float)(2.0*Math.PI);
+      if(Math.abs(tw)>1e-3f){
+        var worldAxis=mappings[fore].transform(new Vector3f(axisLocal)).normalize();
+        setSkinMapping(fore,new Matrix3f().rotation(tw*share,worldAxis.x,worldAxis.y,worldAxis.z).mul(mappings[fore]));
+      }
+    }
+  }
+
   private void solvePose(Model124 model,Matrix3f[] dyn,NpcPose npc){
     maxBoneLengthError=0;
     if(skinMap!=null)java.util.Arrays.fill(skinMap,null);
@@ -449,19 +466,7 @@ public final class FieldPartyRigSkin {
     }
     if(finalCorrector!=null)finalCorrector.correct(this,mappings,model);
     if(dyn!=null&&reachTwistFore>=0&&reachTwistHand>=0&&reachTwistShare>0f&&dyn[reachTwistHand]!=null){
-      var axisLocal=new Vector3f(pivots[reachTwistHand]).sub(pivots[reachTwistFore]);
-      if(axisLocal.lengthSquared()>1e-12f){
-        axisLocal.normalize();
-        var rel=new Matrix3f(mappings[reachTwistFore]).transpose().mul(mappings[reachTwistHand]);
-        var q=new org.joml.Quaternionf().setFromNormalized(rel);
-        float tw=2f*(float)Math.atan2(q.x*axisLocal.x+q.y*axisLocal.y+q.z*axisLocal.z,q.w);
-        while(tw>Math.PI)tw-=(float)(2.0*Math.PI);
-        while(tw<-Math.PI)tw+=(float)(2.0*Math.PI);
-        if(Math.abs(tw)>1e-3f){
-          var worldAxis=mappings[reachTwistFore].transform(new Vector3f(axisLocal)).normalize();
-          setSkinMapping(reachTwistFore,new Matrix3f().rotation(tw*reachTwistShare,worldAxis.x,worldAxis.y,worldAxis.z).mul(mappings[reachTwistFore]));
-        }
-      }
+      shareTwist(reachTwistFore,reachTwistHand,reachTwistShare);
     }
     if(npc != null) {
       if(npc.alpha() == 1) {

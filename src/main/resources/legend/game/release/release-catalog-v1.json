@@ -843,6 +843,10 @@
     "assets/actors/lavitz-dragoon/body.glb": "53cdac6a577d7276346500fd6b464a41c7c1b69668f9253057c1fd1b923b4b24",
     "assets/actors/lavitz-dragoon/dragoon-scenes.json": "dfbd494e49b39cf3e3d0b042adf500c08bd915e749d6b5146f4948d984c9d4a5",
     "assets/actors/lavitz-dragoon/rig.json": "97c538e8d0b67f11f209e871272c24d2f6bf445ead9f009a823628d290005c5c",
+    "assets/actors/meru-dragoon/actor.json": "13e9be2ccb936c37610ab794c2e75557bd878d214b4ff5d24f73ed20d97e0422",
+    "assets/actors/meru-dragoon/body.glb": "7f0330318eabe83bd4a810e24be352f0e26528669e88584fb0d1965d98c2c0a8",
+    "assets/actors/meru-dragoon/dragoon-scenes.json": "496a1646990772bb88d31355811068e246328855df3856d555148b8753ff4e8d",
+    "assets/actors/meru-dragoon/rig.json": "46955b0f35b2e6b256575c2f480579007196a18195a462b48c533e07845c1346",
     "assets/actors/miranda-dragoon/actor.json": "06c7964175953f9bb1c12ad0afdf3671ce1ac05e7cc9bf6d7775461c5beaadf9",
     "assets/actors/miranda-dragoon/body.glb": "d1fb0d97a2c1be3dca601a2bb206a541ff0f4ee9b822794f5771b81caa52f2d2",
     "assets/actors/miranda-dragoon/dragoon-scenes.json": "0acf1b3416c9c3c576b97a62ffc75642ccf5ee47092cc25f44557855d46a0d0f",
@@ -851,6 +855,10 @@
     "assets/actors/rose-dragoon/body.glb": "5895aa8deaa2cb47529016251151fc8921220ab0a880f92910b71d42b72930ad",
     "assets/actors/rose-dragoon/dragoon-scenes.json": "8d635a9085d0fd441469c27e8f5e5e50c2249e50abd93947d9adac7851772b38",
     "assets/actors/rose-dragoon/rig.json": "bae83c86110e27ab2de4556234fabc8d6360869f77cc36802496627b4bebfe22",
+    "assets/actors/shana-dragoon/actor.json": "03e6046e4c415447809035cdc2338778111781573001693754fb5f199fac1730",
+    "assets/actors/shana-dragoon/body.glb": "184dd1b63b587a450cfa052d67ced50b40227a9c57523fae983bd788dbb94602",
+    "assets/actors/shana-dragoon/dragoon-scenes.json": "178260754d4d115bd17c079b03d82e83ce5834308dbe52adf9a99eaaa38c2911",
+    "assets/actors/shana-dragoon/rig.json": "e5434a05e450eb8ad242f3bfceb8c274a4f959a33c4077bff3b6ed41ef1aaca6",
     "assets/npc/farmers-v1/farmer-olive/manifest.json": "75780293ddf1dd840b319fc51bfa78ba361a31bbe4b3e4b129af157f5b6e49ad",
     "assets/npc/farmers-v1/farmer-olive/profile.json": "f1a110d9698a5d167644d801cc6b5d038edd705137cbfeaff91c89eee352d512",
     "assets/npc/farmers-v1/farmer-olive/source.glb": "dcacf87377490b819539862127cc2c02ff1f1de2f3a219d55abe6e7c215e5540",
@@ -2633,7 +2641,9 @@
     "assets/actors/albert-dragoon",
     "assets/actors/dart-dragoon",
     "assets/actors/lavitz-dragoon",
+    "assets/actors/meru-dragoon",
     "assets/actors/miranda-dragoon",
-    "assets/actors/rose-dragoon"
+    "assets/actors/rose-dragoon",
+    "assets/actors/shana-dragoon"
   ]
 }
