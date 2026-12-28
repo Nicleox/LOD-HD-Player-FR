@@ -375,4 +375,33 @@ class HdBattleDragoonTest {
     assertDoesNotThrow(() -> mod.loadDragoon(7, null, 1, dir, this.factory));
     assertEquals(0, this.bodies.size());
   }
+
+  @Test void sevenShippedDragoonsLoadWhileKongolHaschelAndDivineFallBackSilently() throws Exception {
+    final List<String> shipped = List.of("dart", "lavitz", "albert", "rose", "miranda", "shana", "meru");
+    final List<String> excluded = List.of("kongol", "haschel", "divine");
+    final List<Path> actorFolders = new ArrayList<>();
+    final List<Path> shippedDirs = new ArrayList<>();
+    for(final String form : shipped) {
+      final Path dir = this.modelDirectory(form);
+      shippedDirs.add(dir);
+      actorFolders.add(this.actor(form, dir));
+    }
+    final var mod = this.mod(actorFolders.toArray(Path[]::new));
+
+    for(int i = 0; i < shipped.size(); i++) {
+      mod.loadDragoon(6, null, i, shippedDirs.get(i), this.factory);
+    }
+    assertEquals(7, this.bodies.size());
+
+    for(final String form : excluded) {
+      final Path dir = this.modelDirectory(form);
+      assertDoesNotThrow(() -> mod.loadDragoon(6, null, 0, dir, this.factory));
+    }
+    assertEquals(7, this.bodies.size());
+
+    end(mod);
+    for(final Body body : this.bodies) {
+      assertEquals(1, body.deleted);
+    }
+  }
 }
