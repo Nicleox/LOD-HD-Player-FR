@@ -1184,6 +1184,7 @@ tasks.register('releaseInfrastructureTest', Test) {
   classpath = sourceSets.test.runtimeClasspath
   useJUnitPlatform()
   include '**/ReleaseInfrastructureTest.class'
+  include '**/ChineseNativeDataTest.class'
   include '**/RelocatingPatcherTest.class'
   include '**/UndeffTest.class'
   include '**/ChineseMenusTest.class'
