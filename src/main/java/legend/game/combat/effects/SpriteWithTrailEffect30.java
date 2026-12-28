@@ -2,6 +2,7 @@ package legend.game.combat.effects;
 
 import legend.core.gte.MV;
 import legend.core.memory.Method;
+import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.scripting.ScriptState;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
@@ -91,7 +92,16 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
         renderTmdSpriteEffect(sprite.tmd_08, sprite.tmd_08.getObj(), manager.params_10, transformMatrix);
       } else if(type == 0x400_0000) {
         final BillboardSpriteEffect0c sprite = (BillboardSpriteEffect0c)this.subEffect_1c;
-        renderBillboardSpriteEffect(sprite.metrics_04, manager.params_10, transformMatrix);
+        if(HdEffectSpriteLogger.ENABLED) {
+          HdEffectSpriteLogger.setSource("SpriteWithTrailEffect30");
+          try {
+            renderBillboardSpriteEffect(sprite.metrics_04, manager.params_10, transformMatrix);
+          } finally {
+            HdEffectSpriteLogger.setSource(null);
+          }
+        } else {
+          renderBillboardSpriteEffect(sprite.metrics_04, manager.params_10, transformMatrix);
+        }
       }
 
       //LAB_80118fac
@@ -175,7 +185,16 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
               renderTmdSpriteEffect(subEffect.tmd_08, subEffect.tmd_08.getObj(), effectParams, transformMatrix);
             } else if(type == 0x400_0000) {
               final BillboardSpriteEffect0c subEffect = (BillboardSpriteEffect0c)this.subEffect_1c;
-              renderBillboardSpriteEffect(subEffect.metrics_04, effectParams, transformMatrix);
+              if(HdEffectSpriteLogger.ENABLED) {
+                HdEffectSpriteLogger.setSource("SpriteWithTrailEffect30");
+                try {
+                  renderBillboardSpriteEffect(subEffect.metrics_04, effectParams, transformMatrix);
+                } finally {
+                  HdEffectSpriteLogger.setSource(null);
+                }
+              } else {
+                renderBillboardSpriteEffect(subEffect.metrics_04, effectParams, transformMatrix);
+              }
             }
             //LAB_80119400
             //LAB_80119404

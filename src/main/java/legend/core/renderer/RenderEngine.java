@@ -168,7 +168,9 @@ public class RenderEngine {
       final ShaderUniformFloat translucency = shader.uniformFloat("translucency");
       final ShaderUniformFloat alpha = shader.uniformFloat("alpha");
       final ShaderUniformFloat useTextureAlpha = shader.uniformFloat("useTextureAlpha");
-      return () -> new ShaderOptionsStandard(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, translucency, alpha, useTextureAlpha);
+      final ShaderUniformFloat smoothSprite = shader.uniformFloat("smoothSprite");
+      final ShaderUniformVec4 spriteRect = shader.uniformVec4("spriteRect");
+      return () -> new ShaderOptionsStandard(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, translucency, alpha, useTextureAlpha, smoothSprite, spriteRect);
     }
   );
 

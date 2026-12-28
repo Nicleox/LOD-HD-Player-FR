@@ -17,6 +17,7 @@ import legend.game.combat.deff.LmbTransforms14;
 import legend.game.combat.deff.LmbType0;
 import legend.game.combat.deff.LmbType1;
 import legend.game.combat.deff.LmbType2;
+import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.scripting.ScriptState;
 import legend.game.tmd.TmdObjTable1c;
 import legend.core.renderer.Translucency;
@@ -232,9 +233,17 @@ public class LmbAnimationEffect5c implements Effect<EffectManagerParams.AnimType
         .addVertex(effect.screenCoords.x + cosR - sinB, effect.screenCoords.y + sinR + cosB, 0)
         .uv(u + w - 1, v + h - 1);
 
-      if((manager.params_10.flags_00 >>> 30 & 1) != 0) {
-        cmd.translucent(Translucency.of(manager.params_10.flags_00 >>> 28 & 0b11));
-        effect.builder.translucency(Translucency.of(manager.params_10.flags_00 >>> 28 & 0b11));
+      final int translucency = (manager.params_10.flags_00 >>> 30 & 1) != 0 ? manager.params_10.flags_00 >>> 28 & 0b11 : -1;
+      if(translucency >= 0) {
+        cmd.translucent(Translucency.of(translucency));
+        effect.builder.translucency(Translucency.of(translucency));
+      }
+      if(HdEffectSpriteLogger.ENABLED) {
+        final int vramX = effect.metrics_54.u_00 & 0x3c0;
+        final int vramY = (effect.metrics_54.v_02 & 0x100) != 0 ? 256 : 0;
+        final int clutX = (clut & 0b111111) * 16;
+        final int clutY = clut >>> 6;
+        HdEffectSpriteLogger.log("LmbAnimationEffect5c", u, v, w, h, vramX, vramY, clutX, clutY, translucency, r - l, b - t, colour.x, colour.y, colour.z);
       }
 
       GPU.queueCommand(z / 4.0f, cmd);

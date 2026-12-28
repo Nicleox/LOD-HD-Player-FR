@@ -15,6 +15,8 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
   private boolean hasTranslucencyOverride;
   private float alpha;
   private boolean useTextureAlpha;
+  private boolean smoothSprite;
+  private final Vector4f spriteRect = new Vector4f();
   /** Test aid: while this says true the model is queued but not drawn (used to draw the same scene two ways, one after the other) */
   @Nullable
   private java.util.function.BooleanSupplier hideWhen;
@@ -52,12 +54,21 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     return this;
   }
 
+  /** Enables clamped palette-aware smoothing inside the given sprite rectangle (in 4-bit texels). */
+  public QueuedModelStandard smoothSprite(final float u, final float v, final float w, final float h) {
+    this.smoothSprite = true;
+    this.spriteRect.set(u, v, w, h);
+    return this;
+  }
+
   @Override
   void acquire(final Obj obj, final int sequence) {
     super.acquire(obj, sequence);
     this.hasTranslucencyOverride = false;
     this.alpha = -1.0f;
     this.useTextureAlpha = false;
+    this.smoothSprite = false;
+    this.spriteRect.zero();
     this.hideWhen = null;
   }
 
@@ -163,6 +174,8 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
 
     this.shaderOptions.alpha(this.alpha);
     this.shaderOptions.useTextureAlpha(this.useTextureAlpha);
+    this.shaderOptions.smoothSprite(this.smoothSprite);
+    this.shaderOptions.spriteRect(this.spriteRect);
 
     if(this.hasTranslucencyOverride) {
       // Translucency override
