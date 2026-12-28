@@ -23,8 +23,8 @@ from build_player_v021 import LAUNCHERS, check_state_files
 from build_player_v030 import MAX_INDEX_BYTES
 from stage_player_v016 import build_jar
 
-# TODO: SHA-256 of the final English 0.3.0 ZIP
-BASE_SHA = '9346edb5babe455414bd052896664828f570310489e5fc49fefa4bf2ff8341a6'
+# The English v0.3.0-beta ZIP
+BASE_SHA = '473c27aa128d1ace01a3558665464afc7d0090acd669f438a36bc32418b029f9'
 BASE_RELEASE = 'sc-hd-player-v0.3.0-beta'
 VERSION = '0.3.0-beta'
 SUMMARY = "Seven HD Dragoons, improved field models, Albert's swaying cape, more HD villagers, battle fixes, and revised Chinese dialogue."

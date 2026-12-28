@@ -25,7 +25,7 @@
 
 - Seven HD Dragoons in battle and Dragoon scenes: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and the Divine Dragoon keep their original models for now.
 - Better upright field models for six heroes, a swaying cape for Albert in battle, and more HD villagers.
-- HD characters stay HD from the start of battle through the fade-out at the end.
+- HD characters stay HD from the start of battle through the fade-out at the end, and Dart's left hand turns the right way in his victory pose.
 - Fixed a crash when inspecting the locked mechanical door in Bale's sewer. Five small fixes from Severed Chains cover the Seles rear entrance, field map arrow, world map arrival, stats when unequipping, and saving larger settings files.
 - Chinese wording was corrected with players from Taiwan and mainland China. Japanese character forms in dialogue were replaced with Chinese ones.
 

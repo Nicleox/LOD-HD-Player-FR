@@ -16,7 +16,7 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 - 七位龙骑士有了高清模型：达特、拉威兹、阿尔巴特、罗丝、米兰达、席娜和梅尔，战斗和龙骑士剧情里都能看到。康哥尔、哈谢尔和神龙王龙骑士暂时保留原版模型。 / Seven HD Dragoons in battle and Dragoon scenes: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and the Divine Dragoon keep their original models for now.
 - 六位主角平时走动的模型改进了，站姿更挺直。阿尔巴特的披风在战斗中会摆动，也有更多村民换上了高清模型。 / Better upright field models for six heroes, a swaying cape for Albert in battle, and more HD villagers.
-- 从战斗开始到结束时画面变黑，人物都会一直保持高清。 / HD characters stay HD from the start of battle through the fade-out at the end.
+- 从战斗开始到结束时画面变黑，人物都会一直保持高清。达特胜利动作里的左手也不再反着。 / HD characters stay HD from the start of battle through the fade-out at the end, and Dart's left hand turns the right way in his victory pose.
 - 修正了在王都贝尔的地下水道查看上锁的机械门时游戏崩溃的问题。另外加入 Severed Chains 的五项小修复，涉及谢雷斯村后方的入口、场景里的箭头、到达大地图、卸下装备后的能力值，以及保存较大的设置文件。 / Fixed a crash when inspecting the locked mechanical door in Bale's sewer. Five small fixes from Severed Chains cover the Seles rear entrance, field map arrow, world map arrival, stats when unequipping, and saving larger settings files.
 - 根据台湾和大陆玩家的意见修正了中文用词，并把对话里的日文字形换成了中文字形。 / Chinese wording was corrected with players from Taiwan and mainland China. Japanese character forms in dialogue were replaced with Chinese ones.
 
