@@ -2,6 +2,7 @@ package legend.core.renderer;
 
 import legend.core.LitModel;
 import legend.core.gte.MV;
+import legend.game.combat.hd.HdEffects;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -15,7 +16,7 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
   private boolean hasTranslucencyOverride;
   private float alpha;
   private boolean useTextureAlpha;
-  private boolean smoothSprite;
+  private int spriteMode;
   private final Vector4f spriteRect = new Vector4f();
   /** Test aid: while this says true the model is queued but not drawn (used to draw the same scene two ways, one after the other) */
   @Nullable
@@ -56,7 +57,14 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
 
   /** Enables clamped palette-aware smoothing inside the given sprite rectangle (in 4-bit texels). */
   public QueuedModelStandard smoothSprite(final float u, final float v, final float w, final float h) {
-    this.smoothSprite = true;
+    this.spriteMode = 1;
+    this.spriteRect.set(u, v, w, h);
+    return this;
+  }
+
+  /** Enables procedural star rendering inside the given sprite rectangle (in 4-bit texels). */
+  public QueuedModelStandard mathSprite(final float u, final float v, final float w, final float h) {
+    this.spriteMode = 2;
     this.spriteRect.set(u, v, w, h);
     return this;
   }
@@ -67,7 +75,7 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     this.hasTranslucencyOverride = false;
     this.alpha = -1.0f;
     this.useTextureAlpha = false;
-    this.smoothSprite = false;
+    this.spriteMode = 0;
     this.spriteRect.zero();
     this.hideWhen = null;
   }
@@ -174,7 +182,7 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
 
     this.shaderOptions.alpha(this.alpha);
     this.shaderOptions.useTextureAlpha(this.useTextureAlpha);
-    this.shaderOptions.smoothSprite(this.smoothSprite);
+    this.shaderOptions.smoothSpriteMode(HdEffects.resolveSpriteMode(HdEffects.MODE, this.spriteMode, HdEffects.compareStep()));
     this.shaderOptions.spriteRect(this.spriteRect);
 
     if(this.hasTranslucencyOverride) {

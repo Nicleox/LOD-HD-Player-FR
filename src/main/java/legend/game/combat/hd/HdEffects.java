@@ -6,22 +6,101 @@ public final class HdEffects {
   public enum Mode {
     ORIGINAL,
     SMOOTH,
+    MATH,
+    COMPARE,
   }
 
   public static final Mode MODE = parseMode(System.getProperty("hdbattle.effects"));
+  public static final int STAR_SIZE = 32;
+  /** FNV-1a 64-bit hash of the decoded 32x32 ARGB pixels of the sparkle star sprite. */
+  public static final long STAR_HASH = 0x37950e3e3b7f627cL;
+
+  private static volatile int compareStep;
 
   private HdEffects() { }
 
   public static Mode parseMode(@Nullable final String value) {
-    if(value != null && value.trim().equalsIgnoreCase("smooth")) {
+    if(value == null) {
+      return Mode.ORIGINAL;
+    }
+
+    final String normalized = value.trim();
+    if(normalized.equalsIgnoreCase("smooth")) {
       return Mode.SMOOTH;
+    }
+    if(normalized.equalsIgnoreCase("math")) {
+      return Mode.MATH;
+    }
+    if(normalized.equalsIgnoreCase("compare")) {
+      return Mode.COMPARE;
     }
 
     return Mode.ORIGINAL;
   }
 
   public static boolean isSmooth() {
-    return MODE == Mode.SMOOTH;
+    return MODE != Mode.ORIGINAL;
+  }
+
+  public static boolean isMath() {
+    return MODE == Mode.MATH || MODE == Mode.COMPARE;
+  }
+
+  /**
+   * Current compare draw step (0 = original, 1 = smooth, 2 = math). Updated once per drawn frame from
+   * {@code FrameInterpolator.frameIndex()} before batches render, so it stays constant throughout drawing
+   * and matches the frame just rendered until the next frame begins.
+   */
+  public static int compareStep() {
+    return MODE == Mode.COMPARE ? compareStep : 0;
+  }
+
+  public static void setCompareStep(final int frameIndex) {
+    compareStep = Math.floorMod(frameIndex, 3);
+  }
+
+  /**
+   * Resolves the shader mode ({@code 0} = original, {@code 1} = smooth, {@code 2} = math) for a queued
+   * sprite with base {@code spriteMode} under the given {@link Mode} and compare step.
+   */
+  public static int resolveSpriteMode(final Mode mode, final int spriteMode, final int step) {
+    if(spriteMode == 0 || mode == Mode.ORIGINAL) {
+      return 0;
+    }
+
+    if(mode == Mode.COMPARE) {
+      if(step == 0) {
+        return 0;
+      }
+
+      return step == 2 && spriteMode == 2 ? 2 : 1;
+    }
+
+    if(mode == Mode.SMOOTH) {
+      return 1;
+    }
+
+    return spriteMode;
+  }
+
+  /** FNV-1a 64-bit hash over decoded ARGB pixels in row-major order. */
+  public static long hashArgbPixels(final int[] pixels) {
+    long hash = 0xcbf29ce484222325L;
+    for(final int argb : pixels) {
+      hash ^= (argb >>> 24) & 0xff;
+      hash *= 0x100000001b3L;
+      hash ^= (argb >>> 16) & 0xff;
+      hash *= 0x100000001b3L;
+      hash ^= (argb >>> 8) & 0xff;
+      hash *= 0x100000001b3L;
+      hash ^= argb & 0xff;
+      hash *= 0x100000001b3L;
+    }
+    return hash;
+  }
+
+  public static boolean isStarSprite(final int[] pixels) {
+    return pixels.length == STAR_SIZE * STAR_SIZE && hashArgbPixels(pixels) == STAR_HASH;
   }
 
   /**

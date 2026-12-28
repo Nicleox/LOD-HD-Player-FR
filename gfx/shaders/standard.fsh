@@ -76,12 +76,74 @@ void main() {
 
   int translucencyMode = int(translucency);
   float smoothCoverage = 1.0;
-  bool useSmooth = smoothSprite != 0.0 && vertBpp == 0;
+  bool useSmooth = smoothSprite == 1.0 && vertBpp == 0;
+  bool useMath = smoothSprite == 2.0 && vertBpp == 0;
 
   // Textured
   if(textured) {
     vec4 texColour;
-    if(useSmooth) {
+    if(useMath) {
+      if(discardTranslucency == 1.0 && translucent) {
+        discard;
+      }
+
+      vec2 spriteUv = (vertUv + uvOffset - spriteRect.xy) / max(spriteRect.zw, vec2(1.0));
+      vec2 p = spriteUv - 0.5;
+      float edge = max(abs(p.x), abs(p.y));
+      float r = length(p);
+      float dLong = abs(p.x + p.y) * 0.70710678;
+      float dShort = abs(p.x - p.y) * 0.70710678;
+      float pxDiagLong = fwidth(p.x - p.y) * 0.70710678;
+      float pxDiagShort = fwidth(p.x + p.y) * 0.70710678;
+      float pxR = max(fwidth(p.x), fwidth(p.y));
+
+      float quadMask = 1.0 - smoothstep(0.455, 0.488, edge);
+      if(quadMask <= 0.0) {
+        discard;
+      }
+
+      // Smooth rounded white core with lilac-blue falloff
+      float coreHot = pow(max(1.0 - smoothstep(0.035, 0.17, r), 0.0), 1.30);
+      float coreHalo = pow(max(1.0 - smoothstep(0.02, 0.285, r), 0.0), 1.05);
+      vec3 starRgb = vec3(coreHot * 1.18) + vec3(0.76, 0.70, 1.00) * (coreHalo * vec3(1.24, 1.20, 1.46));
+
+      // Two long diagonal rays (top-left to bottom-right), thin, soft, purple tips
+      float lenLong = 0.635;
+      float tLong = clamp(dLong / lenLong, 0.0, 1.0);
+      float wLong = 0.098 * pow(max(1.0 - tLong, 0.0), 0.52) + 0.002;
+      float wLongEff = max(wLong, pxDiagLong * 0.85);
+      float acrossLong = pow(max(1.0 - smoothstep(0.0, wLongEff, dShort), 0.0), 1.45) * (wLong / wLongEff);
+      float alongLong = (1.0 - smoothstep(0.06, lenLong, dLong)) * smoothstep(0.10, 0.21, dLong);
+      float longTipGlow = (1.0 - smoothstep(0.28, lenLong, dLong)) * smoothstep(0.16, 0.30, dLong);
+      float longVal = acrossLong * (alongLong * 1.18 + longTipGlow * 0.62);
+      vec3 tintLong = mix(vec3(0.74, 0.68, 1.00), vec3(0.44, 0.34, 0.80), smoothstep(0.18, 0.90, tLong));
+      starRgb += tintLong * longVal;
+
+      // Two short diagonal rays (top-right to bottom-left), thin, soft, purple tips
+      float lenShort = 0.48;
+      float tShort = clamp(dShort / lenShort, 0.0, 1.0);
+      float wShort = 0.088 * pow(max(1.0 - tShort, 0.0), 0.56) + 0.002;
+      float wShortEff = max(wShort, pxDiagShort * 0.85);
+      float acrossShort = pow(max(1.0 - smoothstep(0.0, wShortEff, dLong), 0.0), 1.45) * (wShort / wShortEff);
+      float alongShort = (1.0 - smoothstep(0.06, lenShort, dShort)) * smoothstep(0.10, 0.21, dShort);
+      float shortVal = acrossShort * alongShort * 1.16;
+      vec3 tintShort = mix(vec3(0.72, 0.66, 1.00), vec3(0.40, 0.30, 0.74), smoothstep(0.18, 0.90, tShort));
+      starRgb += tintShort * shortVal;
+
+      // Faint dark-blue thin soft ring
+      float rRing = 0.415;
+      float wRing = 0.066;
+      float wRingEff = max(wRing, pxR * 0.85);
+      float ringVal = pow(max(1.0 - smoothstep(0.0, wRingEff, abs(r - rRing)), 0.0), 1.25) * (wRing / wRingEff);
+      starRgb += vec3(0.072, 0.066, 0.285) * ringVal;
+
+      starRgb = clamp(starRgb * quadMask, 0.0, 1.0);
+      if(starRgb.r <= 0.0 && starRgb.g <= 0.0 && starRgb.b <= 0.0) {
+        discard;
+      }
+
+      texColour = vec4(starRgb, 1.0 / 31.0);
+    } else if(useSmooth) {
       vec2 sampleUv = vertUv + uvOffset;
       vec2 minUv = spriteRect.xy + uvOffset;
       vec2 maxUv = minUv + max(spriteRect.zw - 1.0, 0.0);

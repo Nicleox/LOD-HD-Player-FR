@@ -191,31 +191,40 @@ public final class HdEffectSpriteLogger {
     }
   }
 
-  private static void writePng(final int id, final SpriteKey key) {
-    final Gpu gpu = GameEngine.GPU;
-    final int absW = Math.abs(key.w);
-    final int absH = Math.abs(key.h);
-    if(gpu == null || absW <= 0 || absH <= 0) {
-      return;
+  public static int[] readSprite4BitArgb(
+    final Gpu gpu,
+    final int u,
+    final int v,
+    final int w,
+    final int h,
+    final int vramX,
+    final int vramY,
+    final int clutX,
+    final int clutY
+  ) {
+    final int absW = Math.abs(w);
+    final int absH = Math.abs(h);
+    if(absW <= 0 || absH <= 0) {
+      return new int[0];
     }
 
-    final int startU = key.w >= 0 ? key.u : key.u + key.w;
-    final int startV = (key.h >= 0 ? key.v : key.v + key.h) & 0xff;
-    final BufferedImage image = new BufferedImage(absW, absH, BufferedImage.TYPE_INT_ARGB);
+    final int startU = w >= 0 ? u : u + w;
+    final int startV = (h >= 0 ? v : v + h) & 0xff;
+    final int[] pixels = new int[absW * absH];
 
     for(int y = 0; y < absH; y++) {
-      final int py = key.vramY + startV + y;
+      final int py = vramY + startV + y;
       for(int x = 0; x < absW; x++) {
         final int tx = startU + x;
-        final int px = key.vramX + (tx >> 2);
+        final int px = vramX + (tx >> 2);
         if(px < 0 || px >= gpu.vramWidth || py < 0 || py >= gpu.vramHeight) {
           continue;
         }
 
         final int indexWord = gpu.getPixel15(px, py);
         final int p = (indexWord >>> ((tx & 3) << 2)) & 0xf;
-        final int cx = key.clutX + p;
-        final int cy = key.clutY;
+        final int cx = clutX + p;
+        final int cy = clutY;
         if(cx < 0 || cx >= gpu.vramWidth || cy < 0 || cy >= gpu.vramHeight) {
           continue;
         }
@@ -228,9 +237,24 @@ public final class HdEffectSpriteLogger {
         final int r = (pixel15 & 0x1f) * 255 / 31;
         final int g = ((pixel15 >>> 5) & 0x1f) * 255 / 31;
         final int b = ((pixel15 >>> 10) & 0x1f) * 255 / 31;
-        image.setRGB(x, y, 0xff00_0000 | (r << 16) | (g << 8) | b);
+        pixels[y * absW + x] = 0xff00_0000 | (r << 16) | (g << 8) | b;
       }
     }
+
+    return pixels;
+  }
+
+  private static void writePng(final int id, final SpriteKey key) {
+    final Gpu gpu = GameEngine.GPU;
+    final int absW = Math.abs(key.w);
+    final int absH = Math.abs(key.h);
+    if(gpu == null || absW <= 0 || absH <= 0) {
+      return;
+    }
+
+    final int[] pixels = readSprite4BitArgb(gpu, key.u, key.v, key.w, key.h, key.vramX, key.vramY, key.clutX, key.clutY);
+    final BufferedImage image = new BufferedImage(absW, absH, BufferedImage.TYPE_INT_ARGB);
+    image.setRGB(0, 0, absW, absH, pixels, 0, absW);
 
     try {
       ImageIO.write(image, "png", LOG_DIR.resolve(id + ".png").toFile());

@@ -17,6 +17,7 @@ import legend.core.platform.input.InputKey;
 import legend.core.platform.input.InputMod;
 import legend.game.EngineState;
 import legend.game.combat.Battle;
+import legend.game.combat.hd.HdEffects;
 import legend.game.debugger.Debugger;
 import legend.game.scripting.FlowControl;
 import legend.game.scripting.RunningScript;
@@ -1084,6 +1085,7 @@ public class RenderEngine {
           this.api.clear(true, false, false);
 
           // Adapted from qmqz/Limitless-Dragoon, tag release-1.0 (tip commit a0ce1c3d), AGPL-3.0 (see above)
+          HdEffects.setCompareStep(this.interpolator.frameIndex());
           this.interpolator.apply(this.mainBatch, this.camera3d);
           this.flushDeferredUploads();
 
