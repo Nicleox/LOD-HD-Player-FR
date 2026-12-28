@@ -20,7 +20,7 @@ WORKSPACE = ENGINE.parents[1]
 BASE = WORKSPACE / "tmp" / "v033-qual-companion" / "player-v015"
 OUT = WORKSPACE / "tmp" / "v016-test-build"
 # Derivative folder names promoted since v0.1.5.
-PROMOTED = ("battle-rig-v2", "runtime-rig-v4", "native-field-runtime-v2")
+PROMOTED = ("battle-rig-v2", "battle-rig-v3", "runtime-rig-v4", "runtime-rig-v5", "native-field-runtime-v2")
 
 
 def sha(path):

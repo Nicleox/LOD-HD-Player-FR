@@ -1171,7 +1171,15 @@ tasks.register('customWeaponTest', Test) {
   testLogging { events 'passed', 'skipped', 'failed' }
 }
 
+tasks.register('companionManagerTest', Exec) {
+  group = 'verification'
+  description = 'Checks Companion manager generation against the release template.'
+  commandLine(OperatingSystem.current().windows ? 'python' : 'python3',
+    '-B', 'tools/release/tests/test_companion_manager.py')
+}
+
 tasks.register('releaseInfrastructureTest', Test) {
+  dependsOn 'companionManagerTest'
   testClassesDirs = sourceSets.test.output.classesDirs
   classpath = sourceSets.test.runtimeClasspath
   useJUnitPlatform()
@@ -1189,6 +1197,7 @@ tasks.register('releaseInfrastructureTest', Test) {
   include '**/IoHelperTest.class'
   include '**/RetailAudioTest.class'
   include '**/FruegelReleaseTest.class'
+  include '**/DragoonReleaseTest.class'
   include '**/ReleaseGfxCoverageTest.class'
   include '**/FruegelModTest.class'
   include '**/SceneryLauncherTest.class'
@@ -1202,7 +1211,8 @@ tasks.register('releaseInfrastructureTest', Test) {
   include '**/DartV3BattleTest.class'
   include '**/BattlePromotionTest.class'
   include '**/FieldPromotionTest.class'
-  ['m32b.package', 'm32b.state', 'm32b.retail', 'm32b.java', 'm32b.development', 'm32b.runtimeLock'].each { key ->
+  ['m32b.package', 'm32b.state', 'm32b.retail', 'm32b.java', 'm32b.development', 'm32b.runtimeLock',
+   'release.expectAllSevenDragoons'].each { key ->
     systemProperty key, System.getProperty(key, '')
   }
   testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true }
@@ -1515,12 +1525,36 @@ tasks.register('battleBetaUnifiedTest', Test) {
 }
 
 // Player v0.1.3: built-in HD enemies (Urobolus chain driver pinned to the offline retarget; enemy registry). Headless, no game data.
+def enemyHdTestNames = [
+  'legend.game.combat.hd.UrobolusChainDriverTest',
+  'legend.game.combat.hd.PlayerCatalogAdditivityTest'
+]
+def enemyHdTestClassDirs = sourceSets.test.output.classesDirs
+
+// Gradle skips Test actions on NO-SOURCE, so verify the compiled classes in a separate task.
+tasks.register('verifyEnemyHdTestClasses') {
+  dependsOn 'testClasses'
+  doLast {
+    def missing = enemyHdTestNames.findAll { name ->
+      def classFile = name.replace('.', '/') + '.class'
+      !enemyHdTestClassDirs.any { dir -> new File(dir, classFile).isFile() }
+    }
+    if(!missing.isEmpty()) {
+      throw new GradleException("enemyHdTest is missing required test classes: ${missing.join(', ')}")
+    }
+  }
+}
+
 tasks.register('enemyHdTest', Test) {
-  testClassesDirs = sourceSets.test.output.classesDirs
+  group = 'verification'
+  dependsOn 'verifyEnemyHdTestClasses'
+  testClassesDirs = enemyHdTestClassDirs
   classpath = sourceSets.test.runtimeClasspath
   useJUnitPlatform()
-  include '**/UrobolusChainDriverTest.class'
-  include '**/PlayerCatalogAdditivityTest.class'
+  filter {
+    enemyHdTestNames.each { includeTestsMatching it }
+    failOnNoMatchingTests = true
+  }
   testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat 'full' }
 }
 
@@ -1736,11 +1770,13 @@ def studioUnitClasses = ['QualityGateFailureInjectionTest', 'StudioDualQuaternio
                          'NpcLocomotionTest', 'NpcLocomotionControllerTest', 'NpcAcceptanceTest'].collect { "**/posestudio/${it}.class" } +
   ['**/hdactor/HdActorManifestTest.class', '**/hdactor/HdPoseProducerTest.class', '**/combat/hd/GenericHdBattleBodyTest.class',
    '**/combat/trellis/HdLightingTest.class', '**/submap/NpcLocomotionRigTest.class', '**/submap/NpcRobedBodyTest.class',
-   '**/combat/hd/HdBattleRenderHooksTest.class', '**/combat/hd/HdBattleCloneHookTest.class', '**/renderer/HdRenderContextTest.class', '**/renderer/RenderEngineHooksTest.class',
+   '**/combat/hd/HdBattleRenderHooksTest.class', '**/combat/hd/HdBattleCloneHookTest.class', '**/combat/hd/HdBattleDragoonTest.class', '**/combat/hd/HdBattleEndFadeTest.class', '**/renderer/HdRenderContextTest.class', '**/renderer/RenderEngineHooksTest.class',
    '**/renderer/RenderHookWiringTest.class', '**/renderer/LitShaderAlphaTest.class', '**/submap/PendingLoadTest.class', '**/submap/PlayerFacingOriginTest.class', '**/inventory/screens/OverflowListCursorTest.class', '**/types/NewRootStructTest.class', '**/audio/opus/OpusTagsTest.class',
    '**/renderer/ResourceLifetimeTest.class', '**/saves/AtomicFileWriterTest.class', '**/textures/ImageLoadTest.class', '**/submap/SobjTexturesTest.class',
-   '**/renderer/FrameInterpolatorTest.class', '**/combat/hd/HdPoseBlendTest.class', '**/platform/FrameTimingTest.class', '**/combat/hd/HdGpuSkinTest.class', '**/combat/hd/HdGpuSkinGenericTest.class', '**/combat/hd/HdPartVisibilityTest.class', '**/hdactor/HdActorGlbTest.class', '**/renderer/HdPbrShaderMathTest.class', '**/combat/hd/ConstructionScopeTest.class', '**/renderer/ShaderBuildStatusTest.class',
-   '**/platform/ActionLateAllowanceTest.class', '**/renderer/VsyncClockTest.class', '**/combat/hd/WrappedBodiesBlendTest.class', '**/renderer/SmoothTimingWiringTest.class']
+   '**/renderer/FrameInterpolatorTest.class', '**/combat/hd/HdPoseBlendTest.class', '**/combat/hd/HdCapeSwayTest.class', '**/platform/FrameTimingTest.class', '**/combat/hd/HdGpuSkinTest.class', '**/combat/hd/HdGpuSkinGenericTest.class', '**/combat/hd/HdPartVisibilityTest.class', '**/hdactor/HdActorGlbTest.class', '**/renderer/HdPbrShaderMathTest.class', '**/combat/hd/ConstructionScopeTest.class', '**/renderer/ShaderBuildStatusTest.class',
+   '**/platform/ActionLateAllowanceTest.class', '**/renderer/VsyncClockTest.class', '**/combat/hd/WrappedBodiesBlendTest.class', '**/renderer/SmoothTimingWiringTest.class',
+    '**/submap/FieldTransitionCleanupOrderTest.class', '**/inventory/EquipmentTest.class', '**/saves/ConfigStorageTest.class', '**/wmap/WmapStaticsSelesTest.class',
+    '**/release/DragoonReleaseTest.class']
 def studioPackagedClasses = ['PackagedClosureGateTest', 'StudioPackagedAppGuiTest', 'M5F1PackagedStudioTest',
                             'WeightOptimizerV2PackagedTest', 'WeightOptimizerV3PackagedTest', 'TdB2PackagedUiTest'].collect { "**/posestudio/${it}.class" }
 
@@ -1847,6 +1883,7 @@ tasks.register('studioUnitTest', Test) {
   requireStudioResults(delegate)
   maxHeapSize = '2g'
   maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
+  systemProperty 'release.expectAllSevenDragoons', System.getProperty('release.expectAllSevenDragoons', '')
   include studioUnitClasses
   useJUnitPlatform { excludeTags 'filesystem-junction', 'filesystem-privilege' }
 }
@@ -2138,7 +2175,7 @@ tasks.register('packagingChecksTest', Test) {
 tasks.register('packagedArtifactCheck', JavaExec) {
   group = 'verification'
   description = 'Checks the Player and Studio JARs for missing classes and resources, and Player use of Studio-only classes.'
-  dependsOn 'jar', 'poseStudioJar', 'poseStudioLibs', 'testClasses', 'processResources', 'packagingChecksTest'
+  dependsOn 'jar', 'poseStudioJar', 'poseStudioLibs', 'testClasses', 'processResources', 'packagingChecksTest', 'enemyHdTest'
   classpath = files(sourceSets.test.output.classesDirs)
   mainClass = 'legend.game.packaging.PackagedArtifactCheck'
   args tasks.named('jar').flatMap { it.archiveFile }.get().asFile.absolutePath,

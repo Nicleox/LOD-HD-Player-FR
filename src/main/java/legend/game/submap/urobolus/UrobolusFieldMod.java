@@ -74,14 +74,7 @@ public final class UrobolusFieldMod {
 
   @EventListener
   public void rendering(final RenderEvent event) {
-    if(this.smap == null) {
-      return;
-    }
-    final boolean leaving = currentEngineState_8004dd04 != this.smap || switch(this.smap.smapLoadingStage_800cb430) {
-      case TRANSITION_TO_ENGINE_STATE_18, TRANSITION_TO_COMBAT_19, TRANSITION_TO_TITLE_20, TRANSITION_TO_FMV_21 -> true;
-      default -> false;
-    };
-    if(leaving) {
+    if(this.smap != null && currentEngineState_8004dd04 != this.smap) {
       this.reset();
     }
   }
