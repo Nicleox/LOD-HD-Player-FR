@@ -2,17 +2,37 @@ package legend.game.combat.hd;
 
 import legend.core.gpu.Gpu;
 import legend.core.gpu.Rect4i;
+import legend.core.renderer.Obj;
 import legend.core.renderer.QueuedModelBattleTmd;
+import legend.core.renderer.Shader;
+import legend.core.renderer.ShaderOptionsBattleTmd;
+import legend.core.renderer.ShaderOptionsBattleTmdEffect;
+import legend.core.renderer.ShaderUniformFloat;
+import legend.core.renderer.ShaderUniformInt;
+import legend.core.renderer.ShaderUniformMat4;
+import legend.core.renderer.ShaderUniformVec2;
+import legend.core.renderer.ShaderUniformVec3;
+import legend.core.renderer.ShaderUniformVec4;
+import legend.core.renderer.Texture;
+import legend.core.renderer.TextureDataFormat;
+import legend.core.renderer.TextureDataType;
+import legend.core.renderer.TextureInternalFormat;
+import legend.core.renderer.Translucency;
 import legend.game.tim.Tim;
 import legend.game.tmd.TmdCpuMesh;
 import legend.game.tmd.TmdObjLoaderMesh;
 import legend.game.tmd.TmdPart;
 import legend.game.tmd.TmdRingSubdivider;
 import legend.game.unpacker.FileData;
+import org.joml.Matrix4fc;
+import org.joml.Vector2fc;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import org.joml.Vector4fc;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import javax.annotation.Nullable;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.StringWriter;
@@ -23,6 +43,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HdEffectsTest {
@@ -287,7 +310,7 @@ class HdEffectsTest {
   }
 
   @Test
-  void battleTmdEffectShaderUsesBlocksWrappingAndOnlyDiscardsZeroClutWord() throws IOException {
+  void copiedShaderIndexZeroAndPartialScrollMathMatchesFragmentShaderText() throws IOException {
     final String source = Files.readString(Path.of("gfx", "shaders", "battle_tmd_effect.fsh")).replace("\r\n", "\n");
     assertFalse(source.contains("effectShapes"), "3D shader must not bind effectShapes");
     assertFalse(source.contains("evalDataShapeBrightness"), "3D shader must not contain 3D formula code");
@@ -295,34 +318,59 @@ class HdEffectsTest {
     assertFalse(source.contains("pIndex"), "3D shader must not test palette index 0");
     assertFalse(source.contains("faceUvBounds.xy + uvOffset"), "block ownership must use unshifted faceUvBounds");
     assertTrue(source.contains("uniform vec4 effectBlocks[64];"));
+    assertTrue(source.contains("if((vertFlags & 0x20) != 0)"));
+    assertTrue(source.contains("int origDecision = (vertFlags >> 6) & 0x1f;"));
     assertTrue(source.contains("vec4 fBounds = faceUvBounds;"));
     assertTrue(source.contains("if(matchCount == 1)"));
     assertTrue(source.contains("int wrapCoord(int c, int lo, int hi)"));
     assertTrue(source.contains("clutWord == 0u ? 0.0 : 1.0"));
     assertTrue(source.contains("if(texelCoverage(wNearest) <= 0.0) {\n        discard;"));
     assertTrue(source.contains("useEffectSmooth ? 0.5 * smoothCoverage : 0.5"));
+    assertTrue(source.contains("bool x0InScroll = !hasScrollRect || (x0 >= sMin.x && x0 <= sMax.x);"));
+    assertTrue(source.contains("bool x1InScroll = !hasScrollRect || (x1 >= sMin.x && x1 <= sMax.x);"));
+    assertTrue(source.contains("bool anyWrapped = y00 != y0Clamp || y01 != y1Clamp || y10 != y0Clamp || y11 != y1Clamp;"));
+    assertTrue(source.contains("if(hasScrollRect && anyWrapped && x0InScroll != x1InScroll)"));
 
-    // Verify exact pixel rule on a synthetic 2x1 4-bit texture: index 0 has visible red 0x801f, index 5 is 0x0000
+    // Mirror of GLSL texelCoverage(clutWord) and midpoint blend: index 0 has visible red 0x801f, index 5 is 0x0000
     final int[] clut = new int[16];
-    clut[0] = 0x801f; // visible STP red at index 0
-    clut[1] = 0x83e0; // visible STP green at index 1
-    clut[5] = 0x0000; // empty word at non-zero index 5
-    final int word0 = clut[0];
-    final int word1 = clut[1];
-    final int word5 = clut[5];
-    assertEquals(1.0f, word0 == 0 ? 0.0f : 1.0f, 1e-6f);
-    assertEquals(0.0f, word5 == 0 ? 0.0f : 1.0f, 1e-6f);
-    // Midpoint blend between visible index-0 red (1,0,0) and index-1 green (0,1,0) must include index 0
-    final float cov0 = word0 == 0 ? 0.0f : 1.0f;
-    final float cov1 = word1 == 0 ? 0.0f : 1.0f;
-    final float w0 = 0.5f;
-    final float w1 = 0.5f;
-    final float cov = w0 * cov0 + w1 * cov1;
-    final float r = (1.0f * w0 * cov0 + 0.0f * w1 * cov1) / cov;
-    final float g = (0.0f * w0 * cov0 + 1.0f * w1 * cov1) / cov;
+    clut[0] = 0x801f;
+    clut[1] = 0x83e0;
+    clut[5] = 0x0000;
+    assertEquals(1.0f, clut[0] == 0 ? 0.0f : 1.0f, 1e-6f);
+    assertEquals(0.0f, clut[5] == 0 ? 0.0f : 1.0f, 1e-6f);
+    final float cov0 = clut[0] == 0 ? 0.0f : 1.0f;
+    final float cov1 = clut[1] == 0 ? 0.0f : 1.0f;
+    final float cov = 0.5f * cov0 + 0.5f * cov1;
     assertEquals(1.0f, cov, 1e-6f);
-    assertEquals(0.5f, r, 1e-6f);
-    assertEquals(0.5f, g, 1e-6f);
+    assertEquals(0.5f, (1.0f * 0.5f * cov0) / cov, 1e-6f);
+    assertEquals(0.5f, (1.0f * 0.5f * cov1) / cov, 1e-6f);
+
+    // Mirror of GLSL partial-width scroll boundary rule: block [0..31, 0..15], scroll [0..15, 4..11]
+    final int iMinX = 0, iMaxX = 31, iMinY = 0, iMaxY = 15;
+    final int sMinX = 0, sMaxX = 15, sMinY = 4, sMaxY = 11;
+    final int nx = 15;
+    final int x0 = 15, x1 = 16;
+    final int iBaseY = 3;
+    final boolean inScrollY = true;
+    final boolean nxInScroll = nx >= sMinX && nx <= sMaxX;
+    final boolean x0InScroll = x0 >= sMinX && x0 <= sMaxX;
+    final boolean x1InScroll = x1 >= sMinX && x1 <= sMaxX;
+    final int y0Clamp = Math.max(iMinY, Math.min(iMaxY, iBaseY));
+    final int y1Clamp = Math.max(iMinY, Math.min(iMaxY, iBaseY + 1));
+    final int y00 = (inScrollY && x0InScroll) ? wrapCoordJava(iBaseY, sMinY, sMaxY) : y0Clamp;
+    final int y01 = (inScrollY && x0InScroll) ? wrapCoordJava(iBaseY + 1, sMinY, sMaxY) : y1Clamp;
+    final int y10 = (inScrollY && x1InScroll) ? wrapCoordJava(iBaseY, sMinY, sMaxY) : y0Clamp;
+    final int y11 = (inScrollY && x1InScroll) ? wrapCoordJava(iBaseY + 1, sMinY, sMaxY) : y1Clamp;
+    assertEquals(11, y00);
+    assertEquals(4, y01);
+    assertEquals(3, y10);
+    assertEquals(4, y11);
+    final boolean anyWrapped = y00 != y0Clamp || y01 != y1Clamp || y10 != y0Clamp || y11 != y1Clamp;
+    assertTrue(anyWrapped && x0InScroll != x1InScroll);
+    final float wx0 = x0InScroll == nxInScroll ? 1.0f : 0.0f;
+    final float wx1 = x0InScroll == nxInScroll ? 0.0f : 1.0f;
+    assertEquals(1.0f, wx0, 1e-6f);
+    assertEquals(0.0f, wx1, 1e-6f);
   }
 
   @Test
@@ -369,7 +417,7 @@ class HdEffectsTest {
   }
 
   @Test
-  void invalidatesOverlappingUploadsUnloadsPackageAndCommitsMetadataInOrder() {
+  void invalidatesOverlappingUploadsUnloadsPackageAndCommitsMetadataInOrder() throws java.io.IOException {
     HdEffects.registerPackageClut(0, 10, new int[] { 0x0000, 0x801f }, 4274);
     HdEffects.registerTextureBlock(new HdEffects.TextureBlock(4274, 0, 0, 0, 0, 16, 16, 0, 0, 4, 16, 0b0010, false, false));
     HdEffects.registerPackageClut(16, 10, new int[] { 0x0000, 0x801f }, 4114);
@@ -394,17 +442,146 @@ class HdEffectsTest {
     assertNotNull(HdEffects.effectSourceOf(p4114));
     assertNotNull(HdEffects.findContainingBlock(0, 0, 16, 0, 31, 15));
 
-    // Gpu metadata queue runs in FIFO order and scroll copies do not invalidate blocks
-    final Gpu gpu = new Gpu();
+    // Original mode (tracking disabled on Gpu): uploads do not increment/publish generation, touch queue, or accept listeners
+    final Gpu originalGpu = new Gpu();
+    assertThrows(IllegalStateException.class, () -> originalGpu.setVramWriteListener((x, y, w, h, s) -> { }));
+    final List<String> origEvents = new ArrayList<>();
+    final Texture origTex = recordingTexture("orig-vram15", origEvents);
+    try {
+      originalGpu.vramTexture15 = origTex;
+      originalGpu.uploadData15(new Rect4i(0, 0, 2, 1), new int[] { 0x801f, 0x83e0 });
+      originalGpu.copyVramToVram(0, 0, 2, 0, 2, 1, true);
+      assertEquals(0, originalGpu.vramGeneration());
+      assertEquals(0, originalGpu.publishedVramGeneration());
+      originalGpu.updateVramTexture();
+      assertEquals(List.of("texUpload"), origEvents);
+      assertEquals(0, originalGpu.publishedVramGeneration());
+    } finally {
+      origTex.delete();
+      Texture.deleteTextures();
+    }
+
+    // Production Gpu.updateVramTexture() publishes vramTexture15 BEFORE metadata FIFO runs;
+    // uploadWithVramMetadata queues upload + register under one vramLock hold.
+    final Gpu gpu = new Gpu(true);
     final List<String> events = new ArrayList<>();
-    gpu.setVramWriteListener((x, y, w, h, isScroll) -> events.add("write:" + x + "," + y + "," + w + "," + h + ":" + isScroll));
-    gpu.enqueueVramMetadata(() -> events.add("register"));
-    gpu.copyVramToVram(0, 0, 4, 0, 4, 16, true);
-    gpu.uploadData15(new Rect4i(4, 0, 1, 1), new int[] { 0x801f });
-    assertTrue(events.isEmpty(), "metadata must wait for GPU upload commit");
-    gpu.flushPendingVramMetadata();
-    assertEquals(List.of("register", "write:4,0,4,16:true", "write:4,0,1,1:false"), events);
-    assertEquals(gpu.vramGeneration(), gpu.publishedVramGeneration());
+    final Texture recTex = recordingTexture("tracked-vram15", events);
+    try {
+      gpu.vramTexture15 = recTex;
+      gpu.setVramWriteListener((x, y, w, h, isScroll) -> events.add("write:" + x + "," + y + "," + w + "," + h + ":" + isScroll));
+      gpu.uploadWithVramMetadata(
+        () -> gpu.uploadData15(new Rect4i(0, 0, 4, 2), new int[8]),
+        () -> events.add("register")
+      );
+      gpu.copyVramToVram(0, 0, 4, 0, 4, 16, true);
+      gpu.uploadData15(new Rect4i(4, 0, 1, 1), new int[] { 0x801f });
+      assertTrue(events.isEmpty(), "metadata must wait for GPU upload commit");
+      gpu.updateVramTexture();
+      assertEquals(List.of("texUpload", "write:0,0,4,2:false", "register", "write:4,0,4,16:true", "write:4,0,1,1:false"), events);
+      assertEquals(gpu.vramGeneration(), gpu.publishedVramGeneration());
+      assertEquals(3, gpu.vramGeneration());
+    } finally {
+      recTex.delete();
+      Texture.deleteTextures();
+    }
+
+    // Late TIM callback after unloadPackage registers nothing; old unload token does not wipe newer reload
+    final Tim tim = buildTim4Bit(0, 30, new short[] { 0x0000, (short)0x801f }, 0, 0, 4, 2, new short[8]);
+    final long tok1 = HdEffects.beginPackageLoadForMode(4274, HdEffects.Mode.MATH);
+    HdEffects.unloadPackageForMode(4274, tok1, HdEffects.Mode.MATH);
+    assertFalse(HdEffects.registerTimForMode(tim, 4274, tok1, HdEffects.Mode.MATH));
+    assertNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
+    final long tok2 = HdEffects.beginPackageLoadForMode(4274, HdEffects.Mode.MATH);
+    assertTrue(HdEffects.registerTimForMode(tim, 4274, tok2, HdEffects.Mode.MATH));
+    HdEffects.unloadPackageForMode(4274, tok1, HdEffects.Mode.MATH);
+    assertNotNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
+
+    // Scroll copy outside any recorded scroll rect (e.g., scratch write) invalidates like any other write
+    HdEffects.markTextureBlockScrollingVForMode(new Rect4i(20, 20, 4, 4), HdEffects.Mode.MATH);
+    HdEffects.onVramWriteForMode(0, 0, 2, 1, true, HdEffects.Mode.MATH);
+    assertNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
+
+    // Scratch copies to (960, ...) in Battle.java and Models.java must pass isScroll = false
+    final String battleSrc = Files.readString(Path.of("src", "main", "java", "legend", "game", "combat", "Battle.java"));
+    final String modelsSrc = Files.readString(Path.of("src", "main", "java", "legend", "game", "Models.java"));
+    assertFalse(battleSrc.contains("960, 256, rect.w, h, true"));
+    assertFalse(battleSrc.contains("960, 256, w, s1, true"));
+    assertFalse(battleSrc.contains("960, s6, w, s4, true"));
+    assertFalse(modelsSrc.contains("960, 256, w, secondaryYOffsetH, true"));
+    assertFalse(modelsSrc.contains("960, secondaryYOffsetH + 256, w, h, true"));
+    assertFalse(modelsSrc.contains("960, h + 256, w, secondaryYOffsetH, true"));
+    // Battle HUD package 4114 must pass a real load token (never bare uploadTims(files, 4114))
+    assertFalse(battleSrc.contains("uploadTims(files, 4114)"));
+    assertTrue(battleSrc.contains("uploadTims(files, 4114, hudToken)"));
+    assertTrue(battleSrc.contains("captureClearEpoch()"));
+    assertTrue(battleSrc.contains("clearEffectPackageParts(clearEpoch)"));
+  }
+
+  @Test
+  void endToEndTimUploadRegistersRealBlockAndClutAndDeferredClearSparesNewerToken() {
+    HdEffects.clearEffectPackageParts();
+    // Real 4-bit TIM: CLUT has index 0 = 0x0000 (transparent), index 1 = 0x801f (STP red), index 2 = 0x03e0 (opaque green);
+    // image is 4x2 words (16x2 4-bit pixels) filled with index 1 -> pure_stp.
+    final short[] clut = { 0x0000, (short)0x801f, 0x03e0 };
+    final short[] img = new short[8];
+    java.util.Arrays.fill(img, (short)0x1111);
+    final Tim tim = buildTim4Bit(0, 30, clut, 0, 0, 4, 2, img);
+
+    final Gpu gpu = new Gpu(true);
+    final List<String> texEvents = new ArrayList<>();
+    final Texture recTex = recordingTexture("e2e-vram15", texEvents);
+    try {
+      gpu.vramTexture15 = recTex;
+      gpu.setVramWriteListener((x, y, w, h, isScroll) -> HdEffects.onVramWriteForMode(x, y, w, h, isScroll, HdEffects.Mode.MATH));
+
+      final long tok1 = HdEffects.beginPackageLoadForMode(4274, HdEffects.Mode.MATH);
+      gpu.uploadWithVramMetadata(
+        () -> {
+          gpu.uploadData15(tim.getImageRect(), tim.getImageData());
+          if(tim.hasClut()) {
+            gpu.uploadData15(tim.getClutRect(), tim.getClutData());
+          }
+        },
+        () -> HdEffects.registerTimForMode(tim, 4274, tok1, HdEffects.Mode.MATH)
+      );
+
+      // Nothing committed or registered until updateVramTexture() runs
+      assertTrue(texEvents.isEmpty());
+      assertNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
+
+      gpu.updateVramTexture();
+
+      assertEquals(List.of("texUpload"), texEvents);
+      assertEquals(2, gpu.vramGeneration());
+      assertEquals(gpu.vramGeneration(), gpu.publishedVramGeneration());
+      final HdEffects.TextureBlock block = HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1);
+      assertNotNull(block);
+      assertEquals(4274, block.packageId());
+      assertEquals(0b0010, block.usedIndexMask());
+      assertEquals("pure_stp", HdEffects.classifyBlock(block, 0, 30));
+
+      // Overlapping write invalidates the registered block on commit
+      gpu.uploadData15(new Rect4i(0, 0, 1, 1), new int[] { 0x001f });
+      assertNotNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
+      gpu.updateVramTexture();
+      assertNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
+
+      // Deferred global teardown captured before Battle 2 starts must not erase Battle 2's newer token or part
+      final long hudOld = HdEffects.beginPackageLoadForMode(4114, HdEffects.Mode.MATH);
+      final long clearEpoch = HdEffects.captureClearEpoch();
+      final long hudNew = HdEffects.beginPackageLoadForMode(4114, HdEffects.Mode.MATH);
+      final TmdPart hudPart = buildTmdPart(List.of(quadPacket(10 << 6, 0x20, 0, 0, 8, 0, 0, 8, 8, 8)));
+      HdEffects.registerEffectPackagePartForMode(hudPart, 4114, 5, 0, HdEffects.Mode.MATH);
+      HdEffects.clearEffectPackageParts(clearEpoch);
+
+      assertNotNull(HdEffects.effectSourceOf(hudPart));
+      assertFalse(HdEffects.registerTimForMode(tim, 4114, hudOld, HdEffects.Mode.MATH));
+      assertTrue(HdEffects.registerTimForMode(tim, 4114, hudNew, HdEffects.Mode.MATH));
+      assertNotNull(HdEffects.findContainingBlock(0, 0, 0, 0, 15, 1));
+    } finally {
+      recTex.delete();
+      Texture.deleteTextures();
+    }
   }
 
   @Test
@@ -481,19 +658,82 @@ class HdEffectsTest {
   }
 
   @Test
-  void usesOneMeshAcrossPassesAndAllowsUvOffsetOwnership() {
+  void usesOneMeshAcrossPassesViaProductionUseShaderAndAllowsUvOffsetOwnership() {
     assertTrue(QueuedModelBattleTmd.resolveUseRoundedMesh(1, true, true, false));
     assertFalse(QueuedModelBattleTmd.resolveUseRoundedMesh(1, true, true, true));
     assertFalse(QueuedModelBattleTmd.resolveUseRoundedMesh(0, true, true, false));
     assertFalse(QueuedModelBattleTmd.resolveUseRoundedMesh(1, false, true, false));
     assertFalse(QueuedModelBattleTmd.resolveUseRoundedMesh(1, true, false, false));
 
-    // Only explicit CLUT/tpage overrides fall back (not uvOffset)
     assertFalse(QueuedModelBattleTmd.hasEffectDrawOverrides(0.0f, 0.0f, 0.0f, 0.0f));
     assertTrue(QueuedModelBattleTmd.hasEffectDrawOverrides(1.0f, 0.0f, 0.0f, 0.0f));
     assertTrue(QueuedModelBattleTmd.hasEffectDrawOverrides(0.0f, 2.0f, 0.0f, 0.0f));
     assertTrue(QueuedModelBattleTmd.hasEffectDrawOverrides(0.0f, 0.0f, 1.0f, 0.0f));
     assertTrue(QueuedModelBattleTmd.hasEffectDrawOverrides(0.0f, 0.0f, 0.0f, 2.0f));
+
+    final AtomicInteger origUses = new AtomicInteger();
+    final AtomicInteger effectUses = new AtomicInteger();
+    final AtomicBoolean effectUsable = new AtomicBoolean(true);
+    final Shader<ShaderOptionsBattleTmd> origShader = stubBattleShader(origUses, () -> true, false);
+    final ShaderOptionsBattleTmd origOpts = origShader.makeOptions();
+    final Shader<ShaderOptionsBattleTmdEffect> effectShader = stubEffectShader(effectUses, effectUsable::get);
+    final ShaderOptionsBattleTmdEffect effectOpts = effectShader.makeOptions();
+    final Obj origObj = stubObj("orig");
+    final Obj roundedObj = stubObj("rounded");
+    try {
+      final HdEffects.TmdEffectPlan eligiblePlan = new HdEffects.TmdEffectPlan(
+        new HdEffects.EffectPartSource(4274, 1, 0),
+        List.of(new HdEffects.TmdBlockBinding(0, 0, 0, 160, 0, 0, 15, 15, HdEffects.TREATMENT_SMOOTH, false, false, "block_smooth")),
+        true,
+        List.of(new HdEffects.ClutCoord(0, 160)),
+        "block_smooth",
+        "0,0:0,0,16,16"
+      );
+      final QueuedModelBattleTmd model = new QueuedModelBattleTmd(null, origShader, origOpts, effectShader, effectOpts, null);
+      model.effectTmdPlan(origObj, eligiblePlan, roundedObj, null);
+
+      // Original mode: original shader + original mesh
+      model.useShaderForMode(0, 2, HdEffects.Mode.ORIGINAL);
+      assertFalse(model.isUsingEffectShader());
+      assertEquals(origObj, model.activeObj());
+      assertEquals(1, origUses.get());
+      assertEquals(0, effectUses.get());
+
+      // Smooth/math discardMode=0: effect shader + rounded mesh
+      model.useShaderForMode(0, 0, HdEffects.Mode.SMOOTH);
+      assertTrue(model.isUsingEffectShader());
+      assertEquals(roundedObj, model.activeObj());
+      assertEquals(1, effectUses.get());
+
+      // Pass 1 (opaque): original shader + rounded mesh
+      model.useShaderForMode(0, 1, HdEffects.Mode.MATH);
+      assertFalse(model.isUsingEffectShader());
+      assertEquals(roundedObj, model.activeObj());
+      assertEquals(2, origUses.get());
+
+      // Pass 2 (translucent): effect shader + same rounded mesh
+      model.useShaderForMode(0, 2, HdEffects.Mode.MATH);
+      assertTrue(model.isUsingEffectShader());
+      assertEquals(roundedObj, model.activeObj());
+      assertEquals(2, effectUses.get());
+
+      // Ranged draw keeps original mesh
+      model.vertices(1, 3);
+      model.useShaderForMode(0, 2, HdEffects.Mode.MATH);
+      assertTrue(model.isUsingEffectShader());
+      assertEquals(origObj, model.activeObj());
+
+      // Unusable effect shader falls back to original shader + original mesh
+      model.vertices(0, 0);
+      effectUsable.set(false);
+      model.useShaderForMode(0, 2, HdEffects.Mode.MATH);
+      assertFalse(model.isUsingEffectShader());
+      assertEquals(origObj, model.activeObj());
+    } finally {
+      origObj.delete();
+      roundedObj.delete();
+      Obj.deleteObjects();
+    }
   }
 
   @Test
@@ -613,18 +853,206 @@ class HdEffectsTest {
     for(final Vector3f orig : verts) {
       assertTrue(hasVertexPos(mesh, orig.x, orig.y, orig.z), "Missing original petal vertex " + orig);
     }
-    // Zero cracks at shared interior vertex UV (16, 16): all 4 meeting quads must share identical position
-    final List<Vector3f> atShared = findPositionsAtUv(mesh, 16.0f, 16.0f);
-    assertTrue(atShared.size() >= 4);
-    for(final Vector3f p : atShared) {
-      assertEquals(atShared.get(0).x, p.x, 0.0f);
-      assertEquals(atShared.get(0).y, p.y, 0.0f);
-      assertEquals(atShared.get(0).z, p.z, 0.0f);
+    // Zero cracks at shared interior vertex UV (16, 16) AND at points BETWEEN original vertices
+    final float[][] seamPoints = {
+      { 16.0f, 16.0f }, // shared corner
+      { 16.0f, 4.0f }, { 16.0f, 8.0f }, { 16.0f, 12.0f }, // vertical edge between (0,0) and (0,1)
+      { 20.0f, 16.0f }, { 24.0f, 16.0f }, { 28.0f, 16.0f }, // horizontal edge between (0,1) and (1,1)
+      { 32.0f, 20.0f }, { 32.0f, 24.0f }, { 32.0f, 28.0f }, // vertical edge between (1,1) and (1,2)
+    };
+    for(final float[] uv : seamPoints) {
+      final List<Vector3f> atSeam = findPositionsAtUv(mesh, uv[0], uv[1]);
+      assertTrue(atSeam.size() >= 4, "Expected at least 4 meeting sub-quad vertices at UV (" + uv[0] + ", " + uv[1] + "), found " + atSeam.size());
+      for(final Vector3f p : atSeam) {
+        assertEquals(atSeam.get(0).x, p.x, 0.0f, "Crack X at UV (" + uv[0] + ", " + uv[1] + ")");
+        assertEquals(atSeam.get(0).y, p.y, 0.0f, "Crack Y at UV (" + uv[0] + ", " + uv[1] + ")");
+        assertEquals(atSeam.get(0).z, p.z, 0.0f, "Crack Z at UV (" + uv[0] + ", " + uv[1] + ")");
+      }
     }
     // Exact quarter-step interior UVs exist
     assertTrue(hasVertexUv(mesh, 4.0f, 4.0f));
     assertTrue(hasVertexUv(mesh, 8.0f, 12.0f));
     assertTrue(hasVertexUv(mesh, 44.0f, 28.0f));
+  }
+
+  @Test
+  void carriesOriginalFaceDecisionToAllSubQuadsSoStraddlingFaceStaysOriginal() {
+    // 2x3 curved petal: quad (0,0) inside block A [0..15, 0..15]; quad (0,1) straddles A [0..15] and B [16..31]
+    HdEffects.registerPackageClut(0, 10, new int[] { 0x0000, 0x801f }, 4274);
+    HdEffects.registerTextureBlock(new HdEffects.TextureBlock(4274, 0, 0, 0, 0, 16, 16, 0, 0, 4, 16, 0b0010, false, false));
+    HdEffects.registerTextureBlock(new HdEffects.TextureBlock(4274, 0, 0, 16, 0, 16, 16, 4, 0, 4, 16, 0b0010, false, false));
+
+    final int rows = 2, cols = 3;
+    final List<Vector3f> verts = new ArrayList<>();
+    for(int r = 0; r <= rows; r++) {
+      final double phi = Math.toRadians(-30 + r * 30);
+      for(int c = 0; c <= cols; c++) {
+        final double theta = Math.toRadians(-45 + c * 30);
+        verts.add(new Vector3f(
+          (float)Math.round(100.0 * Math.cos(phi) * Math.sin(theta)),
+          (float)Math.round(100.0 * Math.sin(phi)),
+          (float)Math.round(100.0 * Math.cos(phi) * Math.cos(theta))
+        ));
+      }
+    }
+    final int[][] uRanges = {
+      { 0, 12 },  // (0,0): fully inside block A [0..15]
+      { 12, 20 }, // (0,1): straddles block A [0..15] and block B [16..31] -> must stay original as a whole
+      { 20, 31 }, // (0,2): fully inside block B [16..31]
+      { 0, 12 }, { 12, 20 }, { 20, 31 }
+    };
+    final List<byte[]> quads = new ArrayList<>();
+    for(int r = 0; r < rows; r++) {
+      for(int c = 0; c < cols; c++) {
+        final int idx = r * cols + c;
+        final int vTL = r * (cols + 1) + c;
+        final int vTR = vTL + 1;
+        final int vBL = vTL + (cols + 1);
+        final int vBR = vBL + 1;
+        final int v0 = r == 0 ? 0 : 16;
+        final int v1 = r == 0 ? 15 : 31;
+        quads.add(quadPacketWithVerts(10 << 6, 0x20, uRanges[idx][0], v0, uRanges[idx][1], v0, uRanges[idx][0], v1, uRanges[idx][1], v1, vTL, vTR, vBL, vBR));
+      }
+    }
+    final TmdPart part = buildTmdPartWithGeom(verts, List.of(0x3e00_0001), quads);
+    final HdEffects.TmdEffectPlan plan = HdEffects.computeTmdEffectPlan(
+      part, new HdEffects.EffectPartSource(4274, 1, 0), EffectShapeCatalog.defaultCatalog(), HdEffects.Mode.MATH, false
+    );
+    assertTrue(plan.hasAnyEligible());
+    final TmdRingSubdivider.Result res = TmdRingSubdivider.subdivide(
+      part, 0, 0, 0, false, HdEffects.faceBlockMatcherForPlan(plan, false)
+    );
+    assertNotNull(res.part());
+    final TmdObjLoaderMesh mesh = res.part().meshes().translucent[0];
+    // Classify each emitted sub-quad (4 consecutive vertices) by its own UV bounds (order-independent)
+    final int expectedBlockAFlags = 1 << TmdRingSubdivider.EFFECT_BLOCK_INDEX_SHIFT;
+    final int expectedBlockBFlags = 2 << TmdRingSubdivider.EFFECT_BLOCK_INDEX_SHIFT;
+    int countA = 0;
+    int countStraddle = 0;
+    int countB = 0;
+    final int totalVerts = mesh.vertices.length / TmdCpuMesh.VERTEX_SIZE;
+    for(int base = 0; base < totalVerts; base += 4) {
+      float minU = Float.POSITIVE_INFINITY, maxU = Float.NEGATIVE_INFINITY;
+      float minV = Float.POSITIVE_INFINITY, maxV = Float.NEGATIVE_INFINITY;
+      for(int k = 0; k < 4; k++) {
+        final int off = (base + k) * TmdCpuMesh.VERTEX_SIZE;
+        final float u = mesh.vertices[off + 7];
+        final float v = mesh.vertices[off + 8];
+        if(u < minU) minU = u;
+        if(u > maxU) maxU = u;
+        if(v < minV) minV = v;
+        if(v > maxV) maxV = v;
+      }
+      if(maxV > 15.5f) {
+        continue; // bottom row (no containing block)
+      }
+      if(maxU <= 12.01f) {
+        countA++;
+        for(int k = 0; k < 4; k++) {
+          final int fl = (int)mesh.vertices[(base + k) * TmdCpuMesh.VERTEX_SIZE + 15];
+          assertEquals(0, fl & TmdRingSubdivider.EFFECT_FORCE_ORIGINAL_FLAG, "Face inside block A must not be forced original");
+          assertEquals(expectedBlockAFlags, fl & (0x1f << TmdRingSubdivider.EFFECT_BLOCK_INDEX_SHIFT));
+        }
+      } else if(minU >= 11.99f && maxU <= 20.01f) {
+        countStraddle++;
+        for(int k = 0; k < 4; k++) {
+          final int fl = (int)mesh.vertices[(base + k) * TmdCpuMesh.VERTEX_SIZE + 15];
+          assertNotEquals(0, fl & TmdRingSubdivider.EFFECT_FORCE_ORIGINAL_FLAG, "Straddling face sub-quad must stay original");
+          assertEquals(0, fl & (0x1f << TmdRingSubdivider.EFFECT_BLOCK_INDEX_SHIFT));
+        }
+      } else if(minU >= 19.99f) {
+        countB++;
+        for(int k = 0; k < 4; k++) {
+          final int fl = (int)mesh.vertices[(base + k) * TmdCpuMesh.VERTEX_SIZE + 15];
+          assertEquals(0, fl & TmdRingSubdivider.EFFECT_FORCE_ORIGINAL_FLAG, "Face inside block B must not be forced original");
+          assertEquals(expectedBlockBFlags, fl & (0x1f << TmdRingSubdivider.EFFECT_BLOCK_INDEX_SHIFT));
+        }
+      }
+    }
+    assertEquals(16, countA);
+    assertEquals(16, countStraddle);
+    assertEquals(16, countB);
+  }
+
+  @Test
+  void leavesPlanarPatchWithStraightRowsAndTooLargePartsUntouched() {
+    // Planar 2x3 trapezoid: all rows are strictly straight (constant y), outer columns slant/bend
+    final List<Vector3f> trapVerts = List.of(
+      new Vector3f(0, 0, 0), new Vector3f(10, 0, 0), new Vector3f(20, 0, 0), new Vector3f(30, 0, 0),
+      new Vector3f(5, 10, 0), new Vector3f(12, 10, 0), new Vector3f(18, 10, 0), new Vector3f(25, 10, 0),
+      new Vector3f(0, 20, 0), new Vector3f(10, 20, 0), new Vector3f(20, 20, 0), new Vector3f(30, 20, 0)
+    );
+    final List<byte[]> trapQuads = new ArrayList<>();
+    for(int r = 0; r < 2; r++) {
+      for(int c = 0; c < 3; c++) {
+        final int vTL = r * 4 + c;
+        trapQuads.add(quadPacketWithVerts(10 << 6, 0x20, c * 8, r * 8, (c + 1) * 8, r * 8, c * 8, (r + 1) * 8, (c + 1) * 8, (r + 1) * 8, vTL, vTL + 1, vTL + 4, vTL + 5));
+      }
+    }
+    final TmdPart trapPart = buildTmdPartWithGeom(trapVerts, List.of(0x3e00_0001), trapQuads);
+    final TmdRingSubdivider.Result trapRes = TmdRingSubdivider.subdivide(trapPart, 0, 0, 0, false);
+    assertNull(trapRes.part());
+    assertEquals("flat", trapRes.stats().reason());
+
+    // Open curved 2x334 grid = 668 quads -> 668 * 30 = 20,040 added triangles (> 20,000 cap) -> too_large
+    final int bigRows = 2, bigCols = 334;
+    final List<Vector3f> bigVerts = new ArrayList<>();
+    for(int r = 0; r <= bigRows; r++) {
+      for(int c = 0; c <= bigCols; c++) {
+        final double a = (Math.PI * c) / bigCols;
+        bigVerts.add(new Vector3f(
+          (float)Math.round(500.0 * Math.cos(a)),
+          (float)(r * 50),
+          (float)Math.round(500.0 * Math.sin(a))
+        ));
+      }
+    }
+    final List<byte[]> bigQuads = new ArrayList<>();
+    for(int r = 0; r < bigRows; r++) {
+      for(int c = 0; c < bigCols; c++) {
+        final int vTL = r * (bigCols + 1) + c;
+        bigQuads.add(quadPacketWithVerts(10 << 6, 0x20, 0, 0, 8, 0, 0, 8, 8, 8, vTL, vTL + 1, vTL + bigCols + 1, vTL + bigCols + 2));
+      }
+    }
+    final TmdPart bigPart = buildTmdPartWithGeom(bigVerts, List.of(0x3e00_0001), bigQuads);
+    final TmdRingSubdivider.Result bigRes = TmdRingSubdivider.subdivide(bigPart, 0, 0, 0, false);
+    assertNull(bigRes.part());
+    assertEquals(0, bigRes.stats().ringCount());
+    assertEquals(bigRows * bigCols * 2, bigRes.stats().trianglesBefore());
+    assertEquals(bigRows * bigCols * 2, bigRes.stats().trianglesAfter());
+    assertEquals("too_large", bigRes.stats().reason());
+
+    // Planar curved-row arc with straight radial columns (z=0 plane) MUST still be rounded
+    final int arcRows = 2, arcCols = 3;
+    final float[] arcRadii = { 80.0f, 100.0f, 120.0f };
+    final List<Vector3f> arcVerts = new ArrayList<>();
+    for(int r = 0; r <= arcRows; r++) {
+      for(int c = 0; c <= arcCols; c++) {
+        final double a = Math.toRadians(-45 + c * 30);
+        arcVerts.add(new Vector3f(
+          (float)Math.round(arcRadii[r] * Math.sin(a)),
+          (float)Math.round(arcRadii[r] * Math.cos(a)),
+          0.0f
+        ));
+      }
+    }
+    final List<byte[]> arcQuads = new ArrayList<>();
+    for(int r = 0; r < arcRows; r++) {
+      for(int c = 0; c < arcCols; c++) {
+        final int vTL = r * (arcCols + 1) + c;
+        arcQuads.add(quadPacketWithVerts(10 << 6, 0x20, c * 16, r * 16, (c + 1) * 16, r * 16, c * 16, (r + 1) * 16, (c + 1) * 16, (r + 1) * 16, vTL, vTL + 1, vTL + arcCols + 1, vTL + arcCols + 2));
+      }
+    }
+    final TmdPart arcPart = buildTmdPartWithGeom(arcVerts, List.of(0x3e00_0001), arcQuads);
+    final TmdRingSubdivider.Result arcRes = TmdRingSubdivider.subdivide(arcPart, 0, 0, 0, false);
+    assertNotNull(arcRes.part());
+    assertEquals("rounded_grid", arcRes.stats().reason());
+    assertEquals(arcRows * arcCols * 2 * 16, arcRes.stats().trianglesAfter());
+    // Midpoint along outer arc row (u=24, v=32) must sit outside the straight chord between c=1 (-15 deg) and c=2 (+15 deg)
+    final float midChordY = 0.5f * (arcVerts.get(2 * 4 + 1).y + arcVerts.get(2 * 4 + 2).y);
+    final List<Vector3f> outerMid = findPositionsAtUv(arcRes.part().meshes().translucent[0], 24.0f, 32.0f);
+    assertFalse(outerMid.isEmpty());
+    assertTrue(outerMid.get(0).y > midChordY + 1.0f, "Planar curved arc midpoint must bow outward from chord");
   }
 
   @Test
@@ -828,6 +1256,135 @@ class HdEffectsTest {
     assertNotNull(argbB);
     assertNotEquals(HdEffects.hashArgbPixels(argbA), HdEffects.hashArgbPixels(argbB));
     assertEquals(HdEffects.hashIndexPixels(idxA), HdEffects.hashIndexPixels(idxB));
+  }
+
+  private static int wrapCoordJava(final int c, final int lo, final int hi) {
+    final int span = hi - lo + 1;
+    int r = (c - lo) % span;
+    if(r < 0) {
+      r += span;
+    }
+    return lo + r;
+  }
+
+  private static Texture recordingTexture(final String name, final List<String> events) {
+    final Texture tex = new Texture(name, 1024, 512) {
+      @Override public void data(final int x, final int y, final int w, final int h, final TextureDataType dataType, final ByteBuffer data) {
+        events.add("texUpload");
+      }
+      @Override public void data(final int x, final int y, final int w, final int h, final TextureDataType dataType, final int[] data) {
+        events.add("texUpload");
+      }
+      @Override public void use(final int activeTexture) { }
+      @Override public void use() { }
+      @Override public TextureInternalFormat internalFormat() { return TextureInternalFormat.R_32_UINT; }
+      @Override public TextureDataFormat dataFormat() { return TextureDataFormat.RED_INT; }
+      @Override public TextureDataType dataType() { return TextureDataType.UINT; }
+      @Override public boolean minFilter() { return false; }
+      @Override public boolean magFilter() { return false; }
+      @Override public boolean wrapS() { return false; }
+      @Override public boolean wrapT() { return false; }
+      @Override protected void performDelete() { }
+    };
+    tex.persistent = true;
+    return tex;
+  }
+
+  private static Obj stubObj(final String name) {
+    final Obj obj = new Obj(name) {
+      @Override protected void performDelete() { }
+      @Override public boolean hasTexture() { return true; }
+      @Override public boolean hasTexture(final int index) { return true; }
+      @Override public boolean hasTranslucency() { return true; }
+      @Override public boolean hasTranslucency(final int index) { return true; }
+      @Override public boolean shouldRender(@Nullable final Translucency translucency) { return true; }
+      @Override public boolean shouldRender(@Nullable final Translucency translucency, final int layer) { return true; }
+      @Override public int getLayers() { return 1; }
+      @Override public void render(final int layer, final int startVertex, final int vertexCount) { }
+      @Override public void render(@Nullable final Translucency translucency, final int layer, final int startVertex, final int vertexCount) { }
+    };
+    obj.persistent = true;
+    return obj;
+  }
+
+  private static Shader<ShaderOptionsBattleTmd> stubBattleShader(final AtomicInteger uses, final java.util.function.BooleanSupplier usable, final boolean unused) {
+    final ShaderUniformFloat f = v -> { };
+    final ShaderUniformInt i = v -> { };
+    final ShaderUniformVec2 v2 = new ShaderUniformVec2() {
+      @Override public void set(final FloatBuffer buffer) { }
+      @Override public void set(final Vector2fc vec) { }
+      @Override public void set(final float x, final float y) { }
+    };
+    final ShaderUniformVec3 v3 = new ShaderUniformVec3() {
+      @Override public void set(final FloatBuffer buffer) { }
+      @Override public void set(final Vector3fc vec) { }
+      @Override public void set(final float x, final float y, final float z) { }
+    };
+    final ShaderUniformVec4 v4 = new ShaderUniformVec4() {
+      @Override public void set(final FloatBuffer buffer) { }
+      @Override public void set(final Vector4fc vec) { }
+      @Override public void set(final float x, final float y, final float z, final float w) { }
+    };
+    final ShaderUniformMat4 m4 = new ShaderUniformMat4() {
+      @Override public void set(final Matrix4fc mat) { }
+      @Override public void set(final Matrix4fc mat, final boolean transpose) { }
+      @Override public void set(final FloatBuffer mat) { }
+      @Override public void set(final FloatBuffer mat, final boolean transpose) { }
+    };
+    return new Shader<>() {
+      @Override public void reload() { }
+      @Override public ShaderOptionsBattleTmd makeOptions() { return new ShaderOptionsBattleTmd(f, v3, v2, v2, v2, f, i, i, i, v3); }
+      @Override public void bindUniformBlock(final CharSequence name, final int binding) { }
+      @Override public void use() { uses.incrementAndGet(); }
+      @Override public void delete() { }
+      @Override public boolean usable() { return usable.getAsBoolean(); }
+      @Override public ShaderUniformVec2 uniformVec2(final String name) { return v2; }
+      @Override public ShaderUniformVec3 uniformVec3(final String name) { return v3; }
+      @Override public ShaderUniformVec4 uniformVec4(final String name) { return v4; }
+      @Override public ShaderUniformMat4 uniformMat4(final String name) { return m4; }
+      @Override public ShaderUniformInt uniformInt(final String name) { return i; }
+      @Override public ShaderUniformFloat uniformFloat(final String name) { return f; }
+    };
+  }
+
+  private static Shader<ShaderOptionsBattleTmdEffect> stubEffectShader(final AtomicInteger uses, final java.util.function.BooleanSupplier usable) {
+    final ShaderUniformFloat f = v -> { };
+    final ShaderUniformInt i = v -> { };
+    final ShaderUniformVec2 v2 = new ShaderUniformVec2() {
+      @Override public void set(final FloatBuffer buffer) { }
+      @Override public void set(final Vector2fc vec) { }
+      @Override public void set(final float x, final float y) { }
+    };
+    final ShaderUniformVec3 v3 = new ShaderUniformVec3() {
+      @Override public void set(final FloatBuffer buffer) { }
+      @Override public void set(final Vector3fc vec) { }
+      @Override public void set(final float x, final float y, final float z) { }
+    };
+    final ShaderUniformVec4 v4 = new ShaderUniformVec4() {
+      @Override public void set(final FloatBuffer buffer) { }
+      @Override public void set(final Vector4fc vec) { }
+      @Override public void set(final float x, final float y, final float z, final float w) { }
+    };
+    final ShaderUniformMat4 m4 = new ShaderUniformMat4() {
+      @Override public void set(final Matrix4fc mat) { }
+      @Override public void set(final Matrix4fc mat, final boolean transpose) { }
+      @Override public void set(final FloatBuffer mat) { }
+      @Override public void set(final FloatBuffer mat, final boolean transpose) { }
+    };
+    return new Shader<>() {
+      @Override public void reload() { }
+      @Override public ShaderOptionsBattleTmdEffect makeOptions() { return new ShaderOptionsBattleTmdEffect(f, v3, v2, v2, v2, f, i, i, i, v3, i, i, v4); }
+      @Override public void bindUniformBlock(final CharSequence name, final int binding) { }
+      @Override public void use() { uses.incrementAndGet(); }
+      @Override public void delete() { }
+      @Override public boolean usable() { return usable.getAsBoolean(); }
+      @Override public ShaderUniformVec2 uniformVec2(final String name) { return v2; }
+      @Override public ShaderUniformVec3 uniformVec3(final String name) { return v3; }
+      @Override public ShaderUniformVec4 uniformVec4(final String name) { return v4; }
+      @Override public ShaderUniformMat4 uniformMat4(final String name) { return m4; }
+      @Override public ShaderUniformInt uniformInt(final String name) { return i; }
+      @Override public ShaderUniformFloat uniformFloat(final String name) { return f; }
+    };
   }
 
   private static Tim buildTim4Bit(

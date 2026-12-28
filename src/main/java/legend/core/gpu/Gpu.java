@@ -53,11 +53,21 @@ public class Gpu {
     void onVramWrite(int x, int y, int w, int h, boolean isScroll);
   }
 
+  private final boolean trackVramMetadata;
   private boolean vramDirty;
   private volatile int vramGeneration;
   private volatile int publishedVramGeneration;
   private final List<Runnable> pendingVramMetadata = new ArrayList<>();
+  private volatile boolean hasPendingVramMetadata;
   private volatile VramWriteListener vramWriteListener;
+
+  public Gpu() {
+    this(legend.game.combat.hd.HdEffects.isSmooth());
+  }
+
+  public Gpu(final boolean trackVramMetadata) {
+    this.trackVramMetadata = trackVramMetadata;
+  }
 
   private Shader<SimpleShaderOptions> vramShader;
   private SimpleShaderOptions vramShaderOptions;
@@ -131,33 +141,70 @@ public class Gpu {
   }
 
   public void setVramWriteListener(final VramWriteListener listener) {
+    if(listener != null && !this.trackVramMetadata) {
+      throw new IllegalStateException("Cannot set VRAM write listener when VRAM metadata tracking is disabled");
+    }
     this.vramWriteListener = listener;
   }
 
   /** Queues metadata work to run inside {@link #updateVramTexture()} with the corresponding GPU VRAM upload. */
   public void enqueueVramMetadata(final Runnable action) {
+    if(!this.trackVramMetadata) {
+      return;
+    }
     synchronized(this.vramLock) {
       this.pendingVramMetadata.add(action);
+      this.hasPendingVramMetadata = true;
+    }
+  }
+
+  /**
+   * Runs {@code uploadAction} and appends {@code metadataAction} to the pending metadata queue
+   * under one {@code vramLock} hold so no other VRAM write can interleave between them.
+   */
+  public void uploadWithVramMetadata(final Runnable uploadAction, final Runnable metadataAction) {
+    if(!this.trackVramMetadata) {
+      uploadAction.run();
+      return;
+    }
+    synchronized(this.vramLock) {
+      uploadAction.run();
+      if(metadataAction != null) {
+        this.pendingVramMetadata.add(metadataAction);
+        this.hasPendingVramMetadata = true;
+      }
     }
   }
 
   private void recordVramWriteLocked(final int x, final int y, final int w, final int h, final boolean isScroll) {
     final VramWriteListener listener = this.vramWriteListener;
-    if(listener != null && w > 0 && h > 0) {
-      this.pendingVramMetadata.add(() -> listener.onVramWrite(x, y, w, h, isScroll));
+    if(listener != null) {
+      this.vramGeneration++;
+      if(w > 0 && h > 0) {
+        this.pendingVramMetadata.add(() -> listener.onVramWrite(x, y, w, h, isScroll));
+        this.hasPendingVramMetadata = true;
+      }
     }
   }
 
   public void flushPendingVramMetadata() {
+    if(!this.trackVramMetadata) {
+      return;
+    }
     final List<Runnable> toRun;
     synchronized(this.vramLock) {
-      if(this.pendingVramMetadata.isEmpty()) {
-        this.publishedVramGeneration = this.vramGeneration;
+      if(!this.hasPendingVramMetadata) {
+        if(this.vramWriteListener != null) {
+          this.publishedVramGeneration = this.vramGeneration;
+        }
         return;
       }
       toRun = new ArrayList<>(this.pendingVramMetadata);
       this.pendingVramMetadata.clear();
-      this.publishedVramGeneration = this.vramGeneration;
+      this.hasPendingVramMetadata = false;
+      if(this.vramWriteListener != null) {
+        this.publishedVramGeneration = this.vramGeneration;
+      }
     }
     for(final Runnable action : toRun) {
       action.run();
@@ -165,18 +212,30 @@ public class Gpu {
   }
 
   public void updateVramTexture() {
+    if(!this.trackVramMetadata) {
+      synchronized(this.vramLock) {
+        if(this.vramDirty) {
+          this.vramTexture15.data(0, 0, 1024, 512, TextureDataType.UINT, this.vram15);
+          this.vramDirty = false;
+        }
+      }
+      return;
+    }
     final List<Runnable> toRun;
     synchronized(this.vramLock) {
       if(this.vramDirty) {
         this.vramTexture15.data(0, 0, 1024, 512, TextureDataType.UINT, this.vram15);
         this.vramDirty = false;
-        this.publishedVramGeneration = this.vramGeneration;
+        if(this.vramWriteListener != null) {
+          this.publishedVramGeneration = this.vramGeneration;
+        }
       }
-      if(this.pendingVramMetadata.isEmpty()) {
+      if(!this.hasPendingVramMetadata) {
         return;
       }
       toRun = new ArrayList<>(this.pendingVramMetadata);
       this.pendingVramMetadata.clear();
+      this.hasPendingVramMetadata = false;
     }
     for(final Runnable action : toRun) {
       action.run();
@@ -298,8 +357,9 @@ public class Gpu {
       }
 
       this.vramDirty = true;
-      this.vramGeneration++;
-      this.recordVramWriteLocked(rectX, rectY, rectW, rectH, false);
+      if(this.trackVramMetadata) {
+        this.recordVramWriteLocked(rectX, rectY, rectW, rectH, false);
+      }
     }
   }
 
@@ -326,8 +386,9 @@ public class Gpu {
       }
 
       this.vramDirty = true;
-      this.vramGeneration++;
-      this.recordVramWriteLocked(rectX, rectY, rectW, rectH, false);
+      if(this.trackVramMetadata) {
+        this.recordVramWriteLocked(rectX, rectY, rectW, rectH, false);
+      }
     }
   }
 
@@ -409,8 +470,9 @@ public class Gpu {
       }
 
       this.vramDirty = true;
-      this.vramGeneration++;
-      this.recordVramWriteLocked(destX, destY, width, height, isScroll);
+      if(this.trackVramMetadata) {
+        this.recordVramWriteLocked(destX, destY, width, height, isScroll);
+      }
     }
   }
 

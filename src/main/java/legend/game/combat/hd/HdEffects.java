@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -186,6 +187,8 @@ public final class HdEffects {
   private static final List<TextureBlock> TEXTURE_BLOCKS = new ArrayList<>();
   private static final List<Rect4i> SCROLL_RECTS_V = new ArrayList<>();
   private static final Map<ClutCoord, ClutStpInfo> PACKAGE_CLUTS = new HashMap<>();
+  private static final Map<Integer, Long> ACTIVE_PACKAGE_TOKENS = new HashMap<>();
+  private static long nextPackageLoadToken = 1L;
   private static final Map<TmdPart, TmdEffectPlan> TMD_PLAN_CACHE = new WeakHashMap<>();
   private static final Map<TmdPart, TmdEffectPlan> TMD_PLAN_CACHE_TRANSLUCENT = new WeakHashMap<>();
   private static final TmdEffectPlan NO_TMD_PLAN = new TmdEffectPlan(null, List.of(), false, List.of(), "no_translucent_faces", "none");
@@ -378,6 +381,51 @@ public final class HdEffects {
     return source != null && !catalog.isPartExcluded(source.packageId(), source.partIndex(), source.objIndex());
   }
 
+  /** Starts a load generation token for {@code packageId} so late callbacks from unloaded loads register nothing. */
+  public static long beginPackageLoad(final int packageId) {
+    if(!isSmooth()) {
+      return 0L;
+    }
+    return beginPackageLoadForMode(packageId, MODE);
+  }
+
+  static long beginPackageLoadForMode(final int packageId, final Mode mode) {
+    if(mode == Mode.ORIGINAL || packageId < 0) {
+      return 0L;
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      final long token = nextPackageLoadToken++;
+      ACTIVE_PACKAGE_TOKENS.put(packageId, token);
+      return token;
+    }
+  }
+
+  /**
+   * Registers one TIM's CLUT row and 4-bit image blocks only if its package load token is still active
+   * (or {@code packageId < 0}). Short/out-of-VRAM payloads are rejected and invalidate overlapping metadata.
+   */
+  public static void registerTim(final Tim tim, final int packageId, final long loadToken) {
+    if(!isSmooth()) {
+      return;
+    }
+    registerTimForMode(tim, packageId, loadToken, MODE);
+  }
+
+  static boolean registerTimForMode(final Tim tim, final int packageId, final long loadToken, final Mode mode) {
+    if(mode == Mode.ORIGINAL || tim == null) {
+      return false;
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      if(packageId >= 0 && (loadToken <= 0L || !Long.valueOf(loadToken).equals(ACTIVE_PACKAGE_TOKENS.get(packageId)))) {
+        return false;
+      }
+      registerTimClutLocked(tim, packageId);
+      registerTimImageLocked(tim, packageId);
+      blockRegistryGeneration++;
+      return true;
+    }
+  }
+
   /**
    * Registers all CLUT rows and 4-bit image blocks from an uploaded DEFF/LMB/HUD TIM batch.
    * STP classification masks are computed ONCE from the package's original TIM bytes (never read from live VRAM).
@@ -395,64 +443,68 @@ public final class HdEffects {
       return;
     }
     synchronized(TMD_PLAN_CACHE) {
-      // Pass 1: validate and snapshot all CLUT rows uploaded by this batch
       for(final Tim tim : tims) {
-        if(!tim.hasClut()) {
-          continue;
-        }
-        final Rect4i clutRect = tim.getClutRect();
-        if(!isValidVramRect(clutRect)) {
-          continue;
-        }
-        invalidateClutsLocked(clutRect.x, clutRect.y, clutRect.w, clutRect.h);
-        final FileData clutData = tim.getClutData();
-        final long requiredBytes = (long)clutRect.w * clutRect.h * 2L;
-        if(clutData == null || clutData.size() < requiredBytes) {
-          continue;
-        }
-        for(int ry = 0; ry < clutRect.h; ry++) {
-          final int rowWordOffset = ry * clutRect.w;
-          for(int rx = 0; rx < clutRect.w; rx += 16) {
-            final int count = Math.min(16, clutRect.w - rx);
-            int stpMask = 0;
-            int nonStpMask = 0;
-            for(int i = 0; i < count; i++) {
-              final int px = clutData.readUShort((rowWordOffset + rx + i) * 2);
-              if(px == 0) {
-                continue;
-              }
-              if((px & 0x8000) != 0) {
-                stpMask |= 1 << i;
-              } else {
-                nonStpMask |= 1 << i;
-              }
-            }
-            PACKAGE_CLUTS.put(new ClutCoord(clutRect.x + rx, clutRect.y + ry), new ClutStpInfo(stpMask, nonStpMask, packageId));
-          }
-        }
+        registerTimClutLocked(tim, packageId);
       }
-
-      // Pass 2: validate and record each 4-bit image upload rectangle, split cleanly across 64x256 texture pages
       for(final Tim tim : tims) {
-        final Rect4i imgRect = tim.getImageRect();
-        if(!isValidVramRect(imgRect)) {
-          continue;
-        }
-        invalidateBlocksLocked(imgRect.x, imgRect.y, imgRect.w, imgRect.h);
-        invalidateScrollRectsLocked(imgRect.x, imgRect.y, imgRect.w, imgRect.h);
-        if(tim.getBpp() != Bpp.BITS_4) {
-          continue;
-        }
-        final FileData imgData = tim.getImageData();
-        final long requiredBytes = (long)imgRect.w * imgRect.h * 2L;
-        if(imgData == null || imgData.size() < requiredBytes) {
-          continue;
-        }
-        registerImageRectLocked(packageId, imgRect, imgData);
+        registerTimImageLocked(tim, packageId);
       }
-
       blockRegistryGeneration++;
     }
+  }
+
+  private static void registerTimClutLocked(final Tim tim, final int packageId) {
+    if(!tim.hasClut()) {
+      return;
+    }
+    final Rect4i clutRect = tim.getClutRect();
+    if(!isValidVramRect(clutRect)) {
+      return;
+    }
+    invalidateClutsLocked(clutRect.x, clutRect.y, clutRect.w, clutRect.h);
+    final FileData clutData = tim.getClutData();
+    final long requiredBytes = (long)clutRect.w * clutRect.h * 2L;
+    if(clutData == null || clutData.size() < requiredBytes) {
+      return;
+    }
+    for(int ry = 0; ry < clutRect.h; ry++) {
+      final int rowWordOffset = ry * clutRect.w;
+      for(int rx = 0; rx < clutRect.w; rx += 16) {
+        final int count = Math.min(16, clutRect.w - rx);
+        int stpMask = 0;
+        int nonStpMask = 0;
+        for(int i = 0; i < count; i++) {
+          final int px = clutData.readUShort((rowWordOffset + rx + i) * 2);
+          if(px == 0) {
+            continue;
+          }
+          if((px & 0x8000) != 0) {
+            stpMask |= 1 << i;
+          } else {
+            nonStpMask |= 1 << i;
+          }
+        }
+        PACKAGE_CLUTS.put(new ClutCoord(clutRect.x + rx, clutRect.y + ry), new ClutStpInfo(stpMask, nonStpMask, packageId));
+      }
+    }
+  }
+
+  private static void registerTimImageLocked(final Tim tim, final int packageId) {
+    final Rect4i imgRect = tim.getImageRect();
+    if(!isValidVramRect(imgRect)) {
+      return;
+    }
+    invalidateBlocksLocked(imgRect.x, imgRect.y, imgRect.w, imgRect.h);
+    invalidateScrollRectsLocked(imgRect.x, imgRect.y, imgRect.w, imgRect.h);
+    if(tim.getBpp() != Bpp.BITS_4) {
+      return;
+    }
+    final FileData imgData = tim.getImageData();
+    final long requiredBytes = (long)imgRect.w * imgRect.h * 2L;
+    if(imgData == null || imgData.size() < requiredBytes) {
+      return;
+    }
+    registerImageRectLocked(packageId, imgRect, imgData);
   }
 
   private static boolean isValidVramRect(@Nullable final Rect4i rect) {
@@ -491,19 +543,26 @@ public final class HdEffects {
     return SCROLL_RECTS_V.removeIf(sr -> rectsIntersect(x, y, w, h, sr.x, sr.y, sr.w, sr.h));
   }
 
-  /** Called from {@code Gpu.updateVramTexture()} when any non-scroll VRAM write commits to the GPU texture. */
+  /** Called from {@code Gpu.updateVramTexture()} when any VRAM write commits to the GPU texture. */
   public static void onVramWrite(final int x, final int y, final int w, final int h, final boolean isScroll) {
-    if(!isSmooth() || isScroll) {
+    if(!isSmooth()) {
       return;
     }
-    invalidateVramRectForMode(x, y, w, h, MODE);
+    onVramWriteForMode(x, y, w, h, isScroll, MODE);
   }
 
-  static void invalidateVramRectForMode(final int x, final int y, final int w, final int h, final Mode mode) {
+  static void onVramWriteForMode(final int x, final int y, final int w, final int h, final boolean isScroll, final Mode mode) {
     if(mode == Mode.ORIGINAL || w <= 0 || h <= 0) {
       return;
     }
     synchronized(TMD_PLAN_CACHE) {
+      if(isScroll) {
+        for(final Rect4i sr : SCROLL_RECTS_V) {
+          if(rectCovers(sr.x, sr.y, sr.w, sr.h, x, y, w, h)) {
+            return;
+          }
+        }
+      }
       boolean changed = invalidateBlocksLocked(x, y, w, h);
       changed |= invalidateClutsLocked(x, y, w, h);
       changed |= invalidateScrollRectsLocked(x, y, w, h);
@@ -513,30 +572,52 @@ public final class HdEffects {
     }
   }
 
+  static void invalidateVramRectForMode(final int x, final int y, final int w, final int h, final Mode mode) {
+    onVramWriteForMode(x, y, w, h, false, mode);
+  }
+
   /** Removes all blocks, CLUT snapshots, scroll rects inside them, and part sources owned by {@code packageId}. */
   public static void unloadPackage(final int packageId) {
     if(!isSmooth() || packageId < 0) {
       return;
     }
-    unloadPackageForMode(packageId, MODE);
+    unloadPackageForMode(packageId, 0L, MODE);
+  }
+
+  public static void unloadPackage(final int packageId, final long upToToken) {
+    if(!isSmooth() || packageId < 0) {
+      return;
+    }
+    unloadPackageForMode(packageId, upToToken, MODE);
   }
 
   static void unloadPackageForMode(final int packageId, final Mode mode) {
+    unloadPackageForMode(packageId, 0L, mode);
+  }
+
+  static void unloadPackageForMode(final int packageId, final long upToToken, final Mode mode) {
     if(mode == Mode.ORIGINAL || packageId < 0) {
       return;
     }
-    final List<TmdPart> removedParts = new ArrayList<>();
-    synchronized(EFFECT_PART_SOURCES) {
-      final var it = EFFECT_PART_SOURCES.entrySet().iterator();
-      while(it.hasNext()) {
-        final var entry = it.next();
-        if(entry.getValue().packageId() == packageId) {
-          removedParts.add(entry.getKey());
-          it.remove();
+    synchronized(TMD_PLAN_CACHE) {
+      if(upToToken > 0L) {
+        final Long active = ACTIVE_PACKAGE_TOKENS.get(packageId);
+        if(active != null && active > upToToken) {
+          return;
         }
       }
-    }
-    synchronized(TMD_PLAN_CACHE) {
+      ACTIVE_PACKAGE_TOKENS.remove(packageId);
+      final List<TmdPart> removedParts = new ArrayList<>();
+      synchronized(EFFECT_PART_SOURCES) {
+        final var it = EFFECT_PART_SOURCES.entrySet().iterator();
+        while(it.hasNext()) {
+          final var entry = it.next();
+          if(entry.getValue().packageId() == packageId) {
+            removedParts.add(entry.getKey());
+            it.remove();
+          }
+        }
+      }
       final List<Rect4i> removedBlockRects = new ArrayList<>();
       TEXTURE_BLOCKS.removeIf(b -> {
         if(b.packageId == packageId) {
@@ -783,15 +864,60 @@ public final class HdEffects {
     return "pure_stp";
   }
 
-  public static void clearEffectPackageParts() {
-    synchronized(EFFECT_PART_SOURCES) {
-      EFFECT_PART_SOURCES.clear();
-    }
+  /**
+   * Captures the highest package load token issued so far so a deferred teardown can clear old state
+   * without erasing newer packages or tokens created before the teardown runs.
+   */
+  public static long captureClearEpoch() {
     synchronized(TMD_PLAN_CACHE) {
-      VERTEX_ANIMATED_PARTS.clear();
-      TEXTURE_BLOCKS.clear();
-      SCROLL_RECTS_V.clear();
-      PACKAGE_CLUTS.clear();
+      return nextPackageLoadToken - 1L;
+    }
+  }
+
+  public static void clearEffectPackageParts() {
+    clearEffectPackageParts(Long.MAX_VALUE);
+  }
+
+  public static void clearEffectPackageParts(final long upToToken) {
+    final Set<Integer> keepPackages = new HashSet<>();
+    synchronized(TMD_PLAN_CACHE) {
+      final var tokenIt = ACTIVE_PACKAGE_TOKENS.entrySet().iterator();
+      while(tokenIt.hasNext()) {
+        final var entry = tokenIt.next();
+        if(entry.getValue() > upToToken) {
+          keepPackages.add(entry.getKey());
+        } else {
+          tokenIt.remove();
+        }
+      }
+      synchronized(EFFECT_PART_SOURCES) {
+        if(keepPackages.isEmpty()) {
+          EFFECT_PART_SOURCES.clear();
+        } else {
+          EFFECT_PART_SOURCES.entrySet().removeIf(e -> !keepPackages.contains(e.getValue().packageId()));
+        }
+      }
+      if(keepPackages.isEmpty()) {
+        VERTEX_ANIMATED_PARTS.clear();
+        TEXTURE_BLOCKS.clear();
+        SCROLL_RECTS_V.clear();
+        PACKAGE_CLUTS.clear();
+      } else {
+        TEXTURE_BLOCKS.removeIf(b -> !keepPackages.contains(b.packageId));
+        PACKAGE_CLUTS.entrySet().removeIf(e -> !keepPackages.contains(e.getValue().packageId()));
+        SCROLL_RECTS_V.removeIf(sr -> {
+          for(final TextureBlock b : TEXTURE_BLOCKS) {
+            if(rectsIntersect(sr.x, sr.y, sr.w, sr.h, b.vramX, b.vramY, b.vramW, b.vramH)) {
+              return false;
+            }
+          }
+          return true;
+        });
+        VERTEX_ANIMATED_PARTS.removeIf(p -> {
+          final EffectPartSource src = effectSourceOf(p);
+          return src == null || !keepPackages.contains(src.packageId());
+        });
+      }
       TMD_PLAN_CACHE.clear();
       TMD_PLAN_CACHE_TRANSLUCENT.clear();
       blockRegistryGeneration++;
@@ -996,13 +1122,40 @@ public final class HdEffects {
       if(isVerticesAnimated(objTable)) {
         stats = new TmdRingSubdivider.Stats(0, 0, 0, "vertex_animated");
       } else if(objTable instanceof final TmdObjTable1c table) {
-        roundedObj = table.getOrBuildRoundedObj(drawTranslucent);
+        roundedObj = table.getOrBuildRoundedObj(drawTranslucent, faceBlockMatcherForPlan(plan, drawTranslucent), plan.boundBlocks());
         stats = table.getRoundedStats();
       }
       model.effectTmdPlan(plan, roundedObj, stats);
     } else if(HdEffectSpriteLogger.ENABLED) {
       logTmdPartDraw(plan, MODE, 0, false, false, false, false, null, null);
     }
+  }
+
+  /**
+   * Builds a per-original-face matcher that encodes Java's block decision into vertex {@code inFlags}
+   * so subdivided sub-quads inherit their original face's decision (keeping straddling faces original).
+   */
+  public static TmdRingSubdivider.FaceBlockMatcher faceBlockMatcherForPlan(final TmdEffectPlan plan, final boolean drawTranslucent) {
+    final List<TmdBlockBinding> blocks = plan.boundBlocks();
+    return (pageX, pageY, clutX, clutY, bpp, textured, translucent, minU, minV, maxU, maxV) -> {
+      if(!textured || bpp != 0 || (!translucent && !drawTranslucent)) {
+        return 0;
+      }
+      int matchCount = 0;
+      int matchedIndex = -1;
+      for(int i = 0; i < blocks.size(); i++) {
+        final TmdBlockBinding b = blocks.get(i);
+        if(b.pageX() == pageX && b.pageY() == pageY && b.clutX() == clutX && b.clutY() == clutY
+          && minU >= b.minU() && maxU <= b.maxU() && minV >= b.minV() && maxV <= b.maxV()) {
+          matchCount++;
+          matchedIndex = i;
+        }
+      }
+      if(matchCount == 1 && matchedIndex < MAX_TMD_BLOCKS && blocks.get(matchedIndex).treatment() == TREATMENT_SMOOTH) {
+        return (matchedIndex + 1) << TmdRingSubdivider.EFFECT_BLOCK_INDEX_SHIFT;
+      }
+      return TmdRingSubdivider.EFFECT_FORCE_ORIGINAL_FLAG;
+    };
   }
 
   /** Computes and caches the texture-block smoothing plan for an eligible 3D effect part. */

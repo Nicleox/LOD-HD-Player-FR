@@ -4,6 +4,7 @@ import legend.core.renderer.Obj;
 import legend.game.unpacker.FileData;
 
 import javax.annotation.Nullable;
+import java.util.Objects;
 
 /** Native TMD part with the game's lazily allocated draw object. */
 public class TmdObjTable1c extends TmdPart {
@@ -12,6 +13,8 @@ public class TmdObjTable1c extends TmdPart {
   private Obj roundedObj;
   @Nullable
   private TmdRingSubdivider.Stats roundedStats;
+  @Nullable
+  private Object roundedPlanKey;
   private boolean roundedChecked;
   private boolean roundedForTranslucent;
 
@@ -29,13 +32,23 @@ public class TmdObjTable1c extends TmdPart {
 
   @Nullable
   public Obj getOrBuildRoundedObj(final boolean drawTranslucent) {
-    if(this.roundedChecked && this.roundedForTranslucent == drawTranslucent) {
+    return this.getOrBuildRoundedObj(drawTranslucent, null, null);
+  }
+
+  @Nullable
+  public Obj getOrBuildRoundedObj(
+    final boolean drawTranslucent,
+    @Nullable final TmdRingSubdivider.FaceBlockMatcher faceBlockMatcher,
+    @Nullable final Object planKey
+  ) {
+    if(this.roundedChecked && this.roundedForTranslucent == drawTranslucent && Objects.equals(this.roundedPlanKey, planKey)) {
       return this.roundedObj;
     }
 
     this.clearRoundedObj();
-    final TmdRingSubdivider.Result result = TmdRingSubdivider.subdivide(this, 0, 0, 0, drawTranslucent);
+    final TmdRingSubdivider.Result result = TmdRingSubdivider.subdivide(this, 0, 0, 0, drawTranslucent, faceBlockMatcher);
     this.roundedStats = result.stats();
+    this.roundedPlanKey = planKey;
     this.roundedForTranslucent = drawTranslucent;
     this.roundedChecked = true;
     if(result.part() != null) {
@@ -55,6 +68,7 @@ public class TmdObjTable1c extends TmdPart {
       this.roundedObj = null;
     }
     this.roundedStats = null;
+    this.roundedPlanKey = null;
     this.roundedChecked = false;
   }
 

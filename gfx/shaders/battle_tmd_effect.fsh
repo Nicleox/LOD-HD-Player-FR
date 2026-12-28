@@ -109,34 +109,51 @@ void main() {
     bool blockWrapV = false;
 
     if(effectTmdMode != 0 && vertBpp == 0 && translucent && discardTranslucency != 1.0) {
-      vec4 pageClut = vec4(vertTpage, vertClut);
-      vec4 fBounds = faceUvBounds;
-      int matchCount = 0;
-      int matchedIndex = -1;
-      for(int i = 0; i < 16; i++) {
-        if(i >= effectBlockCount) {
-          break;
+      int origDecision = (vertFlags >> 6) & 0x1f;
+      if((vertFlags & 0x20) != 0) {
+        treatment = 0;
+      } else if(origDecision > 0) {
+        if(origDecision <= effectBlockCount) {
+          int base = (origDecision - 1) * 4;
+          vec4 b = effectBlocks[base + 1];
+          vec4 p = effectBlocks[base + 2];
+          vec4 s = effectBlocks[base + 3];
+          treatment = int(p.x + 0.5);
+          blockBounds = b;
+          blockWrapU = p.y > 0.5;
+          blockWrapV = p.z > 0.5;
+          scrollBounds = s;
         }
-        int base = i * 4;
-        vec4 pc = effectBlocks[base];
-        vec4 b = effectBlocks[base + 1];
-        if(all(lessThan(abs(pc - pageClut), vec4(0.5)))
-          && fBounds.x >= b.x - 0.01 && fBounds.z <= b.z + 0.01
-          && fBounds.y >= b.y - 0.01 && fBounds.w <= b.w + 0.01) {
-          matchCount++;
-          matchedIndex = i;
+      } else {
+        vec4 pageClut = vec4(vertTpage, vertClut);
+        vec4 fBounds = faceUvBounds;
+        int matchCount = 0;
+        int matchedIndex = -1;
+        for(int i = 0; i < 16; i++) {
+          if(i >= effectBlockCount) {
+            break;
+          }
+          int base = i * 4;
+          vec4 pc = effectBlocks[base];
+          vec4 b = effectBlocks[base + 1];
+          if(all(lessThan(abs(pc - pageClut), vec4(0.5)))
+            && fBounds.x >= b.x - 0.01 && fBounds.z <= b.z + 0.01
+            && fBounds.y >= b.y - 0.01 && fBounds.w <= b.w + 0.01) {
+            matchCount++;
+            matchedIndex = i;
+          }
         }
-      }
-      if(matchCount == 1) {
-        int base = matchedIndex * 4;
-        vec4 b = effectBlocks[base + 1];
-        vec4 p = effectBlocks[base + 2];
-        vec4 s = effectBlocks[base + 3];
-        treatment = int(p.x + 0.5);
-        blockBounds = b;
-        blockWrapU = p.y > 0.5;
-        blockWrapV = p.z > 0.5;
-        scrollBounds = s;
+        if(matchCount == 1) {
+          int base = matchedIndex * 4;
+          vec4 b = effectBlocks[base + 1];
+          vec4 p = effectBlocks[base + 2];
+          vec4 s = effectBlocks[base + 3];
+          treatment = int(p.x + 0.5);
+          blockBounds = b;
+          blockWrapU = p.y > 0.5;
+          blockWrapV = p.z > 0.5;
+          scrollBounds = s;
+        }
       }
     }
 
@@ -148,18 +165,19 @@ void main() {
       bool hasScrollRect = scrollBounds.z >= scrollBounds.x && scrollBounds.w >= scrollBounds.y;
       ivec2 sMin = iMin;
       ivec2 sMax = iMax;
-      bool useWrapV = blockWrapV;
+      bool inScrollY = blockWrapV;
       if(hasScrollRect) {
         sMin = clamp(ivec2(floor(scrollBounds.xy + 0.5)), iMin, iMax);
         sMax = clamp(ivec2(floor(scrollBounds.zw + 0.5)), sMin, iMax);
-        useWrapV = vertUv.x >= float(sMin.x) - 0.01 && vertUv.x <= float(sMax.x) + 1.01
-          && vertUv.y >= float(sMin.y) - 0.01 && vertUv.y <= float(sMax.y) + 1.01;
+        inScrollY = vertUv.y >= float(sMin.y) - 0.01 && vertUv.y <= float(sMax.y) + 1.01;
       }
-      int vLo = useWrapV && hasScrollRect ? sMin.y : iMin.y;
-      int vHi = useWrapV && hasScrollRect ? sMax.y : iMax.y;
+      int vLo = hasScrollRect ? sMin.y : iMin.y;
+      int vHi = hasScrollRect ? sMax.y : iMax.y;
 
       int nx = blockWrapU ? wrapCoord(int(floor(sampleUv.x)), iMin.x, iMax.x) : clamp(int(floor(sampleUv.x)), iMin.x, iMax.x);
-      int ny = useWrapV ? wrapCoord(int(floor(sampleUv.y)), vLo, vHi) : clamp(int(floor(sampleUv.y)), iMin.y, iMax.y);
+      bool nxInScroll = !hasScrollRect || (nx >= sMin.x && nx <= sMax.x);
+      bool nyWrap = hasScrollRect ? (inScrollY && nxInScroll) : blockWrapV;
+      int ny = nyWrap ? wrapCoord(int(floor(sampleUv.y)), vLo, vHi) : clamp(int(floor(sampleUv.y)), iMin.y, iMax.y);
       uint wNearest;
       fetch4bit(ivec2(nx, ny), wNearest);
       if(texelCoverage(wNearest) <= 0.0) {
@@ -173,24 +191,45 @@ void main() {
 
       int x0 = blockWrapU ? wrapCoord(iBase.x, iMin.x, iMax.x) : clamp(iBase.x, iMin.x, iMax.x);
       int x1 = blockWrapU ? wrapCoord(iBase.x + 1, iMin.x, iMax.x) : clamp(iBase.x + 1, iMin.x, iMax.x);
-      int y0 = useWrapV ? wrapCoord(iBase.y, vLo, vHi) : clamp(iBase.y, iMin.y, iMax.y);
-      int y1 = useWrapV ? wrapCoord(iBase.y + 1, vLo, vHi) : clamp(iBase.y + 1, iMin.y, iMax.y);
+      bool x0InScroll = !hasScrollRect || (x0 >= sMin.x && x0 <= sMax.x);
+      bool x1InScroll = !hasScrollRect || (x1 >= sMin.x && x1 <= sMax.x);
+      bool wrapY0 = hasScrollRect ? (inScrollY && x0InScroll) : blockWrapV;
+      bool wrapY1 = hasScrollRect ? (inScrollY && x1InScroll) : blockWrapV;
+
+      int y0Clamp = clamp(iBase.y, iMin.y, iMax.y);
+      int y1Clamp = clamp(iBase.y + 1, iMin.y, iMax.y);
+      int y00 = wrapY0 ? wrapCoord(iBase.y, vLo, vHi) : y0Clamp;
+      int y01 = wrapY0 ? wrapCoord(iBase.y + 1, vLo, vHi) : y1Clamp;
+      int y10 = wrapY1 ? wrapCoord(iBase.y, vLo, vHi) : y0Clamp;
+      int y11 = wrapY1 ? wrapCoord(iBase.y + 1, vLo, vHi) : y1Clamp;
 
       uint w00Word, w10Word, w01Word, w11Word;
-      vec4 c00 = fetch4bit(ivec2(x0, y0), w00Word);
-      vec4 c10 = fetch4bit(ivec2(x1, y0), w10Word);
-      vec4 c01 = fetch4bit(ivec2(x0, y1), w01Word);
-      vec4 c11 = fetch4bit(ivec2(x1, y1), w11Word);
+      vec4 c00 = fetch4bit(ivec2(x0, y00), w00Word);
+      vec4 c10 = fetch4bit(ivec2(x1, y10), w10Word);
+      vec4 c01 = fetch4bit(ivec2(x0, y01), w01Word);
+      vec4 c11 = fetch4bit(ivec2(x1, y11), w11Word);
 
       float cov00 = texelCoverage(w00Word);
       float cov10 = texelCoverage(w10Word);
       float cov01 = texelCoverage(w01Word);
       float cov11 = texelCoverage(w11Word);
 
-      float w00 = (1.0 - f.x) * (1.0 - f.y);
-      float w10 = f.x * (1.0 - f.y);
-      float w01 = (1.0 - f.x) * f.y;
-      float w11 = f.x * f.y;
+      bool anyWrapped = y00 != y0Clamp || y01 != y1Clamp || y10 != y0Clamp || y11 != y1Clamp;
+      float wx0 = 1.0 - f.x;
+      float wx1 = f.x;
+      if(hasScrollRect && anyWrapped && x0InScroll != x1InScroll) {
+        if(x0InScroll == nxInScroll) {
+          wx0 = 1.0;
+          wx1 = 0.0;
+        } else {
+          wx0 = 0.0;
+          wx1 = 1.0;
+        }
+      }
+      float w00 = wx0 * (1.0 - f.y);
+      float w10 = wx1 * (1.0 - f.y);
+      float w01 = wx0 * f.y;
+      float w11 = wx1 * f.y;
 
       float coverage = w00 * cov00 + w10 * cov10 + w01 * cov01 + w11 * cov11;
       if(coverage <= 0.0) {

@@ -38,7 +38,17 @@ public final class TmdRingSubdivider {
   public static final int MIN_STRIP_QUADS = 3;
   public static final double CIRCLE_FIT_TOLERANCE = 0.02;
   public static final double SHARP_CORNER_DEGREES = 60.0;
+  public static final int MAX_ADDED_TRIANGLES_PER_PART = 20_000;
+  /** Flag bit on vertex {@code inFlags} telling {@code battle_tmd_effect.fsh} to keep the original face untouched. */
+  public static final int EFFECT_FORCE_ORIGINAL_FLAG = 0x20;
+  /** Bit shift on vertex {@code inFlags} carrying Java's 1-based bound block index ({@code 1..16}) per original face. */
+  public static final int EFFECT_BLOCK_INDEX_SHIFT = 6;
   private static final double SHARP_CORNER_COS = Math.cos(Math.toRadians(SHARP_CORNER_DEGREES)) - 1e-6;
+
+  @FunctionalInterface
+  public interface FaceBlockMatcher {
+    int matchFaceFlags(int pageX, int pageY, int clutX, int clutY, int bpp, boolean textured, boolean translucent, int minU, int minV, int maxU, int maxV);
+  }
 
   public record Stats(int ringCount, int trianglesBefore, int trianglesAfter, String reason) {
     public Stats(final int ringCount, final int trianglesBefore, final int trianglesAfter) {
@@ -231,6 +241,17 @@ public final class TmdRingSubdivider {
     final int textureHeight,
     final boolean drawTranslucent
   ) {
+    return subdivide(objTable, specialFlags, textureWidth, textureHeight, drawTranslucent, null);
+  }
+
+  public static Result subdivide(
+    final TmdPart objTable,
+    final int specialFlags,
+    final int textureWidth,
+    final int textureHeight,
+    final boolean drawTranslucent,
+    @Nullable final FaceBlockMatcher faceBlockMatcher
+  ) {
     final List<Vector3f> uniquePositions = new ArrayList<>();
     final Map<PosKey, Integer> posMap = new HashMap<>();
     final List<DecodedFace> faces = new ArrayList<>();
@@ -367,10 +388,32 @@ public final class TmdRingSubdivider {
           corners[i].posId = posId;
         }
 
+        int faceFlags = flags;
+        if(faceBlockMatcher != null && textured) {
+          final int pageX = (tpage & 0xf) * 64;
+          final int pageY = (tpage & 0x10) != 0 ? 256 : 0;
+          final int clutX = (clut & 0x3f) * 16;
+          final int clutY = clut >>> 6;
+          final int bpp = (tpage >>> 7) & 0b11;
+          int minU = Integer.MAX_VALUE;
+          int maxU = Integer.MIN_VALUE;
+          int minV = Integer.MAX_VALUE;
+          int maxV = Integer.MIN_VALUE;
+          for(int i = 0; i < vertexCount; i++) {
+            final int u = readUByte(data, i * 4);
+            final int v = readUByte(data, i * 4 + 1);
+            if(u < minU) minU = u;
+            if(u > maxU) maxU = u;
+            if(v < minV) minV = v;
+            if(v > maxV) maxV = v;
+          }
+          faceFlags |= faceBlockMatcher.matchFaceFlags(pageX, pageY, clutX, clutY, bpp, true, translucent, minU, minV, maxU, maxV);
+        }
+
         final boolean eligibleQuad = quad && (translucent || drawTranslucent);
         faces.add(new DecodedFace(
           faces.size(), quad, lit, textured, coloured, translucent, eligibleQuad,
-          tpage, clut, flags, translucency, corners
+          tpage, clut, faceFlags, translucency, corners
         ));
         trianglesBefore += quad ? 2 : 1;
       }
@@ -497,6 +540,16 @@ public final class TmdRingSubdivider {
     if(shells.isEmpty()) {
       final String reason = sawSharedEdgeBlock ? "shared_edge" : (sawFlat ? "flat" : "no_grid");
       return new Result(null, new Stats(0, trianglesBefore, trianglesBefore, reason));
+    }
+
+    long addedTriangles = 0L;
+    for(final ShellGrid shell : shells) {
+      final long origQuads = (long)shell.rowCount * shell.colCount;
+      final long subQuadsPerOrig = (long)shell.uSub * shell.vSub;
+      addedTriangles += origQuads * (subQuadsPerOrig - 1L) * 2L;
+      if(addedTriangles > MAX_ADDED_TRIANGLES_PER_PART) {
+        return new Result(null, new Stats(0, trianglesBefore, trianglesBefore, "too_large"));
+      }
     }
 
     // Count output sizes per mesh slot
@@ -1367,30 +1420,71 @@ public final class TmdRingSubdivider {
     if(!isCoplanar(pts)) {
       return false;
     }
-    // A planar curved petal/arc IS curved in-plane; only treat as flat if every row and column is collinear
-    for(int r = 0; r <= grid.rowCount; r++) {
+    // Keep a planar patch flat if:
+    // - both rows and columns are straight (or it is a straight 1xN / Nx1 strip), or
+    // - one axis consists of straight parallel lines (e.g. a planar trapezoid/banner).
+    // Planar curved rows/columns with non-parallel straight radial spokes (e.g. a flat arc/fan) are rounded.
+    boolean allRowsStraight = grid.colCount >= 2;
+    for(int r = 0; r <= grid.rowCount && allRowsStraight; r++) {
       for(int c = 1; c < grid.colCount; c++) {
         if(!isCollinear(
           uniquePositions.get(grid.gridPosIds[r][c - 1]),
           uniquePositions.get(grid.gridPosIds[r][c]),
           uniquePositions.get(grid.gridPosIds[r][c + 1])
         )) {
-          return false;
+          allRowsStraight = false;
+          break;
         }
       }
     }
-    for(int c = 0; c <= grid.colCount; c++) {
+    boolean allColsStraight = grid.rowCount >= 2;
+    for(int c = 0; c <= grid.colCount && allColsStraight; c++) {
       for(int r = 1; r < grid.rowCount; r++) {
         if(!isCollinear(
           uniquePositions.get(grid.gridPosIds[r - 1][c]),
           uniquePositions.get(grid.gridPosIds[r][c]),
           uniquePositions.get(grid.gridPosIds[r + 1][c])
         )) {
-          return false;
+          allColsStraight = false;
+          break;
         }
       }
     }
-    return true;
+    if(allRowsStraight && allColsStraight) {
+      return true;
+    }
+    if(allRowsStraight && (grid.rowCount < 2 || areLinesParallel(grid, uniquePositions, true))) {
+      return true;
+    }
+    if(allColsStraight && (grid.colCount < 2 || areLinesParallel(grid, uniquePositions, false))) {
+      return true;
+    }
+    return false;
+  }
+
+  private static boolean areLinesParallel(final ShellGrid grid, final List<Vector3f> uniquePositions, final boolean alongRows) {
+    final int lineCount = alongRows ? grid.rowCount + 1 : grid.colCount + 1;
+    final int lastStep = alongRows ? grid.colCount : grid.rowCount;
+    double refX = 0.0, refY = 0.0, refZ = 0.0;
+    boolean hasRef = false;
+    final double parallelCos = Math.cos(Math.toRadians(2.0));
+    for(int i = 0; i < lineCount; i++) {
+      final Vector3f a = uniquePositions.get(alongRows ? grid.gridPosIds[i][0] : grid.gridPosIds[0][i]);
+      final Vector3f b = uniquePositions.get(alongRows ? grid.gridPosIds[i][lastStep] : grid.gridPosIds[lastStep][i]);
+      final double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+      final double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if(len < 1e-6) {
+        continue;
+      }
+      final double nx = dx / len, ny = dy / len, nz = dz / len;
+      if(!hasRef) {
+        refX = nx; refY = ny; refZ = nz;
+        hasRef = true;
+      } else if(Math.abs(refX * nx + refY * ny + refZ * nz) < parallelCos) {
+        return false;
+      }
+    }
+    return hasRef;
   }
 
   private static boolean isCoplanar(final List<Vector3f> pts) {

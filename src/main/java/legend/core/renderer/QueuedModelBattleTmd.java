@@ -111,6 +111,16 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   }
 
   public QueuedModelBattleTmd effectTmdPlan(
+    final Obj originalObj,
+    @Nullable final HdEffects.TmdEffectPlan plan,
+    @Nullable final Obj roundedObj,
+    @Nullable final TmdRingSubdivider.Stats roundedStats
+  ) {
+    this.obj = originalObj;
+    return this.effectTmdPlan(plan, roundedObj, roundedStats);
+  }
+
+  public QueuedModelBattleTmd effectTmdPlan(
     @Nullable final HdEffects.TmdEffectPlan plan,
     @Nullable final Obj roundedObj,
     @Nullable final TmdRingSubdivider.Stats roundedStats
@@ -120,6 +130,14 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     this.roundedStats = roundedStats;
     this.originalObj = this.obj;
     return this;
+  }
+
+  public Obj activeObj() {
+    return this.obj;
+  }
+
+  public boolean isUsingEffectShader() {
+    return this.usingEffectShader;
   }
 
   @Nullable
@@ -185,10 +203,14 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
 
   @Override
   public void useShader(final int modelIndex, final int discardMode) {
+    this.useShaderForMode(modelIndex, discardMode, HdEffects.MODE);
+  }
+
+  public void useShaderForMode(final int modelIndex, final int discardMode, final HdEffects.Mode configuredMode) {
     final boolean hasOverrides = hasEffectDrawOverrides(this.clutOverride.x, this.clutOverride.y, this.tpageOverride.x, this.tpageOverride.y);
     final HdEffects.TmdEffectPlan plan = this.effectPlan;
     final boolean hasAnimatedClut = plan != null && RENDERER != null && HdEffects.hasAnimatedClut(plan, RENDERER::isClutAnimated);
-    final int mode = HdEffects.resolveBattleTmdMode(HdEffects.MODE, plan != null && plan.hasAnyEligible() && !hasOverrides && !hasAnimatedClut, HdEffects.compareStep());
+    final int mode = HdEffects.resolveBattleTmdMode(configuredMode, plan != null && plan.hasAnyEligible() && !hasOverrides && !hasAnimatedClut, HdEffects.compareStep());
     final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
     final boolean rangedDraw = this.startVertex != 0 || this.vertexCount != 0;
     final boolean useRoundedMesh = resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
@@ -201,7 +223,7 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
 
     if(plan != null && discardMode != 1 && HdEffectSpriteLogger.ENABLED) {
       final String roundOverrideReason = rangedDraw ? "ranged_draw" : null;
-      HdEffects.logTmdPartDraw(plan, HdEffects.MODE, mode, useEffect, hasOverrides, hasAnimatedClut, shaderUsable, this.roundedStats, roundOverrideReason);
+      HdEffects.logTmdPartDraw(plan, configuredMode, mode, useEffect, hasOverrides, hasAnimatedClut, shaderUsable, this.roundedStats, roundOverrideReason);
     }
 
     if(useEffect) {
