@@ -504,7 +504,7 @@ public final class SEffe {
         final float[] rect = HdEffects.normalizeSpriteRect(spriteEffect.u_0e, spriteEffect.v_0f, spriteEffect.w_08, spriteEffect.h_0a);
         final int shape = HdEffects.resolveSpriteShape(GPU, spriteEffect.u_0e, spriteEffect.v_0f, spriteEffect.w_08, spriteEffect.h_0a, vramX, vramY, spriteEffect.clutX_10, spriteEffect.clutY_12);
         if(HdEffects.allowsMathTranslucency(shape, translucency)) {
-          model.mathSprite(shape, rect[0], rect[1], rect[2], rect[3]);
+          model.mathSprite(shape, rect[0], rect[1], rect[2], rect[3], spriteEffect.clutX_10, spriteEffect.clutY_12);
         } else {
           model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);
         }

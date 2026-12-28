@@ -202,6 +202,26 @@ public final class HdEffectSpriteLogger {
     final int clutX,
     final int clutY
   ) {
+    return readSprite4BitArgb(gpu, u, v, w, h, vramX, vramY, clutX, clutY, false);
+  }
+
+  /**
+   * Decodes a 4-bit sprite into ARGB pixels. When {@code requireAllStp} is {@code true}, returns
+   * {@code null} if any non-empty texel lacks the PS1 semi-transparency ({@code 0x8000}) bit.
+   */
+  @Nullable
+  static int[] readSprite4BitArgb(
+    final Gpu gpu,
+    final int u,
+    final int v,
+    final int w,
+    final int h,
+    final int vramX,
+    final int vramY,
+    final int clutX,
+    final int clutY,
+    final boolean requireAllStp
+  ) {
     final int absW = Math.abs(w);
     final int absH = Math.abs(h);
     if(absW <= 0 || absH <= 0) {
@@ -209,7 +229,7 @@ public final class HdEffectSpriteLogger {
     }
 
     final int startU = w >= 0 ? u : u + w;
-    final int startV = (h >= 0 ? v : v + h) & 0xff;
+    final int startV = h >= 0 ? v : v + h;
     final int[] pixels = new int[absW * absH];
 
     for(int y = 0; y < absH; y++) {
@@ -232,6 +252,9 @@ public final class HdEffectSpriteLogger {
         final int pixel15 = gpu.getPixel15(cx, cy);
         if(pixel15 == 0) {
           continue;
+        }
+        if(requireAllStp && (pixel15 & 0x8000) == 0) {
+          return null;
         }
 
         final int r = (pixel15 & 0x1f) * 255 / 31;

@@ -1462,6 +1462,20 @@ public class RenderEngine {
     this.clutAnimationBuffer.put(this.clutAnimationBufferIndex++, replacementY);
   }
 
+  /** Returns {@code true} if {@code (clutX, clutY)} is remapped to another CLUT row by the current tick's CLUT animations. */
+  public boolean isClutAnimated(final int clutX, final int clutY) {
+    for(int i = 0; i < this.clutAnimationBufferIndex; i += 4) {
+      final float origX = this.clutAnimationBuffer.get(i);
+      if(origX == -1.0f) {
+        return false;
+      }
+      if(origX == clutX && this.clutAnimationBuffer.get(i + 1) == clutY) {
+        return this.clutAnimationBuffer.get(i + 2) != clutX || this.clutAnimationBuffer.get(i + 3) != clutY;
+      }
+    }
+    return false;
+  }
+
   /** Duplicates the passed in texture into a new texture. New texture must be deleted by the caller. Can only be called on the render thread. */
   public Texture copyTexture(final String copyName, final Texture texture) {
     final String name = "Texture copier " + texture.name + " -> " + copyName;

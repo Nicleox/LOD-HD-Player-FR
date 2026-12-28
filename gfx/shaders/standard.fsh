@@ -92,7 +92,7 @@ float flareRay(vec2 p, float angleRad, float len, float baseW, float pxSize, flo
   return across * fade;
 }
 
-vec3 evalTeardrop(vec2 uv, vec3 cCore, vec3 cMid, vec3 cOuter, float bodyW, float coreW, float yMid, float coreBot) {
+vec3 evalTeardrop(vec2 uv, float pxX, vec3 cCore, vec3 cMid, vec3 cOuter, float bodyW, float coreW, float yMid, float coreBot) {
   float x = abs(uv.x - 0.5);
   float y = uv.y;
   float topFrac = linStep(0.015, 0.175, y);
@@ -101,17 +101,19 @@ vec3 evalTeardrop(vec2 uv, vec3 cCore, vec3 cMid, vec3 cOuter, float bodyW, floa
   float hwScale = topDome * (0.18 + 0.82 * pow(max(tailFrac, 0.0), 0.58));
 
   float wOuter = max(bodyW * hwScale, 0.006);
-  float d = x / wOuter;
+  float wOuterEff = max(wOuter, pxX * 0.85);
+  float d = x / wOuterEff;
   float envY = smoothstep(0.01, 0.105, y) * (1.0 - smoothstep(0.54, 0.96, y));
-  float body = clamp(1.0 - linStep(0.32, 1.00, d), 0.0, 1.0) * envY;
+  float body = clamp(1.0 - linStep(0.32, 1.00, d), 0.0, 1.0) * envY * (wOuter / wOuterEff);
 
   float coreTopFrac = linStep(0.055, 0.14, y);
   float coreTop = sqrt(max(1.0 - (1.0 - coreTopFrac) * (1.0 - coreTopFrac), 0.0));
   float coreTail = 1.0 - linStep(yMid, coreBot, y);
   float wCore = max(coreW * coreTop * (0.20 + 0.80 * pow(max(coreTail, 0.0), 0.55)), 0.004);
-  float dc = x / wCore;
+  float wCoreEff = max(wCore, pxX * 0.85);
+  float dc = x / wCoreEff;
   float coreEnvY = smoothstep(0.055, 0.115, y) * (1.0 - smoothstep(yMid + 0.12, coreBot, y));
-  float core = (1.0 - smoothstep(0.62, 1.08, dc)) * coreEnvY;
+  float core = (1.0 - smoothstep(0.62, 1.08, dc)) * coreEnvY * (wCore / wCoreEff);
 
   vec3 rgb = mix(cOuter, cMid, linStep(0.10, 0.72, body)) * pow(max(body, 0.0), 0.90);
   rgb = mix(rgb, cCore, clamp(core, 0.0, 1.0));
@@ -169,16 +171,16 @@ vec3 evalStar12(vec2 p, float pxDiagLong, float pxDiagShort, float pxR) {
   return clamp(starRgb * quadMask, 0.0, 1.0);
 }
 
-vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxDiagLong, float pxDiagShort, float pxR) {
+vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxX, float pxDiagLong, float pxDiagShort, float pxR) {
   vec2 p = uv - 0.5;
   if(shape == 12) {
     return evalStar12(p, pxDiagLong, pxDiagShort, pxR);
   }
   if(shape == 25) {
-    return evalTeardrop(uv, vec3(1.00, 1.00, 1.00), vec3(0.48, 0.93, 0.28), vec3(0.24, 0.78, 0.04), 0.290, 0.145, 0.35, 0.64);
+    return evalTeardrop(uv, pxX, vec3(1.00, 1.00, 1.00), vec3(0.48, 0.93, 0.28), vec3(0.24, 0.78, 0.04), 0.290, 0.145, 0.35, 0.64);
   }
   if(shape == 26) {
-    return evalTeardrop(uv, vec3(1.00, 0.48, 0.64), vec3(1.00, 0.10, 0.32), vec3(0.62, 0.00, 0.09), 0.242, 0.134, 0.33, 0.61);
+    return evalTeardrop(uv, pxX, vec3(1.00, 0.48, 0.64), vec3(1.00, 0.10, 0.32), vec3(0.62, 0.00, 0.09), 0.242, 0.134, 0.33, 0.61);
   }
 
   float edge = max(abs(p.x), abs(p.y));
@@ -395,9 +397,10 @@ void main() {
       float pxDiagLong = fwidth(p.x - p.y) * 0.70710678;
       float pxDiagShort = fwidth(p.x + p.y) * 0.70710678;
       float pxR = max(fwidth(p.x), fwidth(p.y));
-      float pxSize = max(fwidth(spriteUv.x), fwidth(spriteUv.y));
+      float pxX = fwidth(spriteUv.x);
+      float pxSize = max(pxX, fwidth(spriteUv.y));
 
-      vec3 shapeRgb = evalMathShape(mathShape, spriteUv, pxSize, pxDiagLong, pxDiagShort, pxR);
+      vec3 shapeRgb = evalMathShape(mathShape, spriteUv, pxSize, pxX, pxDiagLong, pxDiagShort, pxR);
       if(shapeRgb.r <= 0.0 && shapeRgb.g <= 0.0 && shapeRgb.b <= 0.0) {
         discard;
       }

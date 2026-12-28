@@ -1,11 +1,16 @@
 package legend.game.combat.hd;
 
+import legend.core.gpu.Gpu;
+import legend.core.gpu.Rect4i;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HdEffectsTest {
   @Test
@@ -142,5 +147,70 @@ class HdEffectsTest {
     // All empty texels produce zero coverage
     final float[] allEmpty = HdEffects.blendFourTexels(empty, empty, empty, empty, 0.5f, 0.5f, false);
     assertArrayEquals(new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, allEmpty, 1e-6f);
+  }
+
+  @Test
+  void requiresStpBitOnAllNonEmptyTexels() {
+    final Gpu gpu = new Gpu();
+    // Sprite at (0, 0), 4x1 texels: texel 0 = index 0 (empty), texel 1 = index 1 (non-empty)
+    gpu.uploadData15(new Rect4i(0, 0, 1, 1), new int[] { 0x0010 });
+    // CLUT row at (0, 1): entry 1 is red without 0x8000
+    gpu.uploadData15(new Rect4i(0, 1, 3, 1), new int[] { 0x0000, 0x001f, 0x0000 });
+
+    assertNull(HdEffectSpriteLogger.readSprite4BitArgb(gpu, 0, 0, 4, 1, 0, 0, 0, 1, true));
+    final int[] withoutStp = HdEffectSpriteLogger.readSprite4BitArgb(gpu, 0, 0, 4, 1, 0, 0, 0, 1, false);
+    assertNotNull(withoutStp);
+    assertEquals(0, withoutStp[0]);
+    assertEquals(0xffff_0000, withoutStp[1]);
+
+    // Same colour with 0x8000 set passes and preserves the hash
+    gpu.uploadData15(new Rect4i(1, 1, 1, 1), new int[] { 0x801f });
+    final int[] withStp = HdEffectSpriteLogger.readSprite4BitArgb(gpu, 0, 0, 4, 1, 0, 0, 0, 1, true);
+    assertNotNull(withStp);
+    assertEquals(HdEffects.hashArgbPixels(withoutStp), HdEffects.hashArgbPixels(withStp));
+
+    // Mixed STP and non-STP non-empty texels must fall back
+    gpu.uploadData15(new Rect4i(0, 0, 1, 1), new int[] { 0x0210 });
+    gpu.uploadData15(new Rect4i(2, 1, 1, 1), new int[] { 0x001f });
+    assertNull(HdEffectSpriteLogger.readSprite4BitArgb(gpu, 0, 0, 4, 1, 0, 0, 0, 1, true));
+
+    // 0x8000 (STP with black RGB) is non-empty and allowed
+    gpu.uploadData15(new Rect4i(2, 1, 1, 1), new int[] { 0x8000 });
+    final int[] blackStp = HdEffectSpriteLogger.readSprite4BitArgb(gpu, 0, 0, 4, 1, 0, 0, 0, 1, true);
+    assertNotNull(blackStp);
+    assertEquals(0xff00_0000, blackStp[2]);
+  }
+
+  @Test
+  void rejectsRectsLeavingPageAndHandlesFlippedRects() {
+    assertTrue(HdEffects.isSpriteWithinPage(0, 0, 32, 32));
+    assertTrue(HdEffects.isSpriteWithinPage(192, 192, 64, 64));
+    assertTrue(HdEffects.isSpriteWithinPage(32, 32, -32, -32));
+    assertTrue(HdEffects.isSpriteWithinPage(256, 256, -64, -64));
+    assertTrue(HdEffects.isSpriteWithinPage(64, 0, -64, 32));
+
+    assertFalse(HdEffects.isSpriteWithinPage(0, 16, 32, -32));
+    assertFalse(HdEffects.isSpriteWithinPage(16, 0, -32, 32));
+    assertFalse(HdEffects.isSpriteWithinPage(0, 240, 32, 32));
+    assertFalse(HdEffects.isSpriteWithinPage(240, 0, 32, 32));
+    assertFalse(HdEffects.isSpriteWithinPage(0, 0, 0, 32));
+    assertFalse(HdEffects.isSpriteWithinPage(0, 0, 32, 0));
+
+    final Gpu gpu = new Gpu();
+    gpu.uploadData15(new Rect4i(0, 496, 1, 1), new int[] { 0x1111 });
+    gpu.uploadData15(new Rect4i(0, 286, 1, 1), new int[] { 0x1111 });
+    gpu.uploadData15(new Rect4i(1, 0, 1, 1), new int[] { 0x801f });
+
+    // Flipped rect leaving page top (v=16, h=-32 on page Y=256) must not wrap to row 496
+    final int[] crossed = HdEffectSpriteLogger.readSprite4BitArgb(gpu, 0, 16, 4, -32, 0, 256, 0, 0, false);
+    assertNotNull(crossed);
+    for(final int pixel : crossed) {
+      assertEquals(0, pixel);
+    }
+
+    // Normal flipped rect inside page still reads the expected texels (row 286)
+    final int[] flipped = HdEffectSpriteLogger.readSprite4BitArgb(gpu, 4, 32, -4, -2, 0, 256, 0, 0, true);
+    assertNotNull(flipped);
+    assertEquals(0xffff_0000, flipped[0]);
   }
 }

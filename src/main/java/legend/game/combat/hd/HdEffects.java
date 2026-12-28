@@ -147,6 +147,19 @@ public final class HdEffects {
       || (width == 32 && height == 64);
   }
 
+  /** Returns {@code true} when {@code (u, v, w, h)} stays inside one 256x256 4-bit texture page. */
+  public static boolean isSpriteWithinPage(final int u, final int v, final int w, final int h) {
+    final int absW = Math.abs(w);
+    final int absH = Math.abs(h);
+    if(absW <= 0 || absH <= 0) {
+      return false;
+    }
+
+    final int startU = w >= 0 ? u : u + w;
+    final int startV = h >= 0 ? v : v + h;
+    return startU >= 0 && startU + absW <= 256 && startV >= 0 && startV + absH <= 256;
+  }
+
   public static boolean allowsMathTranslucency(final int shape, final int translucency) {
     if(shape == 0 || translucency < 0) {
       return false;
@@ -176,7 +189,7 @@ public final class HdEffects {
 
     final int absW = Math.abs(w);
     final int absH = Math.abs(h);
-    if(!hasShapeSize(absW, absH)) {
+    if(!hasShapeSize(absW, absH) || !isSpriteWithinPage(u, v, w, h)) {
       return 0;
     }
 
@@ -194,8 +207,8 @@ public final class HdEffects {
         return cached;
       }
 
-      final int[] pixels = HdEffectSpriteLogger.readSprite4BitArgb(gpu, u, v, w, h, vramX, vramY, clutX, clutY);
-      final int shape = lookupShape(absW, absH, hashArgbPixels(pixels));
+      final int[] pixels = HdEffectSpriteLogger.readSprite4BitArgb(gpu, u, v, w, h, vramX, vramY, clutX, clutY, true);
+      final int shape = pixels != null ? lookupShape(absW, absH, hashArgbPixels(pixels)) : 0;
       SHAPE_CACHE.put(key, shape);
       return shape;
     }

@@ -135,7 +135,7 @@ public class GenericSpriteEffect24 {
               this.mathShape = 0;
             }
             if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
-              model.mathSprite(this.mathShape, rect[0], rect[1], rect[2], rect[3]);
+              model.mathSprite(this.mathShape, rect[0], rect[1], rect[2], rect[3], this.clutX_10, this.clutY_12);
             } else {
               model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);
             }

@@ -11,12 +11,16 @@ import org.joml.Vector4f;
 import javax.annotation.Nullable;
 import java.nio.FloatBuffer;
 
+import static legend.core.GameEngine.RENDERER;
+
 public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, QueuedModelStandard> implements LitModel {
   private Translucency translucency;
   private boolean hasTranslucencyOverride;
   private float alpha;
   private boolean useTextureAlpha;
   private int spriteMode;
+  private int spriteClutX;
+  private int spriteClutY;
   private final Vector4f spriteRect = new Vector4f();
   /** Test aid: while this says true the model is queued but not drawn (used to draw the same scene two ways, one after the other) */
   @Nullable
@@ -63,9 +67,11 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
   }
 
   /** Enables procedural rendering for {@code shape} inside the given sprite rectangle (in 4-bit texels). */
-  public QueuedModelStandard mathSprite(final int shape, final float u, final float v, final float w, final float h) {
+  public QueuedModelStandard mathSprite(final int shape, final float u, final float v, final float w, final float h, final int clutX, final int clutY) {
     this.spriteMode = shape;
     this.spriteRect.set(u, v, w, h);
+    this.spriteClutX = clutX;
+    this.spriteClutY = clutY;
     return this;
   }
 
@@ -76,6 +82,8 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     this.alpha = -1.0f;
     this.useTextureAlpha = false;
     this.spriteMode = 0;
+    this.spriteClutX = 0;
+    this.spriteClutY = 0;
     this.spriteRect.zero();
     this.hideWhen = null;
   }
@@ -182,7 +190,15 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
 
     this.shaderOptions.alpha(this.alpha);
     this.shaderOptions.useTextureAlpha(this.useTextureAlpha);
-    this.shaderOptions.smoothSpriteMode(HdEffects.resolveSpriteMode(HdEffects.MODE, this.spriteMode, HdEffects.compareStep()));
+    int spriteMode = this.spriteMode;
+    if(HdEffects.isMath() && spriteMode >= 2 && RENDERER != null) {
+      final int effClutX = this.clutOverride.x != 0.0f ? (int)this.clutOverride.x : (this.spriteClutX & 0x3f0);
+      final int effClutY = this.clutOverride.x != 0.0f ? (int)this.clutOverride.y : this.spriteClutY;
+      if(RENDERER.isClutAnimated(effClutX, effClutY)) {
+        spriteMode = 1;
+      }
+    }
+    this.shaderOptions.smoothSpriteMode(HdEffects.resolveSpriteMode(HdEffects.MODE, spriteMode, HdEffects.compareStep()));
     this.shaderOptions.spriteRect(this.spriteRect);
 
     if(this.hasTranslucencyOverride) {

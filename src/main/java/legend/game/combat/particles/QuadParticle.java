@@ -189,7 +189,7 @@ public class QuadParticle extends ParticleEffectData98 {
             .colour(colour);
           if(smoothRect != null) {
             if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
-              model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
+              model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3], clutX, clutY);
             } else {
               model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
             }
@@ -233,7 +233,7 @@ public class QuadParticle extends ParticleEffectData98 {
               }
               if(smoothRect != null) {
                 if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
-                  model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
+                  model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3], clutX, clutY);
                 } else {
                   model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
                 }
