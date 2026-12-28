@@ -53,6 +53,8 @@ public class GenericSpriteEffect24 {
 
   private Obj obj;
   private final MV transforms = new MV();
+  private int mathShape;
+  private int mathVramGeneration = -1;
 
   public GenericSpriteEffect24(final int flags, final int x, final int y, final int w, final int h, final int tpage, final int clutX, final int clutY, final int u, final int v) {
     this.flags_00 = flags;
@@ -117,16 +119,29 @@ public class GenericSpriteEffect24 {
           .colour(r, g, b);
 
         final int translucency = (this.flags_00 & 0x4000_0000) != 0 ? this.flags_00 >>> 28 & 0x3 : -1;
+        final int vramX = (this.tpage_0c & 0b1111) * 64;
+        final int vramY = (this.tpage_0c & 0b10000) != 0 ? 256 : 0;
         if(translucency >= 0) {
           model.translucency(Translucency.of(translucency));
           if(HdEffects.isSmooth()) {
             final float[] rect = HdEffects.normalizeSpriteRect(this.u_0e, this.v_0f, this.w_08, this.h_0a);
-            model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);
+            if(HdEffects.isMath() && GPU != null) {
+              final int gen = GPU.vramGeneration();
+              if(gen != this.mathVramGeneration) {
+                this.mathShape = HdEffects.resolveSpriteShape(GPU, this.u_0e, this.v_0f, this.w_08, this.h_0a, vramX, vramY, this.clutX_10, this.clutY_12);
+                this.mathVramGeneration = gen;
+              }
+            } else {
+              this.mathShape = 0;
+            }
+            if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
+              model.mathSprite(this.mathShape, rect[0], rect[1], rect[2], rect[3]);
+            } else {
+              model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);
+            }
           }
         }
         if(HdEffectSpriteLogger.ENABLED) {
-          final int vramX = (this.tpage_0c & 0b1111) * 64;
-          final int vramY = (this.tpage_0c & 0b10000) != 0 ? 256 : 0;
           final float drawW = Math.abs(this.w_08) * (float)Math.hypot(this.transforms.m00, this.transforms.m01);
           final float drawH = Math.abs(this.h_0a) * (float)Math.hypot(this.transforms.m10, this.transforms.m11);
           HdEffectSpriteLogger.log(HdEffectSpriteLogger.currentSource("GenericSpriteEffect24"), this.u_0e, this.v_0f, this.w_08, this.h_0a, vramX, vramY, this.clutX_10, this.clutY_12, translucency, drawW, drawH, r, g, b);

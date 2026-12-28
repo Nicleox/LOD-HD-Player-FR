@@ -40,7 +40,8 @@ public class QuadParticle extends ParticleEffectData98 {
   private int v_5a;
   /** ushort */
   private int clut_5c;
-  private boolean isMathStar;
+  private int mathShape;
+  private int mathVramGeneration = -1;
 
   public QuadParticle(final ParticleManager manager, @Nullable final BattleObject parentBobj, final ParticleEffectData98Inner24 effectInner, final int type, final int count) {
     super(manager, parentBobj, effectInner, type, count);
@@ -121,12 +122,17 @@ public class QuadParticle extends ParticleEffectData98 {
       }
 
       this.obj = builder.build();
-      if(HdEffects.isMath() && translucency == 1 && java.lang.Math.abs(this.w_5e) == HdEffects.STAR_SIZE && java.lang.Math.abs(this.h_5f) == HdEffects.STAR_SIZE && GPU != null) {
-        final int[] pixels = HdEffectSpriteLogger.readSprite4BitArgb(GPU, spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY);
-        this.isMathStar = HdEffects.isStarSprite(pixels);
-      } else {
-        this.isMathStar = false;
+      this.mathVramGeneration = -1;
+    }
+
+    if(HdEffects.isMath() && translucency >= 0 && GPU != null) {
+      final int gen = GPU.vramGeneration();
+      if(gen != this.mathVramGeneration) {
+        this.mathShape = HdEffects.resolveSpriteShape(GPU, spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY);
+        this.mathVramGeneration = gen;
       }
+    } else {
+      this.mathShape = 0;
     }
 
     final Vector3f colour = new Vector3f();
@@ -182,8 +188,8 @@ public class QuadParticle extends ParticleEffectData98 {
             .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY())
             .colour(colour);
           if(smoothRect != null) {
-            if(this.isMathStar) {
-              model.mathSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
+            if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
+              model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
             } else {
               model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
             }
@@ -226,8 +232,8 @@ public class QuadParticle extends ParticleEffectData98 {
                 model.colour(colour.x / 2.0f, colour.y / 2.0f, colour.z / 2.0f);
               }
               if(smoothRect != null) {
-                if(this.isMathStar) {
-                  model.mathSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
+                if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
+                  model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
                 } else {
                   model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
                 }

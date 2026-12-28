@@ -56,6 +56,308 @@ vec4 fetch4bit(ivec2 txTy) {
   );
 }
 
+float linStep(float e0, float e1, float x) {
+  return clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+}
+
+vec3 radialRamp5(
+  float r,
+  vec3 c0, float r0,
+  vec3 c1, float r1,
+  vec3 c2, float r2,
+  vec3 c3, float r3,
+  vec3 c4, float r4
+) {
+  vec3 c = c0;
+  c = mix(c, c1, linStep(r0, r1, r));
+  c = mix(c, c2, linStep(r1, r2, r));
+  c = mix(c, c3, linStep(r2, r3, r));
+  c = mix(c, c4, smoothstep(r3, r4, r));
+  return c;
+}
+
+float flareRay(vec2 p, float angleRad, float len, float baseW, float pxSize, float taperPow, float acrossPow) {
+  float ca = cos(angleRad);
+  float sa = sin(angleRad);
+  float along = p.x * ca + p.y * sa;
+  if(along <= 0.0 || along >= len) {
+    return 0.0;
+  }
+  float perp = abs(-p.x * sa + p.y * ca);
+  float t = clamp(along / len, 0.0, 1.0);
+  float w = baseW * pow(max(1.0 - t, 0.0), taperPow) + 0.0012;
+  float wEff = max(w, pxSize * 0.85);
+  float across = pow(max(1.0 - smoothstep(0.0, wEff, perp), 0.0), acrossPow) * (w / wEff);
+  float fade = (1.0 - smoothstep(len * 0.15, len, along)) * smoothstep(0.005, 0.075, along);
+  return across * fade;
+}
+
+vec3 evalTeardrop(vec2 uv, vec3 cCore, vec3 cMid, vec3 cOuter, float bodyW, float coreW, float yMid, float coreBot) {
+  float x = abs(uv.x - 0.5);
+  float y = uv.y;
+  float topFrac = linStep(0.015, 0.175, y);
+  float topDome = sqrt(max(1.0 - (1.0 - topFrac) * (1.0 - topFrac), 0.0));
+  float tailFrac = 1.0 - linStep(0.19, 0.96, y);
+  float hwScale = topDome * (0.18 + 0.82 * pow(max(tailFrac, 0.0), 0.58));
+
+  float wOuter = max(bodyW * hwScale, 0.006);
+  float d = x / wOuter;
+  float envY = smoothstep(0.01, 0.105, y) * (1.0 - smoothstep(0.54, 0.96, y));
+  float body = clamp(1.0 - linStep(0.32, 1.00, d), 0.0, 1.0) * envY;
+
+  float coreTopFrac = linStep(0.055, 0.14, y);
+  float coreTop = sqrt(max(1.0 - (1.0 - coreTopFrac) * (1.0 - coreTopFrac), 0.0));
+  float coreTail = 1.0 - linStep(yMid, coreBot, y);
+  float wCore = max(coreW * coreTop * (0.20 + 0.80 * pow(max(coreTail, 0.0), 0.55)), 0.004);
+  float dc = x / wCore;
+  float coreEnvY = smoothstep(0.055, 0.115, y) * (1.0 - smoothstep(yMid + 0.12, coreBot, y));
+  float core = (1.0 - smoothstep(0.62, 1.08, dc)) * coreEnvY;
+
+  vec3 rgb = mix(cOuter, cMid, linStep(0.10, 0.72, body)) * pow(max(body, 0.0), 0.90);
+  rgb = mix(rgb, cCore, clamp(core, 0.0, 1.0));
+  float edgeY = smoothstep(0.008, 0.032, y) * (1.0 - smoothstep(0.92, 0.98, y));
+  float qm = edgeY * (1.0 - smoothstep(0.42, 0.49, x));
+  return clamp(rgb * qm, 0.0, 1.0);
+}
+
+vec3 evalStar12(vec2 p, float pxDiagLong, float pxDiagShort, float pxR) {
+  float edge = max(abs(p.x), abs(p.y));
+  float r = length(p);
+  float dLong = abs(p.x + p.y) * 0.70710678;
+  float dShort = abs(p.x - p.y) * 0.70710678;
+
+  float quadMask = 1.0 - smoothstep(0.455, 0.488, edge);
+  if(quadMask <= 0.0) {
+    return vec3(0.0);
+  }
+
+  // Smooth rounded white core with lilac-blue falloff
+  float coreHot = pow(max(1.0 - smoothstep(0.035, 0.17, r), 0.0), 1.30);
+  float coreHalo = pow(max(1.0 - smoothstep(0.02, 0.285, r), 0.0), 1.05);
+  vec3 starRgb = vec3(coreHot * 1.18) + vec3(0.76, 0.70, 1.00) * (coreHalo * vec3(1.24, 1.20, 1.46));
+
+  // Two long diagonal rays (top-left to bottom-right), thin, soft, purple tips
+  float lenLong = 0.635;
+  float tLong = clamp(dLong / lenLong, 0.0, 1.0);
+  float wLong = 0.098 * pow(max(1.0 - tLong, 0.0), 0.52) + 0.002;
+  float wLongEff = max(wLong, pxDiagLong * 0.85);
+  float acrossLong = pow(max(1.0 - smoothstep(0.0, wLongEff, dShort), 0.0), 1.45) * (wLong / wLongEff);
+  float alongLong = (1.0 - smoothstep(0.06, lenLong, dLong)) * smoothstep(0.10, 0.21, dLong);
+  float longTipGlow = (1.0 - smoothstep(0.28, lenLong, dLong)) * smoothstep(0.16, 0.30, dLong);
+  float longVal = acrossLong * (alongLong * 1.18 + longTipGlow * 0.62);
+  vec3 tintLong = mix(vec3(0.74, 0.68, 1.00), vec3(0.44, 0.34, 0.80), smoothstep(0.18, 0.90, tLong));
+  starRgb += tintLong * longVal;
+
+  // Two short diagonal rays (top-right to bottom-left), thin, soft, purple tips
+  float lenShort = 0.48;
+  float tShort = clamp(dShort / lenShort, 0.0, 1.0);
+  float wShort = 0.088 * pow(max(1.0 - tShort, 0.0), 0.56) + 0.002;
+  float wShortEff = max(wShort, pxDiagShort * 0.85);
+  float acrossShort = pow(max(1.0 - smoothstep(0.0, wShortEff, dLong), 0.0), 1.45) * (wShort / wShortEff);
+  float alongShort = (1.0 - smoothstep(0.06, lenShort, dShort)) * smoothstep(0.10, 0.21, dShort);
+  float shortVal = acrossShort * alongShort * 1.16;
+  vec3 tintShort = mix(vec3(0.72, 0.66, 1.00), vec3(0.40, 0.30, 0.74), smoothstep(0.18, 0.90, tShort));
+  starRgb += tintShort * shortVal;
+
+  // Faint dark-blue thin soft ring
+  float rRing = 0.415;
+  float wRing = 0.066;
+  float wRingEff = max(wRing, pxR * 0.85);
+  float ringVal = pow(max(1.0 - smoothstep(0.0, wRingEff, abs(r - rRing)), 0.0), 1.25) * (wRing / wRingEff);
+  starRgb += vec3(0.072, 0.066, 0.285) * ringVal;
+
+  return clamp(starRgb * quadMask, 0.0, 1.0);
+}
+
+vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxDiagLong, float pxDiagShort, float pxR) {
+  vec2 p = uv - 0.5;
+  if(shape == 12) {
+    return evalStar12(p, pxDiagLong, pxDiagShort, pxR);
+  }
+  if(shape == 25) {
+    return evalTeardrop(uv, vec3(1.00, 1.00, 1.00), vec3(0.48, 0.93, 0.28), vec3(0.24, 0.78, 0.04), 0.290, 0.145, 0.35, 0.64);
+  }
+  if(shape == 26) {
+    return evalTeardrop(uv, vec3(1.00, 0.48, 0.64), vec3(1.00, 0.10, 0.32), vec3(0.62, 0.00, 0.09), 0.242, 0.134, 0.33, 0.61);
+  }
+
+  float edge = max(abs(p.x), abs(p.y));
+  float qm = 1.0 - smoothstep(0.455, 0.492, edge);
+  if(qm <= 0.0) {
+    return vec3(0.0);
+  }
+
+  float r = length(p);
+  float deg = 0.0174532925;
+  if(shape == 4) {
+    vec2 d = uv - vec2(0.493, 0.514);
+    float r4 = length(d);
+    float r4m = 1.0 - smoothstep(0.465, 0.496, edge);
+    vec3 rgb = radialRamp5(r4,
+      vec3(1.00, 1.00, 1.00), 0.095,
+      vec3(0.75, 0.75, 0.75), 0.180,
+      vec3(0.37, 0.37, 0.37), 0.270,
+      vec3(0.14, 0.14, 0.14), 0.370,
+      vec3(0.00, 0.00, 0.00), 0.490);
+    float rays = flareRay(d, 45.0 * deg, 0.70, 0.056, pxSize, 0.18, 1.35) * 1.45
+               + flareRay(d, 136.0 * deg, 0.54, 0.048, pxSize, 0.24, 1.38) * 1.25
+               + flareRay(d, 224.0 * deg, 0.62, 0.052, pxSize, 0.20, 1.36) * 1.35
+               + flareRay(d, 315.0 * deg, 0.57, 0.050, pxSize, 0.22, 1.38) * 1.30;
+    return clamp((rgb + vec3(rays)) * r4m, 0.0, 1.0);
+  }
+  if(shape == 6) {
+    vec3 rgb = radialRamp5(r,
+      vec3(0.965), 0.155,
+      vec3(0.810), 0.230,
+      vec3(0.650), 0.330,
+      vec3(0.420), 0.405,
+      vec3(0.000), 0.478);
+    return clamp(rgb * qm, 0.0, 1.0);
+  }
+  if(shape == 9 || shape == 14) {
+    bool isPink = shape == 9;
+    vec2 d = uv - vec2(0.501, 0.501);
+    float rc = length(d);
+    vec3 c0 = isPink ? vec3(1.00, 0.95, 0.96) : vec3(0.96, 0.95, 1.00);
+    vec3 c1 = isPink ? vec3(0.62, 0.34, 0.42) : vec3(0.42, 0.34, 0.62);
+    vec3 c2 = isPink ? vec3(0.25, 0.13, 0.16) : vec3(0.16, 0.13, 0.25);
+    vec3 c3 = isPink ? vec3(0.10, 0.055, 0.055) : vec3(0.055, 0.055, 0.10);
+    vec3 tint = isPink ? vec3(0.88, 0.50, 0.58) : vec3(0.58, 0.50, 0.88);
+    vec3 rgb = radialRamp5(rc, c0, 0.032, c1, 0.092, c2, 0.172, c3, 0.320, vec3(0.0), 0.485);
+    float rays = flareRay(d, 356.0 * deg, 0.47, 0.020, pxSize, 0.65, 1.50) * 0.44
+               + flareRay(d, 176.0 * deg, 0.47, 0.020, pxSize, 0.65, 1.50) * 0.42
+               + flareRay(d, 45.0 * deg, 0.44, 0.018, pxSize, 0.68, 1.55) * 0.34
+               + flareRay(d, 225.0 * deg, 0.44, 0.018, pxSize, 0.68, 1.55) * 0.32
+               + flareRay(d, 116.0 * deg, 0.35, 0.016, pxSize, 0.72, 1.60) * 0.22
+               + flareRay(d, 296.0 * deg, 0.35, 0.016, pxSize, 0.72, 1.60) * 0.22;
+    return clamp((rgb + tint * rays) * qm, 0.0, 1.0);
+  }
+  if(shape == 10) {
+    float r10 = length(uv - vec2(0.487, 0.489));
+    vec3 rgb = radialRamp5(r10,
+      vec3(0.451, 0.384, 0.416), 0.175,
+      vec3(0.390, 0.330, 0.360), 0.220,
+      vec3(0.240, 0.200, 0.220), 0.280,
+      vec3(0.090, 0.080, 0.085), 0.330,
+      vec3(0.000, 0.000, 0.000), 0.375);
+    return clamp(rgb * qm, 0.0, 1.0);
+  }
+  if(shape == 13) {
+    vec2 d = uv - vec2(0.477, 0.494);
+    float r13 = length(d);
+    vec3 rgb = radialRamp5(r13,
+      vec3(1.00, 1.00, 1.00), 0.115,
+      vec3(0.89, 0.85, 0.83), 0.175,
+      vec3(0.61, 0.50, 0.48), 0.255,
+      vec3(0.41, 0.32, 0.29), 0.340,
+      vec3(0.00, 0.00, 0.00), 0.425);
+    float wRing = 0.024;
+    float wRingEff = max(wRing, pxSize * 0.90);
+    float ring = pow(max(1.0 - smoothstep(0.0, wRingEff, abs(r13 - 0.332)), 0.0), 1.35) * (wRing / wRingEff);
+    rgb += vec3(0.14, 0.10, 0.09) * ring;
+    float rays = flareRay(d, 9.0 * deg, 0.41, 0.028, pxSize, 0.65, 1.45) * 0.26
+               + flareRay(d, 39.0 * deg, 0.42, 0.030, pxSize, 0.65, 1.45) * 0.30
+               + flareRay(d, 69.0 * deg, 0.38, 0.026, pxSize, 0.68, 1.45) * 0.22
+               + flareRay(d, 102.0 * deg, 0.43, 0.028, pxSize, 0.65, 1.45) * 0.28
+               + flareRay(d, 161.0 * deg, 0.44, 0.030, pxSize, 0.65, 1.45) * 0.30
+               + flareRay(d, 191.0 * deg, 0.43, 0.028, pxSize, 0.65, 1.45) * 0.25
+               + flareRay(d, 223.0 * deg, 0.41, 0.030, pxSize, 0.65, 1.45) * 0.34
+               + flareRay(d, 247.0 * deg, 0.46, 0.028, pxSize, 0.65, 1.45) * 0.26
+               + flareRay(d, 278.0 * deg, 0.43, 0.028, pxSize, 0.65, 1.45) * 0.26
+               + flareRay(d, 309.0 * deg, 0.39, 0.026, pxSize, 0.68, 1.45) * 0.20
+               + flareRay(d, 337.0 * deg, 0.39, 0.026, pxSize, 0.68, 1.45) * 0.20;
+    return clamp((rgb + vec3(0.60, 0.48, 0.45) * rays) * qm, 0.0, 1.0);
+  }
+  if(shape == 15) {
+    float r15 = length(uv - vec2(0.485, 0.507));
+    vec3 rgb = radialRamp5(r15,
+      vec3(1.00, 1.00, 1.00), 0.140,
+      vec3(0.00, 1.00, 0.97), 0.238,
+      vec3(0.00, 0.63, 0.60), 0.310,
+      vec3(0.00, 0.50, 0.47), 0.390,
+      vec3(0.00, 0.00, 0.00), 0.488);
+    return clamp(rgb * qm, 0.0, 1.0);
+  }
+  if(shape == 16) {
+    float r16 = length(uv - vec2(0.532, 0.512));
+    vec3 rgb = radialRamp5(r16,
+      vec3(1.000), 0.055,
+      vec3(0.840), 0.135,
+      vec3(0.580), 0.235,
+      vec3(0.220), 0.335,
+      vec3(0.000), 0.455);
+    return clamp(rgb * qm, 0.0, 1.0);
+  }
+  if(shape == 17) {
+    vec3 rgb = radialRamp5(r,
+      vec3(1.00, 1.00, 0.82), 0.048,
+      vec3(0.56, 0.48, 0.26), 0.115,
+      vec3(0.21, 0.17, 0.06), 0.210,
+      vec3(0.09, 0.07, 0.00), 0.330,
+      vec3(0.00, 0.00, 0.00), 0.485);
+    float rays = flareRay(p, 356.0 * deg, 0.42, 0.020, pxSize, 0.65, 1.50) * 0.24
+               + flareRay(p, 175.0 * deg, 0.42, 0.020, pxSize, 0.65, 1.50) * 0.24
+               + flareRay(p, 118.0 * deg, 0.38, 0.019, pxSize, 0.68, 1.55) * 0.28
+               + flareRay(p, 299.0 * deg, 0.35, 0.019, pxSize, 0.68, 1.55) * 0.24
+               + flareRay(p, 29.0 * deg, 0.31, 0.018, pxSize, 0.72, 1.60) * 0.19
+               + flareRay(p, 209.0 * deg, 0.31, 0.018, pxSize, 0.72, 1.60) * 0.19
+               + flareRay(p, 75.0 * deg, 0.32, 0.018, pxSize, 0.72, 1.60) * 0.19
+               + flareRay(p, 255.0 * deg, 0.32, 0.018, pxSize, 0.72, 1.60) * 0.19
+               + flareRay(p, 165.0 * deg, 0.30, 0.017, pxSize, 0.72, 1.60) * 0.14
+               + flareRay(p, 345.0 * deg, 0.30, 0.017, pxSize, 0.72, 1.60) * 0.14;
+    return clamp((rgb + vec3(0.95, 0.84, 0.44) * rays) * qm, 0.0, 1.0);
+  }
+  if(shape == 18) {
+    float r18 = length(uv - vec2(0.5625, 0.5625));
+    vec3 rgb = radialRamp5(r18,
+      vec3(1.00, 0.84, 0.23), 0.115,
+      vec3(0.97, 0.72, 0.26), 0.205,
+      vec3(0.95, 0.44, 0.03), 0.285,
+      vec3(0.32, 0.05, 0.00), 0.365,
+      vec3(0.00, 0.00, 0.00), 0.425);
+    return clamp(rgb * qm, 0.0, 1.0);
+  }
+  if(shape == 19) {
+    vec3 rgb = radialRamp5(r,
+      vec3(1.00, 1.00, 1.00), 0.115,
+      vec3(0.60, 0.24, 1.00), 0.168,
+      vec3(0.24, 0.00, 0.56), 0.215,
+      vec3(0.06, 0.00, 0.16), 0.265,
+      vec3(0.00, 0.00, 0.04), 0.480);
+    float outerFade = 1.0 - smoothstep(0.41, 0.488, r);
+    return clamp(rgb * outerFade * qm, 0.0, 1.0);
+  }
+  if(shape == 21) {
+    vec3 rgb = radialRamp5(r,
+      vec3(1.00, 1.00, 1.00), 0.115,
+      vec3(1.00, 0.78, 0.34), 0.176,
+      vec3(0.62, 0.46, 0.02), 0.245,
+      vec3(0.26, 0.19, 0.00), 0.360,
+      vec3(0.00, 0.00, 0.00), 0.486);
+    float rays = flareRay(p, 11.0 * deg, 0.41, 0.058, pxSize, 0.48, 1.32) * 0.68
+               + flareRay(p, 54.0 * deg, 0.43, 0.064, pxSize, 0.46, 1.30) * 0.72
+               + flareRay(p, 101.0 * deg, 0.40, 0.058, pxSize, 0.48, 1.32) * 0.58
+               + flareRay(p, 127.0 * deg, 0.35, 0.050, pxSize, 0.54, 1.40) * 0.30
+               + flareRay(p, 176.0 * deg, 0.42, 0.058, pxSize, 0.48, 1.32) * 0.54
+               + flareRay(p, 229.0 * deg, 0.41, 0.056, pxSize, 0.50, 1.32) * 0.52
+               + flareRay(p, 273.0 * deg, 0.46, 0.064, pxSize, 0.44, 1.28) * 0.74
+               + flareRay(p, 318.0 * deg, 0.43, 0.060, pxSize, 0.48, 1.32) * 0.66;
+    vec3 spikeCol = mix(vec3(1.00, 0.92, 0.58), vec3(0.76, 0.56, 0.02), linStep(0.15, 0.34, r));
+    return clamp((rgb + spikeCol * rays) * qm, 0.0, 1.0);
+  }
+  if(shape == 22) {
+    float r22 = length(uv - vec2(0.478, 0.503));
+    vec3 rgb = radialRamp5(r22,
+      vec3(0.161), 0.055,
+      vec3(0.320), 0.185,
+      vec3(0.640), 0.352,
+      vec3(0.460), 0.390,
+      vec3(0.000), 0.445);
+    return clamp(rgb * qm, 0.0, 1.0);
+  }
+  return vec3(0.0);
+}
+
 void main() {
   // Older Intel iGPUs are buggy and don't implement scissoring properly, causing the Shirley fight to lock up when
   // she transforms into another character. This is a workaround and reimplements scissoring at the shader level.
@@ -77,7 +379,8 @@ void main() {
   int translucencyMode = int(translucency);
   float smoothCoverage = 1.0;
   bool useSmooth = smoothSprite == 1.0 && vertBpp == 0;
-  bool useMath = smoothSprite == 2.0 && vertBpp == 0;
+  bool useMath = smoothSprite >= 2.0 && vertBpp == 0;
+  int mathShape = int(smoothSprite + 0.5);
 
   // Textured
   if(textured) {
@@ -89,60 +392,17 @@ void main() {
 
       vec2 spriteUv = (vertUv + uvOffset - spriteRect.xy) / max(spriteRect.zw, vec2(1.0));
       vec2 p = spriteUv - 0.5;
-      float edge = max(abs(p.x), abs(p.y));
-      float r = length(p);
-      float dLong = abs(p.x + p.y) * 0.70710678;
-      float dShort = abs(p.x - p.y) * 0.70710678;
       float pxDiagLong = fwidth(p.x - p.y) * 0.70710678;
       float pxDiagShort = fwidth(p.x + p.y) * 0.70710678;
       float pxR = max(fwidth(p.x), fwidth(p.y));
+      float pxSize = max(fwidth(spriteUv.x), fwidth(spriteUv.y));
 
-      float quadMask = 1.0 - smoothstep(0.455, 0.488, edge);
-      if(quadMask <= 0.0) {
+      vec3 shapeRgb = evalMathShape(mathShape, spriteUv, pxSize, pxDiagLong, pxDiagShort, pxR);
+      if(shapeRgb.r <= 0.0 && shapeRgb.g <= 0.0 && shapeRgb.b <= 0.0) {
         discard;
       }
 
-      // Smooth rounded white core with lilac-blue falloff
-      float coreHot = pow(max(1.0 - smoothstep(0.035, 0.17, r), 0.0), 1.30);
-      float coreHalo = pow(max(1.0 - smoothstep(0.02, 0.285, r), 0.0), 1.05);
-      vec3 starRgb = vec3(coreHot * 1.18) + vec3(0.76, 0.70, 1.00) * (coreHalo * vec3(1.24, 1.20, 1.46));
-
-      // Two long diagonal rays (top-left to bottom-right), thin, soft, purple tips
-      float lenLong = 0.635;
-      float tLong = clamp(dLong / lenLong, 0.0, 1.0);
-      float wLong = 0.098 * pow(max(1.0 - tLong, 0.0), 0.52) + 0.002;
-      float wLongEff = max(wLong, pxDiagLong * 0.85);
-      float acrossLong = pow(max(1.0 - smoothstep(0.0, wLongEff, dShort), 0.0), 1.45) * (wLong / wLongEff);
-      float alongLong = (1.0 - smoothstep(0.06, lenLong, dLong)) * smoothstep(0.10, 0.21, dLong);
-      float longTipGlow = (1.0 - smoothstep(0.28, lenLong, dLong)) * smoothstep(0.16, 0.30, dLong);
-      float longVal = acrossLong * (alongLong * 1.18 + longTipGlow * 0.62);
-      vec3 tintLong = mix(vec3(0.74, 0.68, 1.00), vec3(0.44, 0.34, 0.80), smoothstep(0.18, 0.90, tLong));
-      starRgb += tintLong * longVal;
-
-      // Two short diagonal rays (top-right to bottom-left), thin, soft, purple tips
-      float lenShort = 0.48;
-      float tShort = clamp(dShort / lenShort, 0.0, 1.0);
-      float wShort = 0.088 * pow(max(1.0 - tShort, 0.0), 0.56) + 0.002;
-      float wShortEff = max(wShort, pxDiagShort * 0.85);
-      float acrossShort = pow(max(1.0 - smoothstep(0.0, wShortEff, dLong), 0.0), 1.45) * (wShort / wShortEff);
-      float alongShort = (1.0 - smoothstep(0.06, lenShort, dShort)) * smoothstep(0.10, 0.21, dShort);
-      float shortVal = acrossShort * alongShort * 1.16;
-      vec3 tintShort = mix(vec3(0.72, 0.66, 1.00), vec3(0.40, 0.30, 0.74), smoothstep(0.18, 0.90, tShort));
-      starRgb += tintShort * shortVal;
-
-      // Faint dark-blue thin soft ring
-      float rRing = 0.415;
-      float wRing = 0.066;
-      float wRingEff = max(wRing, pxR * 0.85);
-      float ringVal = pow(max(1.0 - smoothstep(0.0, wRingEff, abs(r - rRing)), 0.0), 1.25) * (wRing / wRingEff);
-      starRgb += vec3(0.072, 0.066, 0.285) * ringVal;
-
-      starRgb = clamp(starRgb * quadMask, 0.0, 1.0);
-      if(starRgb.r <= 0.0 && starRgb.g <= 0.0 && starRgb.b <= 0.0) {
-        discard;
-      }
-
-      texColour = vec4(starRgb, 1.0 / 31.0);
+      texColour = vec4(shapeRgb, 1.0 / 31.0);
     } else if(useSmooth) {
       vec2 sampleUv = vertUv + uvOffset;
       vec2 minUv = spriteRect.xy + uvOffset;

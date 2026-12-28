@@ -49,6 +49,7 @@ public class Gpu {
   public Texture vramTexture15;
   private Texture vramTexture24;
   private boolean vramDirty;
+  private volatile int vramGeneration;
 
   private Shader<SimpleShaderOptions> vramShader;
   private SimpleShaderOptions vramShaderOptions;
@@ -111,6 +112,10 @@ public class Gpu {
       builder.dataType(TextureDataType.UINT);
     });
     this.vramTexture15.persistent = true;
+  }
+
+  public int vramGeneration() {
+    return this.vramGeneration;
   }
 
   public void updateVramTexture() {
@@ -237,6 +242,7 @@ public class Gpu {
       }
 
       this.vramDirty = true;
+      this.vramGeneration++;
     }
   }
 
@@ -263,6 +269,7 @@ public class Gpu {
       }
 
       this.vramDirty = true;
+      this.vramGeneration++;
     }
   }
 
@@ -340,6 +347,7 @@ public class Gpu {
       }
 
       this.vramDirty = true;
+      this.vramGeneration++;
     }
   }
 

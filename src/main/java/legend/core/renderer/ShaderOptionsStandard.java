@@ -57,10 +57,6 @@ public class ShaderOptionsStandard extends ShaderOptionsBase {
     return this;
   }
 
-  public ShaderOptionsStandard smoothSprite(final boolean val) {
-    return this.smoothSpriteMode(val ? 1.0f : 0.0f);
-  }
-
   public ShaderOptionsStandard smoothSpriteMode(final float mode) {
     this.smoothSprite.set(mode);
     return this;

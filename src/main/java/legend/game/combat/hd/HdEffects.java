@@ -1,6 +1,10 @@
 package legend.game.combat.hd;
 
+import legend.core.gpu.Gpu;
+
 import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class HdEffects {
   public enum Mode {
@@ -10,10 +14,39 @@ public final class HdEffects {
     COMPARE,
   }
 
+  private record ShapeKey(int width, int height, long hash) { }
+
+  private record SpriteCacheKey(int u, int v, int w, int h, int vramX, int vramY, int clutX, int clutY) { }
+
   public static final Mode MODE = parseMode(System.getProperty("hdbattle.effects"));
+  public static final int SHAPE_STAR = 12;
   public static final int STAR_SIZE = 32;
   /** FNV-1a 64-bit hash of the decoded 32x32 ARGB pixels of the sparkle star sprite. */
   public static final long STAR_HASH = 0x37950e3e3b7f627cL;
+
+  private static final Map<ShapeKey, Integer> SHAPE_TABLE = Map.ofEntries(
+    Map.entry(new ShapeKey(32, 32, 0x188990c79fe8d103L), 4),
+    Map.entry(new ShapeKey(64, 64, 0x1a84d1af755ee7b5L), 6),
+    Map.entry(new ShapeKey(64, 64, 0x26381c382843ff46L), 9),
+    Map.entry(new ShapeKey(64, 64, 0xc331c03269bf4300L), 10),
+    Map.entry(new ShapeKey(32, 32, STAR_HASH), SHAPE_STAR),
+    Map.entry(new ShapeKey(64, 64, 0x88332a1f29ec88d0L), 13),
+    Map.entry(new ShapeKey(64, 64, 0xad43c4f7c1bf879cL), 14),
+    Map.entry(new ShapeKey(24, 24, 0xbdf24708ddd23177L), 15),
+    Map.entry(new ShapeKey(24, 24, 0x8cd134f65374c8bcL), 16),
+    Map.entry(new ShapeKey(64, 64, 0xc6687374b6ac7720L), 17),
+    Map.entry(new ShapeKey(8, 8, 0x93093e23ebd49402L), 18),
+    Map.entry(new ShapeKey(64, 64, 0x20150245b1d23c9dL), 19),
+    Map.entry(new ShapeKey(32, 32, 0x106fe2e1002ea001L), 21),
+    Map.entry(new ShapeKey(32, 32, 0xbfe228172dcfdcd1L), 22),
+    Map.entry(new ShapeKey(32, 64, 0xfe1be2efad97c411L), 25),
+    Map.entry(new ShapeKey(32, 64, 0x7b7ddfbe819e9659L), 26)
+  );
+
+  private static final Map<SpriteCacheKey, Integer> SHAPE_CACHE = new HashMap<>();
+  @Nullable
+  private static Gpu cachedGpu;
+  private static int cachedVramGeneration = -1;
 
   private static volatile int compareStep;
 
@@ -60,8 +93,8 @@ public final class HdEffects {
   }
 
   /**
-   * Resolves the shader mode ({@code 0} = original, {@code 1} = smooth, {@code 2} = math) for a queued
-   * sprite with base {@code spriteMode} under the given {@link Mode} and compare step.
+   * Resolves the shader mode ({@code 0} = original, {@code 1} = smooth, {@code >= 2} = math shape) for a
+   * queued sprite with base {@code spriteMode} under the given {@link Mode} and compare step.
    */
   public static int resolveSpriteMode(final Mode mode, final int spriteMode, final int step) {
     if(spriteMode == 0 || mode == Mode.ORIGINAL) {
@@ -73,7 +106,7 @@ public final class HdEffects {
         return 0;
       }
 
-      return step == 2 && spriteMode == 2 ? 2 : 1;
+      return step == 2 && spriteMode >= 2 ? spriteMode : 1;
     }
 
     if(mode == Mode.SMOOTH) {
@@ -99,8 +132,85 @@ public final class HdEffects {
     return hash;
   }
 
+  /** Returns the procedural shape number for {@code (width, height, hash)}, or {@code 0} for no match. */
+  public static int lookupShape(final int width, final int height, final long hash) {
+    if(hash == 0L || width <= 0 || height <= 0) {
+      return 0;
+    }
+
+    final Integer shape = SHAPE_TABLE.get(new ShapeKey(width, height, hash));
+    return shape != null ? shape : 0;
+  }
+
+  public static boolean hasShapeSize(final int width, final int height) {
+    return width == height && (width == 8 || width == 24 || width == 32 || width == 64)
+      || (width == 32 && height == 64);
+  }
+
+  public static boolean allowsMathTranslucency(final int shape, final int translucency) {
+    if(shape == 0 || translucency < 0) {
+      return false;
+    }
+
+    return shape != SHAPE_STAR || translucency == 1;
+  }
+
+  /**
+   * Decodes and hashes a 4-bit sprite once per {@code (rect, clut)} until {@code gpu.vramGeneration()}
+   * changes. Returns the shape number or {@code 0} to fall back to smooth filtering.
+   */
+  public static int resolveSpriteShape(
+    @Nullable final Gpu gpu,
+    final int u,
+    final int v,
+    final int w,
+    final int h,
+    final int vramX,
+    final int vramY,
+    final int clutX,
+    final int clutY
+  ) {
+    if(gpu == null || !isMath()) {
+      return 0;
+    }
+
+    final int absW = Math.abs(w);
+    final int absH = Math.abs(h);
+    if(!hasShapeSize(absW, absH)) {
+      return 0;
+    }
+
+    final SpriteCacheKey key = new SpriteCacheKey(u, v, w, h, vramX, vramY, clutX, clutY);
+    synchronized(SHAPE_CACHE) {
+      final int gen = gpu.vramGeneration();
+      if(gpu != cachedGpu || gen != cachedVramGeneration) {
+        SHAPE_CACHE.clear();
+        cachedGpu = gpu;
+        cachedVramGeneration = gen;
+      }
+
+      final Integer cached = SHAPE_CACHE.get(key);
+      if(cached != null) {
+        return cached;
+      }
+
+      final int[] pixels = HdEffectSpriteLogger.readSprite4BitArgb(gpu, u, v, w, h, vramX, vramY, clutX, clutY);
+      final int shape = lookupShape(absW, absH, hashArgbPixels(pixels));
+      SHAPE_CACHE.put(key, shape);
+      return shape;
+    }
+  }
+
+  public static void clearShapeCache() {
+    synchronized(SHAPE_CACHE) {
+      SHAPE_CACHE.clear();
+      cachedGpu = null;
+      cachedVramGeneration = -1;
+    }
+  }
+
   public static boolean isStarSprite(final int[] pixels) {
-    return pixels.length == STAR_SIZE * STAR_SIZE && hashArgbPixels(pixels) == STAR_HASH;
+    return pixels.length == STAR_SIZE * STAR_SIZE && lookupShape(STAR_SIZE, STAR_SIZE, hashArgbPixels(pixels)) == SHAPE_STAR;
   }
 
   /**

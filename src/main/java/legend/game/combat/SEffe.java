@@ -70,6 +70,7 @@ import legend.game.combat.environment.BattleLightStruct64;
 import legend.game.combat.environment.BattleStageDarkening1800;
 import legend.game.combat.hd.HdBattleRenderHooks;
 import legend.game.combat.hd.HdEffectSpriteLogger;
+import legend.game.combat.hd.HdEffects;
 import legend.game.combat.particles.ParticleEffectData98;
 import legend.game.combat.particles.ParticleEffectInstance94;
 import legend.game.combat.types.BattleObject;
@@ -493,13 +494,22 @@ public final class SEffe {
       final Obj obj = builder.build();
       obj.delete(); // Mark for deletion after this frame
 
-      RENDERER.queueModel(obj, transformMatrix, QueuedModelStandard.class)
+      final int vramX = (spriteEffect.tpage_0c & 0b1111) * 64;
+      final int vramY = (spriteEffect.tpage_0c & 0b10000) != 0 ? 256 : 0;
+      final int translucency = (spriteEffect.flags_00 & 0x4000_0000) != 0 ? spriteEffect.flags_00 >>> 28 & 0b11 : -1;
+      final QueuedModelStandard model = RENDERER.queueModel(obj, transformMatrix, QueuedModelStandard.class)
         .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY())
         .depthOffset(depthOffset * 4);
+      if(HdEffects.isSmooth() && translucency >= 0) {
+        final float[] rect = HdEffects.normalizeSpriteRect(spriteEffect.u_0e, spriteEffect.v_0f, spriteEffect.w_08, spriteEffect.h_0a);
+        final int shape = HdEffects.resolveSpriteShape(GPU, spriteEffect.u_0e, spriteEffect.v_0f, spriteEffect.w_08, spriteEffect.h_0a, vramX, vramY, spriteEffect.clutX_10, spriteEffect.clutY_12);
+        if(HdEffects.allowsMathTranslucency(shape, translucency)) {
+          model.mathSprite(shape, rect[0], rect[1], rect[2], rect[3]);
+        } else {
+          model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);
+        }
+      }
       if(HdEffectSpriteLogger.ENABLED) {
-        final int vramX = (spriteEffect.tpage_0c & 0b1111) * 64;
-        final int vramY = (spriteEffect.tpage_0c & 0b10000) != 0 ? 256 : 0;
-        final int translucency = (spriteEffect.flags_00 & 0x4000_0000) != 0 ? spriteEffect.flags_00 >>> 28 & 0b11 : -1;
         final float projScale = MathHelper.safeDiv(projectionPlaneDistance_1f8003f8, finalTransform.transfer.z);
         final float drawW = java.lang.Math.abs(spriteEffect.w_08 * 64.0f) * (float)java.lang.Math.hypot(finalTransform.m00, finalTransform.m01) * projScale;
         final float drawH = java.lang.Math.abs(spriteEffect.h_0a * 64.0f) * (float)java.lang.Math.hypot(finalTransform.m10, finalTransform.m11) * projScale;

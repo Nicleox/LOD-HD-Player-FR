@@ -35,13 +35,59 @@ class HdEffectsTest {
     assertEquals(1, HdEffects.resolveSpriteMode(HdEffects.Mode.MATH, 1, 0));
     assertEquals(2, HdEffects.resolveSpriteMode(HdEffects.Mode.MATH, 2, 0));
 
-    // Compare maps step 0 -> original, 1 -> smooth, 2 -> math (non-star stays smooth on step 2)
-    assertEquals(0, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 2, 0));
-    assertEquals(1, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 2, 1));
-    assertEquals(2, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 2, 2));
+    // Compare maps step 0 -> original, 1 -> smooth, 2 -> math shape (non-math stays smooth on step 2)
+    assertEquals(0, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 12, 0));
+    assertEquals(1, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 12, 1));
+    assertEquals(12, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 12, 2));
+    assertEquals(0, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 21, 0));
+    assertEquals(1, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 21, 1));
+    assertEquals(21, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 21, 2));
     assertEquals(0, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 1, 0));
     assertEquals(1, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 1, 1));
     assertEquals(1, HdEffects.resolveSpriteMode(HdEffects.Mode.COMPARE, 1, 2));
+
+    // Smooth mode forces math shape IDs back to smooth; math mode keeps shape IDs
+    assertEquals(1, HdEffects.resolveSpriteMode(HdEffects.Mode.SMOOTH, 21, 0));
+    assertEquals(21, HdEffects.resolveSpriteMode(HdEffects.Mode.MATH, 21, 0));
+    assertEquals(0, HdEffects.resolveSpriteMode(HdEffects.Mode.ORIGINAL, 21, 2));
+  }
+
+  @Test
+  void looksUpAllConfiguredShapesAndRejectsMismatches() {
+    assertEquals(4, HdEffects.lookupShape(32, 32, 0x188990c79fe8d103L));
+    assertEquals(6, HdEffects.lookupShape(64, 64, 0x1a84d1af755ee7b5L));
+    assertEquals(9, HdEffects.lookupShape(64, 64, 0x26381c382843ff46L));
+    assertEquals(10, HdEffects.lookupShape(64, 64, 0xc331c03269bf4300L));
+    assertEquals(12, HdEffects.lookupShape(32, 32, HdEffects.STAR_HASH));
+    assertEquals(13, HdEffects.lookupShape(64, 64, 0x88332a1f29ec88d0L));
+    assertEquals(14, HdEffects.lookupShape(64, 64, 0xad43c4f7c1bf879cL));
+    assertEquals(15, HdEffects.lookupShape(24, 24, 0xbdf24708ddd23177L));
+    assertEquals(16, HdEffects.lookupShape(24, 24, 0x8cd134f65374c8bcL));
+    assertEquals(17, HdEffects.lookupShape(64, 64, 0xc6687374b6ac7720L));
+    assertEquals(18, HdEffects.lookupShape(8, 8, 0x93093e23ebd49402L));
+    assertEquals(19, HdEffects.lookupShape(64, 64, 0x20150245b1d23c9dL));
+    assertEquals(21, HdEffects.lookupShape(32, 32, 0x106fe2e1002ea001L));
+    assertEquals(22, HdEffects.lookupShape(32, 32, 0xbfe228172dcfdcd1L));
+    assertEquals(25, HdEffects.lookupShape(32, 64, 0xfe1be2efad97c411L));
+    assertEquals(26, HdEffects.lookupShape(32, 64, 0x7b7ddfbe819e9659L));
+
+    // Zero or unknown hash falls back to smooth (0)
+    assertEquals(0, HdEffects.lookupShape(32, 32, 0L));
+    assertEquals(0, HdEffects.lookupShape(32, 32, 0xdeadbeefcafebabeL));
+
+    // Right hash with wrong dimensions must not match
+    assertEquals(0, HdEffects.lookupShape(64, 64, HdEffects.STAR_HASH));
+    assertEquals(0, HdEffects.lookupShape(64, 32, 0xfe1be2efad97c411L));
+    assertEquals(0, HdEffects.lookupShape(32, 32, 0x1a84d1af755ee7b5L));
+
+    // Star keeps translucency 1 restriction; other shapes allow translucency 1 and 2 (and >= 0)
+    assertFalse(HdEffects.allowsMathTranslucency(12, 0));
+    assertFalse(HdEffects.allowsMathTranslucency(12, 2));
+    assertEquals(true, HdEffects.allowsMathTranslucency(12, 1));
+    assertEquals(true, HdEffects.allowsMathTranslucency(21, 1));
+    assertEquals(true, HdEffects.allowsMathTranslucency(21, 2));
+    assertFalse(HdEffects.allowsMathTranslucency(21, -1));
+    assertFalse(HdEffects.allowsMathTranslucency(0, 1));
   }
 
   @Test

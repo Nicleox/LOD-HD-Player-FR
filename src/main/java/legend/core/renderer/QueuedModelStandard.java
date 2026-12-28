@@ -62,9 +62,9 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     return this;
   }
 
-  /** Enables procedural star rendering inside the given sprite rectangle (in 4-bit texels). */
-  public QueuedModelStandard mathSprite(final float u, final float v, final float w, final float h) {
-    this.spriteMode = 2;
+  /** Enables procedural rendering for {@code shape} inside the given sprite rectangle (in 4-bit texels). */
+  public QueuedModelStandard mathSprite(final int shape, final float u, final float v, final float w, final float h) {
+    this.spriteMode = shape;
     this.spriteRect.set(u, v, w, h);
     return this;
   }
