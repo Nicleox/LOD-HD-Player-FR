@@ -1766,7 +1766,7 @@ def studioUnitClasses = ['QualityGateFailureInjectionTest', 'StudioDualQuaternio
    '**/renderer/FrameInterpolatorTest.class', '**/combat/hd/HdPoseBlendTest.class', '**/combat/hd/HdCapeSwayTest.class', '**/platform/FrameTimingTest.class', '**/combat/hd/HdGpuSkinTest.class', '**/combat/hd/HdGpuSkinGenericTest.class', '**/combat/hd/HdPartVisibilityTest.class', '**/hdactor/HdActorGlbTest.class', '**/renderer/HdPbrShaderMathTest.class', '**/combat/hd/ConstructionScopeTest.class', '**/renderer/ShaderBuildStatusTest.class',
    '**/platform/ActionLateAllowanceTest.class', '**/renderer/VsyncClockTest.class', '**/combat/hd/WrappedBodiesBlendTest.class', '**/renderer/SmoothTimingWiringTest.class',
     '**/submap/FieldTransitionCleanupOrderTest.class', '**/inventory/EquipmentTest.class', '**/saves/ConfigStorageTest.class', '**/wmap/WmapStaticsSelesTest.class',
-    '**/release/DragoonReleaseTest.class', '**/renderer/BattleInputTimingTest.class']
+    '**/release/DragoonReleaseTest.class', '**/renderer/BattleInputTimingTest.class', '**/combat/hd/HdEffectsTest.class', '**/combat/hd/EffectShapeCatalogTest.class']
 def studioPackagedClasses = ['PackagedClosureGateTest', 'StudioPackagedAppGuiTest', 'M5F1PackagedStudioTest',
                             'WeightOptimizerV2PackagedTest', 'WeightOptimizerV3PackagedTest', 'TdB2PackagedUiTest'].collect { "**/posestudio/${it}.class" }
 

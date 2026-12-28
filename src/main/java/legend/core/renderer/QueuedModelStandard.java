@@ -2,6 +2,7 @@ package legend.core.renderer;
 
 import legend.core.LitModel;
 import legend.core.gte.MV;
+import legend.game.combat.hd.HdEffects;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -10,11 +11,18 @@ import org.joml.Vector4f;
 import javax.annotation.Nullable;
 import java.nio.FloatBuffer;
 
+import static legend.core.GameEngine.RENDERER;
+
 public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, QueuedModelStandard> implements LitModel {
   private Translucency translucency;
   private boolean hasTranslucencyOverride;
   private float alpha;
   private boolean useTextureAlpha;
+  private int spriteMode;
+  private int spriteClutX;
+  private int spriteClutY;
+  private int spriteUsedClutMask;
+  private final Vector4f spriteRect = new Vector4f();
   /** Test aid: while this says true the model is queued but not drawn (used to draw the same scene two ways, one after the other) */
   @Nullable
   private java.util.function.BooleanSupplier hideWhen;
@@ -52,12 +60,40 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     return this;
   }
 
+  /** Enables clamped palette-aware smoothing inside the given sprite rectangle (in 4-bit texels). */
+  public QueuedModelStandard smoothSprite(final float u, final float v, final float w, final float h) {
+    this.spriteMode = 1;
+    this.spriteRect.set(u, v, w, h);
+    return this;
+  }
+
+  /** Enables procedural rendering for {@code shape} inside the given sprite rectangle (in 4-bit texels). */
+  public QueuedModelStandard mathSprite(final int shape, final float u, final float v, final float w, final float h, final int clutX, final int clutY) {
+    this.spriteMode = shape;
+    this.spriteRect.set(u, v, w, h);
+    this.spriteClutX = clutX;
+    this.spriteClutY = clutY;
+    return this;
+  }
+
+  /** Sets the 16-bit mask of CLUT indices referenced by visible pixels of a data-driven sprite shape. */
+  public QueuedModelStandard spriteUsedClutMask(final int mask) {
+    this.spriteUsedClutMask = mask;
+    return this;
+  }
+
   @Override
   void acquire(final Obj obj, final int sequence) {
     super.acquire(obj, sequence);
+    this.geometryVariant = 0;
     this.hasTranslucencyOverride = false;
     this.alpha = -1.0f;
     this.useTextureAlpha = false;
+    this.spriteMode = 0;
+    this.spriteClutX = 0;
+    this.spriteClutY = 0;
+    this.spriteUsedClutMask = 0;
+    this.spriteRect.zero();
     this.hideWhen = null;
   }
 
@@ -153,8 +189,17 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     }
   }
 
+  private int geometryVariant;
+
+  public void geometryVariant(final boolean rounded) {
+    this.geometryVariant = rounded ? 1 : -1;
+  }
+
   @Override
   void render(@Nullable final Translucency translucency, final int layer) {
+    if(this.geometryVariant != 0 && (this.geometryVariant > 0) != HdEffects.geometryPass()) {
+      return;
+    }
     if(translucency != null) {
       this.shaderOptions.translucency(translucency);
     } else {
@@ -163,6 +208,20 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
 
     this.shaderOptions.alpha(this.alpha);
     this.shaderOptions.useTextureAlpha(this.useTextureAlpha);
+    int spriteMode = this.spriteMode;
+    if(HdEffects.isMath() && spriteMode >= 2 && RENDERER != null) {
+      final int effClutX = this.clutOverride.x != 0.0f ? (int)this.clutOverride.x : (this.spriteClutX & 0x3f0);
+      final int effClutY = this.clutOverride.x != 0.0f ? (int)this.clutOverride.y : this.spriteClutY;
+      if(RENDERER.isClutAnimated(effClutX, effClutY)) {
+        spriteMode = 1;
+      }
+    }
+    final int resolvedMode = HdEffects.resolveSpriteMode(HdEffects.MODE, spriteMode, HdEffects.compareStep());
+    this.shaderOptions.smoothSpriteMode(resolvedMode);
+    this.shaderOptions.spriteRect(this.spriteRect);
+    if(resolvedMode >= 100) {
+      this.shaderOptions.spriteUsedClutMask(this.spriteUsedClutMask);
+    }
 
     if(this.hasTranslucencyOverride) {
       // Translucency override

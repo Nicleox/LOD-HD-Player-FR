@@ -25,6 +25,7 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
 
   private float z_04;
   private int angleStep_08;
+  private boolean rounded;
   private int r_0c;
   private int g_0d;
   private int b_0e;
@@ -58,7 +59,10 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
 
       final MV transforms = new MV();
       transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), this.z_04 + manager.params_10.z_22);
-      RENDERER.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
+      final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
+      if(legend.game.combat.hd.HdEffects.FOUR_WAY) {
+        queued.geometryVariant(this.rounded);
+      }
 
       obj.delete(); // Mark for deletion after this frame
     }
@@ -108,7 +112,10 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
 
       final MV transforms = new MV();
       transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), this.z_04 + manager.params_10.z_22);
-      RENDERER.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
+      final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
+      if(legend.game.combat.hd.HdEffects.FOUR_WAY) {
+        queued.geometryVariant(this.rounded);
+      }
 
       obj.delete(); // Mark for deletion after this frame
     }
@@ -125,6 +132,14 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
   @Method(0x800d247cL)
   public void render(final ScriptState<EffectManagerData6c<EffectManagerParams.RadialGradientType>> state) {
     final EffectManagerData6c<EffectManagerParams.RadialGradientType> manager = state.innerStruct_00;
+    if(legend.game.combat.hd.HdEffects.FOUR_WAY) {
+      this.drawGradient(manager, false);
+    }
+    this.drawGradient(manager, legend.game.combat.hd.HdEffects.isMath());
+  }
+
+  private void drawGradient(final EffectManagerData6c<EffectManagerParams.RadialGradientType> manager, final boolean rounded) {
+    this.rounded = rounded;
     this.angleStep_08 = 0x1000 / (0x4 << this.circleSubdivisionModifier_00);
 
     final Vector2f screenVert0 = new Vector2f();
@@ -146,6 +161,14 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
 
       final Vector2f screenVert2 = new Vector2f();
       FUN_800cfb14(manager, sp0x38, screenVert2);
+      if(rounded && this.angleStep_08 <= 512) {
+        // Bound chord error to roughly half a pixel, retaining power-of-two angle steps.
+        final float radius = screenVert2.distance(screenVert0) * RENDERER.getRenderHeight() / 240.0f;
+        final double target = Math.PI * Math.sqrt(radius);
+        while(this.angleStep_08 > 32 && 4096 / this.angleStep_08 < target) {
+          this.angleStep_08 /= 2;
+        }
+      }
       this.r_0c = manager.params_10.colour_24 >>> 16 & 0xff;
       this.g_0d = manager.params_10.colour_24 >>>  8 & 0xff;
       this.b_0e = manager.params_10.colour_24 & 0xff;
