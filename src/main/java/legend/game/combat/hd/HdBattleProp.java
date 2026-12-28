@@ -489,6 +489,10 @@ final class HdBattleProp {
     return this.lastQueued != null;
   }
 
+  QueuedModelStandard lastQueued() {
+    return this.lastQueued;
+  }
+
   /** Smooth battles, bows: places the entry the tick queued at a blended world transform and re-lights it from the blended body root */
   void blendBow(final Matrix4f blendedWorld, final Matrix4f blendedRoot) {
     if(this.lastQueued == null) {

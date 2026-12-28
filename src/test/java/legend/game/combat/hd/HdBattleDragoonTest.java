@@ -91,6 +91,74 @@ class HdBattleDragoonTest {
     assertEquals(Translucency.B_MINUS_F, draw.mode);
   }
 
+  @Test void extraPartsAreValidatedMatchedAndTranslated() throws Exception {
+    final var dir = this.modelDirectory("miranda");
+    final var folder = this.actor("miranda", dir);
+    final var file = folder.resolve("dragoon-scenes.json");
+    final var pack = Path.of("files/SECT/DRGN0.BIN/4272");
+    final String hash = "a".repeat(64);
+    final var onePart = HdBattleCloneHookTest.singleVertexModel((short)5);
+    final var twoPart = HdBattleCloneHookTest.singleVertexModel((short)5);
+    final var extra = HdBattleCloneHookTest.singleVertexModel((short)9);
+    twoPart.modelParts_00 = new legend.core.gte.ModelPart10[] {extra.modelParts_00[0], onePart.modelParts_00[0]};
+    final var threePart = HdBattleCloneHookTest.singleVertexModel((short)5);
+    threePart.modelParts_00 = new legend.core.gte.ModelPart10[] {extra.modelParts_00[0], onePart.modelParts_00[0], onePart.modelParts_00[0]};
+    final String fp = HdBattleFiles.fingerprint(twoPart);
+    final String config = """
+      {"scenes":[{"package":4272,"file":2,"extra_parts":[0],"sha256":"%s","fingerprint":"%s"}]}
+      """.formatted(hash, fp);
+    Files.writeString(file, config);
+    final var parsed = HdActorRegistry.forLaunch(List.of(folder)).scene(pack, dir);
+    assertNotNull(parsed);
+    assertEquals(2, parsed.parts());
+    assertEquals(1, parsed.actorParts());
+    assertEquals(List.of(0), parsed.extraParts());
+    assertEquals(1L, parsed.extraMask());
+    assertArrayEquals(new int[] {1}, parsed.actorPartIndices());
+    assertTrue(HdBattleMod.matchesScene(parsed, twoPart));
+    assertFalse(HdBattleMod.matchesScene(parsed, onePart));
+    assertFalse(HdBattleMod.matchesScene(parsed, threePart));
+
+    final var tooMany = new ArrayList<String>();
+    for(int i = 0; i < 64; i++) tooMany.add(Integer.toString(i));
+    for(final String bad : List.of("[-1]", "[2]", "[0,0]", "[1,1]", "0", "[" + String.join(",", tooMany) + "]")) {
+      Files.writeString(file, config.replace("[0]", bad));
+      assertNull(HdActorRegistry.forLaunch(List.of(folder)).scene(pack, dir), bad);
+    }
+
+    Files.writeString(file, config.replace("[0]", "[]"));
+    final var none = HdActorRegistry.forLaunch(List.of(folder)).scene(pack, dir);
+    assertEquals(1, none.parts());
+    assertEquals(List.of(), none.extraParts());
+    assertEquals(0L, none.extraMask());
+
+    final var moonLight = new HdActorRegistry.Scene("miranda", 4272, 2, hash, hash, 32, parsed.archive(), null, List.of(12));
+    assertEquals(32, moonLight.parts());
+    assertEquals(31, moonLight.actorParts());
+    assertEquals(1L << 12, moonLight.extraMask());
+    final int[] map = moonLight.actorPartIndices();
+    assertEquals(31, map.length);
+    for(int i = 0; i < 12; i++) assertEquals(i, map[i]);
+    for(int i = 12; i < 31; i++) assertEquals(i + 1, map[i]);
+    assertEquals(0L, moonLight.actorMask(1L << 12));
+    assertEquals(1L << 11, moonLight.actorMask(1L << 11));
+    assertEquals(1L << 12, moonLight.actorMask(1L << 13));
+    assertEquals(1L << 30, moonLight.actorMask(1L << 31));
+    assertEquals((1L << 8) | (1L << 14), moonLight.actorMask((1L << 12) | (1L << 8) | (1L << 15)));
+    assertEquals(1L << 31, moonLight.actorMask(1L << 32));
+    assertEquals(1L << 11, moonLight.sceneMask(1L << 11));
+    assertEquals(1L << 13, moonLight.sceneMask(1L << 12));
+    assertEquals(1L << 31, moonLight.sceneMask(1L << 30));
+    assertEquals((1L << 2) | (1L << 3) | (1L << 4) | (1L << 13),
+      moonLight.sceneMask((1L << 2) | (1L << 3) | (1L << 4) | (1L << 12)));
+    final var unsorted = new HdActorRegistry.Scene("miranda", 4272, 2, hash, hash, 32, parsed.archive(), null, List.of(20, 5));
+    assertEquals(List.of(5, 20), unsorted.extraParts());
+    assertThrows(IllegalArgumentException.class, () -> new HdActorRegistry.Scene("miranda", 4272, 2, hash, hash, 32, parsed.archive(), null, List.of(12, 12)));
+    assertThrows(IllegalArgumentException.class, () -> new HdActorRegistry.Scene("miranda", 4272, 2, hash, hash, 32, parsed.archive(), null, List.of(-1)));
+    assertThrows(IllegalArgumentException.class, () -> new HdActorRegistry.Scene("miranda", 4272, 2, hash, hash, 32, parsed.archive(), null, List.of(32)));
+    assertTrue(HdBattleBody.SceneBody.class.isAssignableFrom(RigBowBattleHdModel.class));
+  }
+
   @Test void sceneNeedsConfiguredPackageOwnerAndOrderedGeometry() throws Exception {
     final var dir = this.modelDirectory("lavitz");
     final var folder = this.actor("lavitz", dir);

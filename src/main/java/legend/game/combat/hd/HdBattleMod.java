@@ -352,6 +352,29 @@ public final class HdBattleMod {
     int rendering;
     boolean logged;
     ModelPart10[] verified;
+    int[] actorToScene;
+    Model124 projected;
+    ModelPart10[] projectedParts;
+
+    private Model124 actorView(final Model124 model) {
+      if(this.identity.extraParts().isEmpty()) return model;
+      if(this.actorToScene == null) {
+        this.actorToScene = this.identity.actorPartIndices();
+        this.projected = new Model124(model.name);
+        this.projectedParts = new ModelPart10[this.actorToScene.length];
+        this.projected.modelParts_00 = this.projectedParts;
+      }
+      final ModelPart10[] parts = this.projectedParts;
+      this.projected.set(model);
+      this.projected.modelParts_00 = parts;
+      this.projected.usePs1Depth = model.usePs1Depth;
+      this.projected.partCount_98 = parts.length;
+      for(int i = 0; i < this.actorToScene.length; i++) {
+        parts[i] = model.modelParts_00[this.actorToScene[i]];
+      }
+      this.projected.partInvisible_f4 = this.identity.actorMask(model.partInvisible_f4);
+      return this.projected;
+    }
 
     DragoonScene(final HdActorRegistry.Scene identity, final PlayerBattleEntity owner, final int slot, final int ticker) {
       this.identity = identity;
@@ -424,26 +447,31 @@ public final class HdBattleMod {
           // Look up the current slot on every opening draw. Only the slot owns and releases its normal body.
           final HdBattleBody.SceneBody draw = normal
             ? HdBattleMod.this.openingBody(this.slot, this.owner, this.identity, model) : this.body;
-          if(draw == null || !draw.supportsPartVisibility(model.partInvisible_f4)) return;
+          final long savedMask = model.partInvisible_f4;
+          final long actorSaved = normal ? savedMask : this.identity.actorMask(savedMask);
+          if(draw == null || !draw.supportsPartVisibility(actorSaved)) return;
           if(!normal && this.verified != model.modelParts_00) {
             if(!matchesScene(this.identity, model)) return;
             this.verified = model.modelParts_00;
           }
           final var ownerState = HdBattleMod.this.scriptLookup.apply(this.slot);
           if(ownerState == null || ownerState.innerStruct() != this.owner || ownerState.hasAnyFlag(BattleEntity27c.FLAG_DEAD)) return;
+          final Model124 drawModel = normal ? model : this.actorView(model);
           try {
             HdBattleMod.this.cloneQueue.renderInterpolated(effect, InterpolationMode.NONE,
-              () -> draw.queueScene(model, manager.params_10.flags_00, manager.params_10.colour_1c));
+              () -> draw.queueScene(drawModel, manager.params_10.flags_00, manager.params_10.colour_1c));
           } catch(final RuntimeException failure) {
             if(!normal) throw failure;
             this.opening = null;
             LOGGER.warn("Battle HD: keeping native transformation opening", failure);
             return;
           }
-          this.mask = model.partInvisible_f4;
+          this.mask = savedMask;
           this.hidden = model;
           this.rendering = index;
-          model.partInvisible_f4 = ~draw.retainedNativeMask(this.mask);
+          model.partInvisible_f4 = normal
+            ? ~draw.retainedNativeMask(savedMask)
+            : ~(this.identity.sceneMask(draw.retainedNativeMask(actorSaved)) | (this.identity.extraMask() & ~savedMask));
           if(normal && !this.loggedOpening) {
             LOGGER.info("Battle HD: drawing normal scene {} package {} script {}", this.identity.form(), this.identity.pack(), index);
             this.loggedOpening = true;

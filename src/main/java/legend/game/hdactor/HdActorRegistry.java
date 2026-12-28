@@ -19,9 +19,74 @@ public final class HdActorRegistry {
 
   /** Optional, independently validated identities for alternate animated models in effect packages. */
   public record Opening(int file, int parts, String sha256, String fingerprint) { }
-  public record Scene(String form, int pack, int file, String sha256, String fingerprint, int parts, String archive, Opening normal) {
+  public record Scene(String form, int pack, int file, String sha256, String fingerprint, int parts, String archive, Opening normal, List<Integer> extraParts) {
+    public Scene {
+      if(extraParts == null || extraParts.isEmpty()) {
+        extraParts = List.of();
+      } else {
+        require(parts >= 1 && parts <= 64 && extraParts.size() < parts, "extra_parts");
+        final var sorted = new TreeSet<Integer>();
+        for(final Integer extra : extraParts) {
+          require(extra != null && extra >= 0 && extra < parts && sorted.add(extra), "extra_parts");
+        }
+        extraParts = List.copyOf(sorted);
+      }
+    }
+
     public Scene(final String form, final int pack, final int file, final String sha256, final String fingerprint, final int parts, final String archive) {
-      this(form, pack, file, sha256, fingerprint, parts, archive, null);
+      this(form, pack, file, sha256, fingerprint, parts, archive, null, List.of());
+    }
+
+    public Scene(final String form, final int pack, final int file, final String sha256, final String fingerprint, final int parts, final String archive, final Opening normal) {
+      this(form, pack, file, sha256, fingerprint, parts, archive, normal, List.of());
+    }
+
+    public int actorParts() {
+      return this.parts - this.extraParts.size();
+    }
+
+    public long extraMask() {
+      long mask = 0L;
+      for(final int extra : this.extraParts) mask |= 1L << extra;
+      return mask;
+    }
+
+    public long actorMask(final long sceneMask) {
+      if(this.extraParts.isEmpty()) return sceneMask;
+      final long extra = this.extraMask();
+      long out = 0L;
+      int actorIndex = 0;
+      for(int sceneIndex = 0; sceneIndex < this.parts; sceneIndex++) {
+        if((extra & (1L << sceneIndex)) != 0) continue;
+        if((sceneMask & (1L << sceneIndex)) != 0) out |= 1L << actorIndex;
+        actorIndex++;
+      }
+      if(this.parts < 64) out |= (sceneMask >>> this.parts) << actorIndex;
+      return out;
+    }
+
+    public long sceneMask(final long actorMask) {
+      if(this.extraParts.isEmpty()) return actorMask;
+      final long extra = this.extraMask();
+      long out = 0L;
+      int actorIndex = 0;
+      for(int sceneIndex = 0; sceneIndex < this.parts; sceneIndex++) {
+        if((extra & (1L << sceneIndex)) != 0) continue;
+        if((actorMask & (1L << actorIndex)) != 0) out |= 1L << sceneIndex;
+        actorIndex++;
+      }
+      return out;
+    }
+
+    public int[] actorPartIndices() {
+      final int[] indices = new int[this.actorParts()];
+      final long extra = this.extraMask();
+      int actorIndex = 0;
+      for(int sceneIndex = 0; sceneIndex < this.parts; sceneIndex++) {
+        if((extra & (1L << sceneIndex)) != 0) continue;
+        indices[actorIndex++] = sceneIndex;
+      }
+      return indices;
     }
   }
 
@@ -34,7 +99,7 @@ public final class HdActorRegistry {
     final var seen = new HashSet<Integer>();
     for(final var value : config.getAsJsonArray("scenes")) {
       final var item = value.getAsJsonObject();
-      keys(item, "package file sha256 fingerprint normal");
+      keys(item, "package file sha256 fingerprint normal extra_parts");
       final int pack = integer(item.get("package"), 0, 999999);
       final String hash = string(item, "sha256");
       final String fingerprint = string(item, "fingerprint");
@@ -49,7 +114,20 @@ public final class HdActorRegistry {
         require(opening.file() != index && opening.sha256().matches("[0-9a-f]{64}")
           && opening.fingerprint().matches("[0-9a-f]{64}"), "normal scene identity");
       }
-      result.add(new Scene(manifest.dragoon(), pack, index, hash, fingerprint, manifest.parts(), manifest.archiveSha(), opening));
+      List<Integer> extraParts = List.of();
+      if(item.has("extra_parts")) {
+        final var raw = item.get("extra_parts");
+        require(raw.isJsonArray(), "extra_parts");
+        final var arr = raw.getAsJsonArray();
+        final int sceneParts = manifest.parts() + arr.size();
+        require(sceneParts <= 64, "extra_parts");
+        final var extras = new TreeSet<Integer>();
+        for(final var entry : arr) {
+          require(extras.add(integer(entry, 0, sceneParts - 1)), "duplicate extra_part");
+        }
+        extraParts = List.copyOf(extras);
+      }
+      result.add(new Scene(manifest.dragoon(), pack, index, hash, fingerprint, manifest.parts() + extraParts.size(), manifest.archiveSha(), opening, extraParts));
     }
     return List.copyOf(result);
   }

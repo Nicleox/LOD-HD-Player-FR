@@ -28,7 +28,7 @@ import static legend.game.Graphics.GsGetLw;
  * Body: FieldPartyRigSkin (65-joint source skeleton, source weights and proportions) driven by the native 20-part battle Shana (tools/fieldintake/prepare_shana_battle_bind.py).
  * Bow: rigid two-part prop from native limb parts 2 and 4 (prepare_shana_battle_bow.py). Native animation, timing and effects are untouched.
  */
-final class RigBowBattleHdModel implements HdBattleBody {
+final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
   /** Accepted field sources (rig-v3): Shana v2 (battle 20 parts) and Miranda (battle 19 parts); the battle payloads reuse their mesh, weights and texture byte for byte. */
   static final String SHANA_SHA = "b5e794025dfd6fe98ef5e04849d4c66d516499b7fb6701b1c7d62cb1a498b5a3";
   static final String MIRANDA_SHA = "048b2883e9181a0b5419ef5d76b8374a41747e40f8f6c7a6ecb6e1633b7da225";
@@ -195,6 +195,15 @@ final class RigBowBattleHdModel implements HdBattleBody {
 
   @Override
   public void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible) {
+    this.queue(model, useScissor, scissor, propVisible, 0x40, null);
+  }
+
+  @Override
+  public void queueScene(final Model124 model, final int flags, final org.joml.Vector3i tint) {
+    this.queue(model, false, null, (model.partInvisible_f4 & this.propMask()) == 0, flags, tint);
+  }
+
+  private void queue(final Model124 model, final boolean useScissor, final Rect4i scissor, final boolean propVisible, final int flags, final org.joml.Vector3i tint) {
     if(legend.game.devbridge.DevBridge.ON && this.live != null) {
       this.live.beginDraw(model);
     }
@@ -224,7 +233,7 @@ final class RigBowBattleHdModel implements HdBattleBody {
       this.live.afterApply();
     }
     // On an interpolated tick the first drawn frame uploads the mesh itself (blended, or exact if it cannot blend)
-    final boolean deferUpload = !useCard && this.poseBlend != null && RENDERER.isInterpolating() && this.blendsPose();
+    final boolean deferUpload = tint == null && !useCard && this.poseBlend != null && RENDERER.isInterpolating() && this.blendsPose();
     if(!useCard && !deferUpload) {
       this.mesh.update();
     }
@@ -251,6 +260,9 @@ final class RigBowBattleHdModel implements HdBattleBody {
       queued = legend.game.combat.trellis.HdLighting.queueStandard(RENDERER, this.object, this.world, this.root);
     }
     queued.texture(this.texture, 0).depthOffset(HdRenderContext.depthOffset(model));
+    if(tint != null) {
+      HdBattleBody.sceneColour(queued, flags, tint, false);
+    }
     if(useScissor) {
       queued.scissor(scissor);
     }
@@ -262,8 +274,15 @@ final class RigBowBattleHdModel implements HdBattleBody {
     }
     if(this.bow != null && propVisible) {
       this.bow.queue(model, useScissor, scissor, this.drawPoint(), this.holding ? this.palm() : null);
+      if(tint != null && this.bow.lastQueued() != null) {
+        HdBattleBody.sceneColour(this.bow.lastQueued(), flags, tint, false);
+      }
     }
-    this.recordPoseBlend(queued, this.bow != null && propVisible && this.bow.queuedThisTick());
+    if(tint == null) {
+      this.recordPoseBlend(queued, this.bow != null && propVisible && this.bow.queuedThisTick());
+    } else if(this.poseBlend != null) {
+      this.poseBlend.forget();
+    }
     if(deferUpload) {
       this.poseBlend.deferUpload();
       RENDERER.deferUpload(this.poseBlend::flushUpload);
