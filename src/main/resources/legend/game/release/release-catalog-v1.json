@@ -615,7 +615,7 @@
     },
     "albert.battle.hdAssets": {
       "kind": "path",
-      "value": "assets/p204/battle-rig-v2"
+      "value": "assets/p204/battle-rig-v3"
     },
     "albert.battle.hdSpear": {
       "kind": "path",
@@ -1732,12 +1732,12 @@
     "assets/p204/battle-rig-td86-cape-v1/manifest.json": "74b3a479f2f4c9748676f67dface1e61c90c19ca13d1bab2d115533a46cf983f",
     "assets/p204/battle-rig-td86-cape-v1/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
     "assets/p204/battle-rig-td86-cape-v1/native-weights.bin": "8c98c32681937c70cb9bbc31fdd3991671c417fff888d051c8886991513de08c",
-    "assets/p204/battle-rig-v2/basecolor.png": "bc765204a561e9a589bac32314ae193d514d848ceaa0a7facd0bddc7265d8165",
-    "assets/p204/battle-rig-v2/bind.json": "ec72eb9b5440d9328adf5ce648f35f477b5ed5a7cdf3841ba63ee32b4ae5d567",
-    "assets/p204/battle-rig-v2/manifest.json": "9194fb76a3d0df3df957df226a1d6abcb2a0082281b6b7714fd4d6733b9b118f",
-    "assets/p204/battle-rig-v2/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
-    "assets/p204/battle-rig-v2/native-weights.bin": "8dee412df2084cd6ecd9b1a2ce9936e24e271025c724ae7a5dca543117a3ef24",
-    "assets/p204/battle-rig-v2/weight-derivative.json": "9b5d612dd92584a3b4d8d3c6c8cb6102447474c05679abc701fe5b246246fe58",
+    "assets/p204/battle-rig-v3/basecolor.png": "bc765204a561e9a589bac32314ae193d514d848ceaa0a7facd0bddc7265d8165",
+    "assets/p204/battle-rig-v3/bind.json": "a74838642b391d819150da6cc72dfece46d63befcb4d8ec95d476d36ca5d27a3",
+    "assets/p204/battle-rig-v3/manifest.json": "10866d30ec41f156cdf57753268b01dbc7d387cc74521bc7825c7a652411cf4f",
+    "assets/p204/battle-rig-v3/mesh.trls": "dd7cf648abb2295cc3d2d89e1f44fe699db34de5802c0f9abd3f34c468bfd00d",
+    "assets/p204/battle-rig-v3/native-weights.bin": "fcb8de205d9b0ef0d4905e2daff31c3237e5b9b681422eba6093384f588af27c",
+    "assets/p204/battle-rig-v3/weight-derivative.json": "588de72e854a1d7f6176e574cdfeb2ff2e8da6913924054e91796e1b73051b11",
     "assets/p205/spear-battle-v1/attach.json": "b86a69ee7566051f872ad8d1d17b46ee280a77e2bf2cb848a249f1b0bc169f1b",
     "assets/p205/spear-battle-v1/basecolor.png": "1700aef318258775607ff3c894f77d09f68d71fdce3f69830a40f9c912fa8bdd",
     "assets/p205/spear-battle-v1/manifest.json": "be39b9c8e22d199fd0f3460b1c1b559b12ecc1328a2a25b6f05b30c36680e158",

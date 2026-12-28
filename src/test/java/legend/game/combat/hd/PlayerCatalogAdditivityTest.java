@@ -38,14 +38,14 @@ class PlayerCatalogAdditivityTest {
     "dartfield.axAssetDir"
   );
 
-  // Present in public 621d9c60: the v0.1.6 built-ins moved to the nine Studio-recalibrated battle rigs.
+  // Present in public 621d9c60: the v0.1.6 built-ins moved to the nine Studio-recalibrated battle rigs. Albert has since moved to v3 (cape sway).
   private static final Map<String, String> RECALIBRATED_BATTLE_RIGS = Map.of(
     "dart.battle.hdAssets", "assets/p219/battle-rig-v2",
     "lavitz.battle.hdAssets", "assets/p196/battle-rig-v2",
     "shana.battle.hdAssets", "assets/p198/battle-rig-v2",
     "rose.battle.hdAssets", "assets/p200/battle-rig-v2",
     "haschel.battle.hdAssets", "assets/p202/battle-rig-v2",
-    "albert.battle.hdAssets", "assets/p204/battle-rig-v2",
+    "albert.battle.hdAssets", "assets/p204/battle-rig-v3",
     "meru.battle.hdAssets", "assets/p206/battle-rig-v2",
     "kongol.battle.hdAssets", "assets/p208/battle-rig-v2",
     "miranda.battle.hdAssets", "assets/p210/battle-rig-v2"
