@@ -92,6 +92,22 @@ float flareRay(vec2 p, float angleRad, float len, float baseW, float pxSize, flo
   return across * fade;
 }
 
+float flareRayPair(vec2 p, float angleRad, float len, float baseW, float pxSize, float taperPow, float acrossPow, float fadeInEnd) {
+  float ca = cos(angleRad);
+  float sa = sin(angleRad);
+  float along = abs(p.x * ca + p.y * sa);
+  if(along >= len) {
+    return 0.0;
+  }
+  float perp = abs(-p.x * sa + p.y * ca);
+  float t = clamp(along / len, 0.0, 1.0);
+  float w = baseW * pow(max(1.0 - t, 0.0), taperPow) + 0.0012;
+  float wEff = max(w, pxSize * 0.85);
+  float across = pow(max(1.0 - smoothstep(0.0, wEff, perp), 0.0), acrossPow) * (w / wEff);
+  float fade = (1.0 - smoothstep(len * 0.12, len, along)) * smoothstep(0.005, fadeInEnd, along);
+  return across * fade;
+}
+
 vec3 evalTeardrop(vec2 uv, float pxX, vec3 cCore, vec3 cMid, vec3 cOuter, float bodyW, float coreW, float yMid, float coreBot) {
   float x = abs(uv.x - 0.5);
   float y = uv.y;
@@ -220,19 +236,41 @@ vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxX, float pxDiagLong
     bool isPink = shape == 9;
     vec2 d = uv - vec2(0.501, 0.501);
     float rc = length(d);
-    vec3 c0 = isPink ? vec3(1.00, 0.95, 0.96) : vec3(0.96, 0.95, 1.00);
-    vec3 c1 = isPink ? vec3(0.62, 0.34, 0.42) : vec3(0.42, 0.34, 0.62);
-    vec3 c2 = isPink ? vec3(0.25, 0.13, 0.16) : vec3(0.16, 0.13, 0.25);
-    vec3 c3 = isPink ? vec3(0.10, 0.055, 0.055) : vec3(0.055, 0.055, 0.10);
     vec3 tint = isPink ? vec3(0.88, 0.50, 0.58) : vec3(0.58, 0.50, 0.88);
-    vec3 rgb = radialRamp5(rc, c0, 0.032, c1, 0.092, c2, 0.172, c3, 0.320, vec3(0.0), 0.485);
+    vec3 rgb;
+    if(isPink) {
+      rgb = radialRamp5(rc,
+        vec3(1.00, 0.95, 0.96), 0.032,
+        vec3(0.62, 0.34, 0.42), 0.092,
+        vec3(0.25, 0.13, 0.16), 0.172,
+        vec3(0.10, 0.055, 0.055), 0.320,
+        vec3(0.0), 0.485);
+    } else {
+      rgb = radialRamp5(rc,
+        vec3(1.00, 0.96, 1.00), 0.028,
+        vec3(0.31, 0.30, 0.68), 0.070,
+        vec3(0.105, 0.105, 0.220), 0.142,
+        vec3(0.072, 0.072, 0.135), 0.325,
+        vec3(0.0), 0.488);
+    }
     float rays = flareRay(d, 356.0 * deg, 0.47, 0.020, pxSize, 0.65, 1.50) * 0.44
                + flareRay(d, 176.0 * deg, 0.47, 0.020, pxSize, 0.65, 1.50) * 0.42
                + flareRay(d, 45.0 * deg, 0.44, 0.018, pxSize, 0.68, 1.55) * 0.34
                + flareRay(d, 225.0 * deg, 0.44, 0.018, pxSize, 0.68, 1.55) * 0.32
                + flareRay(d, 116.0 * deg, 0.35, 0.016, pxSize, 0.72, 1.60) * 0.22
                + flareRay(d, 296.0 * deg, 0.35, 0.016, pxSize, 0.72, 1.60) * 0.22;
-    return clamp((rgb + tint * rays) * qm, 0.0, 1.0);
+    vec3 res = rgb + tint * rays;
+    if(!isPink) {
+      float shortSpikes = flareRayPair(d, 6.5 * deg, 0.27, 0.028, pxSize, 0.98, 1.32, 0.034) * 0.46
+                        + flareRayPair(d, 30.0 * deg, 0.19, 0.018, pxSize, 0.98, 1.32, 0.034) * 0.18
+                        + flareRayPair(d, 51.0 * deg, 0.25, 0.026, pxSize, 0.98, 1.32, 0.034) * 0.34
+                        + flareRayPair(d, 67.0 * deg, 0.24, 0.022, pxSize, 0.98, 1.32, 0.034) * 0.28
+                        + flareRayPair(d, 97.0 * deg, 0.29, 0.030, pxSize, 0.98, 1.32, 0.034) * 0.58
+                        + flareRayPair(d, 126.0 * deg, 0.29, 0.028, pxSize, 0.98, 1.32, 0.034) * 0.48
+                        + flareRayPair(d, 141.0 * deg, 0.25, 0.024, pxSize, 0.98, 1.32, 0.034) * 0.36;
+      res += vec3(0.54, 0.54, 0.98) * shortSpikes;
+    }
+    return clamp(res * qm, 0.0, 1.0);
   }
   if(shape == 10) {
     float r10 = length(uv - vec2(0.487, 0.489));
