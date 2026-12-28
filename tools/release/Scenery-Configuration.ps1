@@ -203,6 +203,13 @@ function Get-SmoothBattles($Settings) {
   return ($null -ne $flag -and $flag.Value -is [bool] -and $flag.Value)
 }
 
+# The saved 120 FPS choice. Missing, anything that is not exactly true, or saved beside 60 FPS on, is off (60 wins).
+function Get-SmoothBattles120($Settings) {
+  if ($null -eq $Settings -or (Get-SmoothBattles $Settings)) { return $false }
+  $flag = $Settings.PSObject.Properties['smoothBattles120']
+  return ($null -ne $flag -and $flag.Value -is [bool] -and $flag.Value)
+}
+
 # The saved "tell me about new versions" choice. Missing, or anything that is not exactly false, is on.
 function Get-UpdateCheck($Settings) {
   if ($null -eq $Settings) { return $true }
@@ -524,9 +531,10 @@ function Test-SceneryConsent([string]$State,$Entry) {
   return $true
 }
 
-function Save-SceneryProfile([string]$State,[string]$Pack,[object[]]$Selection,[string[]]$Approved,[string]$Preset='custom',[bool]$SmoothBattles=$false,[bool]$UpdateCheck=$true) {
+function Save-SceneryProfile([string]$State,[string]$Pack,[object[]]$Selection,[string[]]$Approved,[string]$Preset='custom',[bool]$SmoothBattles=$false,[bool]$UpdateCheck=$true,[bool]$SmoothBattles120=$false) {
   $statePath = Resolve-SceneryPath $State $true
   $settings = [ordered]@{schemaVersion=2;enabled=($Selection.Count -gt 0);packRoot=$Pack;preset=$Preset;smoothBattles=$SmoothBattles;updateCheck=$UpdateCheck;modules=@()}
+  if ($SmoothBattles120 -and !$SmoothBattles) { $settings.smoothBattles120 = $true }
   $seen = @{}
   foreach ($entry in $Selection) {
     if ($entry.status -cnotin 'Verified','Experimental' -or $entry.id -cnotmatch '\A[a-z][a-z0-9_]*\z' -or

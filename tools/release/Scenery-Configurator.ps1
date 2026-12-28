@@ -125,16 +125,19 @@ $allEffectBoxes = @($effectBoxes | Where-Object {
 # Field and battle effects are counted by what the player sees: the single modules and the boxes, not every member.
 $singleEffects = @($effectBoxes | Where-Object { $name = $_.Name; !@($catalog.modules | Where-Object { $_.id -ceq $name -and $_.PSObject.Properties['box'] }).Count })
 $effectUnitCount = $singleEffects.Count + $boxControls.Count
-# Under the extras: 60 FPS and its note, then (everything below the columns) the summary, status, notes and buttons. The window grows only when the columns need it
+# Under the extras: 60 FPS and 120 FPS with their note, then (everything below the columns) the summary, status, notes and buttons. The window grows only when the columns need it
 # and stays under 720 px high, so it fits a 1366x768 screen at 100%. The left column (ten boxes) already reaches y=472.
 $fpsTop = 232 + 24*[Math]::Max($right,5) + 4
-$noteTop = $fpsTop + 26
-$summaryTop = [Math]::Max(478, [Math]::Max($noteTop + 48, 232 + 24*$third + 6))
+$fps120Top = $fpsTop + 24
+$noteTop = $fps120Top + 24
+$summaryTop = [Math]::Max(478, [Math]::Max($noteTop + 56, 232 + 24*$third + 6))
 $shift = $summaryTop - 478
 $form.ClientSize = [Drawing.Size]::new(714 + $dx, 656 + $shift)
 $fps = Add-Control CheckBox '60 FPS (Experimental)' 368 $fpsTop 336 24
 $fps.Name = 'smooth_battles'
-$null = Add-Control Label 'Smoother HD battles only. Tested on one NVIDIA card so far. Turn it off if you see problems.' 386 $noteTop 316 46
+$fps120 = Add-Control CheckBox '120 FPS (Experimental)' 368 $fps120Top 336 24
+$fps120.Name = 'smooth_battles_120'
+$null = Add-Control Label 'Smoother HD battles only. 120 FPS needs a 120 Hz screen and a fast PC. Turn off if you see problems.' 386 $noteTop 316 54
 $summary = Add-Control Label '' 18 $summaryTop (680 + $dx) 25
 $status = Add-Control TextBox '' 18 (504 + $shift) (678 + $dx) 54
 $status.Multiline=$true
@@ -195,6 +198,22 @@ Set-Choices $false
 foreach ($box in $boxes) {
   $box.Add_CheckedChanged({ if (!$ui.loading) { $ui.dirty=$true; Update-Summary; Update-SaveEnabled } })
 }
+$fps.Add_CheckedChanged({
+  if (!$ui.loading -and $fps.Checked) {
+    $ui.loading = $true
+    $fps120.Checked = $false
+    $ui.loading = $false
+  }
+  if (!$ui.loading) { $ui.dirty = $true }
+})
+$fps120.Add_CheckedChanged({
+  if (!$ui.loading -and $fps120.Checked) {
+    $ui.loading = $true
+    $fps.Checked = $false
+    $ui.loading = $false
+  }
+  if (!$ui.loading) { $ui.dirty = $true }
+})
 $path = Join-Path $State 'scenery.json'
 $saved = $null
 if (Test-Path -LiteralPath $path) {
@@ -202,7 +221,10 @@ if (Test-Path -LiteralPath $path) {
   if (!$saved.PSObject.Properties['schemaVersion']) { throw 'A legacy profile is present. Preserve it before configuring a new field profile.' }
   if ($saved.schemaVersion -ne 2) { throw 'Unsupported profile version. Your settings were preserved.' }
   $folder.Text = $saved.packRoot
+  $ui.loading = $true
   $fps.Checked = Get-SmoothBattles $saved
+  $fps120.Checked = Get-SmoothBattles120 $saved
+  $ui.loading = $false
   $updateCheck.Checked = Get-UpdateCheck $saved
 }
 Update-SaveEnabled
@@ -354,7 +376,7 @@ $save.Add_Click({
     }
     $preset = Get-SceneryPreset $selection $catalog.modules
     $packToSave = if ($ui.root) { $ui.root } elseif ($saved -and $saved.packRoot -is [string]) { $saved.packRoot } else { '' }
-    Save-SceneryProfile $State $packToSave $selection $approved $preset $fps.Checked $updateCheck.Checked
+    Save-SceneryProfile $State $packToSave $selection $approved $preset $fps.Checked $updateCheck.Checked $fps120.Checked
     # The profile is already written. Nothing about the card may undo that, so any drawing error falls back to the plain message.
     $shown = $false
     if ((Get-SaveNotice $selection) -eq 'card') {

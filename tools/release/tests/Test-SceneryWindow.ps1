@@ -201,10 +201,19 @@ $freshState = Join-Path $Scratch 'fresh'
   Assert-Case ($ctl.Banner.Visibility -ceq 'Visible' -and $ctl.SetupSteps.Visibility -ceq 'Visible' -and !$ctl.AllVerified.IsEnabled -and $ctl.Off.IsEnabled -and $ctl.Save.IsEnabled) 'not set up: the banner and the Open the setup steps button show, Turn on all verified is greyed out, Turn everything off and Save stay usable'
   Assert-Case (@($ui.items.Values | Where-Object { $_.check.IsEnabled }).Count -eq 0 -and @($ui.items.Values | Where-Object { $_.chipText.Text -cne $w.chips.notscanned }).Count -eq 0) 'not set up: every switch is dim and says Not scanned'
   Assert-Case ($fps.IsChecked -eq $false -and $fps.IsEnabled) '60 FPS is off by default and usable without a pack'
+  Assert-Case ($fps120.IsChecked -eq $false -and $fps120.IsEnabled) '120 FPS is off by default and usable without a pack'
   $fps.IsChecked = $true
+  $fps.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($fps.IsChecked -eq $true -and $fps120.IsChecked -eq $false) 'ticking 60 FPS keeps 120 FPS off'
+  $fps120.IsChecked = $true
+  $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($fps120.IsChecked -eq $true -and $fps.IsChecked -eq $false) 'ticking 120 FPS clears 60 FPS'
+  $fps.IsChecked = $true
+  $fps.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($fps.IsChecked -eq $true -and $fps120.IsChecked -eq $false) 'ticking 60 FPS clears 120 FPS'
   Invoke-SaveClick
   $profile = Read-SceneryJson (Join-Path $freshState 'scenery.json')
-  Assert-Case ($profile.smoothBattles -eq $true -and $profile.enabled -eq $false -and $profile.updateCheck -eq $true -and @($profile.modules).Count -eq 0 -and $script:infos -eq 1) '60 FPS saves without a pack and the plain message is shown'
+  Assert-Case ($profile.smoothBattles -eq $true -and !$profile.PSObject.Properties['smoothBattles120'] -and $profile.enabled -eq $false -and $profile.updateCheck -eq $true -and @($profile.modules).Count -eq 0 -and $script:infos -eq 1) '60 FPS saves without a pack and the plain message is shown'
   # The hover help: leaving restores the default text.
   Set-Help $w.switches.world_map
   Assert-Case ($ctl.HelpTitle.Text -ceq '4K world map' -and $ctl.HelpCost.Visibility -ceq 'Visible') 'the help panel shows the title, the text and the cost of the switch under the mouse'
@@ -318,6 +327,45 @@ function Read-Rule { [IO.File]::ReadAllBytes((Join-Path $ruleState 'scenery.json
   $ctl.Folder.Text = ''
   $fps.IsChecked = $true
   Assert-Case ($ctl.Save.IsEnabled) 'rule: changing only 60 FPS with an empty folder box saves without a scan'
+  $fps120.IsChecked = $true
+  $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($ctl.Save.IsEnabled -and !$fps.IsChecked -and $fps120.IsChecked) 'rule: changing only 120 FPS with an empty folder box clears 60 FPS and saves without a scan'
+}
+# 120 FPS alone without a pack, old settings with 60 FPS only, and both saved on (60 wins, file unchanged until Save).
+$fps120State = Join-Path $Scratch 'fresh120'
+[void][IO.Directory]::CreateDirectory($fps120State)
+& {
+  . $windowBlock -State $fps120State -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
+  function Show-ThanksCard([bool]$AfterSave) { }
+  $script:infos = 0
+  function Show-Info([string]$Text,[string]$Title) { $script:infos++ }
+  $fps120.IsChecked = $true
+  $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Invoke-SaveClick
+  $profile = Read-SceneryJson (Join-Path $fps120State 'scenery.json')
+  Assert-Case ($profile.smoothBattles -eq $false -and $profile.smoothBattles120 -eq $true -and $profile.enabled -eq $false -and @($profile.modules).Count -eq 0 -and $script:infos -eq 1) '120 FPS saves without a pack and the plain message is shown'
+}
+$bothWinState = Join-Path $Scratch 'bothwin'
+[void][IO.Directory]::CreateDirectory($bothWinState)
+[IO.File]::WriteAllText((Join-Path $bothWinState 'scenery.json'),'{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"smoothBattles120":true,"modules":[]}',[Text.UTF8Encoding]::new($false))
+$bothBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $bothWinState 'scenery.json')))
+& {
+  . $windowBlock -State $bothWinState -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-Info([string]$Text,[string]$Title) { }
+  Assert-Case ($fps.IsChecked -eq $true -and $fps120.IsChecked -eq $false) 'both saved on: new window selects 60 FPS and clears 120 FPS'
+  Assert-Case (([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $bothWinState 'scenery.json')))) -ceq $bothBefore) 'both saved on: opening the window does not rewrite the file'
+}
+$old60WinState = Join-Path $Scratch 'old60win'
+[void][IO.Directory]::CreateDirectory($old60WinState)
+[IO.File]::WriteAllText((Join-Path $old60WinState 'scenery.json'),'{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"modules":[]}',[Text.UTF8Encoding]::new($false))
+$old60WinBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $old60WinState 'scenery.json')))
+& {
+  . $windowBlock -State $old60WinState -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-Info([string]$Text,[string]$Title) { }
+  Assert-Case ($fps.IsChecked -eq $true -and $fps120.IsChecked -eq $false) 'old 60 FPS settings: new window keeps 60 FPS on and 120 FPS off'
+  Assert-Case (([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $old60WinState 'scenery.json')))) -ceq $old60WinBefore) 'old 60 FPS settings: opening the window does not rewrite the file'
 }
 # The setup button: Start-Process has no -LiteralPath; the call must be valid for a path with spaces.
 $windowText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\Scenery-Window.ps1') -Raw
@@ -366,7 +414,8 @@ function Invoke-Parity([string]$Kind,[string]$Case,[string[]]$Ids,[string]$Actio
         function Show-Question([string]$Title,[string]$Text,[string]$Kind) { return $true }
         Start-Scan
         if ($round -eq 1) {
-          if ($Action -ceq 'fps') { $fps.IsChecked = $true }
+          if ($Action -ceq 'fps') { $fps.IsChecked = $true; $fps.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
+          if ($Action -ceq 'fps120') { $fps120.IsChecked = $true; $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
           if ($Action -ceq 'update') { $ctl.UpdateCheck.IsChecked = $false }
         }
         Invoke-SaveClick
@@ -380,6 +429,7 @@ function Invoke-Parity([string]$Kind,[string]$Case,[string[]]$Ids,[string]$Actio
         Show-Inventory
         if ($round -eq 1) {
           if ($Action -ceq 'fps') { $fps.Checked = $true }
+          if ($Action -ceq 'fps120') { $fps120.Checked = $true }
           if ($Action -ceq 'update') { $updateCheck.Checked = $false }
         }
         Invoke-ClassicClick $save
@@ -389,21 +439,23 @@ function Invoke-Parity([string]$Kind,[string]$Case,[string[]]$Ids,[string]$Actio
   }
   $profile = Read-SceneryJson (Join-Path $dir 'scenery.json')
   [pscustomobject]@{ ids = (@($profile.modules | Where-Object enabled | ForEach-Object { $_.id } | Sort-Object) -join ','); smooth = [bool]$profile.smoothBattles
+    smooth120 = (Get-SmoothBattles120 $profile)
     update = ($profile.PSObject.Properties['updateCheck'] -and [bool]$profile.updateCheck); stable = ([Convert]::ToBase64String($script:firstBytes) -ceq [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $dir 'scenery.json')))) }
 }
 $parityCases = @(
-  @{ name='reopen';  ids=@('bg1','ui_a'); action='none';   expect='bg1,ui_a'; smooth=$false; update=$true },
-  @{ name='fps';     ids=@('bg1','ui_a'); action='fps';    expect='bg1,ui_a'; smooth=$true;  update=$true },
-  @{ name='update';  ids=@('bg1','ui_a'); action='update'; expect='bg1,ui_a'; smooth=$false; update=$false },
-  @{ name='partly';  ids=@('bg1','bg2','ui_a'); action='none'; expect='bg1,bg2,ui_a'; smooth=$false; update=$true },
-  @{ name='missing'; ids=@('bg1','bg3','ui_a'); action='none'; expect='bg1,ui_a'; smooth=$false; update=$true }
+  @{ name='reopen';  ids=@('bg1','ui_a'); action='none';   expect='bg1,ui_a'; smooth=$false; smooth120=$false; update=$true },
+  @{ name='fps';     ids=@('bg1','ui_a'); action='fps';    expect='bg1,ui_a'; smooth=$true;  smooth120=$false; update=$true },
+  @{ name='fps120';  ids=@('bg1','ui_a'); action='fps120'; expect='bg1,ui_a'; smooth=$false; smooth120=$true;  update=$true },
+  @{ name='update';  ids=@('bg1','ui_a'); action='update'; expect='bg1,ui_a'; smooth=$false; smooth120=$false; update=$false },
+  @{ name='partly';  ids=@('bg1','bg2','ui_a'); action='none'; expect='bg1,bg2,ui_a'; smooth=$false; smooth120=$false; update=$true },
+  @{ name='missing'; ids=@('bg1','bg3','ui_a'); action='none'; expect='bg1,ui_a'; smooth=$false; smooth120=$false; update=$true }
 )
 foreach ($case in $parityCases) {
   $results = @{}
   foreach ($kind in 'new','classic') { $results[$kind] = Invoke-Parity $kind $case.name $case.ids $case.action }
   foreach ($kind in 'new','classic') {
     $r = $results[$kind]
-    Assert-Case ($r.ids -ceq $case.expect -and $r.smooth -eq $case.smooth -and $r.update -eq $case.update) "parity $($case.name), $kind window: saved choices that are still available stay ($($r.ids)), 60 FPS $($r.smooth), update box $($r.update)"
+    Assert-Case ($r.ids -ceq $case.expect -and $r.smooth -eq $case.smooth -and $r.smooth120 -eq $case.smooth120 -and $r.update -eq $case.update) "parity $($case.name), $kind window: saved choices that are still available stay ($($r.ids)), 60 FPS $($r.smooth), 120 FPS $($r.smooth120), update box $($r.update)"
     Assert-Case $r.stable "parity $($case.name), $kind window: saving again without a click writes the same bytes"
   }
 }
@@ -426,6 +478,22 @@ foreach ($case in $boxCases) {
     Assert-Case ($r.ids -ceq $case.expect -and $r.smooth -eq $case.smooth -and $r.update -eq $case.update) "grouped boxes $($case.name), $kind window: saved choices stay ($($r.ids)), 60 FPS $($r.smooth)"
     Assert-Case $r.stable "grouped boxes $($case.name), $kind window: saving again without a click writes the same bytes"
   }
+}
+# ---------- classic window: 120 FPS mutual exclusion and both saved on ----------
+$classicBothDir = Join-Path $Scratch 'classic-both'
+[void][IO.Directory]::CreateDirectory($classicBothDir)
+[IO.File]::WriteAllText((Join-Path $classicBothDir 'scenery.json'),'{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"smoothBattles120":true,"modules":[]}',[Text.UTF8Encoding]::new($false))
+$classicBothBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $classicBothDir 'scenery.json')))
+& {
+  . $classicBlock -State $classicBothDir -JavaHome $JavaHome
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-SavedMessage { }
+  Assert-Case ($fps.Checked -and !$fps120.Checked) 'classic: both saved on selects 60 FPS and clears 120 FPS'
+  Assert-Case (([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $classicBothDir 'scenery.json')))) -ceq $classicBothBefore) 'classic: opening does not rewrite the file'
+  $fps120.Checked = $true
+  Assert-Case ($fps120.Checked -and !$fps.Checked) 'classic: ticking 120 FPS clears 60 FPS'
+  $fps.Checked = $true
+  Assert-Case ($fps.Checked -and !$fps120.Checked) 'classic: ticking 60 FPS clears 120 FPS'
 }
 # ---------- classic window: answering No to "Discard changes?" keeps the folder and the ticks ----------
 $classicBlock = $narrowBlock
@@ -469,7 +537,7 @@ $textFile = Join-Path $tool 'scenery-window-text.json'
 $words = Get-Content -LiteralPath $textFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $flat = [IO.File]::ReadAllText($textFile)
 Assert-Case ($flat -cnotmatch '(?i)weather') 'no text in the window promises weather'
-$ids = @($switches | ForEach-Object { $_.id }) + 'smooth_battles'
+$ids = @($switches | ForEach-Object { $_.id }) + @('smooth_battles','smooth_battles_120')
 $missing = @($ids | Where-Object { $i = $words.window.switches.$_; !$i -or !$i.name -or !$i.desc -or !$i.title -or !$i.text -or !$i.cost })
 Assert-Case ($missing.Count -eq 0) 'every switch has a name, a description, a title, a help text and a cost line'
 $modNames = @($real.modules | ForEach-Object { $_.id }) + @($real.modules | ForEach-Object { $_.provider.Split('.')[-1] })

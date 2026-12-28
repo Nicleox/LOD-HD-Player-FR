@@ -48,7 +48,7 @@ try {
           <Button x:Name="SetupSteps" Style="{DynamicResource Main}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
         </StackPanel></Border>
         <Border Style="{DynamicResource Panel}" Padding="16,8" Margin="0,8,0,0"><UniformGrid x:Name="Switches" Columns="2"/></Border>
-        <Border Style="{DynamicResource Panel}" Padding="16,2" Margin="0,8,0,0"><StackPanel x:Name="FpsHost"/></Border>
+        <Border Style="{DynamicResource Panel}" Padding="16,2" Margin="0,8,0,0"><UniformGrid x:Name="FpsHost" Columns="2"/></Border>
       </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="1" Background="#0D1017" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="28,6,28,8">
@@ -202,20 +202,31 @@ function New-SwitchItem($Switch) {
   return $item
 }
 foreach ($switch in $switches) { [void]$ctl.Switches.Children.Add((New-SwitchItem $switch)) }
-# 60 FPS is not a pack mod: it has its own card, needs no folder and is off unless saved on.
+# 60 FPS and 120 FPS are not pack mods: they share a card, need no folder, are off unless saved on, and exclude each other.
+function New-FpsCheck($Info) {
+  $check = [Windows.Controls.CheckBox]::new()
+  $row = [Windows.Controls.WrapPanel]::new()
+  $label = [Windows.Controls.TextBlock]::new(); $label.Text = $Info.name; $label.FontWeight = 'SemiBold'; $label.Margin = '0,0,10,0'; $label.VerticalAlignment = 'Center'
+  $note = [Windows.Controls.TextBlock]::new(); $note.Text = $Info.desc; $note.Style = Get-Brush 'Note'; $note.VerticalAlignment = 'Center'
+  [void]$row.Children.Add($label); [void]$row.Children.Add($note)
+  $check.Content = $row
+  $check.Margin = '0,0,16,0'
+  $check.Tag = @{ help = $Info }
+  Add-Help $check $Info
+  Set-Access $check $Info.name ($Info.text + ' ' + $Info.cost)
+  return $check
+}
 $fpsInfo = $w.switches.smooth_battles
-$fps = [Windows.Controls.CheckBox]::new()
-$fpsRow = [Windows.Controls.StackPanel]::new(); $fpsRow.Orientation = 'Horizontal'
-$fpsLabel = [Windows.Controls.TextBlock]::new(); $fpsLabel.Text = $fpsInfo.name; $fpsLabel.FontWeight = 'SemiBold'
-$fpsNote = [Windows.Controls.TextBlock]::new(); $fpsNote.Text = $fpsInfo.desc; $fpsNote.Style = Get-Brush 'Note'; $fpsNote.Margin = '10,0,0,0'; $fpsNote.VerticalAlignment = 'Center'
-[void]$fpsRow.Children.Add($fpsLabel); [void]$fpsRow.Children.Add($fpsNote)
-$fps.Content = $fpsRow
-$fps.Margin = '0,0,0,0'
+$fps = New-FpsCheck $fpsInfo
+$fps.Name = 'smooth_battles'
 [void]$ctl.FpsHost.Children.Add($fps)
-$fps.Tag = @{ help = $fpsInfo }
-Add-Help $fps $fpsInfo
-Set-Access $fps $fpsInfo.name ($fpsInfo.text + ' ' + $fpsInfo.cost)
-$fps.Add_Click({ $ui.dirty = $true })
+$fps120Info = $w.switches.smooth_battles_120
+$fps120 = New-FpsCheck $fps120Info
+$fps120.Name = 'smooth_battles_120'
+$fps120.Margin = '0,0,0,0'
+[void]$ctl.FpsHost.Children.Add($fps120)
+$fps.Add_Click({ if ($fps.IsChecked) { $fps120.IsChecked = $false }; $ui.dirty = $true })
+$fps120.Add_Click({ if ($fps120.IsChecked) { $fps.IsChecked = $false }; $ui.dirty = $true })
 $ctl.UpdateCheck.Add_Click({ $ui.dirty = $true })
 
 # --- showing the model ---
@@ -315,7 +326,7 @@ function Invoke-SaveClick {
   try {
     $ask = { param($title,$text,$kind) Show-Question $title $text $kind }
     $outcome = Invoke-WindowSave -Catalog $catalog -State $State -JavaHome $JavaHome -FolderText $ctl.Folder.Text -Root $ui.root -Rows $ui.rows -Checked $ui.checked -Saved $ui.saved `
-      -Smooth ([bool]$fps.IsChecked) -UpdateCheck ([bool]$ctl.UpdateCheck.IsChecked) -Ask $ask -Progress $progress `
+      -Smooth ([bool]$fps.IsChecked) -Smooth120 ([bool]$fps120.IsChecked) -UpdateCheck ([bool]$ctl.UpdateCheck.IsChecked) -Ask $ask -Progress $progress `
       -Busy { param($on) if ($on) { $ctl.Status.Text = $w.arenaChecking }; Set-Busy $on; Invoke-Pump }
     if ($outcome -ceq 'saved') {
       $ui.result = 'saved'
@@ -392,8 +403,9 @@ if (Test-Path -LiteralPath $path) {
   $ctl.Folder.Text = $ui.saved.packRoot
   $ui.loading = $false
   $fps.IsChecked = Get-SmoothBattles $ui.saved
+  $fps120.IsChecked = Get-SmoothBattles120 $ui.saved
   $ctl.UpdateCheck.IsChecked = Get-UpdateCheck $ui.saved
-} else { $ctl.UpdateCheck.IsChecked = $true; $fps.IsChecked = $false }
+} else { $ctl.UpdateCheck.IsChecked = $true; $fps.IsChecked = $false; $fps120.IsChecked = $false }
 $ui.dirty = $false
 # Hidden cards still take part in layout. The grid reserves the tallest at the current width.
 $helpCards = @{}

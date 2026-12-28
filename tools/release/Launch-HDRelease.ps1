@@ -155,8 +155,8 @@ function Resolve-SceneryLaunch([string]$Folder,[string]$ProfileState,[string[]]$
   }
 }
 
-# "60 FPS (Experimental)" is saved beside the pack settings but is not a pack module: it works with no pack,
-# is read on its own so a pack problem cannot turn it on or off, and Play Native never gets it.
+# "60 FPS (Experimental)" and "120 FPS (Experimental)" are saved beside the pack settings but are not pack modules: they work with no pack,
+# are read on their own so a pack problem cannot turn them on or off, and Play Native never gets them.
 function Get-ExtrasArguments([string]$ProfileState, [bool]$IsNative) {
   if ($IsNative) { return @() }
   $candidate = Join-Path $ProfileState 'scenery.json'
@@ -168,10 +168,13 @@ function Get-ExtrasArguments([string]$ProfileState, [bool]$IsNative) {
     $settings = $json | ConvertFrom-Json
   } catch { return @() }
   $version = $settings.PSObject.Properties['schemaVersion']
-  $flag = $settings.PSObject.Properties['smoothBattles']
-  # Missing, a different profile version, or anything but a real true means off.
-  if ($null -eq $version -or $version.Value -ne 2 -or $null -eq $flag -or $flag.Value -isnot [bool] -or !$flag.Value) { return @() }
-  return @('-Dhdbattle.fps=60','-Dhdbattle.gpuskin=all')
+  # Missing, a different profile version, or anything but a real true means off. If both are saved on, use 60.
+  if ($null -eq $version -or $version.Value -ne 2) { return @() }
+  $flag60 = $settings.PSObject.Properties['smoothBattles']
+  if ($null -ne $flag60 -and $flag60.Value -is [bool] -and $flag60.Value) { return @('-Dhdbattle.fps=60','-Dhdbattle.gpuskin=all') }
+  $flag120 = $settings.PSObject.Properties['smoothBattles120']
+  if ($null -ne $flag120 -and $flag120.Value -is [bool] -and $flag120.Value) { return @('-Dhdbattle.fps=120','-Dhdbattle.gpuskin=all') }
+  return @()
 }
 
 function Get-SceneryArguments([string]$Folder, [string]$ProfileState, [string[]]$OtherRoots, [bool]$IsNative, $Locks = $null, [string]$InspectorClasspath = '', [string]$CatalogPath = '') {

@@ -18,7 +18,7 @@ class SceneryLauncherTest {
     "profile-enabled", "profile-override", "profile-disabled", "profile-version", "profile-flag", "profile-relative", "profile-native", "profile-verify", "profile-bad", "profile-missing",
     "v2-verified", "v2-changed", "v2-consent", "v2-native", "v2-interactive-play", "v2-interactive-open", "v2-missing-unattended",
     "v2-interactive-cancel", "v2-interactive-moved", "v2-interactive-changed", "v2-interactive-long", "v2-no-psmodulepath",
-    "v2-old-ten", "v2-extras-only", "v2-all-eighteen", "v2-extra-changed", "v2-extras-native", "v2-excluded-catalog", "v2-fps-with-pack", "v2-fps-native", "v2-hd-menus-only", "v2-hd-menus-native", "v2-battle-text-only", "v2-battle-text-native", "v2-dialogue-only", "v2-dialogue-native",
+    "v2-old-ten", "v2-extras-only", "v2-all-eighteen", "v2-extra-changed", "v2-extras-native", "v2-excluded-catalog", "v2-fps-with-pack", "v2-fps-native", "v2-fps120-with-pack", "v2-fps120-native", "v2-fps-both-on", "v2-hd-menus-only", "v2-hd-menus-native", "v2-battle-text-only", "v2-battle-text-native", "v2-dialogue-only", "v2-dialogue-native",
     "v2-all-nineteen", "v2-arena-only", "v2-arena-native", "v2-arena-no-module", "v2-arena-bad-leaf", "v2-arena-no-key", "v2-arena-extra-file", "v2-arena-missing-file",
     "v2-arena-size", "v2-arena-link", "v2-arena-swap", "v2-arena-locked", "v2-arena-no-folder"})
   void launchArguments(final String scenario, @TempDir final Path fixture) throws Exception {
