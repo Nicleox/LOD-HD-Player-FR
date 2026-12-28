@@ -106,15 +106,21 @@ class SceneryLauncherTest {
     }
   }
 
-  /** 60 FPS (Experimental) with and without a pack, Native, old profiles, and the thank-you card (Windows PowerShell 5.1). */
+  /** 60/120 FPS (Experimental), HD Effects with and without a pack, Native, old profiles, and the thank-you card (Windows PowerShell 5.1). */
   @org.junit.jupiter.api.Test
   void playerExtras(@TempDir final Path fixture) throws Exception {
+    final Path log = fixture.resolve("extras-test.log");
     final Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
       "-File", "tools/release/tests/Test-PlayerExtras.ps1", fixture.resolve("extras").toString())
-      .redirectErrorStream(true).start();
+      .redirectErrorStream(true).redirectOutput(log.toFile()).start();
     try {
-      assertTrue(process.waitFor(60, TimeUnit.SECONDS));
-      assertEquals(0, process.exitValue(), () -> String.join("\n", process.inputReader().lines().toList()));
+      final boolean finished = process.waitFor(60, TimeUnit.SECONDS);
+      if (!finished) {
+        process.destroyForcibly().waitFor();
+      }
+      final String output = java.nio.file.Files.readString(log);
+      assertTrue(finished, () -> "The extras test did not finish in 60 seconds. Output so far:\n" + output);
+      assertEquals(0, process.exitValue(), () -> output);
     } finally {
       process.destroyForcibly();
     }
