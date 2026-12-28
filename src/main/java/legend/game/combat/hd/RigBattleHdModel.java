@@ -318,6 +318,10 @@ final class RigBattleHdModel implements HdBattleBody {
       this.live = null;
     }
     this.replay = installed;
+    final FieldPartyRigSkin.Corrector sway = HdCapeSway.create(this.skin, bind, () -> this.root);
+    if(sway != null) {
+      this.skin.appendFinalCorrector(sway);
+    }
     this.gpu = scope.add(HdGpuSkin.create(label, charId, this.skin, this.mesh.vertices(), data.indices()), HdGpuSkin::delete);
       scope.commit();
     } catch(final Throwable t) {

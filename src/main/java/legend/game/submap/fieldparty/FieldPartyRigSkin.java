@@ -252,6 +252,12 @@ public final class FieldPartyRigSkin {
   private Corrector finalCorrector;
   /** Overrides the composed local rotations after the standard grip and prop-pose stages. */
   public void setFinalCorrector(Corrector corrector){finalCorrector=corrector;}
+  /** Chains another corrector after any existing final corrector so earlier stages remain active. */
+  public void appendFinalCorrector(final Corrector next){
+    if(next==null)return;
+    final Corrector prev=finalCorrector;
+    finalCorrector=prev==null?next:(rig,mappings,model)->{prev.correct(rig,mappings,model);next.correct(rig,mappings,model);};
+  }
   private RigDualQuaternionSkin dualQuaternion;
   public void setDualQuaternion(boolean enabled){dualQuaternion=enabled?new RigDualQuaternionSkin(joints):null;}
   public boolean usesDualQuaternion(){return dualQuaternion!=null;}
