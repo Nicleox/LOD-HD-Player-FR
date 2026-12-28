@@ -39,7 +39,6 @@ out GS_OUT {
   flat int indexMask;
 
   flat vec4 faceUvBounds;
-  flat int faceUvValid;
 
   smooth float depth;
   smooth float depthOffset;
@@ -56,40 +55,7 @@ layout(std140) uniform projectionInfo {
 
 uniform int usePs1Depth;
 
-void emit(int, float, vec4, int);
-
-bool isCorner(vec2 uv, vec2 lo, vec2 hi) {
-  bool onU = abs(uv.x - lo.x) < 0.01 || abs(uv.x - hi.x) < 0.01;
-  bool onV = abs(uv.y - lo.y) < 0.01 || abs(uv.y - hi.y) < 0.01;
-  return onU && onV;
-}
-
-int cornerBit(vec2 uv, vec2 lo, vec2 hi) {
-  int ux = (hi.x > lo.x + 0.01 && abs(uv.x - hi.x) < 0.01) ? 1 : 0;
-  int vy = (hi.y > lo.y + 0.01 && abs(uv.y - hi.y) < 0.01) ? 2 : 0;
-  return 1 << (ux | vy);
-}
-
-bool validAxisAlignedCorners(int mask, int cornerCount, vec2 lo, vec2 hi) {
-  if(lo.x < -0.01 || lo.y < -0.01 || hi.x > 255.01 || hi.y > 255.01) {
-    return false;
-  }
-  bool spanU = hi.x > lo.x + 0.01;
-  bool spanV = hi.y > lo.y + 0.01;
-  if(spanU && spanV) {
-    if(cornerCount == 4) {
-      return mask == 15;
-    }
-    return mask == 7 || mask == 11 || mask == 13 || mask == 14;
-  }
-  if(spanU) {
-    return mask == 3;
-  }
-  if(spanV) {
-    return mask == 5;
-  }
-  return mask == 1;
-}
+void emit(int, float, vec4);
 
 void main() {
   // If any vertex is too close to the camera, cull the whole face
@@ -128,25 +94,16 @@ void main() {
     maxUv = max(maxUv, u1);
   }
 
-  bool cornersOk = isCorner(u0, minUv, maxUv) && isCorner(u2, minUv, maxUv) && isCorner(u4, minUv, maxUv);
-  int mask = cornerBit(u0, minUv, maxUv) | cornerBit(u2, minUv, maxUv) | cornerBit(u4, minUv, maxUv);
-  if(isQuad) {
-    vec2 u1 = vs_out[1].vertUv;
-    cornersOk = cornersOk && isCorner(u1, minUv, maxUv);
-    mask |= cornerBit(u1, minUv, maxUv);
-  }
-  int uvValid = (cornersOk && validAxisAlignedCorners(mask, vertexCount, minUv, maxUv)) ? 1 : 0;
-
   avgDepth /= vertexCount;
   vec4 uvBounds = vec4(minUv, maxUv);
 
-  emit(0, avgDepth, uvBounds, uvValid);
-  emit(2, avgDepth, uvBounds, uvValid);
-  emit(4, avgDepth, uvBounds, uvValid);
+  emit(0, avgDepth, uvBounds);
+  emit(2, avgDepth, uvBounds);
+  emit(4, avgDepth, uvBounds);
   EndPrimitive();
 }
 
-void emit(int i, float depth, vec4 uvBounds, int uvValid) {
+void emit(int i, float depth, vec4 uvBounds) {
   gs_out.vertUv = vs_out[i].vertUv;
   gs_out.vertTpage = vs_out[i].vertTpage;
   gs_out.vertClut = vs_out[i].vertClut;
@@ -159,7 +116,6 @@ void emit(int i, float depth, vec4 uvBounds, int uvValid) {
   gs_out.indexShift = vs_out[i].indexShift;
   gs_out.indexMask = vs_out[i].indexMask;
   gs_out.faceUvBounds = uvBounds;
-  gs_out.faceUvValid = uvValid;
   gs_out.depth = vs_out[i].depth;
   gs_out.depthOffset = vs_out[i].depthOffset;
 

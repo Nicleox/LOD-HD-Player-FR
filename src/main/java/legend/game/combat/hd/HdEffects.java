@@ -1,16 +1,23 @@
 package legend.game.combat.hd;
 
 import legend.core.MathHelper;
+import legend.core.gpu.Bpp;
 import legend.core.gpu.Gpu;
+import legend.core.gpu.Rect4i;
+import legend.core.renderer.Obj;
 import legend.core.renderer.QueuedModelBattleTmd;
 import legend.game.combat.deff.DeffPart;
+import legend.game.tim.Tim;
 import legend.game.tmd.TmdObjTable1c;
 import legend.game.tmd.TmdPart;
+import legend.game.tmd.TmdRingSubdivider;
+import legend.game.unpacker.FileData;
 
 import javax.annotation.Nullable;
 import java.nio.FloatBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -36,9 +43,62 @@ public final class HdEffects {
 
   public record EffectPartSource(int packageId, int partIndex, int objIndex) { }
 
-  public record TmdRectEntry(
-    int tpageX,
-    int tpageY,
+  public record ClutCoord(int x, int y) { }
+
+  /** STP classification bitmasks for a 16-entry palette row, computed once from uploaded package TIM data. */
+  public record ClutStpInfo(int stpMask, int nonStpMask, int packageId) {
+    public ClutStpInfo(final int stpMask, final int nonStpMask) {
+      this(stpMask, nonStpMask, -1);
+    }
+  }
+
+  /** Uploaded 4-bit texture block clipped to a single 64x256 texture page (coordinates in 4-bit texels inside page). */
+  public record TextureBlock(
+    int packageId,
+    int pageX,
+    int pageY,
+    int x,
+    int y,
+    int width,
+    int height,
+    int vramX,
+    int vramY,
+    int vramW,
+    int vramH,
+    int usedIndexMask,
+    boolean wrapU,
+    boolean wrapV
+  ) {
+    public int maxU() {
+      return this.x + this.width - 1;
+    }
+
+    public int maxV() {
+      return this.y + this.height - 1;
+    }
+
+    public boolean containsUv(final int minU, final int minV, final int maxU, final int maxV) {
+      return minU >= this.x && maxU <= this.maxU() && minV >= this.y && maxV <= this.maxV();
+    }
+
+    public String label() {
+      final String base = this.pageX + "," + this.pageY + ":" + this.x + "," + this.y + "," + this.width + "," + this.height;
+      if(this.wrapV && this.wrapU) {
+        return base + "(wrapUV)";
+      }
+      if(this.wrapV) {
+        return base + "(wrapV)";
+      }
+      if(this.wrapU) {
+        return base + "(wrapU)";
+      }
+      return base;
+    }
+  }
+
+  public record TmdBlockBinding(
+    int pageX,
+    int pageY,
     int clutX,
     int clutY,
     int minU,
@@ -46,80 +106,46 @@ public final class HdEffects {
     int maxU,
     int maxV,
     int treatment,
-    int shapeId,
-    int usedClutMask,
-    String blendMode,
+    boolean wrapU,
+    boolean wrapV,
+    int scrollMinU,
+    int scrollMinV,
+    int scrollMaxU,
+    int scrollMaxV,
     String reason
-  ) { }
-
-  public record ClutCoord(int x, int y) { }
-
-  public record TmdRectLogInfo(
-    int packageId,
-    int partIndex,
-    int objIndex,
-    int tpageX,
-    int tpageY,
-    int clutX,
-    int clutY,
-    int minU,
-    int minV,
-    int w,
-    int h,
-    long argbHash,
-    long indexHash,
-    long paletteHash,
-    String blendMode,
-    int plannedTreatment,
-    int shapeId,
-    String plannedReason,
-    boolean inBound,
-    boolean eligibleForOverflow
-  ) { }
-
-  public record TmdEffectPlan(
-    List<TmdRectEntry> boundRects,
-    int overflowMode,
-    boolean hasAnyEligible,
-    List<ClutCoord> allCluts,
-    List<TmdRectLogInfo> logEntries
-  ) { }
-
-  private record TmdRectKey(int tpageX, int tpageY, int clutX, int clutY, int minU, int minV, int maxU, int maxV) { }
-
-  private static final class TmdRectAccum {
-    final TmdRectKey key;
-    boolean anyNon4Bit;
-    boolean anyAxisAligned;
-    boolean anyRotated;
-    boolean anyTranslucent;
-    int blendMask;
-
-    TmdRectAccum(final TmdRectKey key) {
-      this.key = key;
-    }
-
-    String blendLabel() {
-      if(!this.anyTranslucent || this.blendMask == 0) {
-        return "opaque";
-      }
-      final StringBuilder sb = new StringBuilder();
-      for(int m = 0; m < 4; m++) {
-        if((this.blendMask & (1 << m)) != 0) {
-          if(sb.length() > 0) {
-            sb.append('|');
-          }
-          sb.append(switch(m) {
-            case 0 -> "half";
-            case 1 -> "add";
-            case 2 -> "sub";
-            default -> "quarter";
-          });
-        }
-      }
-      return sb.toString();
+  ) {
+    public TmdBlockBinding(
+      final int pageX,
+      final int pageY,
+      final int clutX,
+      final int clutY,
+      final int minU,
+      final int minV,
+      final int maxU,
+      final int maxV,
+      final int treatment,
+      final boolean wrapU,
+      final boolean wrapV,
+      final String reason
+    ) {
+      this(
+        pageX, pageY, clutX, clutY, minU, minV, maxU, maxV, treatment, wrapU, wrapV,
+        wrapV ? minU : 0, wrapV ? minV : 0, wrapV ? maxU : -1, wrapV ? maxV : -1,
+        reason
+      );
     }
   }
+
+  public record TmdEffectPlan(
+    @Nullable EffectPartSource source,
+    List<TmdBlockBinding> boundBlocks,
+    boolean hasAnyEligible,
+    List<ClutCoord> allCluts,
+    String primaryReason,
+    String blocksSummary
+  ) { }
+
+  private record TmdBlockKey(int pageX, int pageY, int clutX, int clutY, int minU, int minV, int maxU, int maxV) { }
 
   public static final Mode MODE = parseMode(System.getProperty("hdbattle.effects"));
   public static final int SHAPE_STAR = 12;
@@ -127,12 +153,13 @@ public final class HdEffects {
   /** FNV-1a 64-bit hash of the decoded 32x32 ARGB pixels of the sparkle star sprite. */
   public static final long STAR_HASH = 0x37950e3e3b7f627cL;
 
-  public static final int MAX_TMD_RECTS = 8;
-  public static final int FLOATS_PER_TMD_RECT = 12;
-  public static final int TMD_RECT_BUFFER_FLOATS = MAX_TMD_RECTS * FLOATS_PER_TMD_RECT;
+  public static final int MAX_TMD_BLOCKS = 16;
+  public static final int FLOATS_PER_TMD_BLOCK = 16;
+  public static final int TMD_BLOCK_BUFFER_FLOATS = MAX_TMD_BLOCKS * FLOATS_PER_TMD_BLOCK;
   public static final int TREATMENT_ORIGINAL = 0;
   public static final int TREATMENT_SMOOTH = 1;
-  public static final int TREATMENT_MATH = 2;
+  private static final int VRAM_WIDTH = 1024;
+  private static final int VRAM_HEIGHT = 512;
 
   private static final Map<ShapeKey, Integer> SHAPE_TABLE = Map.ofEntries(
     Map.entry(new ShapeKey(32, 32, 0x188990c79fe8d103L), 4),
@@ -155,15 +182,19 @@ public final class HdEffects {
 
   private static final Map<SpriteCacheKey, CachedSpriteShape> SHAPE_CACHE = new HashMap<>();
   private static final Map<TmdPart, EffectPartSource> EFFECT_PART_SOURCES = new WeakHashMap<>();
+  private static final Set<TmdPart> VERTEX_ANIMATED_PARTS = Collections.newSetFromMap(new WeakHashMap<>());
+  private static final List<TextureBlock> TEXTURE_BLOCKS = new ArrayList<>();
+  private static final List<Rect4i> SCROLL_RECTS_V = new ArrayList<>();
+  private static final Map<ClutCoord, ClutStpInfo> PACKAGE_CLUTS = new HashMap<>();
   private static final Map<TmdPart, TmdEffectPlan> TMD_PLAN_CACHE = new WeakHashMap<>();
   private static final Map<TmdPart, TmdEffectPlan> TMD_PLAN_CACHE_TRANSLUCENT = new WeakHashMap<>();
-  private static final TmdEffectPlan NO_TMD_PLAN = new TmdEffectPlan(List.of(), TREATMENT_ORIGINAL, false, List.of(), List.of());
+  private static final TmdEffectPlan NO_TMD_PLAN = new TmdEffectPlan(null, List.of(), false, List.of(), "no_translucent_faces", "none");
+  private static int blockRegistryGeneration;
+  private static int cachedBlockGeneration = -1;
+
   @Nullable
   private static Gpu cachedGpu;
   private static int cachedVramGeneration = -1;
-  @Nullable
-  private static Gpu cachedTmdGpu;
-  private static int cachedTmdVramGeneration = -1;
 
   private static volatile int compareStep;
 
@@ -234,8 +265,8 @@ public final class HdEffects {
   }
 
   /**
-   * Resolves the shader mode ({@code 0} = original, {@code 1} = smooth, {@code 2} = math+smooth)
-   * for a queued 3D battle TMD effect under the given {@link Mode} and compare step.
+   * Resolves the 3D battle TMD effect mode ({@code 0} = original, {@code 1} = block smooth) under the
+   * given {@link Mode} and compare step. Both {@code smooth} and {@code math} use block smoothing for 3D parts.
    */
   public static int resolveBattleTmdMode(final Mode mode, final boolean effectTmd, final int step) {
     if(!effectTmd || mode == Mode.ORIGINAL) {
@@ -243,14 +274,10 @@ public final class HdEffects {
     }
 
     if(mode == Mode.COMPARE) {
-      return Math.floorMod(step, 3);
+      return Math.floorMod(step, 3) == 0 ? 0 : 1;
     }
 
-    if(mode == Mode.SMOOTH) {
-      return 1;
-    }
-
-    return 2;
+    return 1;
   }
 
   /** Extracts a trailing numeric DEFF package ID (e.g. {@code SECT/DRGN0.BIN/4274 -> 4274}), or {@code -1}. */
@@ -276,7 +303,14 @@ public final class HdEffects {
 
   /** Positively classifies a TMD part created by a loaded DEFF/HUD package as originating from that package. */
   public static void registerEffectPackagePart(@Nullable final TmdPart part, final int packageId, final int partIndex, final int objIndex) {
-    if(part == null || packageId < 0 || partIndex < 0 || objIndex < 0) {
+    if(!isSmooth()) {
+      return;
+    }
+    registerEffectPackagePartForMode(part, packageId, partIndex, objIndex, MODE);
+  }
+
+  static void registerEffectPackagePartForMode(@Nullable final TmdPart part, final int packageId, final int partIndex, final int objIndex, final Mode mode) {
+    if(mode == Mode.ORIGINAL || part == null || packageId < 0 || partIndex < 0 || objIndex < 0) {
       return;
     }
     synchronized(EFFECT_PART_SOURCES) {
@@ -286,7 +320,7 @@ public final class HdEffects {
 
   /** Registers every {@link TmdObjTable1c} owned by a DEFF package's {@link DeffPart.TmdType}. */
   public static void registerDeffPart(@Nullable final DeffPart deffPart, final int packageId, final int partIndex) {
-    if(packageId < 0 || partIndex < 0) {
+    if(!isSmooth() || packageId < 0 || partIndex < 0) {
       return;
     }
     if(deffPart instanceof final DeffPart.TmdType tmdType
@@ -298,6 +332,29 @@ public final class HdEffects {
       for(int objIndex = 0; objIndex < tables.length; objIndex++) {
         registerEffectPackagePart(tables[objIndex], packageId, partIndex, objIndex);
       }
+    }
+  }
+
+  /** Marks a TMD part whose vertices are morphed/animated per tick so rounding leaves it original. */
+  public static void markVerticesAnimated(@Nullable final TmdPart part) {
+    if(!isSmooth() || part == null) {
+      return;
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      VERTEX_ANIMATED_PARTS.add(part);
+      blockRegistryGeneration++;
+    }
+    if(part instanceof final TmdObjTable1c table) {
+      table.clearRoundedObj();
+    }
+  }
+
+  public static boolean isVerticesAnimated(@Nullable final TmdPart part) {
+    if(part == null) {
+      return false;
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      return VERTEX_ANIMATED_PARTS.contains(part);
     }
   }
 
@@ -321,15 +378,424 @@ public final class HdEffects {
     return source != null && !catalog.isPartExcluded(source.packageId(), source.partIndex(), source.objIndex());
   }
 
+  /**
+   * Registers all CLUT rows and 4-bit image blocks from an uploaded DEFF/LMB/HUD TIM batch.
+   * STP classification masks are computed ONCE from the package's original TIM bytes (never read from live VRAM).
+   * Short/incomplete or out-of-VRAM payloads are rejected and invalidate any overlapping tracked metadata.
+   */
+  public static void registerTimBatch(final List<Tim> tims, final int packageId) {
+    if(!isSmooth()) {
+      return;
+    }
+    registerTimBatchForMode(tims, packageId, MODE);
+  }
+
+  static void registerTimBatchForMode(final List<Tim> tims, final int packageId, final Mode mode) {
+    if(mode == Mode.ORIGINAL || tims.isEmpty()) {
+      return;
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      // Pass 1: validate and snapshot all CLUT rows uploaded by this batch
+      for(final Tim tim : tims) {
+        if(!tim.hasClut()) {
+          continue;
+        }
+        final Rect4i clutRect = tim.getClutRect();
+        if(!isValidVramRect(clutRect)) {
+          continue;
+        }
+        invalidateClutsLocked(clutRect.x, clutRect.y, clutRect.w, clutRect.h);
+        final FileData clutData = tim.getClutData();
+        final long requiredBytes = (long)clutRect.w * clutRect.h * 2L;
+        if(clutData == null || clutData.size() < requiredBytes) {
+          continue;
+        }
+        for(int ry = 0; ry < clutRect.h; ry++) {
+          final int rowWordOffset = ry * clutRect.w;
+          for(int rx = 0; rx < clutRect.w; rx += 16) {
+            final int count = Math.min(16, clutRect.w - rx);
+            int stpMask = 0;
+            int nonStpMask = 0;
+            for(int i = 0; i < count; i++) {
+              final int px = clutData.readUShort((rowWordOffset + rx + i) * 2);
+              if(px == 0) {
+                continue;
+              }
+              if((px & 0x8000) != 0) {
+                stpMask |= 1 << i;
+              } else {
+                nonStpMask |= 1 << i;
+              }
+            }
+            PACKAGE_CLUTS.put(new ClutCoord(clutRect.x + rx, clutRect.y + ry), new ClutStpInfo(stpMask, nonStpMask, packageId));
+          }
+        }
+      }
+
+      // Pass 2: validate and record each 4-bit image upload rectangle, split cleanly across 64x256 texture pages
+      for(final Tim tim : tims) {
+        final Rect4i imgRect = tim.getImageRect();
+        if(!isValidVramRect(imgRect)) {
+          continue;
+        }
+        invalidateBlocksLocked(imgRect.x, imgRect.y, imgRect.w, imgRect.h);
+        invalidateScrollRectsLocked(imgRect.x, imgRect.y, imgRect.w, imgRect.h);
+        if(tim.getBpp() != Bpp.BITS_4) {
+          continue;
+        }
+        final FileData imgData = tim.getImageData();
+        final long requiredBytes = (long)imgRect.w * imgRect.h * 2L;
+        if(imgData == null || imgData.size() < requiredBytes) {
+          continue;
+        }
+        registerImageRectLocked(packageId, imgRect, imgData);
+      }
+
+      blockRegistryGeneration++;
+    }
+  }
+
+  private static boolean isValidVramRect(@Nullable final Rect4i rect) {
+    return rect != null
+      && rect.w > 0 && rect.h > 0
+      && rect.x >= 0 && rect.y >= 0
+      && rect.x + rect.w <= VRAM_WIDTH
+      && rect.y + rect.h <= VRAM_HEIGHT;
+  }
+
+  private static boolean rectsIntersect(
+    final int ax, final int ay, final int aw, final int ah,
+    final int bx, final int by, final int bw, final int bh
+  ) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  private static boolean rectCovers(
+    final int outerX, final int outerY, final int outerW, final int outerH,
+    final int innerX, final int innerY, final int innerW, final int innerH
+  ) {
+    return outerX <= innerX && outerY <= innerY
+      && outerX + outerW >= innerX + innerW
+      && outerY + outerH >= innerY + innerH;
+  }
+
+  private static boolean invalidateBlocksLocked(final int x, final int y, final int w, final int h) {
+    return TEXTURE_BLOCKS.removeIf(b -> rectsIntersect(x, y, w, h, b.vramX, b.vramY, b.vramW, b.vramH));
+  }
+
+  private static boolean invalidateClutsLocked(final int x, final int y, final int w, final int h) {
+    return PACKAGE_CLUTS.entrySet().removeIf(e -> rectsIntersect(x, y, w, h, e.getKey().x, e.getKey().y, 16, 1));
+  }
+
+  private static boolean invalidateScrollRectsLocked(final int x, final int y, final int w, final int h) {
+    return SCROLL_RECTS_V.removeIf(sr -> rectsIntersect(x, y, w, h, sr.x, sr.y, sr.w, sr.h));
+  }
+
+  /** Called from {@code Gpu.updateVramTexture()} when any non-scroll VRAM write commits to the GPU texture. */
+  public static void onVramWrite(final int x, final int y, final int w, final int h, final boolean isScroll) {
+    if(!isSmooth() || isScroll) {
+      return;
+    }
+    invalidateVramRectForMode(x, y, w, h, MODE);
+  }
+
+  static void invalidateVramRectForMode(final int x, final int y, final int w, final int h, final Mode mode) {
+    if(mode == Mode.ORIGINAL || w <= 0 || h <= 0) {
+      return;
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      boolean changed = invalidateBlocksLocked(x, y, w, h);
+      changed |= invalidateClutsLocked(x, y, w, h);
+      changed |= invalidateScrollRectsLocked(x, y, w, h);
+      if(changed) {
+        blockRegistryGeneration++;
+      }
+    }
+  }
+
+  /** Removes all blocks, CLUT snapshots, scroll rects inside them, and part sources owned by {@code packageId}. */
+  public static void unloadPackage(final int packageId) {
+    if(!isSmooth() || packageId < 0) {
+      return;
+    }
+    unloadPackageForMode(packageId, MODE);
+  }
+
+  static void unloadPackageForMode(final int packageId, final Mode mode) {
+    if(mode == Mode.ORIGINAL || packageId < 0) {
+      return;
+    }
+    final List<TmdPart> removedParts = new ArrayList<>();
+    synchronized(EFFECT_PART_SOURCES) {
+      final var it = EFFECT_PART_SOURCES.entrySet().iterator();
+      while(it.hasNext()) {
+        final var entry = it.next();
+        if(entry.getValue().packageId() == packageId) {
+          removedParts.add(entry.getKey());
+          it.remove();
+        }
+      }
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      final List<Rect4i> removedBlockRects = new ArrayList<>();
+      TEXTURE_BLOCKS.removeIf(b -> {
+        if(b.packageId == packageId) {
+          removedBlockRects.add(new Rect4i(b.vramX, b.vramY, b.vramW, b.vramH));
+          return true;
+        }
+        return false;
+      });
+      PACKAGE_CLUTS.entrySet().removeIf(e -> e.getValue().packageId() == packageId);
+      for(final Rect4i r : removedBlockRects) {
+        invalidateScrollRectsLocked(r.x, r.y, r.w, r.h);
+      }
+      for(final TmdPart part : removedParts) {
+        VERTEX_ANIMATED_PARTS.remove(part);
+        TMD_PLAN_CACHE.remove(part);
+        TMD_PLAN_CACHE_TRANSLUCENT.remove(part);
+      }
+      blockRegistryGeneration++;
+    }
+  }
+
+  private static void registerImageRectLocked(final int packageId, final Rect4i imgRect, final FileData imgData) {
+    final int firstPageY = imgRect.y >= 256 ? 256 : 0;
+    final int lastPageY = (imgRect.y + imgRect.h - 1) >= 256 ? 256 : 0;
+    final int firstPageX = imgRect.x & ~63;
+    final int lastPageX = (imgRect.x + imgRect.w - 1) & ~63;
+
+    for(int py = firstPageY; py <= lastPageY; py += 256) {
+      final int wy0 = Math.max(imgRect.y, py);
+      final int wy1 = Math.min(imgRect.y + imgRect.h, py + 256);
+      if(wy1 <= wy0) {
+        continue;
+      }
+      for(int px = firstPageX; px <= lastPageX; px += 64) {
+        final int wx0 = Math.max(imgRect.x, px);
+        final int wx1 = Math.min(imgRect.x + imgRect.w, px + 64);
+        if(wx1 <= wx0) {
+          continue;
+        }
+        int usedIndexMask = 0;
+        for(int wy = wy0; wy < wy1; wy++) {
+          final int rowOff = (wy - imgRect.y) * imgRect.w;
+          for(int wx = wx0; wx < wx1; wx++) {
+            final int word = imgData.readUShort((rowOff + (wx - imgRect.x)) * 2);
+            usedIndexMask |= 1 << (word & 0xf);
+            usedIndexMask |= 1 << ((word >>> 4) & 0xf);
+            usedIndexMask |= 1 << ((word >>> 8) & 0xf);
+            usedIndexMask |= 1 << ((word >>> 12) & 0xf);
+          }
+        }
+        addTextureBlockLocked(new TextureBlock(
+          packageId,
+          px, py,
+          (wx0 - px) * 4, wy0 - py,
+          (wx1 - wx0) * 4, wy1 - wy0,
+          wx0, wy0,
+          wx1 - wx0, wy1 - wy0,
+          usedIndexMask,
+          false,
+          false
+        ));
+      }
+    }
+  }
+
+  /** Registers a package CLUT snapshot directly (used by unit tests). */
+  static void registerPackageClut(final int clutX, final int clutY, final int[] palette15) {
+    registerPackageClut(clutX, clutY, palette15, -1);
+  }
+
+  static void registerPackageClut(final int clutX, final int clutY, final int[] palette15, final int packageId) {
+    int stpMask = 0;
+    int nonStpMask = 0;
+    final int count = Math.min(16, palette15.length);
+    for(int i = 0; i < count; i++) {
+      final int px = palette15[i] & 0xffff;
+      if(px == 0) {
+        continue;
+      }
+      if((px & 0x8000) != 0) {
+        stpMask |= 1 << i;
+      } else {
+        nonStpMask |= 1 << i;
+      }
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      PACKAGE_CLUTS.put(new ClutCoord(clutX, clutY), new ClutStpInfo(stpMask, nonStpMask, packageId));
+      blockRegistryGeneration++;
+    }
+  }
+
+  /** Registers a single texture block directly (invalidating any intersecting block, matching upload behavior). */
+  static void registerTextureBlock(final TextureBlock block) {
+    synchronized(TMD_PLAN_CACHE) {
+      invalidateBlocksLocked(block.vramX, block.vramY, block.vramW, block.vramH);
+      addTextureBlockLocked(block);
+      blockRegistryGeneration++;
+    }
+  }
+
+  /** Registers a block without removing overlaps (used ONLY to unit-test ambiguous-overlap fallback). */
+  static void registerTextureBlockRawForTests(final TextureBlock block) {
+    synchronized(TMD_PLAN_CACHE) {
+      TEXTURE_BLOCKS.add(0, block);
+      blockRegistryGeneration++;
+    }
+  }
+
+  private static void addTextureBlockLocked(final TextureBlock block) {
+    // Callers invalidate overlapping VRAM rects before inserting sibling page splits.
+    TEXTURE_BLOCKS.add(0, block);
+  }
+
+  /**
+   * Records an exact vertical VRAM scroll rectangle ({@code Battle.applyTextureAnimation},
+   * {@code Battle.addCContainerTextureAnimationAttachments}, {@code Battle.addOrUpdateTextureAnimationAttachment},
+   * {@code Models.animateTexture}) so vertical sampling wraps only inside the exact scrolled region.
+   * Only blocks completely covered by {@code rect} have {@link TextureBlock#wrapV()} set.
+   */
+  public static void markTextureBlockScrollingV(@Nullable final Rect4i rect) {
+    if(!isSmooth()) {
+      return;
+    }
+    markTextureBlockScrollingVForMode(rect, MODE);
+  }
+
+  static void markTextureBlockScrollingVForMode(@Nullable final Rect4i rect, final Mode mode) {
+    if(mode == Mode.ORIGINAL || rect == null || rect.w <= 0 || rect.h <= 0) {
+      return;
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      boolean exists = false;
+      for(final Rect4i sr : SCROLL_RECTS_V) {
+        if(sr.x == rect.x && sr.y == rect.y && sr.w == rect.w && sr.h == rect.h) {
+          exists = true;
+          break;
+        }
+      }
+      boolean changed = false;
+      if(!exists) {
+        SCROLL_RECTS_V.add(new Rect4i(rect.x, rect.y, rect.w, rect.h));
+        changed = true;
+      }
+      for(int i = 0; i < TEXTURE_BLOCKS.size(); i++) {
+        final TextureBlock b = TEXTURE_BLOCKS.get(i);
+        if(b.wrapV) {
+          continue;
+        }
+        if(rectCovers(rect.x, rect.y, rect.w, rect.h, b.vramX, b.vramY, b.vramW, b.vramH)) {
+          TEXTURE_BLOCKS.set(i, new TextureBlock(
+            b.packageId, b.pageX, b.pageY, b.x, b.y, b.width, b.height,
+            b.vramX, b.vramY, b.vramW, b.vramH, b.usedIndexMask, b.wrapU, true
+          ));
+          changed = true;
+        }
+      }
+      if(changed) {
+        blockRegistryGeneration++;
+      }
+    }
+  }
+
+  /** Computes the exact clipped scroll region in page-local 4-bit texels for {@code block}, or {@code null}. */
+  @Nullable
+  static int[] resolveScrollBoundsLocked(final TextureBlock block, final List<Rect4i> intersecting) {
+    intersecting.clear();
+    for(final Rect4i sr : SCROLL_RECTS_V) {
+      if(rectsIntersect(sr.x, sr.y, sr.w, sr.h, block.vramX, block.vramY, block.vramW, block.vramH)) {
+        intersecting.add(sr);
+      }
+    }
+    if(intersecting.isEmpty()) {
+      return block.wrapV ? new int[] { block.x, block.y, block.maxU(), block.maxV() } : null;
+    }
+    if(intersecting.size() > 1) {
+      return new int[] { -1 }; // ambiguous_scroll sentinel
+    }
+    final Rect4i sr = intersecting.get(0);
+    final int wx0 = Math.max(sr.x, block.vramX);
+    final int wx1 = Math.min(sr.x + sr.w, block.vramX + block.vramW);
+    final int wy0 = Math.max(sr.y, block.vramY);
+    final int wy1 = Math.min(sr.y + sr.h, block.vramY + block.vramH);
+    return new int[] {
+      (wx0 - block.pageX) * 4,
+      wy0 - block.pageY,
+      (wx1 - block.pageX) * 4 - 1,
+      wy1 - block.pageY - 1
+    };
+  }
+
+  /**
+   * Returns the unique block on {@code (pageX, pageY)} containing all UVs in {@code [minU..maxU, minV..maxV]},
+   * or {@code null} when no block matches or multiple blocks overlap ambiguously.
+   */
+  @Nullable
+  public static TextureBlock findContainingBlock(final int pageX, final int pageY, final int minU, final int minV, final int maxU, final int maxV) {
+    if(minU < 0 || minV < 0 || maxU > 255 || maxV > 255) {
+      return null;
+    }
+    synchronized(TMD_PLAN_CACHE) {
+      TextureBlock match = null;
+      for(final TextureBlock block : TEXTURE_BLOCKS) {
+        if(block.pageX == pageX && block.pageY == pageY && block.containsUv(minU, minV, maxU, maxV)) {
+          if(match != null) {
+            return null; // ambiguous overlap
+          }
+          match = block;
+        }
+      }
+      return match;
+    }
+  }
+
+  private static List<TextureBlock> findContainingBlocksLocked(final int pageX, final int pageY, final int minU, final int minV, final int maxU, final int maxV) {
+    final List<TextureBlock> matches = new ArrayList<>(2);
+    if(minU < 0 || minV < 0 || maxU > 255 || maxV > 255) {
+      return matches;
+    }
+    for(final TextureBlock block : TEXTURE_BLOCKS) {
+      if(block.pageX == pageX && block.pageY == pageY && block.containsUv(minU, minV, maxU, maxV)) {
+        matches.add(block);
+      }
+    }
+    return matches;
+  }
+
+  /** Classifies a {@link TextureBlock} against a package CLUT snapshot (pure_stp, mixed_stp, opaque_only, or unknown_clut). */
+  static String classifyBlock(final TextureBlock block, final int clutX, final int clutY) {
+    final ClutStpInfo clut;
+    synchronized(TMD_PLAN_CACHE) {
+      clut = PACKAGE_CLUTS.get(new ClutCoord(clutX, clutY));
+    }
+    if(clut == null) {
+      return "unknown_clut";
+    }
+    final boolean hasStp = (block.usedIndexMask & clut.stpMask) != 0;
+    final boolean hasNonStp = (block.usedIndexMask & clut.nonStpMask) != 0;
+    if(hasStp && hasNonStp) {
+      return "mixed_stp";
+    }
+    if(!hasStp) {
+      return "opaque_only";
+    }
+    return "pure_stp";
+  }
+
   public static void clearEffectPackageParts() {
     synchronized(EFFECT_PART_SOURCES) {
       EFFECT_PART_SOURCES.clear();
     }
     synchronized(TMD_PLAN_CACHE) {
+      VERTEX_ANIMATED_PARTS.clear();
+      TEXTURE_BLOCKS.clear();
+      SCROLL_RECTS_V.clear();
+      PACKAGE_CLUTS.clear();
       TMD_PLAN_CACHE.clear();
       TMD_PLAN_CACHE_TRANSLUCENT.clear();
-      cachedTmdGpu = null;
-      cachedTmdVramGeneration = -1;
+      blockRegistryGeneration++;
+      cachedBlockGeneration = -1;
     }
   }
 
@@ -507,62 +973,54 @@ public final class HdEffects {
   }
 
   /**
-   * Attaches the cached per-face effect plan to {@code model} only when {@code objTable} positively
-   * originated from a non-excluded DEFF/HUD package and has at least one eligible pure-STP face.
-   * With {@link Mode#ORIGINAL}, leaves {@code model} untouched (and logs eligible rects when
-   * {@code -Dhdbattle.effects.log} is enabled).
+   * Attaches the cached texture-block plan (and rounded mesh when eligible) to {@code model} only
+   * when {@code objTable} positively originated from a non-excluded DEFF/HUD package and has at least
+   * one eligible translucent pure-STP block. With {@link Mode#ORIGINAL}, does nothing.
    */
   public static void applyTmdEffect(final QueuedModelBattleTmd model, @Nullable final Gpu gpu, @Nullable final TmdPart objTable) {
-    if(gpu == null || objTable == null) {
+    if(!isSmooth() || gpu == null || objTable == null) {
       return;
     }
     final EffectPartSource source = effectSourceOf(objTable);
     if(source == null) {
       return;
     }
-    final TmdEffectPlan plan = resolveTmdEffectPlan(gpu, objTable, EffectShapeCatalog.defaultCatalog(), MODE, model.isTranslucent());
+    final boolean drawTranslucent = model.isTranslucent();
+    final TmdEffectPlan plan = resolveTmdEffectPlan(objTable, EffectShapeCatalog.defaultCatalog(), MODE, drawTranslucent);
     if(plan == null) {
       return;
     }
-    if(MODE == Mode.ORIGINAL) {
-      if(HdEffectSpriteLogger.ENABLED) {
-        logTmdDraw(gpu, plan, MODE, 0, false, false, false, false);
-      }
-      return;
-    }
     if(plan.hasAnyEligible()) {
-      model.effectTmdPlan(plan);
-    } else if(HdEffectSpriteLogger.ENABLED && !plan.logEntries().isEmpty()) {
-      logTmdDraw(gpu, plan, MODE, 0, false, false, false, false);
+      Obj roundedObj = null;
+      TmdRingSubdivider.Stats stats = null;
+      if(isVerticesAnimated(objTable)) {
+        stats = new TmdRingSubdivider.Stats(0, 0, 0, "vertex_animated");
+      } else if(objTable instanceof final TmdObjTable1c table) {
+        roundedObj = table.getOrBuildRoundedObj(drawTranslucent);
+        stats = table.getRoundedStats();
+      }
+      model.effectTmdPlan(plan, roundedObj, stats);
+    } else if(HdEffectSpriteLogger.ENABLED) {
+      logTmdPartDraw(plan, MODE, 0, false, false, false, false, null, null);
     }
   }
 
-  /**
-   * Computes and caches the per-face rectangle treatment plan for an eligible 3D effect part.
-   * Refreshes automatically whenever {@code gpu.vramGeneration()} changes.
-   */
+  /** Computes and caches the texture-block smoothing plan for an eligible 3D effect part. */
   @Nullable
-  public static TmdEffectPlan resolveTmdEffectPlan(@Nullable final Gpu gpu, @Nullable final TmdPart objTable) {
-    return resolveTmdEffectPlan(gpu, objTable, EffectShapeCatalog.defaultCatalog(), MODE, false);
+  public static TmdEffectPlan resolveTmdEffectPlan(@Nullable final TmdPart objTable) {
+    if(!isSmooth()) {
+      return null;
+    }
+    return resolveTmdEffectPlan(objTable, EffectShapeCatalog.defaultCatalog(), MODE, false);
   }
 
   static TmdEffectPlan resolveTmdEffectPlan(
-    @Nullable final Gpu gpu,
-    @Nullable final TmdPart objTable,
-    final EffectShapeCatalog.Catalog catalog,
-    final Mode mode
-  ) {
-    return resolveTmdEffectPlan(gpu, objTable, catalog, mode, false);
-  }
-
-  static TmdEffectPlan resolveTmdEffectPlan(
-    @Nullable final Gpu gpu,
     @Nullable final TmdPart objTable,
     final EffectShapeCatalog.Catalog catalog,
     final Mode mode,
     final boolean drawTranslucent
   ) {
-    if(gpu == null || objTable == null) {
+    if(mode == Mode.ORIGINAL || objTable == null) {
       return null;
     }
     final EffectPartSource source = effectSourceOf(objTable);
@@ -571,12 +1029,10 @@ public final class HdEffects {
     }
 
     synchronized(TMD_PLAN_CACHE) {
-      final int gen = gpu.vramGeneration();
-      if(gpu != cachedTmdGpu || gen != cachedTmdVramGeneration) {
+      if(cachedBlockGeneration != blockRegistryGeneration) {
         TMD_PLAN_CACHE.clear();
         TMD_PLAN_CACHE_TRANSLUCENT.clear();
-        cachedTmdGpu = gpu;
-        cachedTmdVramGeneration = gen;
+        cachedBlockGeneration = blockRegistryGeneration;
       }
 
       final Map<TmdPart, TmdEffectPlan> cache = drawTranslucent ? TMD_PLAN_CACHE_TRANSLUCENT : TMD_PLAN_CACHE;
@@ -585,94 +1041,27 @@ public final class HdEffects {
         return cached;
       }
 
-      final TmdEffectPlan resolved = computeTmdEffectPlan(gpu, objTable, source, catalog, mode, drawTranslucent);
+      final TmdEffectPlan resolved = computeTmdEffectPlan(objTable, source, catalog, mode, drawTranslucent);
       final TmdEffectPlan stored = resolved != null ? resolved : NO_TMD_PLAN;
       cache.put(objTable, stored);
       return stored;
     }
   }
 
-  /**
-   * Returns {@code true} when a face's UVs form an axis-aligned rectangle (for quads; flips and
-   * 90-degree turns allowed) or exact half of such a rectangle (for triangles), inside {@code [0, 255]}.
-   */
-  static boolean isAxisAlignedFace(final int[] u, final int[] v, final int vertexCount) {
-    if(vertexCount != 3 && vertexCount != 4) {
-      return false;
-    }
-    int minU = u[0];
-    int maxU = u[0];
-    int minV = v[0];
-    int maxV = v[0];
-    for(int i = 1; i < vertexCount; i++) {
-      if(u[i] < minU) {
-        minU = u[i];
-      }
-      if(u[i] > maxU) {
-        maxU = u[i];
-      }
-      if(v[i] < minV) {
-        minV = v[i];
-      }
-      if(v[i] > maxV) {
-        maxV = v[i];
-      }
-    }
-    if(minU < 0 || minV < 0 || maxU > 255 || maxV > 255) {
-      return false;
-    }
-
-    int mask = 0;
-    for(int i = 0; i < vertexCount; i++) {
-      final boolean onU = u[i] == minU || u[i] == maxU;
-      final boolean onV = v[i] == minV || v[i] == maxV;
-      if(!onU || !onV) {
-        return false;
-      }
-      final int ux = maxU > minU && u[i] == maxU ? 1 : 0;
-      final int vy = maxV > minV && v[i] == maxV ? 2 : 0;
-      mask |= 1 << (ux | vy);
-    }
-
-    final boolean spanU = maxU > minU;
-    final boolean spanV = maxV > minV;
-    if(spanU && spanV) {
-      if(vertexCount == 4) {
-        return mask == 15;
-      }
-      return mask == 7 || mask == 11 || mask == 13 || mask == 14;
-    }
-    if(spanU) {
-      return mask == 3;
-    }
-    if(spanV) {
-      return mask == 5;
-    }
-    return mask == 1;
-  }
-
   static TmdEffectPlan computeTmdEffectPlan(
-    final Gpu gpu,
-    final TmdPart objTable,
-    final EffectPartSource source,
-    final EffectShapeCatalog.Catalog catalog,
-    final Mode mode
-  ) {
-    return computeTmdEffectPlan(gpu, objTable, source, catalog, mode, false);
-  }
-
-  static TmdEffectPlan computeTmdEffectPlan(
-    final Gpu gpu,
     final TmdPart objTable,
     final EffectPartSource source,
     final EffectShapeCatalog.Catalog catalog,
     final Mode mode,
     final boolean drawTranslucent
   ) {
-    final Map<TmdRectKey, TmdRectAccum> groups = new LinkedHashMap<>();
+    final boolean excluded = catalog.isPartExcluded(source.packageId(), source.partIndex(), source.objIndex());
+    final Map<TmdBlockKey, TmdBlockBinding> bindings = new LinkedHashMap<>();
     final Set<ClutCoord> allCluts = new LinkedHashSet<>();
-    final int[] us = new int[4];
-    final int[] vs = new int[4];
+    final Set<String> blockLabels = new LinkedHashSet<>();
+    final Set<String> skipReasons = new LinkedHashSet<>();
+    final List<Rect4i> scrollScratch = new ArrayList<>(2);
+    boolean anyTranslucentFace = false;
 
     for(final TmdObjTable1c.Primitive primitive : objTable.primitives_10) {
       final int primitiveId = (primitive.header() & 0xff04_0000) >>> 24;
@@ -685,15 +1074,20 @@ public final class HdEffects {
 
       final int vertexCount = quad ? 4 : 3;
       for(final byte[] data : primitive.data()) {
+        anyTranslucentFace = true;
         final int clut = (int)MathHelper.get(data, 2, Short.BYTES);
         final int tpage = (int)MathHelper.get(data, 6, Short.BYTES);
         final int bpp = (tpage >>> 7) & 0b11;
-        final int blend = (tpage >>> 5) & 0b11;
-        final int tpageX = (tpage & 0xf) * 64;
-        final int tpageY = (tpage & 0x10) != 0 ? 256 : 0;
+        final int pageX = (tpage & 0xf) * 64;
+        final int pageY = (tpage & 0x10) != 0 ? 256 : 0;
         final int clutX = (clut & 0x3f) * 16;
         final int clutY = clut >>> 6;
         allCluts.add(new ClutCoord(clutX, clutY));
+
+        if(bpp != 0) {
+          skipReasons.add("non_4bit");
+          continue;
+        }
 
         int minU = Integer.MAX_VALUE;
         int maxU = Integer.MIN_VALUE;
@@ -702,8 +1096,6 @@ public final class HdEffects {
         for(int k = 0; k < vertexCount; k++) {
           final int u = data[k * 4] & 0xff;
           final int v = data[k * 4 + 1] & 0xff;
-          us[k] = u;
-          vs[k] = v;
           if(u < minU) {
             minU = u;
           }
@@ -718,178 +1110,114 @@ public final class HdEffects {
           }
         }
 
-        final TmdRectKey key = new TmdRectKey(tpageX, tpageY, clutX, clutY, minU, minV, maxU, maxV);
-        final TmdRectAccum accum = groups.computeIfAbsent(key, TmdRectAccum::new);
-        if(bpp != 0) {
-          accum.anyNon4Bit = true;
+        final List<TextureBlock> matches;
+        synchronized(TMD_PLAN_CACHE) {
+          matches = findContainingBlocksLocked(pageX, pageY, minU, minV, maxU, maxV);
         }
-        if(translucent || drawTranslucent) {
-          accum.anyTranslucent = true;
-          accum.blendMask |= 1 << blend;
+        if(matches.isEmpty()) {
+          skipReasons.add("no_matching_block");
+          continue;
         }
-        if(isAxisAlignedFace(us, vs, vertexCount)) {
-          accum.anyAxisAligned = true;
-        } else {
-          accum.anyRotated = true;
-        }
-      }
-    }
-
-    if(groups.isEmpty()) {
-      return NO_TMD_PLAN;
-    }
-
-    final boolean excluded = catalog.isPartExcluded(source.packageId(), source.partIndex(), source.objIndex());
-    final List<TmdRectEntry> originals = new ArrayList<>();
-    final List<TmdRectEntry> maths = new ArrayList<>();
-    final List<TmdRectEntry> smooths = new ArrayList<>();
-    final List<TmdRectLogInfo> pendingLogs = HdEffectSpriteLogger.ENABLED ? new ArrayList<>(groups.size()) : List.of();
-
-    for(final TmdRectAccum accum : groups.values()) {
-      final TmdRectKey k = accum.key;
-      final int w = k.maxU() - k.minU() + 1;
-      final int h = k.maxV() - k.minV() + 1;
-      final String blendLabel = accum.blendLabel();
-
-      int treatment = TREATMENT_ORIGINAL;
-      int shapeId = 0;
-      int usedClutMask = 0;
-      long argbHash = 0L;
-      long indexHash = 0L;
-      long paletteHash = 0L;
-      boolean eligibleForOverflow = false;
-      final String reason;
-
-      if(accum.anyNon4Bit) {
-        reason = "non_4bit";
-      } else if(!isSpriteWithinPage(k.minU(), k.minV(), w, h)) {
-        reason = "out_of_page";
-      } else {
-        final HdEffectSpriteLogger.Decoded4Bit decoded = HdEffectSpriteLogger.readSprite4BitDecoded(
-          gpu, k.minU(), k.minV(), w, h, k.tpageX(), k.tpageY(), k.clutX(), k.clutY()
-        );
-        usedClutMask = decoded.usedClutMask();
-        argbHash = hashArgbPixels(decoded.argb());
-        indexHash = hashIndexPixels(decoded.indices());
-        if(HdEffectSpriteLogger.ENABLED) {
-          paletteHash = HdEffectSpriteLogger.hashPalette15(gpu, k.clutX(), k.clutY());
+        if(matches.size() > 1) {
+          skipReasons.add("ambiguous_overlap");
+          for(final TextureBlock m : matches) {
+            blockLabels.add(m.label());
+            final TmdBlockKey mk = new TmdBlockKey(pageX, pageY, clutX, clutY, m.x, m.y, m.maxU(), m.maxV());
+            bindings.put(mk, new TmdBlockBinding(
+              pageX, pageY, clutX, clutY, m.x, m.y, m.maxU(), m.maxV(),
+              TREATMENT_ORIGINAL, m.wrapU, m.wrapV, "ambiguous_overlap"
+            ));
+          }
+          continue;
         }
 
+        final TextureBlock block = matches.get(0);
+        blockLabels.add(block.label());
+        final TmdBlockKey key = new TmdBlockKey(pageX, pageY, clutX, clutY, block.x, block.y, block.maxU(), block.maxV());
+        if(bindings.containsKey(key)) {
+          continue;
+        }
+
+        final int[] scrollBounds;
+        synchronized(TMD_PLAN_CACHE) {
+          scrollBounds = resolveScrollBoundsLocked(block, scrollScratch);
+        }
+        final boolean ambiguousScroll = scrollBounds != null && scrollBounds.length == 1;
+        final int sMinU = (scrollBounds != null && scrollBounds.length == 4) ? scrollBounds[0] : 0;
+        final int sMinV = (scrollBounds != null && scrollBounds.length == 4) ? scrollBounds[1] : 0;
+        final int sMaxU = (scrollBounds != null && scrollBounds.length == 4) ? scrollBounds[2] : -1;
+        final int sMaxV = (scrollBounds != null && scrollBounds.length == 4) ? scrollBounds[3] : -1;
+
+        final int treatment;
+        final String reason;
         if(excluded) {
+          treatment = TREATMENT_ORIGINAL;
           reason = "excluded_part";
-        } else if(!accum.anyAxisAligned || accum.anyRotated) {
-          reason = "rotated_uv";
-        } else if(decoded.isMixedStp()) {
-          reason = "mixed_stp";
-        } else if(!decoded.hasStp()) {
-          reason = "opaque_only";
-        } else if(mode == Mode.ORIGINAL) {
-          reason = "mode_original";
-        } else if(mode == Mode.SMOOTH) {
-          treatment = TREATMENT_SMOOTH;
-          eligibleForOverflow = true;
-          reason = "mode_smooth";
+        } else if(ambiguousScroll) {
+          treatment = TREATMENT_ORIGINAL;
+          reason = "ambiguous_scroll";
         } else {
-          eligibleForOverflow = true;
-          final int argbShape = catalog.lookupArgb(w, h, argbHash);
-          if(argbShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
-            treatment = TREATMENT_MATH;
-            shapeId = argbShape;
-            reason = "catalog_argb_match";
+          final String stpStatus = classifyBlock(block, clutX, clutY);
+          if(!"pure_stp".equals(stpStatus)) {
+            treatment = TREATMENT_ORIGINAL;
+            reason = stpStatus;
+          } else if(mode == Mode.ORIGINAL) {
+            treatment = TREATMENT_ORIGINAL;
+            reason = "mode_original";
           } else {
-            final int indexShape = catalog.lookupIndex(w, h, indexHash);
-            if(indexShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
-              treatment = TREATMENT_MATH;
-              shapeId = indexShape;
-              reason = "catalog_index_match";
-            } else {
-              treatment = TREATMENT_SMOOTH;
-              reason = "no_formula_match";
-            }
+            treatment = TREATMENT_SMOOTH;
+            reason = "block_smooth";
           }
         }
-      }
 
-      if(HdEffectSpriteLogger.ENABLED) {
-        pendingLogs.add(new TmdRectLogInfo(
-          source.packageId(), source.partIndex(), source.objIndex(),
-          k.tpageX(), k.tpageY(), k.clutX(), k.clutY(),
-          k.minU(), k.minV(), w, h,
-          argbHash, indexHash, paletteHash,
-          blendLabel, treatment, shapeId, reason,
-          false, eligibleForOverflow
+        if(treatment == TREATMENT_ORIGINAL) {
+          skipReasons.add(reason);
+        }
+        bindings.put(key, new TmdBlockBinding(
+          pageX, pageY, clutX, clutY,
+          block.x, block.y, block.maxU(), block.maxV(),
+          treatment, block.wrapU, block.wrapV,
+          sMinU, sMinV, sMaxU, sMaxV,
+          reason
         ));
       }
-
-      final TmdRectEntry entry = new TmdRectEntry(
-        k.tpageX(), k.tpageY(), k.clutX(), k.clutY(),
-        k.minU(), k.minV(), k.maxU(), k.maxV(),
-        treatment, shapeId, usedClutMask, blendLabel, reason
-      );
-      switch(treatment) {
-        case TREATMENT_MATH -> maths.add(entry);
-        case TREATMENT_SMOOTH -> smooths.add(entry);
-        default -> originals.add(entry);
-      }
     }
 
-    if(mode == Mode.ORIGINAL || excluded || (maths.isEmpty() && smooths.isEmpty())) {
-      if(HdEffectSpriteLogger.ENABLED && !pendingLogs.isEmpty()) {
-        return new TmdEffectPlan(List.of(), TREATMENT_ORIGINAL, false, List.copyOf(allCluts), List.copyOf(pendingLogs));
-      }
-      return NO_TMD_PLAN;
+    final String summary = blockLabels.isEmpty() ? "none" : String.join(";", blockLabels);
+    if(!anyTranslucentFace) {
+      return new TmdEffectPlan(source, List.of(), false, List.of(), "no_translucent_faces", "none");
+    }
+    if(excluded) {
+      return new TmdEffectPlan(source, List.of(), false, List.copyOf(allCluts), "excluded_part", summary);
     }
 
-    // Reserve slots for original (mixed-STP / opaque / rotated) rects first so they are never accidentally smoothed.
-    final boolean allOriginalsFit = originals.size() <= MAX_TMD_RECTS;
-    final int overflowMode = allOriginalsFit ? TREATMENT_SMOOTH : TREATMENT_ORIGINAL;
-    final List<TmdRectEntry> bound = new ArrayList<>(MAX_TMD_RECTS);
-    for(final TmdRectEntry e : originals) {
-      if(bound.size() >= MAX_TMD_RECTS) {
-        break;
+    final List<TmdBlockBinding> originals = new ArrayList<>();
+    final List<TmdBlockBinding> smooths = new ArrayList<>();
+    for(final TmdBlockBinding b : bindings.values()) {
+      if(b.treatment == TREATMENT_SMOOTH) {
+        smooths.add(b);
+      } else {
+        originals.add(b);
       }
-      bound.add(e);
-    }
-    for(final TmdRectEntry e : maths) {
-      if(bound.size() >= MAX_TMD_RECTS) {
-        break;
-      }
-      bound.add(e);
-    }
-    for(final TmdRectEntry e : smooths) {
-      if(bound.size() >= MAX_TMD_RECTS) {
-        break;
-      }
-      bound.add(e);
     }
 
-    final List<TmdRectLogInfo> finalLogs;
-    if(HdEffectSpriteLogger.ENABLED && !pendingLogs.isEmpty()) {
-      final Set<TmdRectKey> boundKeys = new LinkedHashSet<>(bound.size());
-      for(final TmdRectEntry e : bound) {
-        boundKeys.add(new TmdRectKey(e.tpageX(), e.tpageY(), e.clutX(), e.clutY(), e.minU(), e.minV(), e.maxU(), e.maxV()));
-      }
-      final List<TmdRectLogInfo> resolvedLogs = new ArrayList<>(pendingLogs.size());
-      for(final TmdRectLogInfo info : pendingLogs) {
-        final TmdRectKey key = new TmdRectKey(
-          info.tpageX(), info.tpageY(), info.clutX(), info.clutY(),
-          info.minU(), info.minV(), info.minU() + info.w() - 1, info.minV() + info.h() - 1
-        );
-        resolvedLogs.add(new TmdRectLogInfo(
-          info.packageId(), info.partIndex(), info.objIndex(),
-          info.tpageX(), info.tpageY(), info.clutX(), info.clutY(),
-          info.minU(), info.minV(), info.w(), info.h(),
-          info.argbHash(), info.indexHash(), info.paletteHash(),
-          info.blendMode(), info.plannedTreatment(), info.shapeId(), info.plannedReason(),
-          boundKeys.contains(key), info.eligibleForOverflow()
-        ));
-      }
-      finalLogs = List.copyOf(resolvedLogs);
-    } else {
-      finalLogs = List.of();
+    if(mode == Mode.ORIGINAL) {
+      return new TmdEffectPlan(source, List.of(), false, List.copyOf(allCluts), "mode_original", summary);
+    }
+    if(smooths.isEmpty()) {
+      final String reason = skipReasons.isEmpty() ? "no_matching_block" : String.join(";", skipReasons);
+      return new TmdEffectPlan(source, List.copyOf(originals), false, List.copyOf(allCluts), reason, summary);
     }
 
-    return new TmdEffectPlan(List.copyOf(bound), overflowMode, true, List.copyOf(allCluts), finalLogs);
+    // Order original/mixed-STP blocks FIRST so a nested mixed-STP sub-block is never overridden by a larger block
+    final List<TmdBlockBinding> ordered = new ArrayList<>(originals.size() + smooths.size());
+    ordered.addAll(originals);
+    ordered.addAll(smooths);
+    if(ordered.size() > MAX_TMD_BLOCKS) {
+      return new TmdEffectPlan(source, List.of(), false, List.copyOf(allCluts), "block_limit_overflow", summary);
+    }
+
+    return new TmdEffectPlan(source, List.copyOf(ordered), true, List.copyOf(allCluts), "block_smooth", summary);
   }
 
   /** Returns {@code true} if any CLUT referenced by {@code plan}'s translucent faces is currently animated. */
@@ -905,121 +1233,135 @@ public final class HdEffects {
     return false;
   }
 
-  /** Logs every face rectangle in {@code plan} using the actual treatment chosen for this draw. */
-  public static void logTmdDraw(
-    final Gpu gpu,
+  /** Logs one row per 3D effect part using the actual treatment chosen for the draw. */
+  public static void logTmdPartDraw(
     final TmdEffectPlan plan,
     final Mode configuredMode,
     final int resolvedMode,
     final boolean useEffect,
     final boolean hasOverrides,
     final boolean hasAnimatedClut,
-    final boolean shaderUsable
+    final boolean shaderUsable,
+    @Nullable final TmdRingSubdivider.Stats roundStats
   ) {
-    if(!HdEffectSpriteLogger.ENABLED || plan.logEntries().isEmpty()) {
+    logTmdPartDraw(plan, configuredMode, resolvedMode, useEffect, hasOverrides, hasAnimatedClut, shaderUsable, roundStats, null);
+  }
+
+  public static void logTmdPartDraw(
+    final TmdEffectPlan plan,
+    final Mode configuredMode,
+    final int resolvedMode,
+    final boolean useEffect,
+    final boolean hasOverrides,
+    final boolean hasAnimatedClut,
+    final boolean shaderUsable,
+    @Nullable final TmdRingSubdivider.Stats roundStats,
+    @Nullable final String roundOverrideReason
+  ) {
+    if(!HdEffectSpriteLogger.ENABLED || plan.source() == null) {
       return;
     }
 
-    final String fallbackReason;
-    if(hasOverrides) {
-      fallbackReason = "draw_override";
-    } else if(hasAnimatedClut) {
-      fallbackReason = "animated_clut";
-    } else if(configuredMode == Mode.ORIGINAL) {
-      fallbackReason = "mode_original";
-    } else if(configuredMode == Mode.COMPARE && resolvedMode == 0) {
-      fallbackReason = "compare_original";
-    } else if(!shaderUsable) {
-      fallbackReason = "shader_unavailable";
-    } else {
-      fallbackReason = "mode_original";
-    }
-
-    for(final TmdRectLogInfo info : plan.logEntries()) {
-      final String treatment;
-      final String reason;
-      if(info.plannedTreatment() == TREATMENT_ORIGINAL) {
-        treatment = "original";
-        reason = info.plannedReason();
-      } else if(!useEffect || resolvedMode == 0) {
-        treatment = "original";
-        reason = fallbackReason;
-      } else if(!info.inBound()) {
-        if(plan.overflowMode() == TREATMENT_ORIGINAL) {
-          treatment = "original";
-          reason = "overflow_original";
-        } else if(info.eligibleForOverflow()) {
-          treatment = "smooth";
-          reason = "overflow_smooth";
-        } else {
-          treatment = "original";
-          reason = info.plannedReason();
-        }
-      } else if(info.plannedTreatment() == TREATMENT_MATH) {
-        if(resolvedMode == 2) {
-          treatment = Integer.toString(info.shapeId());
-          reason = info.plannedReason();
-        } else {
-          treatment = "smooth";
-          reason = configuredMode == Mode.COMPARE ? "compare_smooth" : "mode_smooth";
-        }
+    final String treatment;
+    String reason;
+    if(!plan.hasAnyEligible()) {
+      treatment = "original";
+      reason = plan.primaryReason();
+    } else if(!useEffect || resolvedMode == 0) {
+      treatment = "original";
+      if(hasOverrides) {
+        reason = "draw_override";
+      } else if(hasAnimatedClut) {
+        reason = "animated_clut";
+      } else if(configuredMode == Mode.ORIGINAL) {
+        reason = "mode_original";
+      } else if(configuredMode == Mode.COMPARE && resolvedMode == 0) {
+        reason = "compare_original";
+      } else if(!shaderUsable) {
+        reason = "shader_unavailable";
       } else {
-        treatment = "smooth";
-        reason = info.plannedReason();
+        reason = "mode_original";
       }
-
-      HdEffectSpriteLogger.logTmdRect(
-        gpu, info.packageId(), info.partIndex(), info.objIndex(),
-        info.tpageX(), info.tpageY(), info.clutX(), info.clutY(),
-        info.minU(), info.minV(), info.w(), info.h(),
-        info.argbHash(), info.indexHash(), info.paletteHash(),
-        info.blendMode(), treatment, reason, null
-      );
+    } else {
+      treatment = "smooth";
+      reason = configuredMode == Mode.COMPARE ? "compare_smooth" : "block_smooth";
     }
+
+    final int ringCount = roundStats != null ? roundStats.ringCount() : 0;
+    if(useEffect && ringCount == 0) {
+      final String roundReason = roundOverrideReason != null
+        ? roundOverrideReason
+        : (roundStats != null && roundStats.reason() != null && !roundStats.reason().isEmpty() ? roundStats.reason() : "no_grid");
+      reason = reason + ";" + roundReason;
+    }
+    final int trisBefore = roundStats != null ? roundStats.trianglesBefore() : 0;
+    final int trisAfter = roundStats != null ? roundStats.trianglesAfter() : trisBefore;
+    final EffectPartSource src = plan.source();
+    HdEffectSpriteLogger.logTmdPart(
+      src.packageId(), src.partIndex(), src.objIndex(),
+      plan.blocksSummary(), treatment, reason,
+      ringCount, trisBefore, trisAfter
+    );
   }
 
   /**
-   * Packs up to {@value #MAX_TMD_RECTS} rectangle entries from {@code plan} into {@code dst} (3 {@code vec4}s
-   * per entry). If any CLUT used by the part is currently animated, zeroes {@code dst} and returns {@code 0}
+   * Packs up to {@value #MAX_TMD_BLOCKS} block entries from {@code plan} into {@code dst} (4 {@code vec4}s
+   * per block). If any CLUT used by the part is currently animated, zeroes {@code dst} and returns {@code 0}
    * so the whole part stays original for that draw.
    */
-  public static int packTmdRectBuffer(
+  public static int packTmdBlockBuffer(
     final TmdEffectPlan plan,
     final int resolvedMode,
     final FloatBuffer dst,
     @Nullable final BiPredicate<Integer, Integer> isClutAnimated
   ) {
     if(resolvedMode == 0 || hasAnimatedClut(plan, isClutAnimated)) {
-      for(int i = 0; i < TMD_RECT_BUFFER_FLOATS; i++) {
+      for(int i = 0; i < TMD_BLOCK_BUFFER_FLOATS; i++) {
         dst.put(i, 0.0f);
       }
       return 0;
     }
-    final List<TmdRectEntry> rects = plan.boundRects();
-    final int count = Math.min(rects.size(), MAX_TMD_RECTS);
-    for(int i = 0; i < count; i++) {
-      final TmdRectEntry e = rects.get(i);
-      int treatment = e.treatment();
-      int shapeId = e.shapeId();
-      if(treatment == TREATMENT_MATH && resolvedMode != 2) {
-        treatment = TREATMENT_SMOOTH;
-        shapeId = 0;
+    final List<TmdBlockBinding> blocks = plan.boundBlocks();
+    if(blocks.size() > MAX_TMD_BLOCKS) {
+      for(int i = 0; i < TMD_BLOCK_BUFFER_FLOATS; i++) {
+        dst.put(i, 0.0f);
       }
-      final int base = i * FLOATS_PER_TMD_RECT;
-      dst.put(base, e.tpageX());
-      dst.put(base + 1, e.tpageY());
-      dst.put(base + 2, e.clutX());
-      dst.put(base + 3, e.clutY());
-      dst.put(base + 4, e.minU());
-      dst.put(base + 5, e.minV());
-      dst.put(base + 6, e.maxU());
-      dst.put(base + 7, e.maxV());
-      dst.put(base + 8, treatment);
-      dst.put(base + 9, shapeId);
-      dst.put(base + 10, e.usedClutMask());
-      dst.put(base + 11, 0.0f);
+      return 0;
     }
-    for(int i = count * FLOATS_PER_TMD_RECT; i < TMD_RECT_BUFFER_FLOATS; i++) {
+    final int count = blocks.size();
+    for(int i = 0; i < count; i++) {
+      final TmdBlockBinding b = blocks.get(i);
+      final int base = i * FLOATS_PER_TMD_BLOCK;
+      dst.put(base, b.pageX());
+      dst.put(base + 1, b.pageY());
+      dst.put(base + 2, b.clutX());
+      dst.put(base + 3, b.clutY());
+      dst.put(base + 4, b.minU());
+      dst.put(base + 5, b.minV());
+      dst.put(base + 6, b.maxU());
+      dst.put(base + 7, b.maxV());
+      dst.put(base + 8, b.treatment());
+      dst.put(base + 9, b.wrapU() ? 1.0f : 0.0f);
+      dst.put(base + 10, b.wrapV() ? 1.0f : 0.0f);
+      dst.put(base + 11, 0.0f);
+      if(b.scrollMaxU() >= b.scrollMinU() && b.scrollMaxV() >= b.scrollMinV()) {
+        dst.put(base + 12, b.scrollMinU());
+        dst.put(base + 13, b.scrollMinV());
+        dst.put(base + 14, b.scrollMaxU());
+        dst.put(base + 15, b.scrollMaxV());
+      } else if(b.wrapV()) {
+        dst.put(base + 12, b.minU());
+        dst.put(base + 13, b.minV());
+        dst.put(base + 14, b.maxU());
+        dst.put(base + 15, b.maxV());
+      } else {
+        dst.put(base + 12, 0.0f);
+        dst.put(base + 13, 0.0f);
+        dst.put(base + 14, -1.0f);
+        dst.put(base + 15, -1.0f);
+      }
+    }
+    for(int i = count * FLOATS_PER_TMD_BLOCK; i < TMD_BLOCK_BUFFER_FLOATS; i++) {
       dst.put(i, 0.0f);
     }
     return count;
@@ -1034,8 +1376,8 @@ public final class HdEffects {
     synchronized(TMD_PLAN_CACHE) {
       TMD_PLAN_CACHE.clear();
       TMD_PLAN_CACHE_TRANSLUCENT.clear();
-      cachedTmdGpu = null;
-      cachedTmdVramGeneration = -1;
+      blockRegistryGeneration++;
+      cachedBlockGeneration = -1;
     }
   }
 

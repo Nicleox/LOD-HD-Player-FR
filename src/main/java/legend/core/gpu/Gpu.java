@@ -48,8 +48,16 @@ public class Gpu {
 
   public Texture vramTexture15;
   private Texture vramTexture24;
+  @FunctionalInterface
+  public interface VramWriteListener {
+    void onVramWrite(int x, int y, int w, int h, boolean isScroll);
+  }
+
   private boolean vramDirty;
   private volatile int vramGeneration;
+  private volatile int publishedVramGeneration;
+  private final List<Runnable> pendingVramMetadata = new ArrayList<>();
+  private volatile VramWriteListener vramWriteListener;
 
   private Shader<SimpleShaderOptions> vramShader;
   private SimpleShaderOptions vramShaderOptions;
@@ -118,12 +126,60 @@ public class Gpu {
     return this.vramGeneration;
   }
 
+  public int publishedVramGeneration() {
+    return this.publishedVramGeneration;
+  }
+
+  public void setVramWriteListener(final VramWriteListener listener) {
+    this.vramWriteListener = listener;
+  }
+
+  /** Queues metadata work to run inside {@link #updateVramTexture()} with the corresponding GPU VRAM upload. */
+  public void enqueueVramMetadata(final Runnable action) {
+    synchronized(this.vramLock) {
+      this.pendingVramMetadata.add(action);
+    }
+  }
+
+  private void recordVramWriteLocked(final int x, final int y, final int w, final int h, final boolean isScroll) {
+    final VramWriteListener listener = this.vramWriteListener;
+    if(listener != null && w > 0 && h > 0) {
+      this.pendingVramMetadata.add(() -> listener.onVramWrite(x, y, w, h, isScroll));
+    }
+  }
+
+  public void flushPendingVramMetadata() {
+    final List<Runnable> toRun;
+    synchronized(this.vramLock) {
+      if(this.pendingVramMetadata.isEmpty()) {
+        this.publishedVramGeneration = this.vramGeneration;
+        return;
+      }
+      toRun = new ArrayList<>(this.pendingVramMetadata);
+      this.pendingVramMetadata.clear();
+      this.publishedVramGeneration = this.vramGeneration;
+    }
+    for(final Runnable action : toRun) {
+      action.run();
+    }
+  }
+
   public void updateVramTexture() {
+    final List<Runnable> toRun;
     synchronized(this.vramLock) {
       if(this.vramDirty) {
         this.vramTexture15.data(0, 0, 1024, 512, TextureDataType.UINT, this.vram15);
         this.vramDirty = false;
+        this.publishedVramGeneration = this.vramGeneration;
       }
+      if(this.pendingVramMetadata.isEmpty()) {
+        return;
+      }
+      toRun = new ArrayList<>(this.pendingVramMetadata);
+      this.pendingVramMetadata.clear();
+    }
+    for(final Runnable action : toRun) {
+      action.run();
     }
   }
 
@@ -243,6 +299,7 @@ public class Gpu {
 
       this.vramDirty = true;
       this.vramGeneration++;
+      this.recordVramWriteLocked(rectX, rectY, rectW, rectH, false);
     }
   }
 
@@ -270,6 +327,7 @@ public class Gpu {
 
       this.vramDirty = true;
       this.vramGeneration++;
+      this.recordVramWriteLocked(rectX, rectY, rectW, rectH, false);
     }
   }
 
@@ -323,6 +381,10 @@ public class Gpu {
   }
 
   public void copyVramToVram(final int sourceX, final int sourceY, final int destX, final int destY, final int width, final int height) {
+    this.copyVramToVram(sourceX, sourceY, destX, destY, width, height, false);
+  }
+
+  public void copyVramToVram(final int sourceX, final int sourceY, final int destX, final int destY, final int width, final int height, final boolean isScroll) {
     if(LOGGER.isDebugEnabled()) {
       LOGGER.debug("COPY VRAM VRAM from %d %d to %d %d size %d %d", sourceX, sourceY, destX, destY, width, height);
     }
@@ -348,6 +410,7 @@ public class Gpu {
 
       this.vramDirty = true;
       this.vramGeneration++;
+      this.recordVramWriteLocked(destX, destY, width, height, isScroll);
     }
   }
 

@@ -3,8 +3,6 @@ package legend.game.combat.hd;
 import org.junit.jupiter.api.Test;
 
 import java.nio.FloatBuffer;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,25 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EffectShapeCatalogTest {
   @Test
-  void loadsBundledGatesOfHeavenProofEntries() {
+  void loadsEmptyBundledCatalogAfterRemovingGatesEntries() {
     final EffectShapeCatalog.Catalog catalog = EffectShapeCatalog.defaultCatalog();
-    assertTrue(catalog.entries().size() >= 4);
-
-    final Set<EffectShapeCatalog.Kind> kinds = catalog.entries().stream()
-      .map(EffectShapeCatalog.Entry::kind)
-      .collect(Collectors.toSet());
-    assertTrue(kinds.contains(EffectShapeCatalog.Kind.RADIAL));
-    assertTrue(kinds.contains(EffectShapeCatalog.Kind.STRIPE_V));
-    assertTrue(kinds.contains(EffectShapeCatalog.Kind.STRIPE_U));
-    assertTrue(kinds.contains(EffectShapeCatalog.Kind.RADIAL_SPIKES));
-
-    for(final EffectShapeCatalog.Entry entry : catalog.entries()) {
-      assertEquals(EffectShapeCatalog.CURVE_STOPS, entry.curve().length);
-      if(entry.hash() == null && entry.indexHash() == null) {
-        assertFalse(entry.isBound());
-        assertEquals(0, entry.shapeId());
-      }
-    }
+    assertTrue(catalog.entries().isEmpty());
+    assertTrue(catalog.boundEntries().isEmpty());
   }
 
   @Test

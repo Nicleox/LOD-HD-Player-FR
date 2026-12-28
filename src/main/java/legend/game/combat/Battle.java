@@ -572,6 +572,7 @@ public class Battle extends EngineState<Battle> {
   };
 
   private int deffLoadingStage_800fafe8;
+  private final List<Integer> activeDeffPackageIds = new ArrayList<>();
   public static final int[] dragoonDeffFlags_800fafec = {
     112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 64, 64,
     64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 20, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112, 112,
@@ -6608,6 +6609,21 @@ public class Battle extends EngineState<Battle> {
     struct7cc.delete();
     struct7cc.deffPackage_5a8 = null;
 
+    if(legend.game.combat.hd.HdEffects.isSmooth()) {
+      final List<Integer> unloadIds;
+      synchronized(this.activeDeffPackageIds) {
+        unloadIds = this.activeDeffPackageIds.isEmpty() ? List.of() : new ArrayList<>(this.activeDeffPackageIds);
+        this.activeDeffPackageIds.clear();
+      }
+      if(!unloadIds.isEmpty()) {
+        GPU.enqueueVramMetadata(() -> {
+          for(final int pkgId : unloadIds) {
+            legend.game.combat.hd.HdEffects.unloadPackage(pkgId);
+          }
+        });
+      }
+    }
+
     this.deffLoadingStage_800fafe8 = 4;
 
     if((struct7cc.flags_20 & 0x4_0000) != 0) {
@@ -6691,8 +6707,14 @@ public class Battle extends EngineState<Battle> {
 
     for(int i = 0; i < dragoonDeffsWithExtraTims_800fb040.length; i++) {
       if(dragoonDeffsWithExtraTims_800fb040[i] == index) {
-        if(Loader.isDirectory("SECT/DRGN0.BIN/%d".formatted(4115 + i))) {
-          loadDrgnDir(0, 4115 + i).thenAccept(this::uploadTims);
+        final int extraTimDir = 4115 + i;
+        if(Loader.isDirectory("SECT/DRGN0.BIN/%d".formatted(extraTimDir))) {
+          if(legend.game.combat.hd.HdEffects.isSmooth()) {
+            synchronized(this.activeDeffPackageIds) {
+              this.activeDeffPackageIds.add(extraTimDir);
+            }
+          }
+          loadDrgnDir(0, extraTimDir).thenAccept(files -> this.uploadTims(files, extraTimDir));
         }
       }
     }
@@ -6780,8 +6802,14 @@ public class Battle extends EngineState<Battle> {
 
     for(int i = 0; i < cutsceneDeffsWithExtraTims_800fb05c.length; i++) {
       if(cutsceneDeffsWithExtraTims_800fb05c[i] == cutsceneIndex) {
-        if(Loader.isDirectory("SECT/DRGN0.BIN/%d".formatted(5505 + i))) {
-          loadDrgnDir(0, 5505 + i).thenAccept(this::uploadTims);
+        final int extraTimDir = 5505 + i;
+        if(Loader.isDirectory("SECT/DRGN0.BIN/%d".formatted(extraTimDir))) {
+          if(legend.game.combat.hd.HdEffects.isSmooth()) {
+            synchronized(this.activeDeffPackageIds) {
+              this.activeDeffPackageIds.add(extraTimDir);
+            }
+          }
+          loadDrgnDir(0, extraTimDir).thenAccept(files -> this.uploadTims(files, extraTimDir));
         }
       }
     }
@@ -6797,11 +6825,18 @@ public class Battle extends EngineState<Battle> {
     this.deffLoadingStage_800fafe8 = 1;
 
     final LoadDeffEvent event = EVENTS.postEvent(new LoadDeffEvent(this, tims, deff));
-    final int packageId = legend.game.combat.hd.HdEffects.parsePackageId(event.deff);
+    final int packageId = legend.game.combat.hd.HdEffects.isSmooth()
+      ? legend.game.combat.hd.HdEffects.parsePackageId(event.deff)
+      : -1;
+    if(packageId >= 0) {
+      synchronized(this.activeDeffPackageIds) {
+        this.activeDeffPackageIds.add(packageId);
+      }
+    }
 
     Loader
       .loadDirectory(event.tims)
-      .thenAccept(this::uploadTims)
+      .thenAccept(files -> this.uploadTims(files, packageId))
     ;
 
     Loader
@@ -6968,7 +7003,7 @@ public class Battle extends EngineState<Battle> {
     deffManager_800c693c.deffPackage_5a8 = new DeffPart[files.size()];
     Arrays.setAll(deffManager_800c693c.deffPackage_5a8, i -> {
       final DeffPart part = DeffPart.getDeffPart(files, i);
-      if(packageId >= 0) {
+      if(packageId >= 0 && legend.game.combat.hd.HdEffects.isSmooth()) {
         legend.game.combat.hd.HdEffects.registerDeffPart(part, packageId, i);
       }
       return part;
@@ -7186,6 +7221,12 @@ public class Battle extends EngineState<Battle> {
 
   @Method(0x800e9120L)
   public void deallocateLightingControllerAndDeffManager() {
+    if(legend.game.combat.hd.HdEffects.isSmooth()) {
+      synchronized(this.activeDeffPackageIds) {
+        this.activeDeffPackageIds.clear();
+      }
+      GPU.enqueueVramMetadata(legend.game.combat.hd.HdEffects::clearEffectPackageParts);
+    }
     SCRIPTS.getState(1).deallocateWithChildren();
     deffManager_800c693c.deallocateScriptsArray();
     deffManager_800c693c.scriptState_1c.deallocateWithChildren();
@@ -7194,13 +7235,26 @@ public class Battle extends EngineState<Battle> {
 
   @Method(0x800e929cL)
   public void uploadTims(final List<FileData> files) {
+    this.uploadTims(files, -1);
+  }
+
+  public void uploadTims(final List<FileData> files, final int packageId) {
     LOGGER.info(DEFF, "Loading DEFF TIMs");
 
+    final boolean trackEffects = legend.game.combat.hd.HdEffects.isSmooth();
+    final List<Tim> tims = trackEffects ? new ArrayList<>(files.size()) : null;
     //LAB_800e92d4
     for(final FileData file : files) {
       if(file.hasVirtualSize()) {
-        new Tim(file).uploadToGpu();
+        final Tim tim = new Tim(file);
+        tim.uploadToGpu();
+        if(tims != null) {
+          tims.add(tim);
+        }
       }
+    }
+    if(tims != null && !tims.isEmpty()) {
+      GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.registerTimBatch(tims, packageId));
     }
 
     //LAB_800e9354
@@ -7643,7 +7697,9 @@ public class Battle extends EngineState<Battle> {
         final DeffPart.TmdType tmdType = new DeffPart.TmdType("HUD DEFF file " + i, files.get(i));
         final TmdObjTable1c objTable = tmdType.tmd_0c.tmdPtr_00.tmd.objTable[0];
         struct7cc.tmds_2f8[index] = objTable;
-        legend.game.combat.hd.HdEffects.registerEffectPackagePart(objTable, 4114, index, 0);
+        if(legend.game.combat.hd.HdEffects.isSmooth()) {
+          legend.game.combat.hd.HdEffects.registerEffectPackagePart(objTable, 4114, index, 0);
+        }
       }
 
       //LAB_800ea928
@@ -7675,7 +7731,7 @@ public class Battle extends EngineState<Battle> {
   @Method(0x800eacf4L)
   public void loadBattleHudDeff() {
     loadDrgnDirSync(0, "4114/2", this::hudDeffLoaded);
-    loadDrgnDir(0, "4114/3").thenAccept(this::uploadTims);
+    loadDrgnDir(0, "4114/3").thenAccept(files -> this.uploadTims(files, 4114));
     loadDrgnDir(0, "4114/1").thenAccept(files -> {
       deffManager_800c693c.scripts_2c = new ScriptFile[files.size()];
 
@@ -7687,9 +7743,13 @@ public class Battle extends EngineState<Battle> {
 
   @Method(0x800ead44L)
   public void applyTextureAnimation(final Rect4i rect, final int h) {
-    GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, rect.x, rect.y + rect.h - h, rect.w, h));
-    GPU.queueCommand(1, new GpuCommandCopyVramToVram(rect.x, rect.y + h, rect.x, rect.y, rect.w, rect.h - h));
-    GPU.queueCommand(1, new GpuCommandCopyVramToVram(rect.x, rect.y, 960, 256, rect.w, h));
+    if(legend.game.combat.hd.HdEffects.isSmooth()) {
+      final Rect4i copy = new Rect4i(rect.x, rect.y, rect.w, rect.h);
+      GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.markTextureBlockScrollingV(copy));
+    }
+    GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, rect.x, rect.y + rect.h - h, rect.w, h, true));
+    GPU.queueCommand(1, new GpuCommandCopyVramToVram(rect.x, rect.y + h, rect.x, rect.y, rect.w, rect.h - h, true));
+    GPU.queueCommand(1, new GpuCommandCopyVramToVram(rect.x, rect.y, 960, 256, rect.w, h, true));
   }
 
   @Method(0x800eaec8L)
@@ -7822,6 +7882,10 @@ public class Battle extends EngineState<Battle> {
   /** Adds a new texture update attachment, or updates an existing one's step value if one already exists for that region */
   @Method(0x800eb280L)
   public void addOrUpdateTextureAnimationAttachment(final EffectManagerData6c<?> manager, final Rect4i vramPos, final int step) {
+    if(legend.game.combat.hd.HdEffects.isSmooth()) {
+      final Rect4i copy = new Rect4i(vramPos.x, vramPos.y, vramPos.w, vramPos.h);
+      GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.markTextureBlockScrollingV(copy));
+    }
     TextureAnimationAttachment1c attachment = this.findTextureAnimationAttachment(manager, vramPos);
 
     if(attachment == null) {
@@ -7858,6 +7922,10 @@ public class Battle extends EngineState<Battle> {
           rect.w = s0[3] / 4;
           rect.h = s0[4];
 
+          if(legend.game.combat.hd.HdEffects.isSmooth()) {
+            final Rect4i copy = new Rect4i(rect.x, rect.y, rect.w, rect.h);
+            GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.markTextureBlockScrollingV(copy));
+          }
           final TextureAnimationAttachment1c sub = manager.addAttachment(10, 0, this::tickTextureAnimationAttachment, new TextureAnimationAttachment1c(rect));
 
           final int v0;
@@ -8063,6 +8131,10 @@ public class Battle extends EngineState<Battle> {
 
     //LAB_800ebe94
     if(s0 != 0) {
+      if(legend.game.combat.hd.HdEffects.isSmooth()) {
+        final legend.core.gpu.Rect4i copy = new legend.core.gpu.Rect4i(x, y, w, h);
+        GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.markTextureBlockScrollingV(copy));
+      }
       final int s1 = s0 / 16;
       final int s4 = h - s1;
 
@@ -8070,16 +8142,16 @@ public class Battle extends EngineState<Battle> {
       if(t1 == 0) {
         s6 = 256 + s1;
 
-        GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x, y, w, h));
-        GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + s4, 960, 256, w, s1));
-        GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, s6, w, s4));
+        GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x, y, w, h, true));
+        GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + s4, 960, 256, w, s1, true));
+        GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, s6, w, s4, true));
       } else {
         //LAB_800ebf88
         s6 = 256 + s4;
 
-        GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x, y, w, h));
-        GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, s6, w, s1));
-        GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + s1, 960, 256, w, s4));
+        GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x, y, w, h, true));
+        GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, s6, w, s1, true));
+        GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + s1, 960, 256, w, s4, true));
       }
     }
 

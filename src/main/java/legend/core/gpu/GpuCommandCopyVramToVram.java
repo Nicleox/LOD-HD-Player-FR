@@ -7,8 +7,13 @@ public class GpuCommandCopyVramToVram extends GpuCommand {
   private final int destY;
   private final int width;
   private final int height;
+  private final boolean isScroll;
 
   public GpuCommandCopyVramToVram(final int sourceX, final int sourceY, final int destX, final int destY, final int width, final int height) {
+    this(sourceX, sourceY, destX, destY, width, height, false);
+  }
+
+  public GpuCommandCopyVramToVram(final int sourceX, final int sourceY, final int destX, final int destY, final int width, final int height, final boolean isScroll) {
     if(sourceX < 0) {
       throw new IllegalArgumentException("Negative sourceX " + sourceX);
     }
@@ -31,10 +36,11 @@ public class GpuCommandCopyVramToVram extends GpuCommand {
     this.destY = destY;
     this.width = width;
     this.height = height;
+    this.isScroll = isScroll;
   }
 
   @Override
   public void render(final Gpu gpu) {
-    gpu.copyVramToVram(this.sourceX, this.sourceY, this.destX, this.destY, this.width, this.height);
+    gpu.copyVramToVram(this.sourceX, this.sourceY, this.destX, this.destY, this.width, this.height, this.isScroll);
   }
 }

@@ -321,7 +321,6 @@ public class RenderEngine {
       shader.bindUniformBlock("projectionInfo", ShaderUniformBuffer.PROJECTION_INFO);
       shader.bindUniformBlock("scissor", ShaderUniformBuffer.SCISSOR);
       shader.bindUniformBlock("clutAnimation", ShaderUniformBuffer.CLUT_ANIMATION);
-      shader.bindUniformBlock("effectShapes", ShaderUniformBuffer.EFFECT_SHAPES);
       final ShaderUniformFloat modelIndex = shader.uniformFloat("modelIndex");
       final ShaderUniformVec3 recolour = shader.uniformVec3("recolour");
       final ShaderUniformVec2 uvOffset = shader.uniformVec2("uvOffset");
@@ -333,10 +332,9 @@ public class RenderEngine {
       final ShaderUniformInt ctmdFlags = shader.uniformInt("ctmdFlags");
       final ShaderUniformVec3 battleColour = shader.uniformVec3("battleColour");
       final ShaderUniformInt effectTmdMode = shader.uniformInt("effectTmdMode");
-      final ShaderUniformInt effectRectCount = shader.uniformInt("effectRectCount");
-      final ShaderUniformInt effectRectOverflowMode = shader.uniformInt("effectRectOverflowMode");
-      final ShaderUniformVec4 effectRects = shader.uniformVec4("effectRects");
-      return () -> new ShaderOptionsBattleTmdEffect(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, tmdTranslucency, usePs1Depth, ctmdFlags, battleColour, effectTmdMode, effectRectCount, effectRectOverflowMode, effectRects);
+      final ShaderUniformInt effectBlockCount = shader.uniformInt("effectBlockCount");
+      final ShaderUniformVec4 effectBlocks = shader.uniformVec4("effectBlocks");
+      return () -> new ShaderOptionsBattleTmdEffect(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, tmdTranslucency, usePs1Depth, ctmdFlags, battleColour, effectTmdMode, effectBlockCount, effectBlocks);
     }
   );
 
@@ -918,6 +916,9 @@ public class RenderEngine {
     if(HdEffects.isSmooth()) {
       this.battleTmdEffectShader = ShaderManager.addShader(BATTLE_TMD_EFFECT_SHADER);
       this.battleTmdEffectShaderOptions = this.battleTmdEffectShader.makeOptions();
+      if(legend.core.GameEngine.GPU != null) {
+        legend.core.GameEngine.GPU.setVramWriteListener(HdEffects::onVramWrite);
+      }
     }
 
     this.transformsUniform = this.api.makeUniformBuffer((long)this.transformsBuffer.capacity() * Float.BYTES, ShaderUniformBuffer.TRANSFORM);

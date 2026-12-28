@@ -37,23 +37,7 @@ public final class HdEffectSpriteLogger {
     int translucency
   ) { }
 
-  private record TmdRectKey(
-    int packageId,
-    int partIndex,
-    int objIndex,
-    int tpageX,
-    int tpageY,
-    int clutX,
-    int clutY,
-    int u,
-    int v,
-    int w,
-    int h,
-    long hash,
-    long indexHash,
-    long paletteHash,
-    String treatment
-  ) { }
+  private record TmdPartLogKey(int packageId, int partIndex, int objIndex) { }
 
   record Decoded4Bit(int[] argb, byte[] indices, int usedClutMask, boolean hasStp, boolean hasNonStp) {
     boolean isPureStp() {
@@ -66,10 +50,9 @@ public final class HdEffectSpriteLogger {
   }
 
   private static final Map<SpriteKey, Integer> SEEN = new HashMap<>();
-  private static final Map<TmdRectKey, Integer> SEEN_TMD_RECTS = new HashMap<>();
+  private static final Map<TmdPartLogKey, Boolean> SEEN_TMD_PARTS = new HashMap<>();
   private static final Map<Integer, Integer> TICK_COUNTS = new HashMap<>();
   private static int nextId = 1;
-  private static int nextTmdRectId = 1;
   private static int currentTick = Integer.MIN_VALUE;
   private static boolean initialized;
   private static boolean failed;
@@ -78,7 +61,7 @@ public final class HdEffectSpriteLogger {
   @Nullable
   private static BufferedWriter drawsWriter;
   @Nullable
-  private static BufferedWriter tmdRectsWriter;
+  private static BufferedWriter tmdPartsWriter;
   @Nullable
   private static String sourceOverride;
 
@@ -156,14 +139,14 @@ public final class HdEffectSpriteLogger {
       Files.createDirectories(LOG_DIR);
       final Path spritesPath = LOG_DIR.resolve("sprites.csv");
       final Path drawsPath = LOG_DIR.resolve("draws.csv");
-      final Path tmdRectsPath = LOG_DIR.resolve("tmd_rects.csv");
+      final Path tmdPartsPath = LOG_DIR.resolve("tmd_parts.csv");
       final boolean writeSpritesHeader = !Files.exists(spritesPath) || Files.size(spritesPath) == 0;
       final boolean writeDrawsHeader = !Files.exists(drawsPath) || Files.size(drawsPath) == 0;
-      final boolean writeTmdHeader = !Files.exists(tmdRectsPath) || Files.size(tmdRectsPath) == 0;
+      final boolean writeTmdHeader = !Files.exists(tmdPartsPath) || Files.size(tmdPartsPath) == 0;
 
       spritesWriter = Files.newBufferedWriter(spritesPath, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
       drawsWriter = Files.newBufferedWriter(drawsPath, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-      tmdRectsWriter = Files.newBufferedWriter(tmdRectsPath, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+      tmdPartsWriter = Files.newBufferedWriter(tmdPartsPath, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 
       if(writeSpritesHeader) {
         spritesWriter.write("id,class,u,v,w,h,vramX,vramY,clutX,clutY,translucency,drawW,drawH,r,g,b,tick\n");
@@ -174,8 +157,8 @@ public final class HdEffectSpriteLogger {
         drawsWriter.flush();
       }
       if(writeTmdHeader) {
-        tmdRectsWriter.write("id,packageId,partIndex,objIndex,tpageX,tpageY,clutX,clutY,u,v,w,h,hash,indexHash,paletteHash,blendMode,treatment,reason,tick\n");
-        tmdRectsWriter.flush();
+        tmdPartsWriter.write("package,part,block,treatment,reason,ringCount,trianglesBefore,trianglesAfter\n");
+        tmdPartsWriter.flush();
       }
 
       Runtime.getRuntime().addShutdownHook(new Thread(HdEffectSpriteLogger::close, "hdbattle-effects-log-flush"));
@@ -230,100 +213,118 @@ public final class HdEffectSpriteLogger {
     }
   }
 
-  /** FNV-1a 64-bit hash over the 16 raw 15-bit CLUT entries at {@code (clutX, clutY)}. */
-  static long hashPalette15(final Gpu gpu, final int clutX, final int clutY) {
-    long hash = 0xcbf29ce484222325L;
-    for(int i = 0; i < 16; i++) {
-      final int cx = clutX + i;
-      final int pixel15 = (cx >= 0 && cx < gpu.vramWidth && clutY >= 0 && clutY < gpu.vramHeight)
-        ? gpu.getPixel15(cx, clutY)
-        : 0;
-      hash ^= pixel15 & 0xff;
-      hash *= 0x100000001b3L;
-      hash ^= (pixel15 >>> 8) & 0xff;
-      hash *= 0x100000001b3L;
-    }
-    return hash;
+  /** Records whether {@code (packageId, partIndex, objIndex)} has not been logged yet (deduplicates to one row per part). */
+  static boolean markTmdPartSeen(final Map<TmdPartLogKey, Boolean> map, final int packageId, final int partIndex, final int objIndex) {
+    return map.putIfAbsent(new TmdPartLogKey(packageId, partIndex, objIndex), Boolean.TRUE) == null;
   }
 
-  /** Logs a distinct eligible 3D effect face rectangle and saves its decoded PNG once. */
-  public static void logTmdRect(
-    final Gpu gpu,
+  /** Formats one {@code tmd_parts.csv} line for a 3D effect part. */
+  public static String formatTmdPartCsvRow(
     final int packageId,
     final int partIndex,
     final int objIndex,
-    final int tpageX,
-    final int tpageY,
-    final int clutX,
-    final int clutY,
-    final int u,
-    final int v,
-    final int w,
-    final int h,
-    final long hash,
-    final long indexHash,
-    final long paletteHash,
-    final String blendMode,
+    final String block,
     final String treatment,
     final String reason,
-    @Nullable final int[] decodedArgb
+    final int ringCount,
+    final int trianglesBefore,
+    final int trianglesAfter
+  ) {
+    final String partLabel = objIndex == 0 ? Integer.toString(partIndex) : (partIndex + ":" + objIndex);
+    return String.format(
+      Locale.ROOT,
+      "%d,%s,%s,%s,%s,%d,%d,%d%n",
+      packageId,
+      partLabel,
+      sanitizeCsv(block),
+      sanitizeCsv(treatment),
+      sanitizeCsv(reason),
+      ringCount,
+      trianglesBefore,
+      trianglesAfter
+    );
+  }
+
+  private static String sanitizeCsv(@Nullable final String value) {
+    if(value == null || value.isEmpty()) {
+      return "none";
+    }
+    return value.replace(',', ';').replace('\n', ' ').replace('\r', ' ');
+  }
+
+  /** Logs a single row per 3D effect part (not per tick) to {@code tmd_parts.csv}. */
+  public static void logTmdPart(
+    final int packageId,
+    final int partIndex,
+    final int objIndex,
+    final String block,
+    final String treatment,
+    final String reason,
+    final int ringCount,
+    final int trianglesBefore,
+    final int trianglesAfter
   ) {
     if(!ENABLED || failed) {
       return;
     }
 
     synchronized(SEEN) {
-      if(!ensureInitialized() || tmdRectsWriter == null) {
+      if(!ensureInitialized() || tmdPartsWriter == null) {
         return;
       }
 
-      final TmdRectKey key = new TmdRectKey(
-        packageId, partIndex, objIndex,
-        tpageX, tpageY, clutX, clutY,
-        u, v, w, h,
-        hash, indexHash, paletteHash,
-        treatment
-      );
-      if(SEEN_TMD_RECTS.containsKey(key)) {
-        return;
-      }
-      final int id = nextTmdRectId++;
-      SEEN_TMD_RECTS.put(key, id);
+      writeTmdPartLocked(tmdPartsWriter, packageId, partIndex, objIndex, block, treatment, reason, ringCount, trianglesBefore, trianglesAfter);
+    }
+  }
 
-      final int tick = Scus94491BpeSegment_800b.tickCount_800bb0fc;
-      final String hashText = hash != 0L ? String.format(Locale.ROOT, "0x%016x", hash) : "";
-      final String indexHashText = indexHash != 0L ? String.format(Locale.ROOT, "0x%016x", indexHash) : "";
-      final String paletteHashText = paletteHash != 0L ? String.format(Locale.ROOT, "0x%016x", paletteHash) : "";
-      try {
-        tmdRectsWriter.write(String.format(
-          Locale.ROOT,
-          "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s,%s,%s,%s,%s,%d%n",
-          id, packageId, partIndex, objIndex, tpageX, tpageY, clutX, clutY, u, v, w, h,
-          hashText, indexHashText, paletteHashText, blendMode, treatment, reason, tick
-        ));
-        tmdRectsWriter.flush();
-      } catch(final IOException e) {
-        failed = true;
-        LOGGER.warn("Failed to write tmd_rects.csv", e);
-        return;
-      }
+  private static void writeTmdPartLocked(
+    final BufferedWriter writer,
+    final int packageId,
+    final int partIndex,
+    final int objIndex,
+    final String block,
+    final String treatment,
+    final String reason,
+    final int ringCount,
+    final int trianglesBefore,
+    final int trianglesAfter
+  ) {
+    if(!markTmdPartSeen(SEEN_TMD_PARTS, packageId, partIndex, objIndex)) {
+      return;
+    }
 
-      final int absW = Math.abs(w);
-      final int absH = Math.abs(h);
-      if(absW > 0 && absH > 0) {
-        final int[] pixels = decodedArgb != null
-          ? decodedArgb
-          : readSprite4BitArgb(gpu, u, v, w, h, tpageX, tpageY, clutX, clutY, false);
-        if(pixels != null && pixels.length == absW * absH) {
-          final BufferedImage image = new BufferedImage(absW, absH, BufferedImage.TYPE_INT_ARGB);
-          image.setRGB(0, 0, absW, absH, pixels, 0, absW);
-          try {
-            ImageIO.write(image, "png", LOG_DIR.resolve("tmd_" + id + ".png").toFile());
-          } catch(final IOException e) {
-            LOGGER.warn("Failed to write TMD rect PNG tmd_%d.png", id, e);
-          }
-        }
-      }
+    try {
+      writer.write(formatTmdPartCsvRow(
+        packageId, partIndex, objIndex, block, treatment, reason, ringCount, trianglesBefore, trianglesAfter
+      ));
+      writer.flush();
+    } catch(final IOException e) {
+      failed = true;
+      LOGGER.warn("Failed to write tmd_parts.csv", e);
+    }
+  }
+
+  static void logTmdPartToWriterForTests(
+    final BufferedWriter writer,
+    final int packageId,
+    final int partIndex,
+    final int objIndex,
+    final String block,
+    final String treatment,
+    final String reason,
+    final int ringCount,
+    final int trianglesBefore,
+    final int trianglesAfter
+  ) {
+    synchronized(SEEN) {
+      writeTmdPartLocked(writer, packageId, partIndex, objIndex, block, treatment, reason, ringCount, trianglesBefore, trianglesAfter);
+    }
+  }
+
+  static void resetTmdPartLogForTests() {
+    synchronized(SEEN) {
+      SEEN_TMD_PARTS.clear();
+      failed = false;
     }
   }
 
@@ -589,12 +590,12 @@ public final class HdEffectSpriteLogger {
         LOGGER.warn("Failed to close draws.csv", e);
       }
       try {
-        if(tmdRectsWriter != null) {
-          tmdRectsWriter.close();
-          tmdRectsWriter = null;
+        if(tmdPartsWriter != null) {
+          tmdPartsWriter.close();
+          tmdPartsWriter = null;
         }
       } catch(final IOException e) {
-        LOGGER.warn("Failed to close tmd_rects.csv", e);
+        LOGGER.warn("Failed to close tmd_parts.csv", e);
       }
     }
   }

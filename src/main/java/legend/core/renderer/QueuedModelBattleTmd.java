@@ -4,6 +4,7 @@ import legend.core.LitModel;
 import legend.core.gte.MV;
 import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.combat.hd.HdEffects;
+import legend.game.tmd.TmdRingSubdivider;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -13,7 +14,6 @@ import org.lwjgl.BufferUtils;
 import javax.annotation.Nullable;
 import java.nio.FloatBuffer;
 
-import static legend.core.GameEngine.GPU;
 import static legend.core.GameEngine.RENDERER;
 
 public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, QueuedModelBattleTmd> implements LitModel {
@@ -22,7 +22,7 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   @Nullable
   private final ShaderOptionsBattleTmdEffect effectShaderOptions;
   @Nullable
-  private FloatBuffer effectRectBuffer;
+  private FloatBuffer effectBlockBuffer;
   private final Vector3f tempColour = new Vector3f();
 
   private final Matrix4f lightTransforms = new Matrix4f();
@@ -41,6 +41,12 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   private final Vector3f battleColour = new Vector3f();
   @Nullable
   private HdEffects.TmdEffectPlan effectPlan;
+  @Nullable
+  private Obj originalObj;
+  @Nullable
+  private Obj roundedObj;
+  @Nullable
+  private TmdRingSubdivider.Stats roundedStats;
   private boolean usingEffectShader;
 
   public QueuedModelBattleTmd(final RenderBatch batch, final Shader<ShaderOptionsBattleTmd> shader, final ShaderOptionsBattleTmd shaderOptions, final FloatBuffer lightingBuffer) {
@@ -89,8 +95,8 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     return this;
   }
 
-  public QueuedModelBattleTmd ctmdFlags(final int ctmdFlags) {
-    this.ctmdFlags = ctmdFlags;
+  public QueuedModelBattleTmd ctmdFlags(final int flags) {
+    this.ctmdFlags = flags;
     return this;
   }
 
@@ -99,9 +105,20 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     return this;
   }
 
-  /** Attaches a verified per-face effect plan to this draw; {@code null} leaves it on the original shader. */
+  /** Attaches a texture-block effect plan (and optional cached rounded mesh) to this draw. */
   public QueuedModelBattleTmd effectTmdPlan(@Nullable final HdEffects.TmdEffectPlan plan) {
+    return this.effectTmdPlan(plan, null, null);
+  }
+
+  public QueuedModelBattleTmd effectTmdPlan(
+    @Nullable final HdEffects.TmdEffectPlan plan,
+    @Nullable final Obj roundedObj,
+    @Nullable final TmdRingSubdivider.Stats roundedStats
+  ) {
     this.effectPlan = plan;
+    this.roundedObj = roundedObj;
+    this.roundedStats = roundedStats;
+    this.originalObj = this.obj;
     return this;
   }
 
@@ -133,6 +150,9 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     this.ctmdFlags = 0;
     this.battleColour.zero();
     this.effectPlan = null;
+    this.originalObj = null;
+    this.roundedObj = null;
+    this.roundedStats = null;
     this.usingEffectShader = false;
   }
 
@@ -165,16 +185,23 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
 
   @Override
   public void useShader(final int modelIndex, final int discardMode) {
-    final boolean hasOverrides = this.clutOverride.x != 0.0f || this.tpageOverride.x != 0.0f || this.uvOffset.x != 0.0f || this.uvOffset.y != 0.0f;
+    final boolean hasOverrides = hasEffectDrawOverrides(this.clutOverride.x, this.clutOverride.y, this.tpageOverride.x, this.tpageOverride.y);
     final HdEffects.TmdEffectPlan plan = this.effectPlan;
     final boolean hasAnimatedClut = plan != null && RENDERER != null && HdEffects.hasAnimatedClut(plan, RENDERER::isClutAnimated);
     final int mode = HdEffects.resolveBattleTmdMode(HdEffects.MODE, plan != null && plan.hasAnyEligible() && !hasOverrides && !hasAnimatedClut, HdEffects.compareStep());
     final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
+    final boolean rangedDraw = this.startVertex != 0 || this.vertexCount != 0;
+    final boolean useRoundedMesh = resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
     final boolean useEffect = mode != 0 && discardMode != 1 && shaderUsable;
     this.usingEffectShader = useEffect;
 
-    if(plan != null && discardMode != 1 && HdEffectSpriteLogger.ENABLED && GPU != null) {
-      HdEffects.logTmdDraw(GPU, plan, HdEffects.MODE, mode, useEffect, hasOverrides, hasAnimatedClut, shaderUsable);
+    if(this.originalObj != null) {
+      this.obj = useRoundedMesh ? this.roundedObj : this.originalObj;
+    }
+
+    if(plan != null && discardMode != 1 && HdEffectSpriteLogger.ENABLED) {
+      final String roundOverrideReason = rangedDraw ? "ranged_draw" : null;
+      HdEffects.logTmdPartDraw(plan, HdEffects.MODE, mode, useEffect, hasOverrides, hasAnimatedClut, shaderUsable, this.roundedStats, roundOverrideReason);
     }
 
     if(useEffect) {
@@ -189,20 +216,19 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
       opts.usePs1Depth(this.usePs1Depth);
       opts.ctmdFlags(this.ctmdFlags);
       opts.battleColour(this.battleColour);
-      if(this.effectRectBuffer == null) {
-        this.effectRectBuffer = BufferUtils.createFloatBuffer(HdEffects.TMD_RECT_BUFFER_FLOATS);
+      if(this.effectBlockBuffer == null) {
+        this.effectBlockBuffer = BufferUtils.createFloatBuffer(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
       }
-      final int rectCount = HdEffects.packTmdRectBuffer(
+      final int blockCount = HdEffects.packTmdBlockBuffer(
         plan,
         mode,
-        this.effectRectBuffer,
+        this.effectBlockBuffer,
         RENDERER != null ? RENDERER::isClutAnimated : null
       );
-      this.effectRectBuffer.position(0).limit(HdEffects.TMD_RECT_BUFFER_FLOATS);
+      this.effectBlockBuffer.position(0).limit(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
       opts.effectTmdMode(mode);
-      opts.effectRectCount(rectCount);
-      opts.effectRectOverflowMode(plan.overflowMode());
-      opts.effectRects(this.effectRectBuffer);
+      opts.effectBlockCount(blockCount);
+      opts.effectBlocks(this.effectBlockBuffer);
       return;
     }
 
@@ -211,6 +237,14 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     this.shaderOptions.usePs1Depth(this.usePs1Depth);
     this.shaderOptions.ctmdFlags(this.ctmdFlags);
     this.shaderOptions.battleColour(this.battleColour);
+  }
+
+  public static boolean resolveUseRoundedMesh(final int mode, final boolean shaderUsable, final boolean hasRoundedObj, final boolean rangedDraw) {
+    return mode != 0 && shaderUsable && hasRoundedObj && !rangedDraw;
+  }
+
+  public static boolean hasEffectDrawOverrides(final float clutX, final float clutY, final float tpageX, final float tpageY) {
+    return clutX != 0.0f || clutY != 0.0f || tpageX != 0.0f || tpageY != 0.0f;
   }
 
   @Override

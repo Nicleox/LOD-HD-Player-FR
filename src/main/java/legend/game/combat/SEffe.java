@@ -1745,6 +1745,7 @@ public final class SEffe {
     final DeffTmdRenderer14 diff = (DeffTmdRenderer14)diffState.effect_44;
     final TmdObjTable1c sourceModel = source.tmd_08;
     final TmdObjTable1c diffModel = diff.tmd_08;
+    HdEffects.markVerticesAnimated(sourceModel);
     final VertexDifferenceAnimation18 animation = state.innerStruct_00;
     animation.tmd = sourceModel;
     animation.ticksRemaining_00 = ticks;
@@ -1790,6 +1791,7 @@ public final class SEffe {
 
     final DeffTmdRenderer14 v1 = (DeffTmdRenderer14)SCRIPTS.getObject(script.params_20[1].get(), EffectManagerData6c.class).effect_44;
     final TmdObjTable1c tmd = v1.tmd_08;
+    HdEffects.markVerticesAnimated(tmd);
 
     final ScriptState<EffectManagerData6c<EffectManagerParams.FrozenJetType>> state = allocateEffectManager(
       "FrozenJetEffect28",

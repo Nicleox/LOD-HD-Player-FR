@@ -448,18 +448,22 @@ public final class Models {
       return;
     }
 
-    GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x & 0xffff, y & 0xffff, w, h));
+    if(legend.game.combat.hd.HdEffects.isSmooth()) {
+      final legend.core.gpu.Rect4i copy = new legend.core.gpu.Rect4i(x & 0xffff, y & 0xffff, w, h);
+      GPU.enqueueVramMetadata(() -> legend.game.combat.hd.HdEffects.markTextureBlockScrollingV(copy));
+    }
+    GPU.queueCommand(1, new GpuCommandCopyVramToVram(960, 256, x & 0xffff, y & 0xffff, w, h, true));
 
     secondaryYOffsetH /= 16;
     h -= secondaryYOffsetH;
 
     if((short)copyMode == 0) {
-      GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + h, 960, 256, w, secondaryYOffsetH));
-      GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, secondaryYOffsetH + 256, w, h));
+      GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + h, 960, 256, w, secondaryYOffsetH, true));
+      GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, secondaryYOffsetH + 256, w, h, true));
     } else {
       //LAB_80022358
-      GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, h + 256, w, secondaryYOffsetH));
-      GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + secondaryYOffsetH, 960, 256, w, h));
+      GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y, 960, h + 256, w, secondaryYOffsetH, true));
+      GPU.queueCommand(1, new GpuCommandCopyVramToVram(x, y + secondaryYOffsetH, 960, 256, w, h, true));
     }
     //LAB_80022440
   }
