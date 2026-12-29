@@ -1,29 +1,42 @@
-name: 报告问题 / Report a problem
-description: 游戏、安装或翻译的问题 / A game, setup or translation problem
+name: Signaler un problème
+description: Un problème avec le launcher, l'installation ou le jeu en français
 body:
   - type: markdown
     attributes:
       value: |
-        请不要上传光盘镜像、游戏文件或存档。如果窗口里显示了记录文件的位置，可以附上那个文件；里面可能有你的文件夹名，请先看一下。截图里也请不要露出个人信息。
-        Please don't upload disc images, game files or saves. If the window showed where a log file is, you can attach that file; it may contain your folder names, so look through it first. Don't show personal details in screenshots.
+        Ne joins jamais d'image de disque ni de fichier du jeu. Ne joins pas de sauvegarde qui contient des informations privées, comme ton nom.
+        Relis le rapport et les captures avant de les envoyer : ils sont publics.
+        Ce projet ne fournit pas les disques. Les demandes de fichiers du jeu sont fermées sans réponse.
   - type: input
+    id: version
     attributes:
-      label: 版本 / Version
-      placeholder: "0.2.1"
+      label: Version
+      description: Elle est affichée dans le launcher.
+      placeholder: 0.1.0-beta
     validations:
       required: true
   - type: textarea
+    id: probleme
     attributes:
-      label: 发生了什么？在游戏的哪里？ / What happened, and where in the game?
-      description: 可以附上截图。 / Screenshots are welcome.
+      label: Que s'est-il passé ?
+      description: Ce que tu faisais, ce que tu attendais, ce que tu as vu. Dans le jeu, dis à quel endroit. Une capture d'écran aide.
     validations:
       required: true
   - type: textarea
+    id: refaire
     attributes:
-      label: 怎样才能再次出现？ / How can we make it happen again?
+      label: Comment le refaire ?
+      description: Les étapes, si le problème revient à chaque fois.
+  - type: textarea
+    id: rapport
+    attributes:
+      label: Rapport du launcher
+      description: Copie le rapport depuis le launcher et colle-le ici.
+      render: text
   - type: checkboxes
+    id: verifications
     attributes:
-      label: 4K 资源包和 60 FPS / 4K pack and 60 FPS
+      label: Avant d'envoyer
       options:
-        - label: 我开启了 4K 资源包里的内容 / I had parts of the 4K pack on
-        - label: 我开启了 60 FPS 战斗 / I had 60 FPS battles on
+        - label: Je n'ai joint ni disque, ni fichier du jeu, ni information privée.
+          required: true
