@@ -1,12 +1,14 @@
 package legend.game.combat.effects;
 
-import legend.core.renderer.BufferUsage;
+import legend.core.renderer.MeshObj;
+import legend.core.renderer.QuadBuilder;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
-import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.StreamingPolyBuffer;
 import legend.core.renderer.VertexOrder;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Math;
@@ -36,6 +38,9 @@ public class GuardEffect06 implements Effect<EffectManagerParams.VoidType> {
   public short _04;
 
   private final MV transforms = new MV();
+  private final Matrix4f lineTransforms = new Matrix4f();
+  private StreamingPolyBuffer shieldBuffer;
+  private Obj capsuleLine;
 
   @Override
   public void tick(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
@@ -82,26 +87,40 @@ public class GuardEffect06 implements Effect<EffectManagerParams.VoidType> {
         managerZ = 0xffe - effectZ;
       }
 
-      final PolyBuilder builder = new PolyBuilder("Guard effect", VertexOrder.TRIANGLES)
-        .bufferUsage(BufferUsage.STREAMING)
-        .translucency(Translucency.B_PLUS_F);
+      if(this.shieldBuffer == null) {
+        this.shieldBuffer = new StreamingPolyBuffer("Guard effect", VertexOrder.TRIANGLES, Translucency.B_PLUS_F);
+      }
+      this.shieldBuffer.begin();
+      final float cr = manager.params_10.colour_1c.x / 255.0f;
+      final float cg = manager.params_10.colour_1c.y / 255.0f;
+      final float cb = manager.params_10.colour_1c.z / 255.0f;
+      final float centerShade = r / 255.0f;
 
       for(int i = 0; i < 5; i++) {
         //LAB_800d2bc0
         // Main part of shield effect
-        builder
-          .addVertex(pos[i + 1].x, pos[i + 1].y, 0.0f)
-          .rgb(manager.params_10.colour_1c.x / 255.0f, manager.params_10.colour_1c.y / 255.0f, manager.params_10.colour_1c.z / 255.0f)
-          .addVertex(pos[i + 2].x, pos[i + 2].y, 0.0f)
-          .addVertex(pos[    0].x, pos[    0].y, 0.0f)
-          .monochrome(r / 255.0f);
+        this.shieldBuffer.vertex(pos[i + 1].x, pos[i + 1].y, 0.0f, 0.0f, 1.0f, cr, cg, cb);
+        this.shieldBuffer.vertex(pos[i + 2].x, pos[i + 2].y, 0.0f, 1.0f, 1.0f, cr, cg, cb);
+        this.shieldBuffer.vertex(pos[    0].x, pos[    0].y, 0.0f, 0.5f, 0.0f, centerShade, centerShade, centerShade);
       }
 
-      final Obj obj = builder.build();
-      obj.delete(); // Mark for deletion after this frame
+      final MeshObj obj = this.shieldBuffer.upload();
+      if(obj != null) {
+        this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), (effectZ + managerZ) * 4.0f);
+        final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+          .vertices(0, this.shieldBuffer.vertexCount());
+        if(HdEffects.isMath()) {
+          queued.proceduralMode(HdEffects.PROC_RAY_SOFT);
+        }
+      }
 
-      this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), (effectZ + managerZ) * 4.0f);
-      RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+      if(this.capsuleLine == null && HdEffects.isMath()) {
+        this.capsuleLine = new QuadBuilder("Guard radiant line capsule")
+          .pos(-0.5f, 0.0f, 0.0f)
+          .size(1.0f, 1.0f)
+          .monochrome(1.0f)
+          .build();
+      }
 
       //LAB_800d2c78
       int s6 = 0x1000;
@@ -134,10 +153,29 @@ public class GuardEffect06 implements Effect<EffectManagerParams.VoidType> {
         for(int n = 0; n < 5; n++) {
           //LAB_800d2ee8
           // Radiant lines of shield effect
-          RENDERER.queueLine(new Matrix4f(), (effectZ + managerZ) * 4.0f, pos[n + 1], pos[n + 2])
-            .translucency(Translucency.B_PLUS_F)
-            .colour(r / 255.0f, g / 255.0f, b / 255.0f)
-            .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY());
+          final float lr = r / 255.0f;
+          final float lg = g / 255.0f;
+          final float lb = b / 255.0f;
+          final float lz = (effectZ + managerZ) * 4.0f;
+          if(!HdEffects.isMath() || HdEffects.FOUR_WAY) {
+            final QueuedModelStandard nativeLine = RENDERER.queueLine(this.lineTransforms, lz, pos[n + 1], pos[n + 2])
+              .translucency(Translucency.B_PLUS_F)
+              .colour(lr, lg, lb)
+              .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY());
+            if(HdEffects.FOUR_WAY) {
+              nativeLine.proceduralVariant(false);
+            }
+          }
+          if(this.capsuleLine != null) {
+            final QueuedModelStandard hdLine = RENDERER.queueLine(this.capsuleLine, this.lineTransforms, lz, pos[n + 1], pos[n + 2], 2.4f)
+              .translucency(Translucency.B_PLUS_F)
+              .colour(lr, lg, lb)
+              .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY())
+              .proceduralMode(HdEffects.PROC_CAPSULE_STREAK);
+            if(HdEffects.FOUR_WAY) {
+              hdLine.proceduralVariant(true);
+            }
+          }
         }
 
         //LAB_800d2fa4
@@ -147,6 +185,13 @@ public class GuardEffect06 implements Effect<EffectManagerParams.VoidType> {
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
-
+    if(this.shieldBuffer != null) {
+      this.shieldBuffer.delete();
+      this.shieldBuffer = null;
+    }
+    if(this.capsuleLine != null) {
+      this.capsuleLine.delete();
+      this.capsuleLine = null;
+    }
   }
 }

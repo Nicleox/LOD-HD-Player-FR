@@ -3,6 +3,7 @@ package legend.game.combat.effects;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import legend.core.renderer.BufferUsage;
+import legend.core.renderer.MeshObj;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.Transformations;
 import legend.core.gpu.Bpp;
@@ -11,7 +12,10 @@ import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
 import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.StreamingPolyBuffer;
+import legend.core.renderer.VertexOrder;
 import legend.game.combat.bent.BattleEntity27c;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Math;
@@ -49,6 +53,8 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
 
   private final IntList visibleFlareIndices = new IntArrayList();
   private final MV transforms = new MV();
+  private StreamingPolyBuffer flareBuffer;
+  private Translucency flareTranslucency;
 
   public LensFlareEffect50() {
     Arrays.setAll(this.instances_38, i -> new LensFlareEffectInstance3c());
@@ -106,11 +112,25 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
       final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
 
       final int flags = manager.params_10.flags_00;
+      final Translucency translucency = (flags >>> 30 & 1) != 0 ? Translucency.of(flags >>> 28 & 0b11) : null;
+      final boolean buildNative = !HdEffects.isMath() || HdEffects.FOUR_WAY;
 
       //LAB_8010c9fc
       final PolyBuilder builder = new PolyBuilder("Lens flare")
         .bufferUsage(BufferUsage.STREAMING)
         .bpp(Bpp.BITS_4);
+      StreamingPolyBuffer analytic = null;
+      if(HdEffects.isMath()) {
+        if(this.flareBuffer == null || this.flareTranslucency != translucency) {
+          if(this.flareBuffer != null) {
+            this.flareBuffer.delete();
+          }
+          this.flareBuffer = new StreamingPolyBuffer("Lens flare analytic", VertexOrder.TRIANGLES, translucency);
+          this.flareTranslucency = translucency;
+        }
+        analytic = this.flareBuffer;
+        analytic.begin();
+      }
 
       for(int i = 0; i < 5; i++) {
         final LensFlareEffectInstance3c inst = this.instances_38[i];
@@ -183,6 +203,26 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
 
               GPU.queueCommand(30, cmd);
             }
+            if(analytic != null) {
+              // Single centered quad across the 4-quadrant flare disc (eliminates quadrant seams).
+              final float halfW = displayWidth_1f8003e0 / 2.0f;
+              final float halfH = displayHeight_1f8003e4 / 2.0f;
+              final float qw = w * inst.widthScale_2e;
+              final float qh = h * inst.heightScale_30;
+              final float x0 = inst.x_04 - halfW - qw;
+              final float y0 = inst.y_06 - halfH - qh;
+              final float x1 = inst.x_04 - halfW + qw;
+              final float y1 = inst.y_06 - halfH + qh;
+              final float rf = r / 255.0f;
+              final float gf = g / 255.0f;
+              final float bf = b / 255.0f;
+              analytic.vertex(x0, y0, 0.0f, 0.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x1, y0, 0.0f, 1.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x0, y1, 0.0f, 0.0f, 1.0f, rf, gf, bf);
+              analytic.vertex(x0, y1, 0.0f, 0.0f, 1.0f, rf, gf, bf);
+              analytic.vertex(x1, y0, 0.0f, 1.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x1, y1, 0.0f, 1.0f, 1.0f, rf, gf, bf);
+            }
           } else {
             //LAB_8010ceec
             final int halfW = displayWidth_1f8003e0 / 2;
@@ -228,6 +268,17 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
             }
 
             GPU.queueCommand(30, cmd);
+            if(analytic != null) {
+              final float rf = r / 255.0f;
+              final float gf = g / 255.0f;
+              final float bf = b / 255.0f;
+              analytic.vertex(x, y, 0.0f, 0.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x + w2, y, 0.0f, 1.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x, y + h2, 0.0f, 0.0f, 1.0f, rf, gf, bf);
+              analytic.vertex(x, y + h2, 0.0f, 0.0f, 1.0f, rf, gf, bf);
+              analytic.vertex(x + w2, y, 0.0f, 1.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x + w2, y + h2, 0.0f, 1.0f, 1.0f, rf, gf, bf);
+            }
           }
         }
         //LAB_8010d198
@@ -238,7 +289,24 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
         builder.translucency(Translucency.of(flags >>> 28 & 0b11));
       }
 
-      this.renderPolyObj(builder);
+      if(buildNative) {
+        this.renderPolyObj(builder);
+      } else {
+        this.visibleFlareIndices.clear();
+      }
+      if(analytic != null && !analytic.isEmpty()) {
+        final MeshObj obj = analytic.upload();
+        if(obj != null) {
+          this.transforms.identity();
+          this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 120.0f);
+          final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+            .vertices(0, analytic.vertexCount())
+            .proceduralMode(HdEffects.PROC_LENS_FLARE);
+          if(HdEffects.FOUR_WAY) {
+            queued.proceduralVariant(true);
+          }
+        }
+      }
     }
     //LAB_8010d1ac
   }
@@ -252,13 +320,17 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
       final int flareIndex = this.visibleFlareIndices.getInt(i);
       this.transforms.identity();
       this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 120.0f);
+      final QueuedModelStandard queued;
       if(flareIndex == 0) {
         vertexIndexOffset = 18;
-        RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+        queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
           .vertices(i * 24, 24);
       } else {
-        RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+        queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
           .vertices(vertexIndexOffset + i * 6, 6);
+      }
+      if(HdEffects.FOUR_WAY) {
+        queued.proceduralVariant(false);
       }
     }
 
@@ -267,7 +339,10 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
-
+    if(this.flareBuffer != null) {
+      this.flareBuffer.delete();
+      this.flareBuffer = null;
+    }
   }
 
   private static final int[] lensFlareGlowScales_800fb8fc = {0xf0, 0xa0, 0x60, 0x30, 0x10};

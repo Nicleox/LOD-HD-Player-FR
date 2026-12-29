@@ -156,6 +156,8 @@ public final class HdEffects {
   public static final int PROC_BOKEH_DOT = -1;
   public static final int PROC_CAPSULE_STREAK = -2;
   public static final int PROC_RAY_SOFT = -3;
+  public static final int PROC_LENS_FLARE = -4;
+  public static final int PROC_ELECTRIC_BOLT = -5;
   /** Dedicated {@code effectTmdMode} in {@code battle_tmd_effect.fsh} for analytic ground shadows. */
   public static final int PROC_SHADOW_ELLIPSE = 8;
   /** FNV-1a 64-bit hash of the decoded 32x32 ARGB pixels of the sparkle star sprite. */

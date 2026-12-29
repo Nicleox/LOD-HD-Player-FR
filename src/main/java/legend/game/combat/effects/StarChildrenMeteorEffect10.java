@@ -7,6 +7,9 @@ import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
 import legend.core.renderer.QuadBuilder;
+import legend.game.combat.hd.EffectShapeCatalog;
+import legend.game.combat.hd.HdEffectSpriteLogger;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 
@@ -23,6 +26,8 @@ public class StarChildrenMeteorEffect10 implements Effect<EffectManagerParams.Vo
 
   private Obj obj;
   private final MV transforms = new MV();
+  private int mathShape;
+  private int mathVramGeneration = -1;
 
   public StarChildrenMeteorEffect10(final int count) {
     this.count_00 = count;
@@ -70,8 +75,34 @@ public class StarChildrenMeteorEffect10 implements Effect<EffectManagerParams.Vo
       final QueuedModelStandard model = RENDERER.queueOrthoModel(this.obj, this.transforms, QueuedModelStandard.class)
         .colour(r / 255.0f, g / 255.0f, b / 255.0f);
 
-      if((flags >>> 30 & 1) != 0) {
-        model.translucency(Translucency.of(flags >>> 28 & 0x3));
+      final int translucency = (flags >>> 30 & 1) != 0 ? flags >>> 28 & 0x3 : -1;
+      if(translucency >= 0) {
+        model.translucency(Translucency.of(translucency));
+        if(HdEffects.isSmooth()) {
+          final int sw = this.metrics_04.w_04 & 0xff;
+          final int sh = this.metrics_04.h_05 & 0xff;
+          final float[] rect = HdEffects.normalizeSpriteRect(leftU, bottomV, sw, sh);
+          if(HdEffects.isMath() && GPU != null) {
+            final int gen = GPU.vramGeneration();
+            if(gen != this.mathVramGeneration) {
+              this.mathShape = HdEffects.resolveSpriteShape(GPU, leftU, bottomV, sw, sh, vramX, vramY, clutX, clutY);
+              this.mathVramGeneration = gen;
+            }
+          } else {
+            this.mathShape = 0;
+          }
+          if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
+            model.mathSprite(this.mathShape, rect[0], rect[1], rect[2], rect[3], clutX, clutY);
+            if(this.mathShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
+              model.spriteUsedClutMask(HdEffects.resolveSpriteUsedClutMask(GPU, leftU, bottomV, sw, sh, vramX, vramY, clutX, clutY));
+            }
+          } else {
+            model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);
+          }
+        }
+      }
+      if(HdEffectSpriteLogger.ENABLED) {
+        HdEffectSpriteLogger.log("StarChildrenMeteorEffect10", leftU, bottomV, this.metrics_04.w_04 & 0xff, this.metrics_04.h_05 & 0xff, vramX, vramY, clutX, clutY, translucency, w, h, r / 255.0f, g / 255.0f, b / 255.0f);
       }
     }
   }
