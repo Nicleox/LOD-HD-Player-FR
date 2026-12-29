@@ -197,6 +197,9 @@ public class QuadParticle extends ParticleEffectData98 {
             } else {
               model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
             }
+            if(HdEffects.isMath()) {
+              model.interpolateOrtho(this, inst);
+            }
           }
           if(HdEffectSpriteLogger.ENABLED) {
             final float drawW = (float)java.lang.Math.hypot(this.transforms.m00, this.transforms.m01);
@@ -243,6 +246,9 @@ public class QuadParticle extends ParticleEffectData98 {
                   }
                 } else {
                   model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
+                }
+                if(HdEffects.isMath()) {
+                  model.interpolateOrtho(this, particleSub);
                 }
               }
               if(HdEffectSpriteLogger.ENABLED) {

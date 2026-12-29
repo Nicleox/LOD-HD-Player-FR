@@ -163,6 +163,7 @@ public class LineParticle extends ParticleEffectData98 {
       if(HdEffects.isMath()) {
         if(this.capsuleBuffer == null) {
           this.capsuleBuffer = new StreamingPolyBuffer("Line particle capsule", VertexOrder.TRIANGLES, Translucency.B_PLUS_F);
+          this.capsuleBuffer.enableSubframeBlend();
         }
         this.capsuleBuffer.capsuleSegment(
           particleMetrics.p0.x, particleMetrics.p0.y, z,
@@ -201,6 +202,8 @@ public class LineParticle extends ParticleEffectData98 {
           .proceduralMode(HdEffects.PROC_CAPSULE_STREAK);
         if(HdEffects.FOUR_WAY) {
           queued.proceduralVariant(true);
+        } else if(RENDERER.isInterpolating()) {
+          RENDERER.addPoseBlender(this.capsuleBuffer::blendSubframe);
         }
       }
     }

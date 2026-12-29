@@ -196,8 +196,9 @@ public class FrameInterpolator {
 
   private void captureBatch(final RenderBatch batch) {
     final int firstBlend = this.blends.size();
-    // UI and everything else in the ortho pool is never blended, it has to show the actual state of the game
-    this.capturePool(batch.modelPool);
+    // UI/HUD in the ortho pool stays unblended unless a 2D battle particle explicitly opts in via interpolateOrtho().
+    this.capturePool(batch.modelPool, false);
+    this.capturePool(batch.orthoPool, true);
 
     final List<Blend> batchBlends = this.blends.subList(firstBlend, this.blends.size());
 
@@ -223,13 +224,13 @@ public class FrameInterpolator {
     this.blendedBatches.add(batch);
   }
 
-  private void capturePool(final QueuePool<QueuedModel<?, ?>> pool) {
+  private void capturePool(final QueuePool<QueuedModel<?, ?>> pool, final boolean orthoOnly) {
     final int firstBlend = this.blends.size();
 
     for(int i = 0; i < pool.size(); i++) {
       final QueuedModel<?, ?> model = pool.get(i);
 
-      if(model.interpolationMode == InterpolationMode.NONE) {
+      if(model.interpolationMode == InterpolationMode.NONE || (orthoOnly && !model.interpolateOrtho)) {
         continue;
       }
 

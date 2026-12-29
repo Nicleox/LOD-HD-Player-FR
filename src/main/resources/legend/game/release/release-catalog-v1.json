@@ -1921,7 +1921,7 @@
     "gfx/shaders/skinned.vsh": "aee08399a9eca9c11e276bc5ad1246eab545d4d77815276e6efcf9c5ceae261a",
     "gfx/shaders/skinned_pbr.fsh": "30149205299641afe301972cbe5b9e47ee76be5b789f4ddb7def9df821bcf477",
     "gfx/shaders/skinned_pbr.vsh": "34d781da1f06fe57e0086ec8b24e86452b31b8378f92943c97342e314d2306ee",
-    "gfx/shaders/standard.fsh": "489e65642542a6823ebc096591b0785e348675fafca2467bf1d21c236ed664b8",
+    "gfx/shaders/standard.fsh": "a15ca6a6967a5941d454fe3cf82f1bf1458b87837b3f534d88d95662b426b516",
     "gfx/shaders/standard.vsh": "50300e2c14b88eb304e02ab7b1187cccb36a7add497e70bb864f10fcb328e334",
     "gfx/shaders/tmd.fsh": "01a46850515742936074aa5ab49bfe537e7109196590cf78d52de11b3308537a",
     "gfx/shaders/tmd.gsh": "6fb0463fc159c0683d1d3677ffe54309a8143ef1f72c0323978533fc46916627",

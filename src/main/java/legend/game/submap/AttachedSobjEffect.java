@@ -7,11 +7,14 @@ import legend.core.gpu.Bpp;
 import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
+import legend.core.renderer.MeshObj;
 import legend.core.renderer.PolyBuilder;
 import legend.core.renderer.QuadBuilder;
+import legend.core.renderer.StreamingPolyBuffer;
 import legend.core.renderer.Translucency;
 import legend.core.renderer.VertexOrder;
 import legend.game.PoolList;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.RunningScript;
 import legend.game.scripting.ScriptState;
 import legend.game.tmd.TmdObjLoader;
@@ -54,6 +57,7 @@ public class AttachedSobjEffect {
   private Obj tmdDust;
   private Obj footprints;
   private Obj quadDust;
+  private final StreamingPolyBuffer[] lawPodBuffers = new StreamingPolyBuffer[4];
   private final MV transforms = new MV();
 
   @Method(0x800f0370L)
@@ -114,6 +118,12 @@ public class AttachedSobjEffect {
         .build();
     }
 
+    for(int i = 0; i < this.lawPodBuffers.length; i++) {
+      if(this.lawPodBuffers[i] != null) {
+        this.lawPodBuffers[i].delete();
+        this.lawPodBuffers[i] = null;
+      }
+    }
     this.lawPodTrail_800d4f90.clear();
     this.lawPodTrailCount_800f9e78 = 0;
   }
@@ -397,10 +407,19 @@ public class AttachedSobjEffect {
           }
         }
 
-        RENDERER.queueModel(this.footprints, inst.transforms, QueuedModelStandard.class)
+        final QueuedModelStandard fpModel = RENDERER.queueModel(this.footprints, inst.transforms, QueuedModelStandard.class)
           .vertices(inst.textureIndex_02 * 4, 4)
           .monochrome(inst.brightness_48)
           .screenspaceOffset(GPU.getOffsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120);
+        if(HdEffects.isSmooth()) {
+          if(inst.textureIndex_02 == 0) {
+            fpModel.smoothSprite(96.0f, 0.0f, 16.0f, 32.0f);
+          } else if(inst.textureIndex_02 == 1) {
+            fpModel.smoothSprite(112.0f, 0.0f, 16.0f, 32.0f);
+          } else {
+            fpModel.smoothSprite(0.0f, 64.0f, 24.0f, 24.0f);
+          }
+        }
         inst.tick_04++;
       } else {
         inst.free();
@@ -430,8 +449,11 @@ public class AttachedSobjEffect {
 
         inst.transforms.scaling(inst.size_08);
         inst.transforms.transfer.set(GPU.getOffsetX() + screenOffsetX - inst.x_18 + inst.sxy0_20.x, GPU.getOffsetY() + screenOffsetY - inst.y_1c + inst.sxy0_20.y, inst.z_4c * 4.0f);
-        RENDERER.queueOrthoModel(this.quadDust, inst.transforms, QueuedModelStandard.class)
+        final QueuedModelStandard dustModel = RENDERER.queueOrthoModel(this.quadDust, inst.transforms, QueuedModelStandard.class)
           .monochrome(inst.brightness_48);
+        if(HdEffects.isSmooth()) {
+          dustModel.smoothSprite(64.0f, 0.0f, 32.0f, 32.0f);
+        }
         inst.tick_04++;
       } else {
         inst.free();
@@ -455,8 +477,17 @@ public class AttachedSobjEffect {
 
     averageZ /= countZ;
 
-    final PolyBuilder builder = new PolyBuilder("Law pod trail", VertexOrder.TRIANGLES)
-      .bufferUsage(BufferUsage.STREAMING);
+    final boolean useProcedural = HdEffects.isMath();
+    final PolyBuilder builder = useProcedural
+      ? null
+      : new PolyBuilder("Law pod trail", VertexOrder.TRIANGLES).bufferUsage(BufferUsage.STREAMING);
+    if(useProcedural) {
+      for(final StreamingPolyBuffer buf : this.lawPodBuffers) {
+        if(buf != null) {
+          buf.begin();
+        }
+      }
+    }
 
     //LAB_800f09c0
     for(int i = 0; i < this.lawPodTrail_800d4f90.size(); i++) {
@@ -473,16 +504,35 @@ public class AttachedSobjEffect {
         }
 
         //LAB_800f0d18
-
-        builder
-          .translucency(Translucency.of(segment.tpage_04 >>> 5 & 0b11))
-          .addVertex(segment.originVerts01_24.vert0_00.x, segment.originVerts01_24.vert0_00.y, segment.z_20 - averageZ)
-          .rgb(segment.colour_14)
-          .addVertex(segment.originVerts01_24.vert1_08.x, segment.originVerts01_24.vert1_08.y, segment.z_20 - averageZ)
-          .addVertex(segment.endpointVerts23_28.vert0_00.x, segment.endpointVerts23_28.vert0_00.y, segment.z_20 - averageZ)
-          .addVertex(segment.originVerts01_24.vert1_08.x, segment.originVerts01_24.vert1_08.y, segment.z_20 - averageZ)
-          .addVertex(segment.endpointVerts23_28.vert0_00.x, segment.endpointVerts23_28.vert0_00.y, segment.z_20 - averageZ)
-          .addVertex(segment.endpointVerts23_28.vert1_08.x, segment.endpointVerts23_28.vert1_08.y, segment.z_20 - averageZ);
+        final int tIndex = segment.tpage_04 >>> 5 & 0b11;
+        final float sz = segment.z_20 - averageZ;
+        if(useProcedural) {
+          StreamingPolyBuffer buf = this.lawPodBuffers[tIndex];
+          if(buf == null) {
+            buf = new StreamingPolyBuffer("Law pod trail HD " + tIndex, VertexOrder.TRIANGLES, Translucency.of(tIndex));
+            buf.begin();
+            this.lawPodBuffers[tIndex] = buf;
+          }
+          final float cr = segment.colour_14.x;
+          final float cg = segment.colour_14.y;
+          final float cb = segment.colour_14.z;
+          buf.vertex(segment.originVerts01_24.vert0_00.x, segment.originVerts01_24.vert0_00.y, sz, 0.0f, 0.0f, cr, cg, cb);
+          buf.vertex(segment.originVerts01_24.vert1_08.x, segment.originVerts01_24.vert1_08.y, sz, 1.0f, 0.0f, cr, cg, cb);
+          buf.vertex(segment.endpointVerts23_28.vert0_00.x, segment.endpointVerts23_28.vert0_00.y, sz, 0.0f, 1.0f, cr, cg, cb);
+          buf.vertex(segment.originVerts01_24.vert1_08.x, segment.originVerts01_24.vert1_08.y, sz, 1.0f, 0.0f, cr, cg, cb);
+          buf.vertex(segment.endpointVerts23_28.vert0_00.x, segment.endpointVerts23_28.vert0_00.y, sz, 0.0f, 1.0f, cr, cg, cb);
+          buf.vertex(segment.endpointVerts23_28.vert1_08.x, segment.endpointVerts23_28.vert1_08.y, sz, 1.0f, 1.0f, cr, cg, cb);
+        } else {
+          builder
+            .translucency(Translucency.of(tIndex))
+            .addVertex(segment.originVerts01_24.vert0_00.x, segment.originVerts01_24.vert0_00.y, sz)
+            .rgb(segment.colour_14)
+            .addVertex(segment.originVerts01_24.vert1_08.x, segment.originVerts01_24.vert1_08.y, sz)
+            .addVertex(segment.endpointVerts23_28.vert0_00.x, segment.endpointVerts23_28.vert0_00.y, sz)
+            .addVertex(segment.originVerts01_24.vert1_08.x, segment.originVerts01_24.vert1_08.y, sz)
+            .addVertex(segment.endpointVerts23_28.vert0_00.x, segment.endpointVerts23_28.vert0_00.y, sz)
+            .addVertex(segment.endpointVerts23_28.vert1_08.x, segment.endpointVerts23_28.vert1_08.y, sz);
+        }
 
         segment.tick_00++;
       } else {
@@ -491,11 +541,23 @@ public class AttachedSobjEffect {
       }
     }
 
-    final Obj obj = builder.build();
-    obj.delete();
-
     this.transforms.transfer.set(GPU.getOffsetX() + screenOffsetX, GPU.getOffsetY() + screenOffsetY, averageZ);
-    RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+    if(useProcedural) {
+      for(final StreamingPolyBuffer buf : this.lawPodBuffers) {
+        if(buf != null && !buf.isEmpty()) {
+          final MeshObj obj = buf.upload();
+          if(obj != null) {
+            RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+              .vertices(0, buf.vertexCount())
+              .proceduralMode(HdEffects.PROC_RAY_SOFT);
+          }
+        }
+      }
+    } else {
+      final Obj obj = builder.build();
+      obj.delete();
+      RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+    }
   }
 
   @Method(0x800f0440L)
@@ -534,6 +596,12 @@ public class AttachedSobjEffect {
 
   @Method(0x800f0e7cL)
   private void deallocateLawPodTrail() {
+    for(int i = 0; i < this.lawPodBuffers.length; i++) {
+      if(this.lawPodBuffers[i] != null) {
+        this.lawPodBuffers[i].delete();
+        this.lawPodBuffers[i] = null;
+      }
+    }
     this.lawPodTrail_800d4f90.clear();
     this.lawPodTrailCount_800f9e78 = 0;
     for(int i = 0; i < 8; i++) {

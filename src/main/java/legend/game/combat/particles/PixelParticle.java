@@ -80,7 +80,8 @@ public class PixelParticle extends ParticleEffectData98 {
             final QueuedModelStandard hdDot = RENDERER.queueOrthoModel(RENDERER.centredQuadOpaque, this.mv, QueuedModelStandard.class)
               .translucency(Translucency.B_PLUS_F)
               .colour(colour)
-              .proceduralMode(HdEffects.PROC_BOKEH_DOT);
+              .proceduralMode(HdEffects.PROC_BOKEH_DOT)
+              .interpolateOrtho(this, inst);
             if(HdEffects.FOUR_WAY) {
               hdDot.proceduralVariant(true);
             }

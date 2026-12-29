@@ -115,7 +115,7 @@ class Phase2CEffectsTest {
     assertTrue(stdShader.contains("if(mode == -4)"));
     assertTrue(stdShader.contains("if(mode == -5)"));
     assertTrue(stdShader.contains("vec3 safeRgb = clamp(baseRgb, vec3(0.0), vec3(1.0));"));
-    assertTrue(stdShader.contains("applyProceduralTint(procMode, vertUv, outColour.rgb, procMask)"));
+    assertTrue(stdShader.contains("applyProceduralTint(procMode, vertUv, outColour.rgb, procMask, procFlareAa)"));
     assertTrue(stdShader.contains("float bsplineWeight(float x)"));
     assertTrue(stdShader.contains("else if(useSmooth && translucencyMode == 3)"));
     assertTrue(stdShader.contains("int procMode = int(smoothSprite + (smoothSprite < 0.0 ? -0.5 : 0.5));"),

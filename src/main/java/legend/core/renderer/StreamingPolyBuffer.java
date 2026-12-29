@@ -38,6 +38,14 @@ public final class StreamingPolyBuffer {
   private int capacityVertices;
   private int vertexCount;
 
+  private boolean subframeBlendEnabled;
+  private float[] prevVertices = new float[0];
+  private float[] currVertices = new float[0];
+  private int prevVertexCount;
+  private int currVertexCount;
+  private boolean blendReady;
+  private static final float SUBFRAME_JUMP_LIMIT = 300.0f;
+
   public StreamingPolyBuffer(final String name, final VertexOrder vertexOrder, @Nullable final Translucency translucency) {
     this(name, vertexOrder, translucency, RENDERER::api);
   }
@@ -48,6 +56,50 @@ public final class StreamingPolyBuffer {
     this.translucency = translucency;
     this.apiSupplier = apiSupplier;
     this.flags = TmdObjLoader.COLOURED_FLAG | (translucency != null ? TmdObjLoader.TRANSLUCENT_FLAG : 0);
+  }
+
+  /** Enables two-tick screen-space {@code (x, y)} subframe blending via {@link #blendSubframe(float)}. */
+  public void enableSubframeBlend() {
+    this.subframeBlendEnabled = true;
+  }
+
+  /**
+   * Blends vertex screen-space {@code (x, y)} coordinates between the previous and current tick snapshots.
+   * Restores exact {@code currVertices} when {@code ratio >= 1.0f}, snapshots are unavailable/mismatched,
+   * or any vertex jumps beyond {@link #SUBFRAME_JUMP_LIMIT}.
+   */
+  public void blendSubframe(final float ratio) {
+    if(!this.subframeBlendEnabled || this.mesh == null || this.currVertexCount == 0) {
+      return;
+    }
+    final int floatCount = this.currVertexCount * VERTEX_SIZE;
+    final float[] target = this.mesh.vertices();
+    if(target.length < floatCount) {
+      return;
+    }
+
+    boolean snap = !this.blendReady || this.prevVertexCount != this.currVertexCount || ratio >= 1.0f;
+    if(!snap) {
+      for(int i = 0; i < floatCount; i += VERTEX_SIZE) {
+        if(Math.abs(this.currVertices[i] - this.prevVertices[i]) > SUBFRAME_JUMP_LIMIT
+          || Math.abs(this.currVertices[i + 1] - this.prevVertices[i + 1]) > SUBFRAME_JUMP_LIMIT) {
+          snap = true;
+          break;
+        }
+      }
+    }
+
+    if(snap) {
+      System.arraycopy(this.currVertices, 0, target, 0, floatCount);
+    } else {
+      final float t = Math.max(0.0f, ratio);
+      System.arraycopy(this.currVertices, 0, target, 0, floatCount);
+      for(int i = 0; i < floatCount; i += VERTEX_SIZE) {
+        target[i] = this.prevVertices[i] + (this.currVertices[i] - this.prevVertices[i]) * t;
+        target[i + 1] = this.prevVertices[i + 1] + (this.currVertices[i + 1] - this.prevVertices[i + 1]) * t;
+      }
+    }
+    this.mesh.update();
   }
 
   public void begin() {
@@ -158,6 +210,7 @@ public final class StreamingPolyBuffer {
       this.obj = null;
       this.mesh = null;
     }
+    this.blendReady = false;
   }
 
   /** Uploads current vertex data to the GPU buffer, reusing the existing VAO/VBO when capacity suffices. */
@@ -165,6 +218,16 @@ public final class StreamingPolyBuffer {
   public MeshObj upload() {
     if(this.vertexCount == 0) {
       return null;
+    }
+    if(this.subframeBlendEnabled) {
+      final int floatCount = this.vertexCount * VERTEX_SIZE;
+      final float[] swap = this.prevVertices;
+      this.prevVertices = this.currVertices;
+      this.prevVertexCount = this.currVertexCount;
+      this.currVertices = swap.length >= floatCount ? swap : new float[this.capacityVertices * VERTEX_SIZE];
+      System.arraycopy(this.vertices, 0, this.currVertices, 0, floatCount);
+      this.currVertexCount = this.vertexCount;
+      this.blendReady = this.prevVertexCount == this.currVertexCount && this.prevVertexCount > 0;
     }
     if(this.obj == null || this.mesh == null) {
       final Mesh m = this.apiSupplier.get().makeMesh(
@@ -204,5 +267,8 @@ public final class StreamingPolyBuffer {
       this.mesh = null;
     }
     this.vertexCount = 0;
+    this.prevVertexCount = 0;
+    this.currVertexCount = 0;
+    this.blendReady = false;
   }
 }

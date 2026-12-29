@@ -157,7 +157,8 @@ public class AdditionSparksEffect08 implements Effect<EffectManagerParams.VoidTy
             final QueuedModelStandard hdSpark = RENDERER.queueLine(this.capsuleSpark, this.transforms, z, start, end, 2.6f)
               .translucency(Translucency.B_PLUS_F)
               .colour(cr, cg, cb)
-              .proceduralMode(HdEffects.PROC_CAPSULE_STREAK);
+              .proceduralMode(HdEffects.PROC_CAPSULE_STREAK)
+              .interpolateOrtho(this, inst);
             if(HdEffects.FOUR_WAY) {
               hdSpark.proceduralVariant(true);
             }
