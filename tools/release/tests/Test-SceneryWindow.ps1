@@ -165,9 +165,11 @@ Write-SceneryJson (Join-Path $stateDir 'scenery.json') $old
   $hdEffects.IsChecked = $false
   $ctl.AllVerified.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
   Assert-Case ($ui.checked['ui_a'] -and $ui.checked['ui_b'] -and $hdEffects.IsChecked -eq $false) 'Turn on all verified switches on the rest of the verified modules and leaves HD Effects alone'
+  $fps.IsChecked = $true
   $hdEffects.IsChecked = $true
   $ctl.Off.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
-  Assert-Case (@($ui.checked.Values | Where-Object { $_ }).Count -eq 0 -and $ctl.Summary.Text -ceq $w.summaryNone) 'Turn everything off clears every module'
+  Assert-Case (@($ui.checked.Values | Where-Object { $_ }).Count -eq 0 -and $fps.IsChecked -eq $false -and $fps120.IsChecked -eq $false -and $hdEffects.IsChecked -eq $false -and $ctl.Summary.Text -ceq $w.summaryNone) 'Turn everything off clears every module, FPS and HD Effects'
+  $hdEffects.IsChecked = $true
   Invoke-SwitchClick 'backgrounds'; Invoke-SwitchClick 'interface'
   Invoke-SaveClick
   Assert-Case (((Get-ProfileIds) -join ',') -ceq 'bg1,bg2,ui_a,ui_b') 'Save writes the modules of the switches that are on'
@@ -211,10 +213,8 @@ $freshState = Join-Path $Scratch 'fresh'
   $fps120.IsChecked = $true
   $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
   Assert-Case ($fps120.IsChecked -eq $true -and $fps.IsChecked -eq $false -and $hdEffects.IsChecked -eq $true) 'ticking 120 FPS clears 60 FPS and leaves HD Effects alone'
-  $hdEffects.IsChecked = $false
-  $hdEffects.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
   $ctl.Off.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
-  Assert-Case ($hdEffects.IsChecked -eq $false -and $fps120.IsChecked -eq $true) 'Turn everything off leaves HD Effects and FPS alone'
+  Assert-Case ($hdEffects.IsChecked -eq $false -and $fps.IsChecked -eq $false -and $fps120.IsChecked -eq $false -and $ctl.UpdateCheck.IsChecked -eq $true) 'Turn everything off clears HD Effects and FPS too (leaving update check alone)'
   $hdEffects.IsChecked = $true
   $hdEffects.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
   $fps.IsChecked = $true

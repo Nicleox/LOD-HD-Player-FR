@@ -194,8 +194,10 @@ if ($narrowSource -ceq $source) { throw 'Narrow catalog substitution failed' }
     Assert-Case ($summary.Text -match '6 of 8 interface extras') 'summary counts extras separately'
     Invoke-Click $general
     Assert-Case (@($extraBoxes | Where-Object Checked).Count -eq 6) 'General backgrounds only leaves extras alone'
+    Assert-Case ($hdEffects.Text -ceq 'HD Effects' -and $hdEffects.Checked) 'HD Effects box is on by default in the narrow window'
     Invoke-Click $off
-    Assert-Case (@($boxes | Where-Object Checked).Count -eq 0 -and $summary.Text -match '0 selected') 'Off clears backgrounds and extras'
+    Assert-Case (@($boxes | Where-Object Checked).Count -eq 0 -and !$hdEffects.Checked -and $summary.Text -match '0 selected') 'Off clears backgrounds, extras and HD Effects'
+    $hdEffects.Checked = $true
     # 60 FPS (Experimental) beside the pack boxes: off by default, independent in both directions, saved with or without a pack module.
     $script:cards = 0; $script:messages = 0
     function Show-ThanksCard([bool]$AfterSave) { $script:cards++ }
@@ -213,7 +215,6 @@ if ($narrowSource -ceq $source) { throw 'Narrow catalog substitution failed' }
     Assert-Case ($fps120.Text -ceq '120 FPS (Experimental)' -and !$fps120.Checked) '120 FPS box is off by default'
     Assert-Case ($fps120.Top -eq $fps.Top -and $fps120.Left -ge $fps.Right -and !$fps.Bounds.IntersectsWith($fps120.Bounds) -and $fps120.Right -le $form.ClientSize.Width -and $fps120.Top -ge ($extraBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $fps120.Bottom -lt $summary.Top -and $note.Top -ge $fps120.Bottom -and !$fps120.Bounds.IntersectsWith($note.Bounds)) '120 FPS box sits beside 60 FPS without overlap, under the extras and above the note and summary'
     $bgBoxes = @($boxes | Where-Object { $kind[$_.Name] -ceq 'background' })
-    Assert-Case ($hdEffects.Text -ceq 'HD Effects' -and $hdEffects.Checked) 'HD Effects box is on by default in the narrow window'
     Assert-Case ($hdEffects.Top -ge ($bgBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $hdEffects.Bottom -lt $summary.Top -and $hdEffects.Right -le $fps.Left -and !$hdEffects.Bounds.IntersectsWith($note.Bounds) -and $hdEffects.Right -le $form.ClientSize.Width) 'HD Effects box sits under backgrounds without overlap in the narrow window'
     $fps.Checked = $true
     Assert-Case ($fps.Checked -and !$fps120.Checked -and $hdEffects.Checked) '60 FPS on leaves 120 FPS off and HD Effects on'
@@ -225,7 +226,8 @@ if ($narrowSource -ceq $source) { throw 'Narrow catalog substitution failed' }
     Assert-Case (!$fps.Checked -and !$fps120.Checked -and $hdEffects.Checked) 'clearing 60 FPS leaves 120 FPS off and HD Effects on'
     $fps.Checked = $true
     Invoke-Click $off
-    Assert-Case ($fps.Checked -and $hdEffects.Checked) 'turning every pack box off leaves 60 FPS and HD Effects on'
+    Assert-Case (!$fps.Checked -and !$fps120.Checked -and !$hdEffects.Checked) 'Off turns off 60 FPS, 120 FPS and HD Effects too'
+    $hdEffects.Checked = $true
     $marker.Checked = $true
     $fps.Checked = $false
     Assert-Case ($marker.Checked) 'turning 60 FPS off leaves the pack boxes alone'
@@ -250,8 +252,10 @@ if ($narrowSource -ceq $source) { throw 'Narrow catalog substitution failed' }
     $script:cards = $cardsBefore; $script:messages = $messagesBefore
     $fxOff = Read-SceneryJson (Join-Path $state 'scenery.json')
     Assert-Case ($fxOff.PSObject.Properties['hdEffects'] -and $fxOff.hdEffects -is [bool] -and $fxOff.hdEffects -eq $false -and !(Get-HdEffects $fxOff) -and $fxOff.smoothBattles -eq $true) 'unticking HD Effects saves hdEffects false and leaves 60 FPS alone'
+    $fps120.Checked = $true
+    $hdEffects.Checked = $true
     Invoke-Click $off
-    Assert-Case (!$hdEffects.Checked) 'Off leaves HD Effects off'
+    Assert-Case (!$fps.Checked -and !$fps120.Checked -and !$hdEffects.Checked) 'Off turns off 120 FPS and HD Effects too'
     $hdEffects.Checked = $true
     Invoke-Click $save
     $script:cards = $cardsBefore; $script:messages = $messagesBefore
@@ -372,9 +376,10 @@ $wideState = Join-Path $Scratch 'wide-state'
     Invoke-WideClick $effects
     Assert-Case (@($effectBoxes | Where-Object Checked).Count -eq 8 -and !$hdEffects.Checked -and @($extraBoxes | Where-Object Checked).Count -eq 0 -and @($boxes | Where-Object { $kind[$_.Name] -ceq 'background' -and $_.Checked }).Count -eq 0) 'All verified effects selects only column 3 and leaves HD Effects alone'
     Assert-Case ($summary.Text -match '0 of 10 backgrounds, 0 of 8 interface extras and 8 of 8 field and battle effects') 'wide summary counts the three kinds apart'
+    $fps.Checked = $true
     $hdEffects.Checked = $true
     Invoke-WideClick $off
-    Assert-Case (@($boxes | Where-Object Checked).Count -eq 0 -and $hdEffects.Checked) 'Off clears the third column too and leaves HD Effects on'
+    Assert-Case (@($boxes | Where-Object Checked).Count -eq 0 -and !$fps.Checked -and !$fps120.Checked -and !$hdEffects.Checked) 'Off clears the third column, FPS and HD Effects too'
   } finally { $form.Dispose() }
 }
 $locks = [Collections.Generic.List[IO.FileStream]]::new()

@@ -329,6 +329,9 @@ $browse.Add_Click({
 $scan.Add_Click({ Show-Inventory })
 $off.Add_Click({
   foreach ($box in $boxes) { $box.Checked=$false }
+  $fps.Checked=$false
+  $fps120.Checked=$false
+  $hdEffects.Checked=$false
   $ui.dirty=$true
   Update-SaveEnabled
   Update-Summary

@@ -366,7 +366,7 @@ $ctl.Browse.Add_Click({
 })
 $ctl.Rescan.Add_Click({ Start-Scan })
 $ctl.AllVerified.Add_Click({ if ($ui.scanned) { $ui.checked = Set-AllVerified $switches $ui.rows $ui.checked; $ui.dirty = $true; Update-View } })
-$ctl.Off.Add_Click({ $next = @{}; foreach ($key in $ui.checked.Keys) { $next[$key] = $false }; $ui.checked = $next; $ui.dirty = $true; Update-View })
+$ctl.Off.Add_Click({ $next = @{}; foreach ($key in $ui.checked.Keys) { $next[$key] = $false }; $ui.checked = $next; $fps.IsChecked = $false; $fps120.IsChecked = $false; $hdEffects.IsChecked = $false; $ui.dirty = $true; Update-View })
 $ctl.Save.Add_Click({ Invoke-SaveClick })
 $ctl.Cancel.Add_Click({ $window.Close() })
 $ctl.SetupSteps.Add_Click({

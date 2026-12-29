@@ -47,7 +47,7 @@
       "browse": { "title": "Browse...", "text": "Pick the folder you unzipped. It must contain mods, Disc1-4K and Discs2-4-4K. Player checks the files offline and never changes them." },
       "rescan": { "title": "Rescan", "text": "Checks the folder again. Do this after you change anything in it." },
       "allVerified": { "title": "Turn on all verified", "text": "Switches on every part of every switch whose files match the checked versions. It does not touch 60 FPS, 120 FPS or HD Effects, and it never switches on a Missing or Experimental file." },
-      "off": { "title": "Turn everything off", "text": "Switches off every 4K pack switch. Save to keep it. 60 FPS, 120 FPS and HD Effects are not changed." },
+      "off": { "title": "Turn everything off", "text": "Switches off every 4K pack switch, 60 FPS, 120 FPS and HD Effects. Save to keep it." },
       "save": { "title": "Save", "text": "Keeps your choices for Play HD. Play Native never uses any of this." },
       "cancel": { "title": "Cancel", "text": "Closes the window without saving." },
       "thanks": { "title": "Thank you, qmqz", "text": "Everything in the 4K pack is the work of qmqz, who made it and shared it with the community." },
