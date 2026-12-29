@@ -37,6 +37,14 @@ public class FrameInterpolator {
   public interface PoseBlender {
     /** Called once per drawn frame of a tick that queued this body, before rendering. {@code ratio} is 1 for the last frame, which must be exactly what the tick queued. */
     void blend(float ratio);
+
+    /**
+     * Called once per drawn frame with both the backward ratio {@code (frame + 1) / frames} and the forward ratio {@code frame / frames}
+     * (0 on frame 0, approaching 1 before the next tick). Default delegates to {@link #blend(float)} for backward compatibility.
+     */
+    default void blend(final float ratio, final float forwardRatio) {
+      this.blend(ratio);
+    }
   }
 
   private int requestedFrames = 1;
@@ -141,6 +149,11 @@ public class FrameInterpolator {
   /** Ratio of the frame that is about to be drawn, 1 on the last one */
   float ratio() {
     return this.frames <= 1 || legend.game.combat.hd.HdEffects.FOUR_WAY ? 1.0f : (this.frame + 1.0f) / this.frames;
+  }
+
+  /** Forward fraction within the current tick: 0 on frame 0 (exact tick T), approaching 1 before tick T+1. */
+  float forwardRatio() {
+    return this.frames <= 1 || legend.game.combat.hd.HdEffects.FOUR_WAY ? 0.0f : this.frame / (float)this.frames;
   }
 
   /** Stop interpolating, and don't blend from anything that was queued before this */
@@ -271,13 +284,14 @@ public class FrameInterpolator {
     }
 
     final float ratio = this.ratio();
+    final float forwardRatio = this.forwardRatio();
 
     for(int i = 0; i < this.blends.size(); i++) {
       this.blends.get(i).apply(ratio, this);
     }
 
     for(int i = 0; i < this.blenders.size(); i++) {
-      this.blenders.get(i).blend(ratio);
+      this.blenders.get(i).blend(ratio, forwardRatio);
     }
 
     for(int i = 0; i < this.blendedBatches.size(); i++) {

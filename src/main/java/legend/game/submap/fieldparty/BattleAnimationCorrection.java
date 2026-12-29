@@ -1608,6 +1608,12 @@ public final class BattleAnimationCorrection {
       return c != null && c.hasWeapon ? c.handRelativeWeight(keyPos(model), holderHandJoint) : 0f;
     }
 
+    /** True if the active correction for this clip carries a Studio visual root offset or a non-hand-relative (WORLD) weapon override. */
+    public boolean hasWorldWeaponOrRootShift(final Model124 model) {
+      final BattleAnimationCorrection c = this.active(model);
+      return c != null && (c.hasRoot || c.hasWeapon && !c.hasHandRelative);
+    }
+
     /** As above; {@code holderHandJoint} is the joint index of the hand the native logic currently uses as holder (or -1): HAND_RELATIVE keys apply only for their authored hand. */
     public boolean applyWeapon(final Model124 model, final FieldPartyRigSkin rig, final MV root, final Matrix4f world, final int holderHandJoint) {
       final BattleAnimationCorrection c = this.active(model);

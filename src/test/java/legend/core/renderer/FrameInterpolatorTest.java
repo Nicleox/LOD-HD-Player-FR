@@ -482,4 +482,38 @@ class FrameInterpolatorTest {
     }
     assertEquals(1.0f, ratios.get(5), 0.0f);
   }
+
+  @Test
+  void forwardRatioStartsAtZeroAndReachesFiveSixthsAt120Fps() {
+    final List<Float> back = new ArrayList<>();
+    final List<Float> fwd = new ArrayList<>();
+    this.batch.reset();
+    this.interpolator.request(6, 120);
+    this.interpolator.addBlender(new FrameInterpolator.PoseBlender() {
+      @Override public void blend(final float ratio) { throw new AssertionError("should call two-arg overload"); }
+      @Override public void blend(final float ratio, final float forwardRatio) {
+        back.add(ratio);
+        fwd.add(forwardRatio);
+      }
+    });
+    this.interpolator.capture(this.batch, List.of(), this.camera, 120);
+    for(int frame = 0; frame < 6; frame++) {
+      if(frame > 0) {
+        this.interpolator.nextFrame();
+      }
+      this.interpolator.apply(this.batch, this.camera);
+    }
+
+    assertEquals(6, back.size());
+    assertEquals(6, fwd.size());
+    assertEquals(0.0f, fwd.get(0), 0.0f);
+    for(int frame = 0; frame < 6; frame++) {
+      assertEquals((frame + 1.0f) / 6.0f, back.get(frame), EPS);
+      assertEquals(frame / 6.0f, fwd.get(frame), EPS);
+    }
+
+    // 20 FPS (frames == 1) reports 0.0f forwardRatio
+    this.interpolator.reset();
+    assertEquals(0.0f, this.interpolator.forwardRatio(), 0.0f);
+  }
 }

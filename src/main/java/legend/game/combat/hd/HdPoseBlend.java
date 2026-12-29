@@ -23,7 +23,11 @@ import javax.annotation.Nullable;
 final class HdPoseBlend implements FrameInterpolator.PoseBlender {
   /** A joint that turns more than this in one tick cannot be blended believably (the short way round may be the wrong way) */
   static final float JOINT_ANGLE_MAX = Math.toRadians(120.0f);
+  /** Maximum root translation (world units) allowed for Stage 1 A1 strict stationary forward lookahead. */
+  static final float STATIONARY_LIMIT = 1.0f;
   private static final int PALETTE_STRIDE = 21;
+
+  enum Mode { BACKWARD, FORWARD, HOLD_EXIT }
 
   /** What is being blended: the skin of a rig that has a palette per joint */
   interface Rig {
@@ -115,6 +119,12 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
   String label;
   private Frame previous;
   private Frame current;
+  /** Lazily allocated lookahead frame for tick T+1 when gated-split forward mode is used (0 overhead when off). */
+  @Nullable
+  private Frame next;
+  @Nullable
+  private Object lastClip;
+  private Mode mode = Mode.BACKWARD;
   /** True while the mesh holds a blended pose instead of the tick's own */
   private boolean meshBlended;
   /** The tick skinned the mesh but did not upload it, because this tick's first drawn frame uploads (blended or exact) anyway */
@@ -136,6 +146,9 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
   long snappedTicks;
   long blendedFrames;
   long exactFrames;
+  long forwardTicks;
+  long forwardFrames;
+  long holdExitTicks;
   /** Largest difference between the hand-to-weapon distance of a blended frame and the distance expected from the two ticks */
   float maxGripError;
   /** Hand-to-weapon distance (world units) of the latest frame that was drawn, and whether it was blended */
@@ -187,13 +200,22 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
   }
 
   boolean isBlending() {
-    return this.blendable;
+    return this.blendable || this.mode == Mode.FORWARD;
+  }
+
+  Mode mode() {
+    return this.mode;
   }
 
   /** Forgets the previous tick (the body was drawn some other way, or interpolation was off) */
   void forget() {
     this.previous.valid = false;
     this.current.valid = false;
+    if(this.next != null) {
+      this.next.valid = false;
+    }
+    this.lastClip = null;
+    this.mode = Mode.BACKWARD;
   }
 
   /**
@@ -205,10 +227,74 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
     this.previous = this.current;
     this.current = swap;
 
-    final Frame frame = this.current;
+    this.fillFrame(this.current, tick, palette, !this.onCard, root, weaponWorld, holderJoint);
+    this.current.motion = this.previous.valid ? this.current.root.translation.distance(this.previous.root.translation) : 0.0f;
+    this.current.valid = true;
+    this.mode = Mode.BACKWARD;
+    if(this.next != null) {
+      this.next.valid = false;
+    }
+    this.decide();
+  }
+
+  /**
+   * Gated-split variant of {@link #record}: records tick {@code T} identically to {@link #record}, and when {@code allowForward} is true and
+   * {@code nextPalette} holds a valid read-only lookahead for tick {@code T+1}, applies the A1 strict stationary gate and clip-switch-only
+   * {@link Mode#FORWARD} entry / root-blended {@link Mode#HOLD_EXIT} continuity rules.
+   */
+  void recordForward(final long tick, final float[] palette, @Nullable final float[] nextPalette, final Matrix4f root,
+    @Nullable final Matrix4f weaponWorld, final int holderJoint, @Nullable final Object clipIdentity, final boolean allowForward) {
+    final Mode prevMode = this.mode;
+    final Object prevClip = this.lastClip;
+    final boolean prevValid = this.current.valid;
+
+    this.record(tick, palette, root, weaponWorld, holderJoint);
+
+    final boolean clipChanged = clipIdentity != null && prevClip != null && clipIdentity != prevClip;
+    final boolean isFirstOrSnap = !prevValid || !this.blendable;
+
+    if(allowForward && nextPalette != null) {
+      if(this.next == null) {
+        this.next = new Frame(this.rig.joints(), 0);
+      }
+      this.fillFrame(this.next, tick + 1, nextPalette, false, root, null, -1);
+      this.next.motion = 0.0f;
+      this.next.valid = true;
+    } else if(this.next != null) {
+      this.next.valid = false;
+    }
+
+    final boolean canForward = allowForward
+      && this.next != null && this.next.valid
+      && !this.current.weaponUnheld
+      && this.current.motion <= STATIONARY_LIMIT
+      && !this.jointsJumped(this.current, this.next);
+
+    if(prevMode == Mode.FORWARD) {
+      if(canForward) {
+        this.mode = Mode.FORWARD;
+        this.forwardTicks++;
+      } else if(clipChanged || !this.blendable) {
+        this.mode = Mode.BACKWARD;
+      } else {
+        this.mode = Mode.HOLD_EXIT;
+        this.holdExitTicks++;
+      }
+    } else if(canForward && (clipChanged || isFirstOrSnap)) {
+      this.mode = Mode.FORWARD;
+      this.forwardTicks++;
+    } else {
+      this.mode = Mode.BACKWARD;
+    }
+
+    this.lastClip = clipIdentity;
+  }
+
+  private void fillFrame(final Frame frame, final long tick, final float[] palette, final boolean copyVertices, final Matrix4f root,
+    @Nullable final Matrix4f weaponWorld, final int holderJoint) {
     frame.tick = tick;
     System.arraycopy(palette, 0, frame.palette, 0, frame.palette.length);
-    if(!this.onCard) {
+    if(copyVertices) {
       System.arraycopy(this.meshVertices, 0, frame.vertices, 0, frame.vertices.length);
     }
     frame.rootMatrix.set(root);
@@ -254,10 +340,6 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
       this.tempRel.set(this.tempJoint).invert().mul(this.tempWeapon);
       frame.rel.set(this.tempRel);
     }
-
-    frame.motion = this.previous.valid ? frame.root.translation.distance(this.previous.root.translation) : 0.0f;
-    frame.valid = true;
-    this.decide();
   }
 
   private void decide() {
@@ -317,19 +399,54 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
 
   @Override
   public void blend(final float ratio) {
+    this.blend(ratio, 0.0f);
+  }
+
+  @Override
+  public void blend(final float ratio, final float forwardRatio) {
     final long profileBlend = legend.core.renderer.BattleProfile.start();
     try {
-      this.blendInner(ratio);
+      this.blendInner(ratio, forwardRatio);
     } finally {
       legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.BLEND, profileBlend);
     }
   }
 
-  private void blendInner(final float ratio) {
+  private void blendInner(final float ratio, final float forwardRatio) {
     final Frame from = this.previous;
     final Frame to = this.current;
 
     if(!to.valid) {
+      return;
+    }
+
+    if(this.mode == Mode.FORWARD) {
+      if(forwardRatio <= 0.0f || this.next == null || !this.next.valid) {
+        this.exact(to);
+        return;
+      }
+      try {
+        this.blendFrames(to, this.next, forwardRatio, to, to, 0.0f);
+        this.forwardFrames++;
+      } catch(final RuntimeException e) {
+        this.mode = Mode.BACKWARD;
+        this.snapReason = "forward blend failed: " + e.getMessage();
+        this.exact(to);
+      }
+      return;
+    }
+
+    if(this.mode == Mode.HOLD_EXIT) {
+      if(ratio >= 1.0f || !this.blendable) {
+        this.exact(to);
+        return;
+      }
+      try {
+        this.blendFrames(to, to, 0.0f, from, to, ratio);
+      } catch(final RuntimeException e) {
+        this.mode = Mode.BACKWARD;
+        this.exact(to);
+      }
       return;
     }
 
@@ -339,7 +456,7 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
     }
 
     try {
-      this.blendFrames(from, to, ratio);
+      this.blendFrames(from, to, ratio, from, to, ratio);
     } catch(final RuntimeException e) {
       // A body that cannot be skinned from the blend shows the tick's own pose for the rest of the tick
       this.blendable = false;
@@ -378,79 +495,108 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
     legend.core.renderer.SmoothBattleTelemetry.grip(this, this.lastGripDistance, false);
   }
 
-  private void blendFrames(final Frame from, final Frame to, final float ratio) {
-    final int joints = this.rig.joints();
-
-    // Every joint's own turn first (slerp where it is a rotation); a joint that cannot be blended keeps the tick's own matrix
-    for(int j = 0; j < joints; j++) {
-      FrameInterpolator.blendPose(from.linear[j], to.linear[j], ratio, this.tempMatrix);
-      this.tempMatrix.get3x3(this.blendedLin[j]);
-
-      if(!this.blendedLin[j].isFinite() || this.blendedLin[j].determinant() < 1.0e-9f) {
-        this.linear3(to.palette, j, this.blendedLin[j]);
-      }
-    }
-
-    // Then where each joint sits: in the parent's blended frame, so that a swinging chain stays as long as it is
-    for(final int j : this.order) {
-      final int parent = this.rig.parent(j);
-      final Vector3f position = this.blendedPosition[j];
-
-      if(parent >= 0 && from.offsetValid[j] && to.offsetValid[j]) {
-        from.offset[j].lerp(to.offset[j], ratio, position);
-        this.blendedLin[parent].transform(position).add(this.blendedPosition[parent]);
+  private void blendFrames(final Frame poseFrom, final Frame poseTo, final float poseRatio, final Frame rootFrom, final Frame rootTo, final float rootRatio) {
+    final float[] activePalette;
+    if(poseFrom == poseTo || poseRatio <= 0.0f) {
+      activePalette = poseTo.palette;
+      if(this.onCard) {
+        this.output.palette(poseTo.palette);
+      } else if(this.meshBlended) {
+        System.arraycopy(poseTo.vertices, 0, this.meshVertices, 0, poseTo.vertices.length);
+        final long profileUp = legend.core.renderer.BattleProfile.start();
+        this.output.upload();
+        legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.BLEND_UPLOAD, profileUp);
+        this.meshBlended = false;
+        this.uploadPending = false;
       } else {
-        from.position[j].lerp(to.position[j], ratio, position);
+        this.flushUpload();
       }
-    }
-
-    for(int j = 0; j < joints; j++) {
-      final int a = j * PALETTE_STRIDE;
-      final Matrix3f lin = this.blendedLin[j];
-      final Vector3f origin = lin.transform(this.rig.pivot(j), new Vector3f()).negate().add(this.blendedPosition[j]);
-      this.tempNormal.set(lin).invert().transpose();
-
-      for(int r = 0; r < 3; r++) {
-        for(int c = 0; c < 3; c++) {
-          this.palette[a + r * 4 + c] = lin.get(c, r);
-          this.palette[a + 12 + r * 3 + c] = this.tempNormal.get(c, r);
-        }
-
-        this.palette[a + r * 4 + 3] = origin.get(r);
-      }
-    }
-
-    if(this.onCard) {
-      this.output.palette(this.palette);
     } else {
-      final long profileSkin = legend.core.renderer.BattleProfile.start();
-      this.rig.skin(this.palette, this.meshVertices);
-      legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.BLEND_SKIN, profileSkin);
-      final long profileUp = legend.core.renderer.BattleProfile.start();
-      this.output.upload();
-      legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.BLEND_UPLOAD, profileUp);
-      this.uploadPending = false;
-      this.meshBlended = true;
+      final int joints = this.rig.joints();
+
+      // Every joint's own turn first (slerp where it is a rotation); a joint that cannot be blended keeps the tick's own matrix
+      for(int j = 0; j < joints; j++) {
+        FrameInterpolator.blendPose(poseFrom.linear[j], poseTo.linear[j], poseRatio, this.tempMatrix);
+        this.tempMatrix.get3x3(this.blendedLin[j]);
+
+        if(!this.blendedLin[j].isFinite() || this.blendedLin[j].determinant() < 1.0e-9f) {
+          this.linear3(poseTo.palette, j, this.blendedLin[j]);
+        }
+      }
+
+      // Then where each joint sits: in the parent's blended frame, so that a swinging chain stays as long as it is
+      for(final int j : this.order) {
+        final int parent = this.rig.parent(j);
+        final Vector3f position = this.blendedPosition[j];
+
+        if(parent >= 0 && poseFrom.offsetValid[j] && poseTo.offsetValid[j]) {
+          poseFrom.offset[j].lerp(poseTo.offset[j], poseRatio, position);
+          this.blendedLin[parent].transform(position).add(this.blendedPosition[parent]);
+        } else {
+          poseFrom.position[j].lerp(poseTo.position[j], poseRatio, position);
+        }
+      }
+
+      for(int j = 0; j < joints; j++) {
+        final int a = j * PALETTE_STRIDE;
+        final Matrix3f lin = this.blendedLin[j];
+        final Vector3f origin = lin.transform(this.rig.pivot(j), new Vector3f()).negate().add(this.blendedPosition[j]);
+        this.tempNormal.set(lin).invert().transpose();
+
+        for(int r = 0; r < 3; r++) {
+          for(int c = 0; c < 3; c++) {
+            this.palette[a + r * 4 + c] = lin.get(c, r);
+            this.palette[a + 12 + r * 3 + c] = this.tempNormal.get(c, r);
+          }
+
+          this.palette[a + r * 4 + 3] = origin.get(r);
+        }
+      }
+
+      activePalette = this.palette;
+      if(this.onCard) {
+        this.output.palette(this.palette);
+      } else {
+        final long profileSkin = legend.core.renderer.BattleProfile.start();
+        this.rig.skin(this.palette, this.meshVertices);
+        legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.BLEND_SKIN, profileSkin);
+        final long profileUp = legend.core.renderer.BattleProfile.start();
+        this.output.upload();
+        legend.core.renderer.BattleProfile.add(legend.core.renderer.BattleProfile.BLEND_UPLOAD, profileUp);
+        this.uploadPending = false;
+        this.meshBlended = true;
+      }
     }
 
-    FrameInterpolator.blendPose(from.root, to.root, ratio, this.tempRoot);
+    if(rootFrom == rootTo || rootRatio <= 0.0f) {
+      this.tempRoot.set(rootTo.rootMatrix);
+    } else {
+      FrameInterpolator.blendPose(rootFrom.root, rootTo.root, rootRatio, this.tempRoot);
+    }
     this.output.body(this.tempRoot);
 
-    if(to.hasWeapon) {
-      FrameInterpolator.blendPose(from.rel, to.rel, ratio, this.tempRel);
-      this.jointMatrix(this.palette, to.holder, this.tempJoint);
+    final Frame weaponFrame = poseFrom.hasWeapon ? poseFrom : poseTo.hasWeapon ? poseTo : null;
+    if(weaponFrame != null) {
+      if(poseFrom.hasWeapon && poseTo.hasWeapon && poseFrom != poseTo && poseRatio > 0.0f) {
+        FrameInterpolator.blendPose(poseFrom.rel, poseTo.rel, poseRatio, this.tempRel);
+      } else {
+        this.tempRel.set(weaponFrame.rel.matrix);
+      }
+      this.jointMatrix(activePalette, weaponFrame.holder, this.tempJoint);
       this.tempWeapon.set(this.tempRoot).mul(this.tempJoint).mul(this.tempRel);
       this.output.weapon(this.tempWeapon);
 
-      final float distance = this.grip(this.palette, to.holder, this.tempRoot, this.tempWeapon);
-      final float expected = Math.lerp(this.grip(from.palette, from.holder, from.rootMatrix, from.weaponWorld), this.grip(to.palette, to.holder, to.rootMatrix, to.weaponWorld), ratio);
+      final float distance = this.grip(activePalette, weaponFrame.holder, this.tempRoot, this.tempWeapon);
+      final float expected = poseFrom.hasWeapon && poseTo.hasWeapon && poseFrom != poseTo
+        ? Math.lerp(this.grip(poseFrom.palette, poseFrom.holder, poseFrom.rootMatrix, poseFrom.weaponWorld), this.grip(poseTo.palette, poseTo.holder, poseTo.rootMatrix, poseTo.weaponWorld), poseRatio)
+        : this.grip(weaponFrame.palette, weaponFrame.holder, weaponFrame.rootMatrix, weaponFrame.weaponWorld);
       this.maxGripError = Math.max(this.maxGripError, java.lang.Math.abs(distance - expected));
       this.lastGripDistance = distance;
     } else {
       this.lastGripDistance = Float.NaN;
     }
 
-    this.output.frame(this.tempRoot, this.palette);
+    this.output.frame(this.tempRoot, activePalette);
     this.blendedFrames++;
     this.lastFrameBlended = true;
     legend.core.renderer.SmoothBattleTelemetry.grip(this, this.lastGripDistance, true);
