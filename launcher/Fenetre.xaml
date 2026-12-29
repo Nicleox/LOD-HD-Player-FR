@@ -14,7 +14,7 @@
 
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <StackPanel Orientation="Horizontal" Margin="16,0" IsHitTestVisible="False"><Image x:Name="Blason" Width="22" Height="22" VerticalAlignment="Center"/><TextBlock Style="{DynamicResource Note}" Text="Legend of Dragoon FR" Margin="10,0,0,0" VerticalAlignment="Center"/></StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="16,0" IsHitTestVisible="False"><Image x:Name="Blason" Width="22" Height="22" VerticalAlignment="Center"/><TextBlock x:Name="TitreVersion" Style="{DynamicResource Note}" Margin="10,0,0,0" VerticalAlignment="Center"/></StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal">
           <Button Style="{DynamicResource BoutonFenetre}" Tag="reduire" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Réduire"><Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Encre}" Data="{DynamicResource IcoReduire}"/></Button>
           <Button Style="{DynamicResource BoutonFenetre}" Tag="agrandir" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Agrandir"><Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Encre}" Data="{DynamicResource IcoAgrandir}"/></Button>
@@ -52,7 +52,7 @@
               <TextBlock x:Name="DisquesConsigne" Style="{DynamicResource Texte}" HorizontalAlignment="Left" MaxWidth="780" Margin="0,6,0,0"/>
               <Border x:Name="BandeauReprise" Style="{DynamicResource Carte}" Padding="18,12" Margin="0,16,0,0" Visibility="Collapsed"><Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <TextBlock Style="{DynamicResource Texte}" Text="Une installation avait commencé. Ce qui est déjà téléchargé est gardé." VerticalAlignment="Center"/>
+                <TextBlock Style="{DynamicResource Texte}" Text="Tes disques de la dernière fois sont encore là. L’installation ne refera que ce qui manque." VerticalAlignment="Center"/>
                 <Button x:Name="BoutonReprise" Grid.Column="1" Style="{DynamicResource Principal}" Tag="reprendre-installation" Content="Reprendre l’installation" Margin="16,0,0,0"/></Grid></Border>
               <Border Style="{DynamicResource Carte}" Margin="0,16,0,0" Padding="22,20"><StackPanel>
                 <UniformGrid Columns="4" Rows="1">
@@ -62,10 +62,11 @@
                   <StackPanel><ContentControl x:Name="Disque4" Style="{DynamicResource Disque}" Background="{DynamicResource Foret}"><TextBlock Style="{DynamicResource TitreMoyen}" Text="4"/></ContentControl><TextBlock Style="{DynamicResource Tete}" Text="Disque 4" TextAlignment="Center" Margin="0,10,0,0"/><TextBlock x:Name="DisqueTexte4" Style="{DynamicResource Note}" TextAlignment="Center"/></StackPanel>
                 </UniformGrid>
                 <TextBlock x:Name="DisquesResume" Style="{DynamicResource Tete}" TextAlignment="Center" Margin="0,16,0,0" AutomationProperties.LiveSetting="Polite"/>
+                <TextBlock x:Name="DisquesCopie" Style="{DynamicResource Texte}" TextAlignment="Center" Margin="0,4,0,0" Visibility="Collapsed"/>
                 <TextBlock x:Name="DisquesDossier" Style="{DynamicResource Note}" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
               </StackPanel></Border>
               <Border x:Name="CarteProblemes" Style="{DynamicResource Carte}" BorderBrush="{DynamicResource Alerte}" Margin="0,14,0,0" Visibility="Collapsed"><StackPanel>
-                <TextBlock Style="{DynamicResource Tete}" Text="Ce qui bloque"/>
+                <TextBlock x:Name="ProblemesTitre" Style="{DynamicResource Tete}"/>
                 <ItemsControl x:Name="ListeProblemes" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
                   <Grid Margin="0,10,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                     <Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Alerte}" Data="{DynamicResource IcoAlerte}" VerticalAlignment="Top"/>
@@ -117,6 +118,7 @@
                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <StackPanel VerticalAlignment="Center"><TextBlock x:Name="InstallationCompte" Style="{DynamicResource Teinte}"/><TextBlock x:Name="InstallationEtape" Style="{DynamicResource TitreMoyen}" Margin="0,2,16,0" AutomationProperties.LiveSetting="Polite"/></StackPanel>
                   <TextBlock x:Name="InstallationPourcent" Grid.Column="1" Style="{DynamicResource TitreGeant}" TextWrapping="NoWrap" Foreground="{DynamicResource AccentTexte}"/></Grid>
+                <TextBlock x:Name="InstallationInfo" Style="{DynamicResource Texte}" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
                 <ProgressBar x:Name="InstallationBarre" Height="16" Margin="0,14,0,0" AutomationProperties.Name="Avancement de l’étape"/>
                 <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="InstallationDetail" Style="{DynamicResource Texte}"/><TextBlock x:Name="InstallationReste" Grid.Column="1" Style="{DynamicResource Texte}"/></Grid>
                 <ItemsControl x:Name="InstallationPas" Focusable="False" Margin="0,16,-6,0"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
@@ -246,7 +248,7 @@
       <!-- Tâche en cours, visible depuis toutes les pages -->
       <Border x:Name="BandeauTache" Grid.Row="2" Background="{DynamicResource PanneauFort}" BorderBrush="{DynamicResource AccentTexte}" BorderThickness="0,1.5,0,0" Padding="26,12" Visibility="Collapsed"><Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="TacheTitre" Style="{DynamicResource Tete}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/><TextBlock x:Name="TacheDetail" Grid.Column="1" Style="{DynamicResource Note}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid><ProgressBar x:Name="TacheBarre" Margin="0,8,0,0" AutomationProperties.Name="Avancement de la tâche"/></StackPanel>
+        <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="TacheTitre" Style="{DynamicResource Tete}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/><TextBlock x:Name="TacheDetail" Grid.Column="1" Style="{DynamicResource Note}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid><ProgressBar x:Name="TacheBarre" Margin="0,8,0,0" AutomationProperties.Name="Avancement de la tâche"/><TextBlock x:Name="TacheInfo" Style="{DynamicResource Note}" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite"/></StackPanel>
         <Button x:Name="BoutonAnnuler" Grid.Column="1" Tag="annuler" Margin="24,0,0,0" VerticalAlignment="Center"/></Grid></Border>
     </Grid>
 

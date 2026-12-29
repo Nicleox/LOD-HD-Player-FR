@@ -51,7 +51,7 @@ function New-Fenetre {
   $script:F.FindName('Fond').Background = $fond
   $script:F.FindName('Blason').Source = Read-Image 'icone.png'
   $flux = New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes([IO.Path]::Combine($PSScriptRoot, 'images', 'icone.ico')))
-  $script:F.Icon = [Windows.Media.Imaging.BitmapFrame]::Create($flux, 'None', 'OnLoad')
+  $icone = [Windows.Media.Imaging.BitmapFrame]::Create($flux, 'None', 'OnLoad'); $icone.Freeze(); $script:F.Icon = $icone
 }
 
 function Get-Element([string]$Nom) {
@@ -97,6 +97,16 @@ function Set-Barre($Barre, [double]$Valeur) {
   $Barre.BeginAnimation([Windows.Controls.Primitives.RangeBase]::ValueProperty, $g)
 }
 
+# On ne sait pas où en est la tâche : la barre respire, pour montrer que ça travaille.
+function Set-Attente($Barre, [bool]$Attend) {
+  $a = $null
+  if ($Attend -and $script:Anime) {
+    $a = New-Object Windows.Media.Animation.DoubleAnimation(1, 0.45, (New-Object Windows.Duration([TimeSpan]::FromSeconds(1.1))))
+    $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 30)
+  }
+  $Barre.BeginAnimation([Windows.UIElement]::OpacityProperty, $a)
+}
+
 function Set-Vue($Vue) {
   $focus = [Windows.Input.Keyboard]::FocusedElement
   $retrouver = $null
@@ -115,6 +125,7 @@ function Set-Vue($Vue) {
     } elseif ([string]$e.$propriete -cne [string]$valeur) {
       $e.$propriete = $valeur
       if ($propriete -eq 'Text') { Send-Annonce $e }
+      elseif ($propriete -eq 'Tag' -and $e -is [Windows.Controls.ProgressBar]) { Set-Attente $e ($valeur -eq 'inconnu') }
       elseif ($propriete -eq 'Tag' -and $valeur -eq 'allume') { Show-Doucement $e 0 14 320 (([int]$nom.Substring(6) - 1) * 160) }
       elseif ($propriete -eq 'Visibility' -and $valeur -eq 'Visible') {
         switch ($nom) { 'Dialogue' { Show-Doucement (Get-Element 'DialogueCadre') 0 12 } 'Volet' { Show-Doucement (Get-Element 'VoletCadre') 60 0 280 } 'Avis' { Show-Doucement $e 0 -12 } }
@@ -211,7 +222,7 @@ if ($Capture) {
       $script:R.Measure((New-Object Windows.Size($scene.Largeur, $scene.Hauteur)))
       $script:R.Arrange((New-Object Windows.Rect(0, 0, $scene.Largeur, $scene.Hauteur)))
       $script:R.UpdateLayout()
-      $script:R.Dispatcher.Invoke([Action] { }, [Windows.Threading.DispatcherPriority]::ContextIdle)
+      [void]$script:R.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ContextIdle, [Action] { })
     }
     if ($scene.Bas) { foreach ($p in (Get-Element 'Pages').Children) { foreach ($z in @($p) + @(if ($p -is [Windows.Controls.Panel]) { $p.Children })) { if ($z -is [Windows.Controls.ScrollViewer]) { $z.ScrollToEnd() } } }; $script:R.UpdateLayout() }
     $image = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]($scene.Largeur * $scene.Echelle), [int]($scene.Hauteur * $scene.Echelle), (96 * $scene.Echelle), (96 * $scene.Echelle), [Windows.Media.PixelFormats]::Pbgra32)
@@ -285,7 +296,9 @@ function Invoke-Effets($Effets) {
         $d = if ($e.Valeur -eq 'journaux') { $script:C.Journaux } else { [IO.Path]::Combine($script:C.Etat, 'saves') }
         New-Dossier $d; Open-Chemin $d
       }
-      'ouvrir-journal' { $j = Get-DernierJournal $script:C; if ($j) { [void](Start-Process -FilePath 'notepad.exe' -ArgumentList (ConvertTo-LigneCommande $j)) } else { New-Dossier $script:C.Journaux; Open-Chemin $script:C.Journaux } }
+      'ouvrir-journal' {
+        $j = [string]$e.Valeur; if (!$j -or ![IO.File]::Exists($j)) { $j = Get-DernierJournal $script:C }
+        if ($j) { [void](Start-Process -FilePath 'notepad.exe' -ArgumentList (ConvertTo-LigneCommande $j)) } else { New-Dossier $script:C.Journaux; Open-Chemin $script:C.Journaux } }
       'copier-rapport' {
         $noms = @($env:USERNAME, $env:COMPUTERNAME, $env:USERDOMAIN, [IO.Path]::GetFileName([Environment]::GetFolderPath('UserProfile')))
         $texte = New-RapportTicket $script:C $script:M ([Environment]::OSVersion.Version.ToString()) $noms
@@ -372,6 +385,7 @@ try {
   $script:F.Add_Loaded({
     Show-Devant
     $script:M.Reprise = Read-Reprise $script:C
+    try { $script:M.Version = [string](Get-Champ (Read-Json $script:C.Versions) 'version' '') } catch { }
     Clear-Suivi $script:C
     Invoke-Effets (Add-Tache $script:M 'etat')
     Update-Fenetre

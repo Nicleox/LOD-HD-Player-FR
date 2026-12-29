@@ -7,10 +7,13 @@
 # Demande noyau/Commun.ps1.
 
 $script:PageProjet = 'https://github.com/Nicleox/LOD-HD-Player-FR'
-$script:Go = [double]1073741824
+$script:Go = [double]1000000000
 # Place demandée : archives téléchargées plus dossiers dépliés, arrondi au-dessus.
 $script:PlaceBase = [long](10 * $script:Go)
-$script:Place4K = [long](34 * $script:Go)
+# Le pack est pris fichier par fichier : la place des 9 groupes, rien de plus.
+$script:Place4K = [long](15 * $script:Go)
+# Le ZIP entier, seulement quand il faut le télécharger à la main.
+$script:OctetsZip4K = [long]17373067734
 $script:Groupes4K = @(
   @{ Id = 'decors'; Nom = 'Lieux et villes'; Texte = 'Les décors de toutes les régions.' }
   @{ Id = 'arenes'; Nom = 'Arènes de combat'; Texte = 'Le fond des combats.' }
@@ -22,9 +25,9 @@ $script:Groupes4K = @(
   @{ Id = 'ecran'; Nom = 'Effets d''écran'; Texte = 'Transitions et enchaînements de coups.' }
   @{ Id = 'titre'; Nom = 'Image de titre'; Texte = 'Le premier écran du jeu.' }
 )
-# Les vidéos des 4 disques, dans l'ordre du moteur (Fmv.java). Pas de titre : il raconterait l'histoire.
+# Les vidéos des 4 disques, dans l'ordre et avec les noms de cinematiques/liste.json. Pas de titre : il raconterait l'histoire.
 $script:Videos = @(
-  @{ Disque = 1; Noms = 'DEMOH', 'DEMO2', 'OPENH', 'WAR1H' }
+  @{ Disque = 1; Noms = 'DEMOH', 'OPENH', 'WAR1H', 'DEMO2' }
   @{ Disque = 2; Noms = 'TVRH', 'GOAST', 'ROZEH' }
   @{ Disque = 3; Noms = 'TREEH', 'WAR2H', 'BLACKH', 'DRAGON1', 'DENIN', 'DENIN2', 'DRAGON2', 'DEIASH' }
   @{ Disque = 4; Noms = 'MOONH', 'ENDING1H', 'ENDING2H' }
@@ -52,17 +55,17 @@ function Format-Chemin([string]$Chemin, [int]$Max = 84) {
   return $Chemin.Substring(0, 3) + [char]0x2026 + $(if ($Chemin.Contains('\')) { '\' } else { '/' }) + $fin
 }
 
-# Comme l'Explorateur Windows : 1 Go = 1024 x 1024 x 1024 octets.
+# 1 Go = 1 000 000 000 octets, comme dans les messages du noyau.
 function Format-Octets([double]$Octets) {
   if ($Octets -ge $script:Go) { $v = $Octets / $script:Go; return (Format-Nombre $v $(if ($v -lt 10) { 1 } else { 0 })) + ' Go' }
-  if ($Octets -ge 1048576) { return (Format-Nombre ($Octets / 1048576)) + ' Mo' }
-  if ($Octets -ge 1024) { return (Format-Nombre ($Octets / 1024)) + ' Ko' }
+  if ($Octets -ge 1000000) { return (Format-Nombre ($Octets / 1000000)) + ' Mo' }
+  if ($Octets -ge 1000) { return (Format-Nombre ($Octets / 1000)) + ' Ko' }
   return (Format-Nombre $Octets) + ' o'
 }
 
 function Format-Debit([double]$Debit) {
-  if ($Debit -ge 1048576) { return (Format-Nombre ($Debit / 1048576) 1) + ' Mo/s' }
-  return (Format-Nombre ([Math]::Max(0, $Debit) / 1024)) + ' Ko/s'
+  if ($Debit -ge 1000000) { return (Format-Nombre ($Debit / 1000000) 1) + ' Mo/s' }
+  return (Format-Nombre ([Math]::Max(0, $Debit) / 1000)) + ' Ko/s'
 }
 
 function Format-Duree($Secondes) {
@@ -139,6 +142,7 @@ function Update-Taches($Chemins, $M) {
       $lu = Read-Suivi $t.Suivi $t.Position; $avance = $lu.Position -ne $t.Position; $t.Position = $lu.Position
       foreach ($e in $lu.Evenements) { $change = $true; foreach ($x in @(Receive-Evenement $M $t $e)) { if ($x) { [void]$effets.Add($x) } } }
     } while ($avance)
+    if (!$fini -and $t.JeuDepuis -and !$t.Reduit -and (Test-FenetreJeu $t)) { $t.Reduit = $true; $change = $true; [void]$effets.Add((New-Effet 'reduire')) }
     if ($fini) {
       $change = $true; $t.Processus.Dispose()
       foreach ($x in @(Complete-Tache $M $t)) { if ($x) { [void]$effets.Add($x) } }
@@ -185,6 +189,8 @@ function Read-Suivi([string]$Chemin, [long]$Position) {
 
 # ---- Modèle ----
 
+# Le pack s'installe en entier. Les cases disent seulement ce que le jeu affiche.
+function Get-TousGroupes { return , [object[]]@($script:Groupes4K | ForEach-Object { $_.Id }) }
 function Get-ReglagesDefaut { return @{ schema = 1; mode = 'hd'; effetsHD = $true; pack4k = @{ actif = $true; groupes = [object[]]@($script:Groupes4K | ForEach-Object { $_.Id }) }; videosHD = $true; chercherMaj = $true } }
 
 # Recopie des réglages lus en JSON, sans rien supposer de leur contenu.
@@ -206,9 +212,9 @@ function New-Modele {
     Dossier = $null; Disques = $null; DisquesErreur = $null; Reprise = $null
     Option4K = $false; Raccourci = $true; Archive = $null; PlaceLibre = $null
     ErreurInstallation = $null; NotesInstallation = @(); DemandeInstallation = $null
-    Composants = $null; ErreurMaj = $null; Taille4K = [long]17373067734
+    Composants = $null; ErreurMaj = $null; Version = ''; Journal = $null
     Choix = $null; Dialogue = $null; Volet = $false; Avis = $null; Requis = $null
-    JouerApres = $false; ReglerApres = $false; FermerApres = $false; Relancer = $false; Rapport = $false; ActionRapide = $false
+    JouerApres = $false; ReglerApres = $false; FermerApres = $false; NoteMaj = ''; Rapport = $false
   }
 }
 
@@ -218,8 +224,9 @@ function New-Effet([string]$Type, $Valeur = $null, $Demande = $null) { return @{
 function Add-Tache($M, [string]$Action, $Demande = $null) {
   $t = @{
     Action = $Action; Demande = $Demande; Discrete = ($script:TachesDiscretes -contains $Action); Suivi = $null; FichierDemande = $null; Position = [long]0; Processus = $null
-    Etape = $null; Progres = $null; Notes = @(); Fin = $null; Jeu = $false; Annulation = $false; AnnulationDepuis = $null; Relecture = $false
+    Etape = $null; Progres = $null; Info = ''; Notes = @(); Fin = $null; Jeu = $null; JeuDepuis = $null; Reduit = $false; Annulation = $false; AnnulationDepuis = $null; Relecture = $false
   }
+  if (!$t.Discrete) { $M.Requis = $null; $M.Journal = $null }
   [void]$M.Taches.Add($t)
   return New-Effet 'tache' $t
 }
@@ -248,6 +255,8 @@ function Set-Etat($M, $Etat) {
   $M.Etat = $Etat
   # Un réglage en cours d'enregistrement est plus récent que ce qui vient d'être lu.
   if (!(Test-EnCours $M 'regler')) { $M.Reglages = ConvertTo-Reglages (Get-Champ $Etat 'reglages') }
+  # Le noyau peut découvrir qu'il manque des fichiers : seule l'installation les remet.
+  if (!(Test-Installe $M) -and $M.Page -notin 'chargement', 'disques', 'options', 'installation') { $M.Page = 'disques' }
 }
 
 # La page où il est logique d'être d'après l'installation.
@@ -263,7 +272,7 @@ function Get-CheminsDisques($M) {
 
 function Get-DemandeInstallation($M) {
   $choisi = [bool]$M.Option4K
-  return @{ disques = (Get-CheminsDisques $M); pack4k = @{ choisi = $choisi; archive = $(if ($choisi) { $M.Archive } else { $null }); groupes = $M.Reglages.pack4k.groupes }; raccourci = [bool]$M.Raccourci }
+  return @{ disques = [object[]](Get-CheminsDisques $M); pack4k = @{ choisi = $choisi; archive = $(if ($choisi) { $M.Archive } else { $null }); groupes = (Get-TousGroupes) }; raccourci = [bool]$M.Raccourci }
 }
 
 function Get-PlaceDemandee($M) { if ($M.Option4K) { return $script:PlaceBase + $script:Place4K }; return $script:PlaceBase }
@@ -362,7 +371,7 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
     'maj' { if (!$travail -and $param) { return Add-Tache $M 'mettre-a-jour' @{ composants = [object[]]$param.Split(',') } } }
     'revenir' {
       if ($travail -or !(Get-Champ $M.Etat 'precedent')) { return }
-      $M.Dialogue = New-Dialogue 'Revenir à la version précédente ?' 'Le jeu et les modèles HD repassent à la version d''avant.' 'Tes parties sont copiées avant. Une partie enregistrée avec la nouvelle version peut ne pas s''ouvrir avec l''ancienne.' @((New-Bouton 'Annuler' 'dialogue-fermer'), (New-Bouton 'Revenir en arrière' 'revenir-oui' 'principal'))
+      $M.Dialogue = New-Dialogue 'Revenir à la version précédente ?' 'Le jeu et les modèles HD repassent à la version d''avant.' 'Tes parties ne bougent pas, elles restent telles qu''elles sont.' @((New-Bouton 'Annuler' 'dialogue-fermer'), (New-Bouton 'Revenir en arrière' 'revenir-oui' 'principal'))
     }
     'revenir-oui' { $M.Dialogue = $null; if (!$travail) { return Add-Tache $M 'revenir' } }
     'page-composant' {
@@ -370,14 +379,14 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
     }
 
     # Décors 4K
-    'pack4k-installer' { if (!$travail) { return Add-Tache $M 'pack4k' @{ archive = $M.Archive; groupes = $M.Reglages.pack4k.groupes } } }
+    'pack4k-installer' { if (!$travail) { return Add-Tache $M 'pack4k' @{ archive = $M.Archive; groupes = (Get-TousGroupes) } } }
     'pack4k-fichier' { if (!$travail) { return New-Effet 'choisir-fichier' } }
     'fichier-ouvrir-page' { if ($M.Requis) { $M.Requis.Ouvert = $true; Set-DialogueRequis $M; return New-Effet 'ouvrir-adresse' $M.Requis.Url } }
     'fichier-choisir' { return New-Effet 'choisir-fichier' }
     'fichier-choisi' {
       # $Valeur : @{ Chemin; Octets }
       if (!$Valeur -or $travail) { return }
-      $attendu = if ($M.Requis) { [long]$M.Requis.Octets } else { $M.Taille4K }
+      $attendu = if ($M.Requis) { [long]$M.Requis.Octets } else { $script:OctetsZip4K }
       if ($attendu -gt 0 -and [long]$Valeur.Octets -ne $attendu) {
         $texte = "Ce fichier fait $(Format-Octets $Valeur.Octets), il devrait faire $(Format-Octets $attendu)."
         $M.Dialogue = New-Dialogue 'Ce n''est pas le bon fichier' $texte 'Le téléchargement n''est peut-être pas fini. Attends la fin, puis choisis le fichier ZIP, sans le décompresser.' @((New-Bouton 'Annuler' 'dialogue-fermer'), (New-Bouton 'Choisir un autre fichier' 'fichier-choisir' 'principal'))
@@ -389,7 +398,7 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
         $M.DemandeInstallation = @{ disques = [object[]]@(Get-Champ $d 'disques'); raccourci = (Get-Champ $d 'raccourci' $true); pack4k = @{ choisi = $true; archive = $M.Archive; groupes = [object[]]@(Get-Champ $p 'groupes' @()) } }
         return Start-Installation $M
       }
-      return Add-Tache $M 'pack4k' @{ archive = $M.Archive; groupes = $M.Reglages.pack4k.groupes }
+      return Add-Tache $M 'pack4k' @{ archive = $M.Archive; groupes = (Get-TousGroupes) }
     }
     'pack4k-retirer' {
       if ($travail) { return }
@@ -410,14 +419,16 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
     }
 
     # Outils
-    'verifier' { if (!$travail) { return Add-Tache $M 'verifier' @{ reparer = $true } } }
+    'verifier' { if (!$travail) { $M.Dialogue = $null; return Add-Tache $M 'verifier' @{ reparer = $true } } }
     'ouvrir-sauvegardes' { return New-Effet 'ouvrir-dossier' 'sauvegardes' }
     'ouvrir-journaux' { return New-Effet 'ouvrir-dossier' 'journaux' }
-    'journal' { return New-Effet 'ouvrir-journal' }
+    'journal' { return New-Effet 'ouvrir-journal' $M.Journal }
     'copier-rapport' { return New-Effet 'copier-rapport' }
     'rapport-copie' { $M.Rapport = $true }
     'tickets' { return New-Effet 'ouvrir-adresse' ($script:PageProjet + '/issues') }
     'projet' { return New-Effet 'ouvrir-adresse' $script:PageProjet }
+    'completer-4k' { $M.Dialogue = $null; return Invoke-Action $M 'page:pack4k' }
+    'relancer' { return New-Effet 'relancer' }
     'reessayer-etat' { $M.Dialogue = $null; if (!(Test-EnCours $M 'etat')) { return Add-Tache $M 'etat' } }
     'avis-fini' { $M.Avis = $null }
   }
@@ -440,13 +451,36 @@ function Save-Reglages($M) {
 
 function Receive-Evenement($M, $T, $E) {
   switch (Get-Champ $E 'type') {
-    'etape' { $T.Etape = @{ Id = [string](Get-Champ $E 'id'); Titre = [string](Get-Champ $E 'titre'); N = [int](Get-Champ $E 'n' 0); Sur = [int](Get-Champ $E 'sur' 0) }; $T.Progres = $null }
+    'etape' { $T.Etape = @{ Id = [string](Get-Champ $E 'id'); Titre = [string](Get-Champ $E 'titre'); N = [int](Get-Champ $E 'n' 0); Sur = [int](Get-Champ $E 'sur' 0) }; $T.Progres = $null; $T.Info = '' }
     'progres' { $T.Progres = @{ Id = [string](Get-Champ $E 'id'); Fait = [double](Get-Champ $E 'fait' 0); Total = [double](Get-Champ $E 'total' 0); Unite = [string](Get-Champ $E 'unite' 'octets'); Debit = [double](Get-Champ $E 'debit' 0); Reste = (Get-Champ $E 'reste') } }
-    { $_ -in 'info', 'attention' } { $T.Notes = @(@($T.Notes) + [string](Get-Champ $E 'texte') | Select-Object -Last 4) }
+    'info' { $T.Info = [string](Get-Champ $E 'texte') }
+    'attention' { $T.Notes = @(@($T.Notes) + [string](Get-Champ $E 'texte') | Where-Object { $_ } | Select-Object -Unique -Last 6) }
     'fichier-requis' { $M.Requis = @{ Action = $T.Action; Texte = [string](Get-Champ $E 'texte'); Url = [string](Get-Champ $E 'url'); Nom = [string](Get-Champ $E 'nom'); Octets = [long](Get-Champ $E 'octets' 0); Ouvert = $false } }
-    'jeu' { $T.Jeu = $true; return New-Effet 'reduire' }
+    'jeu' { $T.Jeu = [int](Get-Champ $E 'pid' 0); $T.JeuDepuis = [DateTime]::UtcNow }
     { $_ -in 'fin', 'erreur', 'annule' } { $T.Fin = $E }
   }
+}
+
+# Le moteur contrôle ses fichiers avant d'ouvrir sa fenêtre : la nôtre reste là en attendant, mais pas pour toujours.
+function Test-FenetreJeu($T) {
+  if (([DateTime]::UtcNow - $T.JeuDepuis).TotalSeconds -gt 45) { return $true }
+  try { $p = [Diagnostics.Process]::GetProcessById($T.Jeu) } catch { return $false }
+  try { return $p.MainWindowHandle -ne [IntPtr]::Zero } catch { return $false } finally { $p.Dispose() }
+}
+
+# Une tâche réussie : un message court, ou une boîte quand il y a quelque chose à lire. Rend vrai dans ce deuxième cas.
+function Set-Reussite($M, $T, [string]$Titre, [object[]]$Lignes = @(), [bool]$Relancer = $false) {
+  # Drive a refusé le pack pendant que le reste réussissait.
+  $manque = [bool]$M.Requis; $M.Requis = $null
+  $notes = @($T.Notes | Where-Object { !$manque -or $_ -notmatch '^Le pack 4K n' })
+  $liste = @(@($Lignes) + $notes | Where-Object { $_ })
+  if (!$manque -and !$liste.Count) { $M.Avis = $Titre; return $false }
+  $texte = ''; if ($manque) { $texte = 'Le reste est fait. Il manque une partie des décors 4K : Google Drive refuse le téléchargement automatique pour le moment.' }
+  if ($Relancer) {
+    $M.Dialogue = New-Dialogue $Titre $texte $(if ($manque) { 'Le launcher va se rouvrir. Va ensuite sur la page Décors 4K pour les compléter.' } else { 'Le launcher va se rouvrir.' }) @(New-Bouton 'Continuer' 'relancer' 'principal') $liste 'relancer'
+  } elseif ($manque) { $M.Dialogue = New-Dialogue $Titre $texte '' @((New-Bouton 'Plus tard' 'dialogue-fermer'), (New-Bouton 'Compléter les décors 4K' 'completer-4k' 'principal')) $liste }
+  else { $M.Dialogue = New-Dialogue $Titre '' '' @(New-Bouton 'D''accord' 'dialogue-fermer' 'principal') $liste }
+  return $true
 }
 
 # Le processus est fini et son suivi est lu jusqu'au bout. Rend les effets à exécuter.
@@ -459,6 +493,8 @@ function Complete-Tache($M, $T) {
     $type = 'erreur'
     if (!$texte) { $code = 'arret'; $texte = 'L''opération s''est arrêtée sans prévenir.'; $aide = 'Recommence. Si ça se répète, ouvre le journal.' }
   }
+  # Le noyau donne le chemin du journal dans l'aide : le bouton l'ouvre, inutile de l'afficher.
+  if ($aide -match '(?m)^\s*Journal : (.+?)\s*$') { $M.Journal = $Matches[1]; $aide = ($aide -replace '(?m)^\s*Journal : .+$', '').Trim() }
   if ($M.FermerApres -and !(Get-Travail $M)) { return New-Effet 'fermer' }
 
   $echec = { param($titre) $M.Dialogue = New-Dialogue $titre $texte $aide @((New-Bouton 'Ouvrir le journal' 'journal'), (New-Bouton 'Fermer' 'dialogue-fermer' 'principal')) }
@@ -478,8 +514,9 @@ function Complete-Tache($M, $T) {
     'chercher-disques' { if ($type -eq 'fin') { $M.Disques = $resultat } else { $M.DisquesErreur = @($texte, $aide | Where-Object { $_ }) -join ' ' }; return }
     'chercher-maj' {
       if ($type -eq 'fin') {
-        $M.Composants = [object[]]@(@(Get-Champ $resultat 'composants' @()) | Where-Object { $_ }); $M.ErreurMaj = $null
-        foreach ($c in $M.Composants) { if ((Get-Champ $c 'id') -eq 'pack4k' -and (Get-Champ $c 'octets')) { $M.Taille4K = [long](Get-Champ $c 'octets') } }
+        $M.Composants = [object[]]@(@(Get-Champ $resultat 'composants' @()) | Where-Object { $_ }); $M.ErreurMaj = $null; $M.NoteMaj = $T.Notes -join ' '
+        # Hors ligne, le noyau rend une liste vide et le dit dans une ligne « attention » : ce n'est pas « tout est à jour ».
+        if (!$M.Composants.Count) { $M.Composants = $null; $M.ErreurMaj = if ($M.NoteMaj) { $M.NoteMaj } else { 'La recherche n''a rien donné. Réessaie plus tard.' } }
       } else { $M.ErreurMaj = $texte }
       return
     }
@@ -496,14 +533,22 @@ function Complete-Tache($M, $T) {
       return
     }
     'jouer' {
-      $sortie = Get-Champ $resultat 'code' 0
-      if ($type -eq 'erreur') { & $echec 'Le jeu n''a pas démarré' }
-      elseif ($sortie -ne 0) { $texte = 'Tes parties enregistrées ne sont pas touchées.'; $aide = 'Relance le jeu. Si ça recommence, le journal dit ce qui s''est passé.'; & $echec 'Le jeu s''est arrêté tout seul' }
+      $sortie = [long](Get-Champ $resultat 'code' 0)
+      if ($type -eq 'erreur' -and $code -ne 'jeu') {
+        & $echec 'Le jeu n''a pas démarré'
+        if ($code -in 'jeu-refuse', 'corrections', 'java') { $M.Dialogue.Boutons = @((New-Bouton 'Ouvrir le journal' 'journal'), (New-Bouton 'Fermer' 'dialogue-fermer'), (New-Bouton 'Vérifier et réparer' 'verifier' 'principal')) }
+      } elseif ($type -eq 'erreur' -or $sortie -ne 0) { $texte = 'Tes parties enregistrées ne sont pas touchées.'; $aide = 'Relance le jeu. Si ça recommence, le journal dit ce qui s''est passé.'; & $echec 'Le jeu s''est arrêté tout seul' }
       return @((New-Effet 'restaurer'), (Add-Relecture $M))
     }
     'installer' {
       $M.NotesInstallation = $T.Notes
-      if ($type -eq 'fin') { Set-Etat $M $resultat; $M.Reprise = $null; $M.Page = 'accueil'; $M.Avis = 'C''est installé. Bon voyage !'; return Add-Tache $M 'chercher-maj' }
+      if ($type -eq 'fin') {
+        Set-Etat $M $resultat; Set-PageDepart $M; $M.Archive = $null
+        # Garde de quoi relancer l'installation d'un clic si des fichiers disparaissent un jour.
+        $M.Reprise = $M.DemandeInstallation; $M.Disques = $null
+        [void](Set-Reussite $M $T 'C''est installé. Bon voyage !')
+        return Add-Tache $M 'chercher-maj'
+      }
       if ($code -eq 'fichier-requis' -and $M.Requis) { $M.ErreurInstallation = @{ Annule = $false; Texte = 'Il manque le fichier des décors 4K.'; Aide = 'Choisis-le à la main, ou change tes choix pour installer sans eux.' }; Set-DialogueRequis $M; return }
       $M.ErreurInstallation = @{ Annule = ($type -eq 'annule'); Texte = $texte; Aide = $aide }
       return
@@ -512,17 +557,15 @@ function Complete-Tache($M, $T) {
       if ($type -eq 'erreur') { & $echec 'Le contrôle n''est pas allé au bout'; return }
       if ($type -eq 'annule') { return }
       $repares = @(@(Get-Champ $resultat 'repares' @()) | Where-Object { $_ }); $problemes = @(@(Get-Champ $resultat 'problemes' @()) | Where-Object { $_ })
-      $restent = @($problemes | Where-Object { $repares -notcontains $_ })
-      if (!$problemes.Count -and !$repares.Count) { $M.Avis = 'Tout est en ordre, rien à réparer.'; return Add-Relecture $M }
-      $liste = @(@($restent) + @($repares | ForEach-Object { "Réparé : $_" }))
-      $titre = if ($repares.Count) { Format-Compte $repares.Count 'réparation faite' 'réparations faites' } else { Format-Compte $restent.Count 'problème trouvé' 'problèmes trouvés' }
-      $M.Dialogue = New-Dialogue $titre '' '' @((New-Bouton 'Ouvrir le journal' 'journal'), (New-Bouton 'Fermer' 'dialogue-fermer' 'principal')) $liste
+      $titre = if ($repares.Count) { Format-Compte $repares.Count 'réparation faite' 'réparations faites' } elseif ($problemes.Count) { Format-Compte $problemes.Count 'problème trouvé' 'problèmes trouvés' } else { 'Tout est en ordre, rien à réparer.' }
+      if ($M.Requis -and !$repares.Count) { $titre = 'Le contrôle est fini' }
+      [void](Set-Reussite $M $T $titre @($problemes + @($repares | ForEach-Object { @{ Puce = [string][char]0x2713; Texte = $_ } })))
       return Add-Relecture $M
     }
     'cinematiques-preparer' {
       if ($type -eq 'erreur') { & $echec 'Les outils vidéo ne sont pas prêts'; return }
       if ($type -eq 'annule') { return }
-      return Add-Tache $M 'cinematiques' @{ videos = (Get-VideosChoisies $M) }
+      return Add-Tache $M 'cinematiques' @{ videos = [object[]](Get-VideosChoisies $M) }
     }
     'cinematiques' {
       if ($type -eq 'erreur') { & $echec 'L''amélioration des vidéos s''est arrêtée' }
@@ -541,8 +584,13 @@ function Complete-Tache($M, $T) {
   if ($type -eq 'fin') {
     Set-Etat $M $resultat
     if ($T.Action -like 'pack4k*') { $M.Archive = $null }
-    if (Get-Champ $resultat 'relancer' $false) { return New-Effet 'relancer' }
-    $M.Avis = switch ($T.Action) { 'mettre-a-jour' { 'La mise à jour est installée.' } 'revenir' { 'La version précédente est de retour.' } 'pack4k' { 'Les décors 4K sont prêts.' } 'pack4k-retirer' { 'Le pack 4K est retiré.' } }
+    $relancer = [bool](Get-Champ $resultat 'relancer' $false)
+    # Après un retour, le noyau dit où retrouver une copie des parties : à lire avant que la fenêtre se rouvre.
+    $lignes = @(if ($T.Action -eq 'revenir') { $T.Info })
+    $titre = switch ($T.Action) { 'mettre-a-jour' { 'La mise à jour est installée.' } 'revenir' { 'La version précédente est de retour.' } 'pack4k' { 'Les décors 4K sont prêts.' } 'pack4k-retirer' { 'Le pack 4K est retiré.' } }
+    if ($T.Action -notin 'mettre-a-jour', 'verifier') { $M.Requis = $null }
+    $lire = Set-Reussite $M $T $titre $lignes $relancer
+    if ($relancer) { if ($lire) { return }; return New-Effet 'relancer' }
     if ($T.Action -in 'mettre-a-jour', 'revenir', 'pack4k') { $M.Composants = $null; if (!(Test-EnCours $M 'chercher-maj')) { return Add-Tache $M 'chercher-maj' } }
     return
   }
@@ -584,12 +632,13 @@ function Get-Avancement($T) {
   if (!$T) { return $a }
   if ($T.Etape) { $a.Titre = $T.Etape.Titre; if ($T.Etape.Sur -gt 1) { $a.Compte = "$(if ($T.Action -eq 'cinematiques') { 'Vidéo' } else { 'Partie' }) $($T.Etape.N) sur $($T.Etape.Sur)" } }
   $p = $T.Progres
-  if ($p -and $p.Total -gt 0) {
+  # À zéro, une partie longue n'a pas commencé à compter : la barre vivante vaut mieux qu'un 0 % figé.
+  if ($p -and $p.Total -gt 0 -and $p.Fait -gt 0) {
     $a.Pourcent = [Math]::Max(0, [Math]::Min(100, [Math]::Floor($p.Fait * 100 / $p.Total)))
     if ($p.Unite -eq 'octets') {
       $a.Detail = "$(Format-Octets $p.Fait) sur $(Format-Octets $p.Total)"
       if ($p.Debit -gt 0 -and $p.Fait -lt $p.Total) { $a.Detail += " · $(Format-Debit $p.Debit)" }
-    } else { $a.Detail = "$(Format-Entier $p.Fait) sur $(Format-Entier $p.Total)$(if ($T.Action -eq 'cinematiques') { ' images' })" }
+    } else { $a.Detail = "$(Format-Entier $p.Fait) sur $(Format-Entier $p.Total)$(if ($T.Action -eq 'cinematiques') { ' images' } elseif ($T.Action -eq 'installer') { ' fichiers' })" }
     if ($null -ne $p.Reste -and $p.Fait -lt $p.Total) { $a.Reste = Format-Duree $p.Reste }
   }
   return $a
@@ -608,10 +657,11 @@ function Get-LignesMaj($M) {
     $montres = if ($dispo.Count) { $dispo } elseif ($nouveau.Count) { $nouveau } else { $c }
     $versions = @(foreach ($x in $montres) {
       $i = [string](Get-Champ $x 'installee'); $d = [string](Get-Champ $x 'disponible')
-      $v = if ($etat -eq 'a-jour' -or !$d -or $d -eq $i) { "version $i" } elseif ($i) { "$i vers $d" } else { "version $d" }
-      if ($montres.Count -gt 1) { "$(if ((Get-Champ $x 'id') -eq 'hd') { 'modèles HD' } else { 'jeu' }) $v" } else { $v }
+      $v = if ($etat -eq 'a-jour' -or !$d -or $d -eq $i) { "version $i" } elseif ($d -like 'version *') { "$i vers la $d" } elseif ($i) { "$i vers $d" } else { "version $d" }
+      if ($montres.Count -gt 1) { "$(if ((Get-Champ $x 'id') -eq 'hd') { 'modèles HD' } else { 'LOD-FR' }) $v" } else { $v }
     }) -join ' · '
-    $octets = [double]0; foreach ($x in $dispo) { $octets += [double](Get-Champ $x 'octets' 0) }
+    # Pour le pack, la taille connue est celle du ZIP entier, alors que seuls les fichiers changés sont pris.
+    $octets = [double]0; foreach ($x in $dispo | Where-Object { (Get-Champ $_ 'id') -ne 'pack4k' }) { $octets += [double](Get-Champ $x 'octets' 0) }
     $nouveautes = if ($etat -eq 'a-jour') { @() } elseif ($etat -eq 'non-testee') { 'Cette version sera proposée ici quand elle aura été essayée avec le jeu en français.' } else { @($montres | ForEach-Object { @(Get-Champ $_ 'nouveautes' @()) } | Where-Object { $_ } | Select-Object -Unique -First 6) }
     $page = @($montres | Where-Object { [string](Get-Champ $_ 'page') -match '^https://' })
     New-Element ([ordered]@{
@@ -629,14 +679,13 @@ function Get-LignesGroupes($M, [bool]$Actif) {
 }
 
 function Get-LignesVideos($M, $Travail) {
-  $faites = Get-VideosFaites $M; $choisies = Get-VideosChoisies $M
-  $encours = if ($Travail -and $Travail.Action -eq 'cinematiques' -and $Travail.Etape) { $Travail.Etape.Id.ToUpperInvariant() } else { '' }
+  $faites = Get-VideosFaites $M; $choisies = Get-VideosChoisies $M; $n = 0
+  $encours = if ($Travail -and $Travail.Action -eq 'cinematiques' -and $Travail.Etape) { $Travail.Etape.Titre } else { '' }
   return , [object[]]@(foreach ($d in $script:Videos) {
-    $n = 0
     foreach ($v in $d.Noms) {
-      $n++; $faite = $faites -contains $v
-      $texte = if ($faite) { 'Améliorée' } elseif ($v -eq $encours) { 'En cours' } elseif ($Travail -and $Travail.Action -like 'cinematiques*' -and $choisies -contains $v) { 'En attente' } else { 'D''origine' }
-      New-Element ([ordered]@{ Nom = "Disque $($d.Disque), vidéo $n"; Texte = "$texte · $v"; NomComplet = "Améliorer la vidéo $n du disque $($d.Disque)"; Coche = ($choisies -contains $v); Action = "video:$v"; VoirCase = (Visible (!$faite -and !$Travail)); VoirTexte = (Visible ($faite -or $Travail)); VoirFaite = (Visible $faite); VoirEnCours = (Visible ($v -eq $encours -and !$faite)) })
+      $n++; $faite = $faites -contains $v; $actuelle = !$faite -and $encours -eq "Cinématique $n, CD $($d.Disque)"
+      $texte = if ($faite) { 'Améliorée' } elseif ($actuelle) { 'En cours' } elseif ($Travail -and $Travail.Action -like 'cinematiques*' -and $choisies -contains $v) { 'En attente' } else { 'D''origine' }
+      New-Element ([ordered]@{ Nom = "Cinématique $n, CD $($d.Disque)"; Texte = "$texte · $v"; NomComplet = "Améliorer la cinématique $n du CD $($d.Disque)"; Coche = ($choisies -contains $v); Action = "video:$v"; VoirCase = (Visible (!$faite -and !$Travail)); VoirTexte = (Visible ($faite -or $Travail)); VoirFaite = (Visible $faite); VoirEnCours = (Visible $actuelle) })
     }
   })
 }
@@ -648,25 +697,31 @@ function Get-Vue($M) {
 
   foreach ($p in @{ PageChargement = 'chargement'; PageDisques = 'disques'; PageOptions = 'options'; PageInstallation = 'installation'; PageAccueil = 'accueil'; PageMaj = 'maj'; Page4K = 'pack4k'; PageCine = 'cine'; PageOutils = 'outils' }.GetEnumerator()) { $v["$($p.Key).Visibility"] = Visible ($M.Page -eq $p.Value) }
   $v['Menu.Visibility'] = Visible (!$assistant)
+  $version = if ($M.Version) { $M.Version } else { [string](Get-Champ (Get-Champ $M.Etat 'versions') 'moteur' '') }
+  $v['TitreVersion.Text'] = 'Legend of Dragoon FR' + $(if ($version) { " · version $version" } else { '' })
   $v['VoileAccueil.Visibility'] = Visible ($M.Page -in 'accueil', 'chargement'); $v['VoilePage.Visibility'] = Visible ($M.Page -notin 'accueil', 'chargement')
   foreach ($o in @{ OngletAccueil = 'accueil'; OngletMaj = 'maj'; Onglet4K = 'pack4k'; OngletCine = 'cine'; OngletOutils = 'outils' }.GetEnumerator()) { $v["$($o.Key).IsChecked"] = [bool]($M.Page -eq $o.Value) }
 
   # Disques
   $cherche = Test-EnCours $M 'chercher-disques'
   $trouves = @(@(Get-Champ $M.Disques 'disques' @()) | Where-Object { $_ } | ForEach-Object { [int](Get-Champ $_ 'numero' 0) })
+  $copies = @(@(Get-Champ $M.Disques 'disques' @()) | Where-Object { $_ -and (Get-Champ $_ 'copie' $false) } | ForEach-Object { [int](Get-Champ $_ 'numero' 0) })
   foreach ($n in 1..4) {
     $ok = $trouves -contains $n
     $v["Disque$n.Tag"] = $(if ($ok) { 'allume' } else { '' })
-    $v["DisqueTexte$n.Text"] = $(if ($ok) { 'Reconnu' } elseif ($cherche) { 'Recherche…' } elseif ($M.Disques) { $(if (@(Get-Champ $M.Disques 'problemes' @()).Count) { 'Pas reconnu' } else { 'Manquant' }) } else { 'En attente' })
+    $v["DisqueTexte$n.Text"] = $(if ($copies -contains $n) { 'Reconnu, sera copié' } elseif ($ok) { 'Reconnu' } elseif ($cherche) { 'Recherche…' } elseif ($M.Disques) { $(if (@(Get-Champ $M.Disques 'problemes' @()).Count) { 'Pas reconnu' } else { 'Manquant' }) } else { 'En attente' })
   }
   $nb = @($trouves | Where-Object { $_ -in 1..4 } | Select-Object -Unique).Count
-  $v['DisquesResume.Text'] = $(if ($cherche) { 'Lecture des disques, quelques secondes…' } elseif ($M.DisquesErreur) { $M.DisquesErreur } elseif (!$M.Disques) { 'Choisis un dossier pour commencer.' } elseif ($nb -eq 4) { 'Tout est bon, tu peux continuer.' } elseif ($nb) { "$(Format-Compte $nb 'disque reconnu' 'disques reconnus') sur 4." } else { 'Aucun disque français reconnu dans ce dossier.' })
+  $v['DisquesResume.Text'] = $(if ($cherche) { $info = @($M.Taches | Where-Object { $_.Action -eq 'chercher-disques' })[0].Info; if ($info) { $info } else { 'Lecture des disques, quelques secondes…' } } elseif ($M.DisquesErreur) { $M.DisquesErreur } elseif (!$M.Disques) { 'Choisis un dossier pour commencer.' } elseif ($nb -eq 4) { 'Tout est bon, tu peux continuer.' } elseif ($nb) { "$(Format-Compte $nb 'disque reconnu' 'disques reconnus') sur 4." } else { 'Aucun disque français reconnu dans ce dossier.' })
+  $v['DisquesCopie.Visibility'] = Visible $copies.Count
+  $v['DisquesCopie.Text'] = $(if ($copies.Count -gt 1) { 'Ces disques sont dans OneDrive ou derrière un lien. Ils seront copiés pendant l''installation, puis la copie sera effacée. C''est normal.' } else { 'Ce disque est dans OneDrive ou derrière un lien. Il sera copié pendant l''installation, puis la copie sera effacée. C''est normal.' })
   $v['DisquesTitre.Text'] = $(if ($nb -eq 4) { 'Tes 4 disques sont là' } else { 'Où sont tes 4 disques ?' })
-  $v['DisquesConsigne.Text'] = 'Le jeu a besoin de tes propres disques français, copiés sur ce PC en fichiers BIN ou ISO. Choisis le dossier qui les contient, ou glisse-le dans cette fenêtre.'; $v['DisquesConsigne.Visibility'] = Visible ($nb -ne 4)
+  $v['DisquesConsigne.Text'] = 'Le jeu a besoin de tes propres disques français, copiés sur ce PC en fichiers .bin ou .img. Choisis le dossier qui les contient, ou glisse-le dans cette fenêtre.'; $v['DisquesConsigne.Visibility'] = Visible ($nb -ne 4)
   $v['DisquesDossier.Text'] = Format-Chemin ([string]$M.Dossier); $v['DisquesDossier.Visibility'] = Visible $M.Dossier
   $problemes = [object[]]@(@(Get-Champ $M.Disques 'problemes' @()) | Where-Object { $_ } | ForEach-Object { New-Element ([ordered]@{ Chemin = [string](Get-Champ $_ 'chemin' '') -replace '^.*[\\/]', ''; Texte = [string](Get-Champ $_ 'texte' '') }) })
   # Des disques plus petits laissent la place aux explications.
   foreach ($n in 1..4) { foreach ($c in 'Width', 'Height') { $v["Disque$n.$c"] = [double]$(if ($problemes.Count) { 92 } else { 128 }) } }
+  $v['ProblemesTitre.Text'] = $(if ($nb -eq 4) { 'À savoir' } else { 'Ce qui bloque' })
   $v['CarteProblemes.Visibility'] = Visible $problemes.Count; $v['ListeProblemes.ItemsSource'] = $problemes
   $v['BandeauReprise.Visibility'] = Visible ($M.Reprise -and !$M.Disques)
   $v['BoutonDossier.Content'] = $(if ($M.Dossier) { 'Choisir un autre dossier' } else { 'Choisir le dossier' })
@@ -677,7 +732,7 @@ function Get-Vue($M) {
   # Options
   $besoin = Get-PlaceDemandee $M
   $v['Option4K.IsChecked'] = [bool]$M.Option4K; $v['OptionRaccourci.IsChecked'] = [bool]$M.Raccourci
-  $v['Option4KTexte.Text'] = "Lieux, arènes et carte du monde repeints par qmqz. Facultatif : $(Format-Octets $M.Taille4K) à télécharger, et $(Format-Octets $script:Place4K) de place le temps de l'installation."
+  $v['Option4KTexte.Text'] = "Lieux, arènes et carte du monde repeints par qmqz. Facultatif : $(Format-Octets $script:Place4K) à télécharger et à garder sur ton disque."
   $manque = ($null -ne $M.PlaceLibre -and $M.PlaceLibre -lt $besoin)
   $v['PlaceTexte.Text'] = "Place nécessaire : $(Format-Octets $besoin)" + $(if ($null -ne $M.PlaceLibre) { ". Disponible sur ce disque : $(Format-Octets $M.PlaceLibre)." } else { '.' })
   $v['PlaceBarre.Value'] = [double]$(if (!$M.PlaceLibre) { 0 } elseif ($manque) { [Math]::Floor($M.PlaceLibre * 100 / $besoin) } else { [Math]::Ceiling($besoin * 100 / $M.PlaceLibre) })
@@ -698,6 +753,7 @@ function Get-Vue($M) {
   $pas = @(); if ($inst -and $inst.Etape -and $inst.Etape.Sur -gt 1) { $pas = @(foreach ($n in 1..$inst.Etape.Sur) { New-Element @{ Plein = [double]$(if ($n -lt $inst.Etape.N) { 1 } elseif ($n -eq $inst.Etape.N) { 0.55 } else { 0 }) } }) }
   $v['InstallationPas.ItemsSource'] = [object[]]$pas
   $v['InstallationErreur.Visibility'] = Visible ($arrete -and $err -and !$err.Annule); $v['InstallationErreurTexte.Text'] = $(if ($err) { $err.Texte } else { '' }); $v['InstallationErreurAide.Text'] = $(if ($err) { $err.Aide } else { '' })
+  $v['InstallationInfo.Text'] = $(if ($inst) { $inst.Info } else { '' }); $v['InstallationInfo.Visibility'] = Visible ($inst -and $inst.Info)
   $v['InstallationNotes.ItemsSource'] = New-Lignes $(if ($inst) { $inst.Notes } else { $M.NotesInstallation })
   $v['BoutonAnnulerInstallation.Visibility'] = Visible $inst; $v['BoutonAnnulerInstallation.IsEnabled'] = [bool]($inst -and !$inst.Annulation)
   foreach ($b in 'BoutonReprendre', 'BoutonRetourOptions') { $v["$b.Visibility"] = Visible $arrete }
@@ -706,9 +762,8 @@ function Get-Vue($M) {
   # Accueil
   $jeu = ($travail -and $travail.Action -eq 'jouer')
   $v['BoutonJouer.IsEnabled'] = [bool]($libre -and $installe -and !$M.JouerApres)
-  $v['JouerTexte.Text'] = $(if ($jeu -and $travail.Jeu) { 'En jeu' } elseif ($jeu -or $M.JouerApres) { 'Lancement…' } else { 'Jouer' })
-  $version = [string](Get-Champ (Get-Champ $M.Etat 'versions') 'moteur' '')
-  $v['EtatTexte.Text'] = $(if ($jeu) { 'Bonne partie. Le launcher reviendra quand tu fermeras le jeu.' } elseif ($travail) { 'Tu pourras jouer quand l''opération en bas sera finie.' } else { 'Prêt à jouer' + $(if ($version) { " · version $version" } else { '' }) })
+  $v['JouerTexte.Text'] = $(if ($jeu -and $travail.Reduit) { 'En jeu' } elseif ($jeu -and $travail.JeuDepuis) { 'Ouverture…' } elseif ($jeu -or $M.JouerApres) { 'Lancement…' } else { 'Jouer' })
+  $v['EtatTexte.Text'] = $(if ($jeu -and $travail.Reduit) { 'Bonne partie. Le launcher reviendra quand tu fermeras le jeu.' } elseif ($jeu -and $travail.JeuDepuis) { 'Le jeu contrôle ses fichiers. Sa fenêtre s''ouvre dans quelques secondes.' } elseif ($jeu) { if ($travail.Info) { $travail.Info } else { 'On prépare le jeu.' } } elseif ($travail -and $travail.Action -like 'cinematiques*') { 'Mets les vidéos en pause pour jouer.' } elseif ($travail) { 'Tu pourras jouer quand l''opération en bas sera finie.' } else { 'Prêt à jouer' })
   $v['EtatPoint.Visibility'] = Visible $libre
   $v['ReglageModeles.IsChecked'] = [bool]($r.mode -eq 'hd'); $v['ReglageEffets.IsChecked'] = [bool]$r.effetsHD
   $v['Reglage4K.IsChecked'] = [bool]($pack.Present -and $r.pack4k.actif)
@@ -724,7 +779,8 @@ function Get-Vue($M) {
   # Mises à jour
   $maj = Get-LignesMaj $M; $dispo = @($maj | Where-Object { $_.Etat -eq 'disponible' }); $chercheMaj = Test-EnCours $M 'chercher-maj'
   $v['ListeMaj.ItemsSource'] = $maj
-  $v['MajResume.Text'] = $(if ($chercheMaj) { 'Recherche en cours…' } elseif ($M.ErreurMaj) { "La recherche n'a pas marché. $($M.ErreurMaj)" } elseif ($null -eq $M.Composants) { 'Pas encore vérifié.' } elseif ($dispo.Count) { (Format-Compte $dispo.Count 'mise à jour disponible' 'mises à jour disponibles') + '.' } elseif (@($maj | Where-Object { $_.Etat -eq 'non-testee' }).Count) { 'Rien à installer pour l''instant.' } else { 'Tout est à jour.' })
+  $v['MajResume.Text'] = $(if ($chercheMaj) { 'Recherche en cours…' } elseif ($M.ErreurMaj) { $M.ErreurMaj } elseif ($null -eq $M.Composants) { 'Pas encore vérifié.' } elseif ($dispo.Count) { (Format-Compte $dispo.Count 'mise à jour disponible' 'mises à jour disponibles') + '.' } elseif (@($maj | Where-Object { $_.Etat -eq 'non-testee' }).Count) { 'Rien à installer pour l''instant.' } else { 'Tout est à jour.' })
+  if (!$chercheMaj -and !$M.ErreurMaj -and $M.NoteMaj) { $v['MajResume.Text'] += ' ' + $M.NoteMaj }
   $v['BoutonChercherMaj.IsEnabled'] = [bool](!$chercheMaj -and $libre)
   $v['PastilleMaj.Visibility'] = Visible $dispo.Count; $v['BandeauMaj.Visibility'] = Visible ($dispo.Count -and $libre)
   $v['BandeauMajTexte.Text'] = $(if ($dispo.Count) { "Mise à jour disponible : $(@($dispo | ForEach-Object { $_.Nom }) -join ', ')" } else { '' })
@@ -737,7 +793,7 @@ function Get-Vue($M) {
   $incomplet = $pack.Present -and !$pack.Complet
   $entier = $pack.Present -and $pack.Complet
   $v['Pack4KEtat.Text'] = $(if ($entier) { 'Tes décors 4K sont installés' } elseif ($incomplet) { 'Il manque des fichiers' } else { 'Pas encore installés' })
-  $v['Pack4KTexte.Text'] = $(if ($entier) { $x = Get-Champ (Get-Champ $M.Etat 'versions') 'pack4k'; if ($x) { "Pack de qmqz, version $x." } else { 'Pack de qmqz.' } } elseif ($incomplet) { 'Le launcher peut remettre seulement ce qui manque.' } else { "$(Format-Octets $M.Taille4K) à télécharger, et $(Format-Octets $script:Place4K) de place le temps de l'installation. Tu peux arrêter et reprendre plus tard." })
+  $v['Pack4KTexte.Text'] = $(if ($entier) { $x = Get-Champ (Get-Champ $M.Etat 'versions') 'pack4k'; if ($x) { "Pack de qmqz, version $x." } else { 'Pack de qmqz.' } } elseif ($incomplet) { 'Le launcher peut remettre seulement ce qui manque.' } else { "$(Format-Octets $script:Place4K) à télécharger et à garder sur ton disque. Tu peux arrêter et reprendre plus tard." })
   $v['Bouton4KInstaller.Content'] = $(if ($incomplet) { 'Compléter' } else { 'Installer les décors 4K' }); $v['Actions4K.Visibility'] = Visible (!$entier); $v['Bouton4KRetirer.Visibility'] = Visible $pack.Present
   foreach ($b in 'Installer', 'Fichier', 'Retirer') { $v["Bouton4K$b.IsEnabled"] = $libre }
   $v['Carte4KGroupes.Visibility'] = Visible $pack.Present
@@ -756,7 +812,7 @@ function Get-Vue($M) {
   $v['ListeVideos.ItemsSource'] = Get-LignesVideos $M $travail
 
   # Outils
-  $noms = [ordered]@{ moteur = 'jeu'; hd = 'modèles HD'; severed = 'Severed Chains'; java = 'Java'; pack4k = 'décors 4K' }
+  $noms = [ordered]@{ moteur = 'LOD-FR'; hd = 'modèles HD'; severed = 'Severed Chains'; java = 'Java'; pack4k = 'décors 4K' }
   $v['OutilsVersions.Text'] = (@(foreach ($n in $noms.Keys) { $x = Get-Champ (Get-Champ $M.Etat 'versions') $n; if ($x) { "$($noms[$n]) $x" } }) -join ' · ')
   $v['BoutonVerifier.IsEnabled'] = $libre
   $v['BoutonRapport.Content'] = $(if ($M.Rapport) { 'Rapport copié' } else { 'Copier le rapport' })
@@ -767,7 +823,8 @@ function Get-Vue($M) {
   if ($bandeau) {
     $a = Get-Avancement $travail; $nomTache = $script:TitresTaches[$travail.Action]
     $v['TacheTitre.Text'] = $(if ($travail.Annulation) { 'On s''arrête…' } elseif ($a.Titre) { "$nomTache · $($a.Titre)" } else { $nomTache })
-    $v['TacheDetail.Text'] = @($(if ($a.Compte) { $a.Compte.ToLowerInvariant() }), $a.Detail, $(if ($a.Reste) { "encore $($a.Reste)$(if ($travail.Action -eq 'cinematiques') { ' pour celle-ci' })" }) | Where-Object { $_ }) -join ' · '
+    $v['TacheDetail.Text'] = @($(if ($a.Compte) { $a.Compte.ToLowerInvariant() }), $a.Detail, $(if ($a.Reste) { "encore $($a.Reste)$(if ($travail.Action -eq 'cinematiques') { ' en tout' })" }) | Where-Object { $_ }) -join ' · '
+    $v['TacheInfo.Text'] = $travail.Info; $v['TacheInfo.Visibility'] = Visible $travail.Info
     $v['TacheBarre.Value'] = [double][Math]::Max(0, $a.Pourcent); $v['TacheBarre.Tag'] = $(if ($a.Pourcent -lt 0) { 'inconnu' } else { '' })
     # La tâche s'arrête au prochain point sûr. Si ça traîne, on peut partir : elle finira de s'arrêter seule.
     $long = $M.FermerApres -and $travail.AnnulationDepuis -and ([DateTime]::UtcNow - $travail.AnnulationDepuis).TotalSeconds -gt 20
@@ -780,7 +837,7 @@ function Get-Vue($M) {
   $v['Dialogue.Visibility'] = Visible $d
   if ($d) {
     $v['DialogueTitre.Text'] = $d.Titre; $v['DialogueTexte.Text'] = $d.Texte; $v['DialogueTexte.Visibility'] = Visible $d.Texte; $v['DialogueAide.Text'] = $d.Aide; $v['DialogueAide.Visibility'] = Visible $d.Aide
-    $n = 0; $v['DialogueListe.ItemsSource'] = [object[]]@(@($d.Liste) | Where-Object { $_ } | ForEach-Object { $n++; New-Element ([ordered]@{ Puce = $(if ($d.Numeros) { "$n." } else { '•' }); Texte = [string]$_ }) })
+    $n = 0; $v['DialogueListe.ItemsSource'] = [object[]]@(@($d.Liste) | Where-Object { $_ } | ForEach-Object { $n++; $fait = $_ -is [hashtable]; New-Element ([ordered]@{ Puce = $(if ($fait) { $_.Puce } elseif ($d.Numeros) { "$n." } else { '•' }); Texte = [string]$(if ($fait) { $_.Texte } else { $_ }) }) })
     $v['DialogueBoutons.ItemsSource'] = [object[]]@($d.Boutons | ForEach-Object { New-Element ([ordered]@{ Texte = $_.Texte; Action = $_.Action; Genre = $_.Genre }) })
   }
   foreach ($cle in @($v.Keys)) { if ($cle -ne 'DisquesDossier.Text' -and ($cle -like '*.Text' -or $cle -like '*.Content')) { $v[$cle] = [string](Format-Typo ([string]$v[$cle])) } }
@@ -826,6 +883,7 @@ function Read-FinFichier([string]$Chemin, [int]$Lignes) {
 function New-RapportTicket($Chemins, $M, [string]$Systeme, [string[]]$Noms) {
   $versions = Get-Champ $M.Etat 'versions'; $r = $M.Reglages
   $lignes = @('**Versions**')
+  if ($M.Version) { $lignes += "- LOD-FR : $($M.Version)" }
   foreach ($n in 'moteur', 'hd', 'severed', 'java', 'pack4k') { $x = Get-Champ $versions $n; $lignes += "- $n : $(if ($x) { $x } else { 'non installé' })" }
   $lignes += "- Windows : $Systeme"
   $lignes += "- réglages : mode $($r.mode), effets HD $(if ($r.effetsHD) { 'oui' } else { 'non' }), vidéos $(if ($r.videosHD) { 'oui' } else { 'non' }), 4K $(if ((Get-Pack4K $M).Present -and $r.pack4k.actif) { @($r.pack4k.groupes) -join ' ' } else { 'non' })"
