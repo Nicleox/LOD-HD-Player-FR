@@ -324,7 +324,6 @@ public final class Fmv {
     final FmvTiming timing = FmvTiming.of(fileData, doubleSpeed ? 150 : 75);
     final int sectorCount = timing.sectorsPerFrame();
     final byte[] demuxedRaw = new byte[2016 * sectorCount];
-    final ByteBuffer demuxed = ByteBuffer.wrap(demuxedRaw);
     final FrameHeader frameHeader = new FrameHeader(demuxedRaw);
 
     improved = ImprovedVideo.open(ImprovedVideo.DIRECTORY, file, fileData.size() / data.length / sectorCount);
@@ -451,149 +450,7 @@ public final class Fmv {
         }
       }
 
-      demuxed.position(10);
-      final int blockW = (frameHeader.getWidth() + 15) / 16;
-      final int blockH = (frameHeader.getHeight() + 15) / 16;
-      final int chromaW = blockW * 8;
-      final int chromaH = blockH * 8;
-      final int lumaW = blockW * 16;
-      final int lumaH = blockH * 16;
-
-      final int macroblockCount = blockW * blockH;
-      final int uncompressedSize = macroblockCount * 6 * 2;
-      final ByteBuffer initialBlockCodes = ByteBuffer.allocate(uncompressedSize);
-
-      // Decompress initial block codes
-      outer:
-      while(initialBlockCodes.position() < uncompressedSize) {
-        final int flags = demuxed.get();
-        int mask = 1;
-
-        for(int bit = 0; bit < 8; bit++) {
-          if((flags & mask) == 0) {
-            initialBlockCodes.put(demuxed.get());
-          } else {
-            final int copySize = (demuxed.get() & 0xff) + 3;
-            int copyOffset = demuxed.get() & 0xff;
-
-            if((copyOffset & 0x80) != 0) {
-              copyOffset = (copyOffset & 0x7f) << 8 | demuxed.get() & 0xff;
-            }
-
-            copyOffset++;
-
-            for(int i = 0; i < copySize; i++) {
-              initialBlockCodes.put(initialBlockCodes.get(initialBlockCodes.position() - copyOffset));
-            }
-          }
-
-          if(initialBlockCodes.position() >= uncompressedSize) {
-            break outer;
-          }
-
-          mask <<= 1;
-        }
-      }
-
-      final int[] chromaMacroBlockOffsetLookup = new int[blockW * blockH];
-      final int[] lumaBlockOffsetLookup = new int[blockW * blockH * 4];
-
-      // build a table that holds the starting index of every (macro)block
-      // in the output buffer so we don't have to do this calculation during decoding
-      {
-        int macroblockIndex = 0;
-        for(int macroblockX = 0; macroblockX < blockW; macroblockX++) {
-          for(int macroblockY = 0; macroblockY < blockH; macroblockY++) {
-            chromaMacroBlockOffsetLookup[macroblockIndex] = macroblockX * 8 + macroblockY * 8 * chromaW;
-            int blockIndex = 0;
-            for(int blockX = 0; blockX < 2; blockX++) {
-              for(int blockY = 0; blockY < 2; blockY++) {
-                lumaBlockOffsetLookup[macroblockIndex * 4 + blockIndex] = macroblockX * 16 + blockY * 8 + (macroblockY * 16 + blockX * 8) * lumaW;
-                blockIndex++;
-              }
-            }
-            macroblockIndex++;
-          }
-        }
-      }
-
-      // Dequantize and apply inverse discrete cosine transform
-      final VariableLengthCode vlc = new VariableLengthCode();
-      final ArrayBitReader bitReader = new ArrayBitReader(demuxedRaw, demuxedSize, true, 10 + frameHeader.getCompressedCodesSize());
-      final int[] cr = new int[chromaW * chromaH];
-      final int[] cb = new int[chromaW * chromaH];
-      final int[] luma = new int[lumaW * lumaH];
-
-      for(int macroblockIndex = 0; macroblockIndex < macroblockCount; macroblockIndex++) {
-        for(int blockIndex = 0; blockIndex < 6; blockIndex++) { // for Cr, Cb, Y1, Y2, Y3, Y4
-          final int[] coefficients = new int[64];
-          int vectorPos = 0;
-
-          final int initialCode = (initialBlockCodes.get(macroblockIndex * 6 + blockIndex) & 0xff) << 8 | initialBlockCodes.get(macroblockIndex * 6 + blockIndex + uncompressedSize / 2) & 0xff;
-          final int dc = initialCode << 22 >> 22; // 10-bit signed
-          final int blockQuant = initialCode >>> 10; // 6-bit unsigned
-
-          int nonZeroCount;
-          if(dc != 0) {
-            coefficients[0] = dc * quantizationMatrix[0];
-            nonZeroCount = 1;
-          } else {
-            nonZeroCount = 0;
-          }
-
-          while(getNextVlc(vlc, bitReader)) {
-            vectorPos += vlc.zeroes + 1;
-
-            if(vlc.coefficient != 0) {
-              final int zigzagPos = reverseZigzag[vectorPos];
-              coefficients[zigzagPos] = vlc.coefficient * quantizationMatrix[zigzagPos] * blockQuant + 4 >> 3; // (int)Math.round(i / 8.0)
-              nonZeroCount++;
-            }
-          }
-
-          if(vectorPos > 63) {
-            throw new RuntimeException("Too many AC coefficients codes (" + vectorPos + ')');
-          }
-
-          final int[] outputBuffer;
-          int iOutOffset;
-          final int iOutWidth;
-          switch(blockIndex) {
-            case 0 -> {
-              outputBuffer = cr;
-              iOutOffset = chromaMacroBlockOffsetLookup[macroblockIndex];
-              iOutWidth = chromaW;
-            }
-            case 1 -> {
-              outputBuffer = cb;
-              iOutOffset = chromaMacroBlockOffsetLookup[macroblockIndex];
-              iOutWidth = chromaW;
-            }
-            default -> {
-              outputBuffer = luma;
-              iOutOffset = lumaBlockOffsetLookup[macroblockIndex * 4 + blockIndex - 2];
-              iOutWidth = lumaW;
-            }
-          }
-
-          if(nonZeroCount == 0) {
-            for(int i = 0; i < 8; i++, iOutOffset += iOutWidth) {
-              Arrays.fill(outputBuffer, iOutOffset, iOutOffset + 8, 0);
-            }
-          } else {
-            idct(coefficients, 0, coefficients);
-
-            // TODO: have IDCT write to the destination location directly
-            for(int i = 0, iSrcOfs = 0; i < 8; i++, iSrcOfs += 8, iOutOffset += iOutWidth) {
-              System.arraycopy(coefficients, iSrcOfs, outputBuffer, iOutOffset, 8);
-            }
-          }
-        }
-      }
-
-      // Build YCbCr pixel array
-      final int[] framePixels = new int[frameHeader.getWidth() * frameHeader.getHeight()];
-      readDecodedRgb(chromaW, lumaW, cr, cb, luma, frameHeader.getWidth(), frameHeader.getHeight(), framePixels, 0, frameHeader.getWidth());
+      final int[] framePixels = decodeFrame(demuxedRaw, demuxedSize, frameHeader);
 
       final ByteBuffer improvedPixels = improved == null ? null : improved.next();
       final int textureWidth = improvedPixels == null ? frameHeader.getWidth() : improved.width();
@@ -722,6 +579,159 @@ public final class Fmv {
       stopRumble(0);
       rumbleData = null;
     });
+  }
+
+  /**
+   * @param demuxedRaw the video sectors of one frame, without their headers
+   * @return the pixels, red in the lowest byte
+   */
+  static int[] decodeFrame(final byte[] demuxedRaw, final int demuxedSize, final FrameHeader frameHeader) {
+    final ByteBuffer demuxed = ByteBuffer.wrap(demuxedRaw);
+    demuxed.position(10);
+    final int blockW = (frameHeader.getWidth() + 15) / 16;
+    final int blockH = (frameHeader.getHeight() + 15) / 16;
+    final int chromaW = blockW * 8;
+    final int chromaH = blockH * 8;
+    final int lumaW = blockW * 16;
+    final int lumaH = blockH * 16;
+
+    final int macroblockCount = blockW * blockH;
+    final int uncompressedSize = macroblockCount * 6 * 2;
+    final ByteBuffer initialBlockCodes = ByteBuffer.allocate(uncompressedSize);
+
+    // Decompress initial block codes
+    outer:
+    while(initialBlockCodes.position() < uncompressedSize) {
+      final int flags = demuxed.get();
+      int mask = 1;
+
+      for(int bit = 0; bit < 8; bit++) {
+        if((flags & mask) == 0) {
+          initialBlockCodes.put(demuxed.get());
+        } else {
+          final int copySize = (demuxed.get() & 0xff) + 3;
+          int copyOffset = demuxed.get() & 0xff;
+
+          if((copyOffset & 0x80) != 0) {
+            copyOffset = (copyOffset & 0x7f) << 8 | demuxed.get() & 0xff;
+          }
+
+          copyOffset++;
+
+          for(int i = 0; i < copySize; i++) {
+            initialBlockCodes.put(initialBlockCodes.get(initialBlockCodes.position() - copyOffset));
+          }
+        }
+
+        if(initialBlockCodes.position() >= uncompressedSize) {
+          break outer;
+        }
+
+        mask <<= 1;
+      }
+    }
+
+    final int[] chromaMacroBlockOffsetLookup = new int[blockW * blockH];
+    final int[] lumaBlockOffsetLookup = new int[blockW * blockH * 4];
+
+    // build a table that holds the starting index of every (macro)block
+    // in the output buffer so we don't have to do this calculation during decoding
+    {
+      int macroblockIndex = 0;
+      for(int macroblockX = 0; macroblockX < blockW; macroblockX++) {
+        for(int macroblockY = 0; macroblockY < blockH; macroblockY++) {
+          chromaMacroBlockOffsetLookup[macroblockIndex] = macroblockX * 8 + macroblockY * 8 * chromaW;
+          int blockIndex = 0;
+          for(int blockX = 0; blockX < 2; blockX++) {
+            for(int blockY = 0; blockY < 2; blockY++) {
+              lumaBlockOffsetLookup[macroblockIndex * 4 + blockIndex] = macroblockX * 16 + blockY * 8 + (macroblockY * 16 + blockX * 8) * lumaW;
+              blockIndex++;
+            }
+          }
+          macroblockIndex++;
+        }
+      }
+    }
+
+    // Dequantize and apply inverse discrete cosine transform
+    final VariableLengthCode vlc = new VariableLengthCode();
+    final ArrayBitReader bitReader = new ArrayBitReader(demuxedRaw, demuxedSize, true, 10 + frameHeader.getCompressedCodesSize());
+    final int[] cr = new int[chromaW * chromaH];
+    final int[] cb = new int[chromaW * chromaH];
+    final int[] luma = new int[lumaW * lumaH];
+
+    for(int macroblockIndex = 0; macroblockIndex < macroblockCount; macroblockIndex++) {
+      for(int blockIndex = 0; blockIndex < 6; blockIndex++) { // for Cr, Cb, Y1, Y2, Y3, Y4
+        final int[] coefficients = new int[64];
+        int vectorPos = 0;
+
+        final int initialCode = (initialBlockCodes.get(macroblockIndex * 6 + blockIndex) & 0xff) << 8 | initialBlockCodes.get(macroblockIndex * 6 + blockIndex + uncompressedSize / 2) & 0xff;
+        final int dc = initialCode << 22 >> 22; // 10-bit signed
+        final int blockQuant = initialCode >>> 10; // 6-bit unsigned
+
+        int nonZeroCount;
+        if(dc != 0) {
+          coefficients[0] = dc * quantizationMatrix[0];
+          nonZeroCount = 1;
+        } else {
+          nonZeroCount = 0;
+        }
+
+        while(getNextVlc(vlc, bitReader)) {
+          vectorPos += vlc.zeroes + 1;
+
+          if(vlc.coefficient != 0) {
+            final int zigzagPos = reverseZigzag[vectorPos];
+            coefficients[zigzagPos] = vlc.coefficient * quantizationMatrix[zigzagPos] * blockQuant + 4 >> 3; // (int)Math.round(i / 8.0)
+            nonZeroCount++;
+          }
+        }
+
+        if(vectorPos > 63) {
+          throw new RuntimeException("Too many AC coefficients codes (" + vectorPos + ')');
+        }
+
+        final int[] outputBuffer;
+        int iOutOffset;
+        final int iOutWidth;
+        switch(blockIndex) {
+          case 0 -> {
+            outputBuffer = cr;
+            iOutOffset = chromaMacroBlockOffsetLookup[macroblockIndex];
+            iOutWidth = chromaW;
+          }
+          case 1 -> {
+            outputBuffer = cb;
+            iOutOffset = chromaMacroBlockOffsetLookup[macroblockIndex];
+            iOutWidth = chromaW;
+          }
+          default -> {
+            outputBuffer = luma;
+            iOutOffset = lumaBlockOffsetLookup[macroblockIndex * 4 + blockIndex - 2];
+            iOutWidth = lumaW;
+          }
+        }
+
+        if(nonZeroCount == 0) {
+          for(int i = 0; i < 8; i++, iOutOffset += iOutWidth) {
+            Arrays.fill(outputBuffer, iOutOffset, iOutOffset + 8, 0);
+          }
+        } else {
+          idct(coefficients, 0, coefficients);
+
+          // TODO: have IDCT write to the destination location directly
+          for(int i = 0, iSrcOfs = 0; i < 8; i++, iSrcOfs += 8, iOutOffset += iOutWidth) {
+            System.arraycopy(coefficients, iSrcOfs, outputBuffer, iOutOffset, 8);
+          }
+        }
+      }
+    }
+
+    // Build YCbCr pixel array
+    final int[] framePixels = new int[frameHeader.getWidth() * frameHeader.getHeight()];
+    readDecodedRgb(chromaW, lumaW, cr, cb, luma, frameHeader.getWidth(), frameHeader.getHeight(), framePixels, 0, frameHeader.getWidth());
+
+    return framePixels;
   }
 
   private static boolean getNextVlc(final VariableLengthCode vlc, final ArrayBitReader bitReader) {
