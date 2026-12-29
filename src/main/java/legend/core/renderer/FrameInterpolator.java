@@ -120,6 +120,9 @@ public class FrameInterpolator {
    * @return true if that used up the rest of the tick, so the game has to tick right away
    */
   boolean dropLateFrames(final java.util.function.BooleanSupplier late) {
+    if(legend.game.combat.hd.HdEffects.FOUR_WAY) {
+      return false; // Evidence capture must include every variant, even on a slow draw.
+    }
     boolean finished = false;
 
     while(this.hasPendingFrame() && late.getAsBoolean()) {
@@ -137,7 +140,7 @@ public class FrameInterpolator {
 
   /** Ratio of the frame that is about to be drawn, 1 on the last one */
   float ratio() {
-    return this.frames <= 1 ? 1.0f : (this.frame + 1.0f) / this.frames;
+    return this.frames <= 1 || legend.game.combat.hd.HdEffects.FOUR_WAY ? 1.0f : (this.frame + 1.0f) / this.frames;
   }
 
   /** Stop interpolating, and don't blend from anything that was queued before this */

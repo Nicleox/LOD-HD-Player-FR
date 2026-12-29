@@ -157,23 +157,40 @@ function Resolve-SceneryLaunch([string]$Folder,[string]$ProfileState,[string[]]$
   }
 }
 
-# "60 FPS (Experimental)" is saved beside the pack settings but is not a pack module: it works with no pack,
-# is read on its own so a pack problem cannot turn it on or off, and Play Native never gets it.
+# "60 FPS (Experimental)" and "120 FPS (Experimental)" are off unless saved on (60 wins if both); "HD Effects" is on unless saved as false.
+# All three are saved beside the pack settings but are not pack modules: they work with no pack,
+# are read on their own so a pack problem cannot change them, and Play Native never gets them.
 function Get-ExtrasArguments([string]$ProfileState, [bool]$IsNative) {
   if ($IsNative) { return @() }
+  $hdEffectsArg = '-Dhdbattle.effects=math'
   $candidate = Join-Path $ProfileState 'scenery.json'
-  if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { return @() }
+  if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { return @($hdEffectsArg) }
   try {
     $profile = Get-OrdinaryPath $candidate $false
     $json = [IO.File]::ReadAllText($profile, [Text.UTF8Encoding]::new($false,$true))
-    if ($json.TrimStart() -notmatch '^\{') { return @() }
+    if ($json.TrimStart() -notmatch '^\{') { return @($hdEffectsArg) }
     $settings = $json | ConvertFrom-Json
-  } catch { return @() }
+  } catch { return @($hdEffectsArg) }
   $version = $settings.PSObject.Properties['schemaVersion']
-  $flag = $settings.PSObject.Properties['smoothBattles']
-  # Missing, a different profile version, or anything but a real true means off.
-  if ($null -eq $version -or $version.Value -ne 2 -or $null -eq $flag -or $flag.Value -isnot [bool] -or !$flag.Value) { return @() }
-  return @('-Dhdbattle.fps=60','-Dhdbattle.gpuskin=all')
+  # Missing, a different profile version, or anything but a real true means off for FPS (60 wins if both).
+  # HD Effects is on unless schemaVersion is 2 and hdEffects is a real false.
+  if ($null -eq $version -or $version.Value -ne 2) { return @($hdEffectsArg) }
+  $argsOut = [Collections.Generic.List[string]]::new()
+  $flag60 = $settings.PSObject.Properties['smoothBattles']
+  $flag120 = $settings.PSObject.Properties['smoothBattles120']
+  if ($null -ne $flag60 -and $flag60.Value -is [bool] -and $flag60.Value) {
+    $argsOut.Add('-Dhdbattle.fps=60')
+    $argsOut.Add('-Dhdbattle.gpuskin=all')
+  } elseif ($null -ne $flag120 -and $flag120.Value -is [bool] -and $flag120.Value) {
+    $argsOut.Add('-Dhdbattle.fps=120')
+    $argsOut.Add('-Dhdbattle.gpuskin=all')
+  }
+  $flagEffects = $settings.PSObject.Properties['hdEffects']
+  if (!($null -ne $flagEffects -and $flagEffects.Value -is [bool] -and !$flagEffects.Value)) {
+    $argsOut.Add($hdEffectsArg)
+  }
+  if ($argsOut.Count) { return $argsOut.ToArray() }
+  return @()
 }
 
 function Get-SceneryArguments([string]$Folder, [string]$ProfileState, [string[]]$OtherRoots, [bool]$IsNative, $Locks = $null, [string]$InspectorClasspath = '', [string]$CatalogPath = '') {

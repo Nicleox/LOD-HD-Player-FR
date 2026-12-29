@@ -177,13 +177,16 @@ try {
       $click.Invoke($allVerified,@([EventArgs]::Empty)) | Out-Null
       Check (@($ui.checked.Values | Where-Object { $_ }).Count -eq 43 -and $summary.Text -match '10/10.*6/6.*6/6') "$language plain window: turn on all verified"
       Save-FormPicture $form "plain-$language"
+      Check ($hdEffects.Checked -and !$fps.Checked -and !$fps120.Checked) "$language plain window: HD Effects starts on, 60/120 FPS off"
       $click.Invoke($off,@([EventArgs]::Empty)) | Out-Null
+      Check (!$hdEffects.Checked -and !$fps.Checked -and !$fps120.Checked) "$language plain window: Off clears HD Effects and FPS too"
       $fps.Checked = $true
+      $hdEffects.Checked = $true
       function Get-SaveNotice { 'card' }
       function Show-ThanksCard { }
       $click.Invoke($save,@([EventArgs]::Empty)) | Out-Null
       $profile = Read-SceneryJson (Join-Path $state 'scenery.json')
-      Check ($profile.smoothBattles -and $profile.updateCheck -and !$profile.enabled) "$language plain window: Save writes 60 FPS and the update choice, not swapped"
+      Check ($profile.smoothBattles -and $profile.hdEffects -and $profile.updateCheck -and !$profile.enabled) "$language plain window: Save writes 60 FPS, HD Effects and the update choice"
       $form.Dispose()
     }
   }

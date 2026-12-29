@@ -5,7 +5,7 @@ changed to take the Chinese discs, install to its own folder under its own ident
 releases (chinese/update-settings.json), and talk to players in Chinese and English. The texts are in chinese/player-text.json and the questions in chinese/Chinese-Player.ps1.in.
 The HD Backgrounds window is the shared one with the texts of this build, and chinese/mods.json can leave mods of the 4K pack out.
 
-    python -I build_player_chinese.py <Windows x64 Java 25 folder> <English v0.3.0 ZIP> <new output folder>
+    python -I build_player_chinese.py <Windows x64 Java 25 folder> <English v0.3.1 ZIP> <new output folder>
 """
 import argparse
 import json
@@ -23,11 +23,11 @@ from build_player_v021 import LAUNCHERS, check_state_files
 from build_player_v030 import MAX_INDEX_BYTES
 from stage_player_v016 import build_jar
 
-# The English v0.3.0-beta ZIP
-BASE_SHA = '473c27aa128d1ace01a3558665464afc7d0090acd669f438a36bc32418b029f9'
-BASE_RELEASE = 'sc-hd-player-v0.3.0-beta'
-VERSION = '0.3.0-beta'
-SUMMARY = "Seven HD Dragoons, improved field models, Albert's swaying cape, more HD villagers, battle fixes, and revised Chinese dialogue."
+# The English v0.3.1-beta ZIP
+BASE_SHA = '5198788b6174a3564dcd57ea9438622c8394b22cd43bcd7f3ad23b88810540dd'
+BASE_RELEASE = 'sc-hd-player-v0.3.1-beta'
+VERSION = '0.3.1-beta'
+SUMMARY = "HD battle effects (on by default), 120 FPS (Experimental) battles option, and reduced battle button delay."
 # Setup takes these from the player's own Severed Chains 3.0.0 folder.
 HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
 # Pictures and tables made for this build, and the licences of what they were made from
@@ -40,7 +40,7 @@ BOM = b'\xef\xbb\xbf'  # Windows PowerShell 5.1 reads scripts in the system code
 SCENERY_TOOLS = ("'Scenery-Configuration.ps1','scenery-seed.json','Scenery-Configurator.ps1','Scenery-Window.ps1','Scenery-Window-Model.ps1',"
                  "'scenery-window-text.json','Cast-Drawing.xaml','Style.xaml'")
 # The shared window that chinese/Scenery-Configurator.ps1 takes the place of. If it changes, compare both, then update this.
-CONFIGURATOR_SHA = 'e8c6e331a8f9baeef7cea55163e1ffe0cbfe7f8b2b7a84b20ffb9a3c6dd1bc2c'
+CONFIGURATOR_SHA = 'd4937546fe714556d685be36805b2271032c758dcfd29ea82a1ee236fe6b9c6c'
 
 MANAGER_CHANGES = (
     ("'LOD HD Player'),", "'LOD HD Player Chinese'),", 1),

@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # HD Backgrounds of the Chinese-disc build. Like ..\Scenery-Configurator.ps1 it opens the new window first. When that can't be shown (no WPF,
 # high contrast, -Classic or LOD_HD_CLASSIC_WINDOW=1), this plain window has the same switches and uses the same Scenery-Window-Model.ps1.
 param([Parameter(Mandatory)][string]$State,[Parameter(Mandatory)][string]$JavaHome,[switch]$Classic)
@@ -65,20 +65,25 @@ $boxes = @(foreach ($switch in $switches) {
 })
 $fps = Add-Control CheckBox "$($w.switches.smooth_battles.name)  $($w.switches.smooth_battles.desc)" 26 ($top + 8) 760 26
 $fps.Name = 'smooth_battles'
-$updates = Add-Control CheckBox $w.labels.updateCheck 26 ($top + 34) 760 26
+$fps120 = Add-Control CheckBox "$($w.switches.smooth_battles_120.name)  $($w.switches.smooth_battles_120.desc)" 26 ($top + 34) 760 26
+$fps120.Name = 'smooth_battles_120'
+$hdEffects = Add-Control CheckBox "$($w.switches.hd_effects.name)  $($w.switches.hd_effects.desc)" 26 ($top + 60) 760 26
+$hdEffects.Name = 'hd_effects'
+$hdEffects.Checked = $true
+$updates = Add-Control CheckBox $w.labels.updateCheck 26 ($top + 86) 760 26
 $updates.Name = 'update_check'
 $updates.Checked = $true
-$summary = Add-Control Label '' 18 ($top + 68) 768 22
-$status = Add-Control TextBox $w.notScannedStatus 18 ($top + 92) 768 70
+$summary = Add-Control Label '' 18 ($top + 120) 768 22
+$status = Add-Control TextBox $w.notScannedStatus 18 ($top + 144) 768 70
 $status.Multiline = $true
 $status.ReadOnly = $true
 $status.ScrollBars = 'Vertical'
-$thanks = Add-Control LinkLabel $w.labels.thanks 18 ($top + 178) 200 22
-$cancel = Add-Control Button $w.labels.cancel 514 ($top + 172) 132 34
-$save = Add-Control Button $w.labels.save 654 ($top + 172) 132 34
+$thanks = Add-Control LinkLabel $w.labels.thanks 18 ($top + 230) 200 22
+$cancel = Add-Control Button $w.labels.cancel 514 ($top + 224) 132 34
+$save = Add-Control Button $w.labels.save 654 ($top + 224) 132 34
 $cancel.DialogResult = 'Cancel'
 $form.CancelButton = $cancel
-$form.ClientSize = [Drawing.Size]::new(804,($top + 220))
+$form.ClientSize = [Drawing.Size]::new(804,($top + 272))
 # Last: scaling runs once, over everything that is there.
 $form.AutoScaleDimensions = [Drawing.SizeF]::new(96,96)
 $form.AutoScaleMode = 'Dpi'
@@ -141,9 +146,13 @@ if (Test-Path -LiteralPath $path) {
     $null = [Windows.Forms.MessageBox]::Show((@(Get-PlayerText 'bgOldProfile' @($path)) -join "`r`n"),$form.Text,'OK','Warning')
     return
   }
+  $ui.loading = $true
   $folder.Text = $ui.saved.packRoot
   $fps.Checked = Get-SmoothBattles $ui.saved
+  $fps120.Checked = Get-SmoothBattles120 $ui.saved
+  $hdEffects.Checked = Get-HdEffects $ui.saved
   $updates.Checked = Get-UpdateCheck $ui.saved
+  $ui.loading = $false
 }
 Update-View
 foreach ($box in $boxes) {
@@ -162,13 +171,16 @@ $folder.Add_TextChanged({
 $folder.Add_KeyDown({ param($s,$e) if ($e.KeyCode -eq 'Enter') { $e.SuppressKeyPress = $true; Start-Scan } })
 $browse.Add_Click({ $picked = Select-SceneryPackFolder $form.Handle $form; if ($picked) { $folder.Text = $picked; Start-Scan } })
 $scan.Add_Click({ Start-Scan })
+$fps.Add_CheckedChanged({ if (!$ui.loading -and $fps.Checked) { $ui.loading = $true; $fps120.Checked = $false; $ui.loading = $false }; if (!$ui.loading) { $ui.dirty = $true } })
+$fps120.Add_CheckedChanged({ if (!$ui.loading -and $fps120.Checked) { $ui.loading = $true; $fps.Checked = $false; $ui.loading = $false }; if (!$ui.loading) { $ui.dirty = $true } })
+$hdEffects.Add_CheckedChanged({ if (!$ui.loading) { $ui.dirty = $true } })
 $allVerified.Add_Click({ $ui.checked = Set-AllVerified $switches $ui.rows $ui.checked; $ui.dirty = $true; Update-View })
-$off.Add_Click({ $next = @{}; foreach ($key in $ui.checked.Keys) { $next[$key] = $false }; $ui.checked = $next; $ui.dirty = $true; Update-View })
+$off.Add_Click({ $next = @{}; foreach ($key in $ui.checked.Keys) { $next[$key] = $false }; $ui.checked = $next; $fps.Checked = $false; $fps120.Checked = $false; $hdEffects.Checked = $false; $ui.dirty = $true; Update-View })
 $thanks.Add_LinkClicked({ try { Show-ThanksCard $false } catch { $status.Text = Get-WindowText 'cardFailed' } })
 $save.Add_Click({
   try {
     $outcome = Invoke-WindowSave -Catalog $catalog -State $State -JavaHome $JavaHome -FolderText $folder.Text -Root $ui.root -Rows $ui.rows -Checked $ui.checked -Saved $ui.saved `
-      -Smooth $fps.Checked -UpdateCheck $updates.Checked -Ask { param($title,$text,$kind) Show-Question $title $text $kind } -Progress $progress `
+      -Smooth $fps.Checked -Smooth120 $fps120.Checked -HdEffects $hdEffects.Checked -UpdateCheck $updates.Checked -Ask { param($title,$text,$kind) Show-Question $title $text $kind } -Progress $progress `
       -Busy { param($on) if ($on) { $status.Text = $w.arenaChecking }; Set-Busy $on }
     if ($outcome -cne 'saved') { return }
     $shown = $false

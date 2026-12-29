@@ -10,6 +10,7 @@ import legend.game.combat.Battle;
 import legend.game.combat.deff.DeffPart;
 import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.EffectManagerParams;
+import legend.game.combat.hd.HdEffects;
 import legend.game.combat.types.BattleObject;
 import legend.game.scripting.ScriptState;
 import legend.game.tmd.Renderer;
@@ -23,6 +24,7 @@ import org.joml.Vector3f;
 import javax.annotation.Nullable;
 import java.util.Arrays;
 
+import static legend.core.GameEngine.GPU;
 import static legend.core.GameEngine.GTE;
 import static legend.core.GameEngine.RENDERER;
 import static legend.game.EngineStates.currentEngineState_8004dd04;
@@ -154,13 +156,14 @@ public class TmdParticle extends ParticleEffectData98 {
       zMax_1f8003cc = oldZMax;
       zMin = oldZMin;
 
-      RENDERER.queueModel(obj, this.glTransforms, QueuedModelBattleTmd.class)
+      final QueuedModelBattleTmd queued = RENDERER.queueModel(obj, this.glTransforms, QueuedModelBattleTmd.class)
         .lightDirection(lightDirectionMatrix_800c34e8)
         .lightColour(lightColourMatrix_800c3508)
         .backgroundColour(GTE.backgroundColour)
         .ctmdFlags((dobj.attribute_00 & 0x4000_0000) != 0 ? 0x12 : 0x0)
         .tmdTranslucency(tmdGp0Tpage_1f8003ec >>> 5 & 0b11)
         .battleColour(((Battle)currentEngineState_8004dd04)._800c6930.colour_00);
+      HdEffects.applyTmdEffect(queued, GPU, tmd);
 
       if((particleMetrics.flags_00 & 0x40) == 0) {
         FUN_800e62a8();

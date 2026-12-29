@@ -157,7 +157,7 @@ public final class Scus94491BpeSegment {
 
     final int frames = Math.max(1, vsyncMode_8007a3b8);
     final int hz = 60 / frames * Config.getGameSpeedMultiplier();
-    // The game always runs at hz, but it can be drawn several times per tick (60 FPS (Experimental) from the launcher, off by default)
+    // The game always runs at hz, but it can be drawn several times per tick (60 or 120 FPS (Experimental) from the launcher, off by default)
     final int framesPerTick = shouldInterpolateBattle() ? BattleFrameRate.CONFIGURED.framesPerTick(hz) : 1;
     final int fps = hz * framesPerTick;
     RENDERER.interpolateTick(framesPerTick, fps);

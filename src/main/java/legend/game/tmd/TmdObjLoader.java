@@ -72,7 +72,10 @@ public final class TmdObjLoader {
   }
 
   public static MeshObj fromObjTable(final String name, final TmdObjTable1c objTable, final int specialFlags, final int textureWidth, final int textureHeight) {
-    final TmdCpuMesh.Part decoded = TmdCpuMesh.decode(objTable, specialFlags, textureWidth, textureHeight);
+    return fromCpuMesh(name, TmdCpuMesh.decode(objTable, specialFlags, textureWidth, textureHeight));
+  }
+
+  public static MeshObj fromCpuMesh(final String name, final TmdCpuMesh.Part decoded) {
     final TmdObjLoaderMeshes tmdMeshes = decoded.meshes();
     final Mesh[] meshes = new Mesh[tmdMeshes.meshCount()];
     int meshIndex = 0;

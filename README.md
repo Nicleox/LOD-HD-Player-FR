@@ -8,10 +8,10 @@
   <img alt="龙骑士传说高清中文版" src="assets/chinese/banner-dark-zh.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64 位</b> &nbsp;·&nbsp; 基于 <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.0 测试版</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a></sub><br />
+<sub><b>Windows 10/11 64 位</b> &nbsp;·&nbsp; 基于 <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.1 测试版</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/?lang=zh">项目主页</a></sub><br />
 <sub>非官方、非商业的爱好者项目。不包含任何游戏数据，请使用你自己的中文汉化版光盘镜像。</sub>
 
-### [下载中文版 v0.3.0-beta（Windows）](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.0-beta/LOD-HD-Player-Chinese-v0.3.0-beta-win64.zip)
+### [下载中文版 v0.3.1-beta（Windows）](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
 
 </div>
 
@@ -19,15 +19,14 @@
 > **这是非官方的测试版，还没有人从头到尾通关测试过。** 请经常存档。有问题请在[这里反馈](https://github.com/daemon2007/LOD-HD-Player-Chinese/issues)，不要报告给 Severed Chains 或汉化组。
 
 > [!IMPORTANT]
-> **已经装了 0.2.1？** 在 `Play HD` 的提示里点一下就能更新，也可以打开 `Update`。如果是 0.1.9 或更旧的版本，请下载上面的新压缩包，全部解压到一个新文件夹，再运行里面的 `Setup` 一次。不要先卸载。更新不需要光盘镜像，存档会保留。如果更新中途停止了，请再运行一次新压缩包里的 `Setup`。
+> **已经装了 0.3.0 或 0.2.1？** 在 `Play HD` 的提示里点一下就能更新，也可以打开 `Update`。如果是 0.1.9 或更旧的版本，请下载上面的新压缩包，全部解压到一个新文件夹，再运行里面的 `Setup` 一次。不要先卸载。更新不需要光盘镜像，存档会保留。如果更新中途停止了，请再运行一次新压缩包里的 `Setup`。
 
-## v0.3.0-beta 更新内容
+## v0.3.1-beta 更新内容
 
-- 七位龙骑士有了高清模型：达特、拉威兹、阿尔巴特、罗丝、米兰达、席娜和梅尔，战斗和龙骑士剧情里都能看到。康哥尔、哈谢尔和神龙王龙骑士暂时保留原版模型。
-- 六位主角平时走动的模型改进了，站姿更挺直。阿尔巴特的披风在战斗中会摆动，也有更多村民换上了高清模型。
-- 从战斗开始到结束时画面变黑，人物都会一直保持高清。达特胜利动作里的左手也不再反着。
-- 修正了在王都贝尔的地下水道查看上锁的机械门时游戏崩溃的问题。另外加入 Severed Chains 的五项小修复，涉及谢雷斯村后方的入口、场景里的箭头、到达大地图、卸下装备后的能力值，以及保存较大的设置文件。
-- 根据台湾和大陆玩家的意见修正了中文用词，并把对话里的日文字形换成了中文字形。
+- **高清战斗特效**：默认开启，无需 4K 资源包，让战斗里的魔法、斩击和龙骑士特效看起来更平滑清晰。可以在 `HD Backgrounds` 里随时关闭。
+- **120 FPS 战斗（实验性）**：在 `HD Backgrounds` 中新增 120 FPS 选项（与 60 FPS 二选一），并降低了 60 和 120 FPS 战斗中的按键延迟。
+- `HD Backgrounds` 中的“全部关闭”现在会同时关闭所有 4K 资源包开关、60 FPS、120 FPS 和高清战斗特效（“有新版本时提示我”保持不变）。
+- 包含 v0.3.0-beta 的全部内容：七位高清龙骑士、更挺直的主角站姿、更多高清村民、贝尔地下水道机械门修复及中文用词改进。
 
 ## 有什么
 
@@ -35,7 +34,7 @@
 | --- | --- | --- |
 | 达特和伙伴们的高清模型 | 可选，使用 **qmqz** 的免费资源包：4K 背景、大地图、菜单、战斗场景和特效 | 对话、菜单、物品名和敌人名都是中文，简体和繁体都有 |
 
-还有：60 FPS 战斗（实验性），`Play HD` 提示新版本，更新前自动备份存档。
+还有：高清战斗特效（默认开启）、60 FPS 和 120 FPS 战斗（实验性），`Play HD` 提示新版本，更新前自动备份存档。
 
 <img src="assets/chinese/title.jpg" alt="中文标题菜单" width="100%" />
 <img src="assets/chinese/menus.jpg" alt="中文菜单、商店、战斗和地图" width="100%" />
@@ -61,11 +60,11 @@
 
 **更新**：从 0.2.1 开始，有新版本时 `Play HD` 会告诉你，也可以随时打开 `Update`。0.1.9 或更旧的版本需要用新压缩包里的 `Setup` 更新一次。不要先卸载，存档会保留。更新、修复和其他情况请看[完整说明](tools/release/CHINESE-README.md)。
 
-## 4K 资源包和 60 FPS（可选）
+## 4K 资源包、高清战斗特效和 60/120 FPS
 
 4K 资源包由 **qmqz** 制作，需要另外下载（约 16 GB）：[官方下载](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl) · [备用下载（qmqz 已同意）](https://drive.google.com/file/d/116NG_674djfnOzG64J9LFJxvcxrS74uX/view) · [备用下载 2（OneDrive，qmqz 已同意）](https://1drv.ms/u/c/b3012d88a0f49a69/IQCChYJ-1MfYTKGD2Kwjxk19AUSH_IOK_4qnl7ZhiYafLEo?e=VddH4W)
 
-解压到游戏文件夹**以外**的地方，然后双击安装文件夹里的 `HD Backgrounds` 选择它，再打开需要的开关。60 FPS 战斗（实验性）也在这个窗口里，不需要资源包。全部内容在你打开之前都是关闭的，只在 `Play HD` 里使用。
+解压到游戏文件夹**以外**的地方，然后双击安装文件夹里的 `HD Backgrounds` 选择它，再打开需要的开关。高清战斗特效（默认开启）以及 60 FPS、120 FPS 战斗（实验性）也在这个窗口里，都不需要 4K 资源包。除高清战斗特效外，其余选项在你打开之前都是关闭的，只在 `Play HD` 里使用。
 
 ## 已知问题
 

@@ -4,6 +4,7 @@ import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.game.combat.SEffe;
 import legend.game.combat.deff.DeffPart;
+import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.scripting.ScriptState;
 
 import static legend.game.combat.Battle.deffManager_800c693c;
@@ -24,7 +25,16 @@ public class BillboardSpriteEffect0c extends SpriteWithTrailEffect30.Sub impleme
 
     final MV transformMatrix = new MV();
     calculateEffectTransforms(transformMatrix, manager);
-    SEffe.renderBillboardSpriteEffect(this.metrics_04, manager.params_10, transformMatrix);
+    if(HdEffectSpriteLogger.ENABLED) {
+      HdEffectSpriteLogger.setSource("BillboardSpriteEffect0c");
+      try {
+        SEffe.renderBillboardSpriteEffect(this.metrics_04, manager.params_10, transformMatrix);
+      } finally {
+        HdEffectSpriteLogger.setSource(null);
+      }
+    } else {
+      SEffe.renderBillboardSpriteEffect(this.metrics_04, manager.params_10, transformMatrix);
+    }
   }
 
   @Override

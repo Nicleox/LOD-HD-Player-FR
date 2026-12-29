@@ -266,7 +266,11 @@ public class SdlPlatformManager extends PlatformManager {
   //
 
   @Override
-  protected void tickInput() {
+  public void pollEvents() {
+    if(this.event == null) {
+      return;
+    }
+
     synchronized(INPUT_LOCK) {
       while(SDL_PollEvent(this.event)) {
         switch(this.event.type()) {
@@ -627,6 +631,11 @@ public class SdlPlatformManager extends PlatformManager {
         }
       }
     }
+  }
+
+  @Override
+  protected void tickInput() {
+    this.pollEvents();
 
     if(this.lastActiveWindow != null) {
       if(this.lastActiveWindow.hasFocus || CONFIG.getConfig(RECEIVE_INPUT_ON_INACTIVE_WINDOW_CONFIG.get())) {

@@ -161,7 +161,7 @@ class ChineseWindowText(unittest.TestCase):
         for script in 'zh', 'tw':
             text = (REPO / 'docs' / ('setup-4k-pack.%s.md' % script)).read_text(encoding='utf-8')
             window = load(CHINESE / ('scenery-window-text.%s.json' % script))['window']
-            names = [item['name'] for key, item in window['switches'].items() if key != 'smooth_battles']
+            names = [item['name'] for key, item in window['switches'].items() if key not in ('smooth_battles', 'smooth_battles_120', 'hd_effects')]
             self.assertIn('、'.join(names), text)
             for word in (window['labels']['rescan'], window['labels']['save'], window['labels']['allVerified'],
                          window['chips']['verified'], window['chips']['missing']):
