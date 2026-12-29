@@ -1,0 +1,33 @@
+name: Surveillance des projets amont
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      a_blanc:
+        description: 'Montrer sans ouvrir de ticket'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+# Deux passages en même temps pourraient ouvrir deux fois le même ticket.
+concurrency:
+  group: surveillance-amont
+
+jobs:
+  surveiller:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Comparer avec launcher/versions.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          A_BLANC: ${{ inputs.a_blanc && '--a-blanc' || '' }}
+        run: python3 tools/french/surveiller.py --depot "$GITHUB_REPOSITORY" $A_BLANC
