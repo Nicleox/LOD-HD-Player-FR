@@ -1,0 +1,123 @@
+# Names and descriptions of equipment, items, goods, spells, additions and characters are read from the French discs, so they aren't here.
+
+# Mod metadata
+lod.name=Legend of Dragoon
+
+# Campaign Types
+lod.campaign_type.retail.name=Legend of Dragoon
+
+# Config
+lod.config.max_level.label=Niveau maximum
+lod.config.max_dragoon_level.label=Niveau Dragoon maximum
+lod.config.item_stack_size.label=Taille des piles d'objets
+lod.config.extended_dragoon_actions.label=Actions Dragoon étendues
+lod.config.extended_dragoon_actions.help=Permet de se défendre, d'utiliser des objets et de fuir sous forme de Dragoon
+lod.config.ui_background_colour.label=Couleur de fond de l'interface
+lod.config.ui_selection_colour.label=Couleur de sélection
+
+# Items
+lod.items.mind_purifier.use=%s est guéri
+lod.items.body_purifier.use=%s est guéri
+lod.items.charm_potion.use=Risque de combat réduit
+lod.items.sun_rhapsody.use=Restaure tous les PM.
+
+# Battle actions
+lod.battle_actions.attack.name=Attaque
+lod.battle_actions.guard.name=Défense
+lod.battle_actions.items.name=Objets
+lod.battle_actions.spells.name=Magie
+lod.battle_actions.escape.name=Fuite
+lod.battle_actions.transform.name=Dragoon
+lod.battle_actions.transform.name.0=Redevenir humain maintenant
+lod.battle_actions.transform.name.1=Redevenir humain après le tour
+lod.battle_actions.special.name=Spécial
+lod.battle_actions.d_attack.name=Attaque
+lod.battle_actions.additions.name=Changer d'addition
+
+# Statuses
+lod.status.poison.name=Poison
+lod.status.dispirit.name=Découragement
+lod.status.weapon_block.name=Arme bloquée
+lod.status.stun.name=Étourdissement
+lod.status.fear.name=Peur
+lod.status.confuse.name=Confusion
+lod.status.bewitch.name=Envoûtement
+lod.status.petrify.name=Pétrification
+
+# Keybinds
+lod.input_actions.general_open_inventory.name=Général : ouvrir l'inventaire
+lod.input_actions.general_move_up.name=Général : haut
+lod.input_actions.general_move_down.name=Général : bas
+lod.input_actions.general_move_left.name=Général : gauche
+lod.input_actions.general_move_right.name=Général : droite
+lod.input_actions.general_run.name=Général : courir
+
+lod.input_actions.wmap_rotate_right.name=Carte : tourner à droite
+lod.input_actions.wmap_rotate_left.name=Carte : tourner à gauche
+lod.input_actions.wmap_zoom_out.name=Carte : zoom arrière
+lod.input_actions.wmap_zoom_in.name=Carte : zoom avant
+lod.input_actions.wmap_queen_fury_coolon.name=Carte : destinations du Queen Fury et de Coolon
+lod.input_actions.wmap_services.name=Carte : voir les services
+lod.input_actions.wmap_destinations.name=Carte : voir les destinations
+
+lod.input_actions.smap_interact.name=Lieu : interagir
+lod.input_actions.smap_toggle_indicators.name=Lieu : afficher les repères
+lod.input_actions.smap_save.name=Lieu : nouvelle sauvegarde
+
+lod.input_actions.bttl_attack.name=Combat : attaque
+lod.input_actions.bttl_counter.name=Combat : contre-attaque
+lod.input_actions.bttl_rotate_camera.name=Combat : changer de caméra
+lod.input_actions.bttl_additions.name=Combat : changer d'addition
+lod.input_actions.bttl_transform.name=Combat : transformation
+lod.input_actions.bttl_special.name=Combat : spécial
+lod.input_actions.bttl_escape.name=Combat : fuite
+lod.input_actions.bttl_guard.name=Combat : défense
+lod.input_actions.bttl_items.name=Combat : objets
+lod.input_actions.bttl_spells.name=Combat : magie
+lod.input_actions.bttl_options.name=Combat : options
+
+lod.ui.dabas.title=Mogul Dabas
+lod.ui.dabas.acquired_items=Objets trouvés
+lod.ui.dabas.special_items=Objet spécial
+lod.ui.dabas.acquired_gold=Or trouvé
+lod.ui.dabas.menu_take=Prendre
+lod.ui.dabas.menu_discard=Jeter
+lod.ui.dabas.menu_next_dig=Repartir
+lod.ui.dabas.too_many_items=Dabas a plus d'objets que\nvous ne pouvez en porter
+lod.ui.dabas.take_items_confirm=Prendre les objets de Dabas ?
+lod.ui.dabas.discard_items_confirm=Jeter les objets de Dabas ?
+lod.ui.dabas.next_dig_confirm=Lancer une expédition ?
+lod.ui.dabas.menu_take_description=Envoie l'or et les objets\ntrouvés par Dabas dans\nle jeu principal.
+lod.ui.dabas.menu_discard_description=Efface les objets de\nla PocketStation.
+lod.ui.dabas.menu_next_dig_description=Part pour une\nnouvelle aventure.
+lod.ui.dabas.take_response_1=Dabas vous remercie.
+lod.ui.dabas.take_response_2=Dabas vous remercie\npour son dur travail.
+lod.ui.dabas.take_response_3=Dabas se félicite\nlui-même.
+lod.ui.dabas.take_response_4=Dabas joue un air joyeux\nà l'accordéon.
+lod.ui.dabas.take_response_5=Dabas se demande pourquoi\nc'est lui qui vous paie.
+lod.ui.dabas.take_response_6=Vous remerciez Dabas, même si\nles objets sont sales.
+lod.ui.dabas.discard_response_1=Dabas est déçu.
+lod.ui.dabas.discard_response_2=Dabas n'est pas fâché,\njuste déçu.
+lod.ui.dabas.discard_response_3=Dabas n'est pas fâché. Il le jure.
+lod.ui.dabas.discard_response_4=Vous avez jeté tout\nle travail de Dabas.
+lod.ui.dabas.discard_response_5=Dabas remet en question\nson choix de carrière.
+lod.ui.dabas.discard_response_6=Dabas avait pris sa\nbelle pioche pour ça.
+lod.ui.dabas.discard_response_7=Dabas jette les objets\nà la mer.
+lod.ui.dabas.discard_response_8=Dabas remet en question\nle choix de ses amis.
+lod.ui.dabas.discard_response_9=Une larme solitaire coule\nsur la joue de Dabas.
+lod.ui.dabas.discard_response_10=Dabas joue un air triste\nà l'accordéon.
+lod.ui.dabas.next_dig_response_1=Dabas vous fait ses adieux.
+lod.ui.dabas.next_dig_response_2=Dabas serre Dart dans ses\nbras. C'est gênant.
+lod.ui.dabas.next_dig_response_3=Dabas serre Dart dans ses\nbras. C'est réconfortant.
+lod.ui.dabas.next_dig_response_4=Dabas serre Dart dans ses\nbras. C'est réconfortant.\nIl était couvert de terre.
+lod.ui.dabas.next_dig_response_5=Dabas serre Dart dans ses\nbras. C'est réconfortant.\nShana est jalouse.
+lod.ui.dabas.next_dig_response_6=Dabas serre Rose dans ses\nbras. Elle le frappe.
+lod.ui.dabas.next_dig_response_7=Dabas serre Rose dans ses bras.\nElle attendait ça\ndepuis 1000 ans.
+lod.ui.dabas.next_dig_response_8=Dabas saisit sa pioche.
+lod.ui.dabas.next_dig_response_9=Dabas met son casque.
+lod.ui.dabas.next_dig_response_10=Dabas dit au revoir.
+lod.ui.dabas.next_dig_response_11=Dabas sort un accordéon\net accompagne son départ.
+lod.ui.dabas.next_dig_response_12=Dabas s'éloigne vers le\nsoleil couchant.
+lod.ui.dabas.next_dig_response_13=Dabas court vers le\nsoleil couchant.
+lod.ui.dabas.next_dig_response_14=Dabas s'en va en marmonnant\nà propos d'une plante Dragoni.
+lod.ui.dabas.crashed=Mogul Dabas a planté :( voir le journal

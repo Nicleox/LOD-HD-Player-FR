@@ -1,0 +1,445 @@
+# Mod metadata
+lod_core.name=Legend of Dragoon (base)
+
+# Config categories
+lod_core.config.category.configure=Configurer
+lod_core.config.category.gameplay.label=Jeu
+lod_core.config.category.graphics.label=Graphismes
+lod_core.config.category.postprocessing.label=Post-traitement
+lod_core.config.category.user_interface.label=Interface
+lod_core.config.category.audio.label=Audio
+lod_core.config.category.controls.label=Commandes
+lod_core.config.category.other.label=Autres
+
+# Font names
+lod_core.font.original.name=Originale
+lod_core.font.smooth.name=Lisse
+lod_core.font.invalid.name=<INVALIDE>
+
+# Config presets
+lod_core.config_presets.severed_chains=Severed Chains
+lod_core.config_presets.modified=%s (modifié)
+lod_core.config_presets.custom=Configuration personnalisée
+lod_core.config_presets.vanilla=Original
+lod_core.config_presets.speedrunner=Speedrun
+
+# UI text
+lod_core.ui.hotkey=%s (%s)
+
+lod_core.ui.title.uncategorized_saves=Sauvegardes non classées trouvées. Donnez un nom à votre campagne.
+lod_core.ui.title.campaign_name=Nom de la campagne :
+lod_core.ui.title.campaign_name_in_use=Ce nom de campagne\nest déjà utilisé
+lod_core.ui.title.ps1_memcard=Carte mémoire PS1 trouvée. Donnez un nom à votre campagne.
+lod_core.ui.title.ps1_memcard_delete_confirm=Supprimer le fichier de carte mémoire ?
+lod_core.ui.title.ps1_memcard_convert_failed=Échec de la conversion de la carte
+lod_core.ui.title.launching_updater=Lancement de la mise à jour...
+lod_core.ui.title.hotkey=(%s)
+lod_core.ui.fps=%.2f/%d IPS
+
+lod_core.ui.updater.updater_not_found=updater.jar introuvable. Téléchargez de nouveau Severed Chains.
+lod_core.ui.updater.java_not_found=java introuvable. Mise à jour impossible.
+lod_core.ui.updater.launching_updater=Lancement de la mise à jour...
+lod_core.ui.updater.updater_launched=Mise à jour lancée. Le jeu va se fermer.
+lod_core.ui.updater.updater_launch_failed=Échec du lancement de la mise à jour.
+
+lod_core.ui.message_box.yes=Oui
+lod_core.ui.message_box.no=Non
+
+lod_core.ui.input_box.accept=Accepter
+lod_core.ui.input_box.cancel=Annuler
+
+lod_core.ui.new_campaign.campaign_name=Nom de la campagne
+lod_core.ui.new_campaign.campaign_name_in_use=Ce nom de campagne\nest déjà utilisé
+lod_core.ui.new_campaign.campaign=Campagne
+lod_core.ui.new_campaign.options=Modifier les options
+lod_core.ui.new_campaign.options_presets=Profils d'options
+lod_core.ui.new_campaign.edit_presets=Modifier les profils
+lod_core.ui.new_campaign.load_preset_confirm=Charger ce profil ?\n%s
+lod_core.ui.new_campaign.mods=Mods
+lod_core.ui.new_campaign.start_game=Commencer
+lod_core.ui.new_campaign.unlimited_saves=Severed Chains permet un nombre illimité de sauvegardes.\nMieux vaut en créer une nouvelle à chaque fois.
+
+lod_core.ui.campaign_selection.title=Campagnes
+lod_core.ui.campaign_selection.mods=Mods
+lod_core.ui.campaign_selection.delete=Supprimer
+lod_core.ui.campaign_selection.back=Retour
+lod_core.ui.campaign_selection.change_mods_confirm=Changer les mods peut causer\ndes problèmes. Continuer ?
+lod_core.ui.campaign_selection.delete_campaign_confirm=Voulez-vous vraiment\nsupprimer cette campagne ?
+lod_core.ui.campaign_selection.missing_mods_confirm=Mods manquants. Continuer ?
+lod_core.ui.campaign_selection.installed_mods_changed=Les mods installés ont changé.\nVoulez-vous les activer ?
+lod_core.ui.campaign_selection.failed_to_delete_campaign=Impossible de supprimer la campagne
+
+lod_core.ui.load_game.loading=Chargement...
+lod_core.ui.load_game.load_confirm=Charger cette sauvegarde ?
+lod_core.ui.load_game.load_fail=Cette sauvegarde ne peut pas être chargée
+lod_core.ui.load_game.cannot_delete_last_save=Impossible de supprimer la dernière sauvegarde
+lod_core.ui.load_game.delete_confirm=Voulez-vous vraiment\nsupprimer cette sauvegarde ?
+lod_core.ui.load_game.delete_fail=Échec de la suppression
+lod_core.ui.load_game.delete=Supprimer
+lod_core.ui.load_game.back=Retour
+lod_core.ui.load_game.invalid_save=Sauvegarde invalide
+
+lod_core.ui.save_game.save_game=Sauvegarder
+lod_core.ui.save_game.loading=Chargement...
+lod_core.ui.save_game.new_save=<nouvelle>
+lod_core.ui.save_game.save_name=Nom de la sauvegarde :
+lod_core.ui.save_game.save_name_in_use=Ce nom de sauvegarde\nest déjà utilisé
+lod_core.ui.save_game.saved=Partie sauvegardée
+lod_core.ui.save_game.save_failed=Échec de la sauvegarde
+lod_core.ui.save_game.overwrite_confirm=Écraser la sauvegarde ?
+lod_core.ui.save_game.cannot_delete_last_save=Impossible de supprimer la dernière sauvegarde
+lod_core.ui.save_game.delete_confirm=Voulez-vous vraiment\nsupprimer cette sauvegarde ?
+lod_core.ui.save_game.delete_fail=Échec de la suppression
+lod_core.ui.save_game.delete=Supprimer
+lod_core.ui.save_game.back=Retour
+
+lod_core.ui.mods.required=Mod requis
+lod_core.ui.mods.tooltip=?
+lod_core.ui.mods.error=Plantage : %s
+lod_core.ui.mods.wrong_version=Mauvaise version : %s
+lod_core.ui.mods.help=Aide
+lod_core.ui.mods.back=Retour
+
+lod_core.ui.options_presets.list=Choisir un profil
+lod_core.ui.options_presets.edit=Modifier
+lod_core.ui.options_presets.delete=Supprimer
+lod_core.ui.options_presets.delete_confirm=Voulez-vous vraiment\nsupprimer ce profil ?
+lod_core.ui.options_presets.delete_failed=Échec de la suppression du profil
+lod_core.ui.options_presets.add=Créer un profil
+lod_core.ui.options_presets.add_name=Nom du profil :
+lod_core.ui.options_presets.add_exists=Ce nom est\ndéjà utilisé
+lod_core.ui.options_presets.edit_global=Modifier
+lod_core.ui_options_presets.global_options=Options générales
+lod_core.ui.options_presets.failed_to_save_preset=Échec de l'enregistrement du profil
+lod_core.ui.options_presets.failed_to_load_preset=Échec du chargement du profil
+lod_core.ui.options_presets.failed_to_load_presets=Échec du chargement des profils
+lod_core.ui.options_presets.save_changes=Voulez-vous enregistrer\nvos modifications ?
+lod_core.ui.options_presets.invalid_preset=Ce profil\nest invalide
+lod_core.ui.options_presets.back=Retour
+lod_core.ui.options_presets.skipped_settings=%d réglages invalides ou indisponibles ignorés ; voir le journal
+
+lod_core.ui.options.advanced=Avancé
+lod_core.ui.options.help=Aide
+lod_core.ui.options.back=Retour
+lod_core.ui.options.error=Erreur
+lod_core.ui.options.locked=Verrouillé
+lod_core.ui.options.locked_by=Verrouillé par %s
+lod_core.ui.options.tooltip=?
+lod_core.ui.options.colour_random=Aléatoire
+lod_core.ui.options.colour_preview=Aperçu des couleurs
+lod_core.ui.options.colour_preview_first=Premier choix
+lod_core.ui.options.colour_preview_second=Second choix
+
+lod_core.ui.options_category.back=Retour
+lod_core.ui.options_category.some_options_not_available=Note : beaucoup d'options n'apparaissent\nque dans les profils ou en cours de partie
+
+lod_core.ui.about.click_on_any_link_to_open=Cliquez sur un lien pour l'ouvrir
+lod_core.ui.about.view_link=Voir le lien
+lod_core.ui.about.open_link=Ouvrir le lien
+lod_core.ui.about.back=Retour
+lod_core.ui.about.tooltip=?
+lod_core.ui.about.discord=Communauté Discord Legend of Dragoon et Severed Chains
+lod_core.ui.about.youtube=YouTube Legend of Dragoon et Severed Chains
+lod_core.ui.about.fandom=Site mondial des fans de Legend of Dragoon
+lod_core.ui.about.wiki=Wiki Legend of Dragoon
+lod_core.ui.about.project=Page du projet Severed Chains
+lod_core.ui.about.github=Page GitHub de Severed Chains
+lod_core.ui.about.issue=Signaler un problème
+lod_core.ui.about.lod_credits=Crédits de The Legend of Dragoon
+lod_core.ui.about.sc_credits=Crédits de Severed Chains
+lod_core.ui.about.sc_credits_creator=Créateur
+lod_core.ui.about.sc_credits_lead_developer=Développeur principal
+lod_core.ui.about.sc_credits_developer=Développeurs
+lod_core.ui.about.sc_credits_contributor=Contributeurs
+lod_core.ui.about.sc_credits_community=Responsable de la communauté
+lod_core.ui.about.sc_credits_tester=Testeurs notables
+lod_core.ui.about.sc_credits_helpers=Aides de la communauté
+lod_core.ui.about.sc_credits_canadians=Canadiens
+lod_core.ui.about.sc_credits_honourary_canadians=Canadiens d'honneur
+lod_core.ui.about.sc_credits_thanks=Remerciements
+lod_core.ui.about.sc_credits_thirdparty=Ressources tierces
+
+lod_core.ui.too_many_items.too_many_items_confirm=Inventaire plein.\nFaire un échange ?
+lod_core.ui.too_many_items.discard_items_confirm=Jeter ces objets ?
+lod_core.ui.too_many_items.cannot_be_discarded=Cet objet ne peut\npas être jeté
+lod_core.ui.too_many_items.overflow=Surplus
+lod_core.ui.too_many_items.items=Objets
+lod_core.ui.too_many_items.equipment=Équipement
+lod_core.ui.too_many_items.sort=Trier
+
+lod_core.ui.shop.category_buy=Acheter
+lod_core.ui.shop.category_sell=Vendre
+lod_core.ui.shop.category_carried=Possédés
+lod_core.ui.shop.category_leave=Sortir
+lod_core.ui.shop.items=Objets
+lod_core.ui.shop.equipment=Équipement
+lod_core.ui.shop.goods=Biens
+lod_core.ui.shop.gold=Or
+lod_core.ui.shop.not_enough_gold=Pas assez d'or
+lod_core.ui.shop.carrying=Possédés : %d
+lod_core.ui.shop.buy=Acheter %s ?
+lod_core.ui.shop.equip=Équiper %s ?
+lod_core.ui.shop.sell=Vendre %s ?
+lod_core.ui.shop.inventory_full=Inventaire plein
+lod_core.ui.shop.cannot_equip=Non équipable
+lod_core.ui.shop.failed_to_equip=Impossible d'équiper\n%s
+lod_core.ui.shop.already_have_good=Vous avez déjà\n%s
+lod_core.ui.shop.shop_empty=Il n'y a rien à acheter\ndans cette boutique
+lod_core.ui.shop.what_do_you_want_to_sell=Que voulez-vous\nvendre ?
+lod_core.ui.shop.you_have_nothing_to_sell=Vous n'avez rien\nà vendre
+
+lod_core.ui.ingame_menu.use_item=Utiliser
+lod_core.ui.ingame_menu.equipment=Équipement
+lod_core.ui.ingame_menu.inventory=Inventaire
+lod_core.ui.ingame_menu.goods=Biens
+lod_core.ui.ingame_menu.mogul_dabas=Creuser
+lod_core.ui.ingame_menu.quit=Quitter
+lod_core.ui.ingame_menu.quit_confirm=Revenir au menu principal ?
+lod_core.ui.ingame_menu.status=Statut
+lod_core.ui.ingame_menu.additions=Additions
+lod_core.ui.ingame_menu.replace=Remplacer
+lod_core.ui.ingame_menu.options=Options
+lod_core.ui.ingame_menu.load=Charger
+lod_core.ui.ingame_menu.save=Sauver
+
+lod_core.ui.additions.no_additions=Aucune addition disponible
+
+lod_core.ui.equipment.unequip=Retirer
+
+lod_core.ui.post_battle.addition_unlocked=Nouvelle addition
+lod_core.ui.post_battle.spell_unlocked=Nouveau sort
+
+lod_core.ui.item_list.items=Objets
+lod_core.ui.item_list.equipment=Équipement
+lod_core.ui.item_list.sort=Trier
+lod_core.ui.item_list.discard=Jeter
+lod_core.ui.item_list.back=Retour
+lod_core.ui.item_list.discard_confirm=Jeter ?
+
+lod_core.ui.goods.goods=Biens
+
+# Core items
+lod_core.items.nothing.name=Rien
+lod_core.items.nothing.description=Rien
+lod_core.items.nothing.battle_description=Rien
+
+# Global config
+lod_core.config.controller_keybinds.label=Commandes
+lod_core.config.controller_keybinds.configure=Configurer...
+lod_core.config.menu_inner_deadzone.label=Zone morte des menus (intérieure)
+lod_core.config.menu_outer_deadzone.label=Zone morte des menus (extérieure)
+lod_core.config.movement_inner_deadzone.label=Zone morte de déplacement (intérieure)
+lod_core.config.movement_outer_deadzone.label=Zone morte de déplacement (extérieure)
+lod_core.config.disable_mouse_input.label=Désactiver la souris
+lod_core.config.receive_input_on_inactive_window.label=Commandes actives en arrière-plan
+lod_core.config.rumble.label=Vibrations
+lod_core.config.rumble_intensity.label=Intensité des vibrations
+lod_core.config.allow_widescreen.label=Écran large en 3D
+lod_core.config.allow_widescreen.help=Affiche les zones en 3D en écran large (carte du monde, combats)
+lod_core.config.submap_widescreen_mode.label=Écran large en 2D
+lod_core.config.submap_widescreen_mode.help=Écran large dans les zones en 2D (villes, donjons, etc.)\nÉtendu montre plus de décor, avec parfois des éléments étranges près des bords.
+lod_core.config.submap_widescreen_mode.EXPANDED=Étendu
+lod_core.config.submap_widescreen_mode.FORCED_4_3=4:3 forcé
+lod_core.config.submap_widescreen_mode.STRETCHED=Étiré
+lod_core.config.fullscreen.label=Plein écran
+lod_core.config.resolution.label=Résolution
+lod_core.config.resolution.help=Native est conseillée : l'image est calculée à la taille exacte de la fenêtre.\nUne résolution supérieure à la fenêtre peut améliorer l'image par anticrénelage (SSAA).
+lod_core.config.resolution.ORIGINAL=240p (originale)
+lod_core.config.resolution._480=480p
+lod_core.config.resolution._720=720p
+lod_core.config.resolution._1080=1080p
+lod_core.config.resolution._1440=1440p
+lod_core.config.resolution._4K=4K
+lod_core.config.resolution._8K=8K
+lod_core.config.resolution.NATIVE=Native (fenêtre)
+lod_core.config.monitor.label=Écran
+lod_core.config.reduce_motion_flashing.label=Réduire mouvements et flashs
+lod_core.config.reduce_motion_flashing.help=Réduit certains mouvements rapides et flashs. Peut aider les personnes\nsensibles aux mouvements rapides ou aux lumières clignotantes.\n\nATTENTION : à vos risques. Rien ne garantit que cette\noption rende le jeu sans danger pour tout le monde.
+lod_core.config.frame_skip.label=Saut d'images
+lod_core.config.frame_skip.help=Saute des images pour gagner en fluidité quand le jeu tourne à plus de 1x.
+lod_core.config.audio_device.label=Sortie audio
+lod_core.config.master_volume.label=Volume : général
+lod_core.config.music_volume.label=Volume : musique
+lod_core.config.sfx_volume.label=Volume : effets
+lod_core.config.fmv_volume.label=Volume : vidéos
+lod_core.config.music_interpolation_precision.label = Précision d'interpolation
+lod_core.config.music_interpolation_precision.Quarter = Quart
+lod_core.config.music_interpolation_precision.Half = Moitié
+lod_core.config.music_interpolation_precision.Retail = Originale
+lod_core.config.music_interpolation_precision.Double = Double
+lod_core.config.music_interpolation_precision.Quadruple = Quadruple
+lod_core.config.music_pitch_resolution.label = Résolution de hauteur
+lod_core.config.music_pitch_resolution.Quarter = Quart
+lod_core.config.music_pitch_resolution.Half = Moitié
+lod_core.config.music_pitch_resolution.Retail = Originale
+lod_core.config.music_pitch_resolution.Double = Double
+lod_core.config.music_pitch_resolution.Quadruple = Quadruple
+lod_core.config.music_pitch_resolution.Octuple = Octuple
+lod_core.config.music_effects_over_time_granularity.label = Finesse des effets
+lod_core.config.music_effects_over_time_granularity.Retail = Originale
+lod_core.config.music_effects_over_time_granularity.Double = Double
+lod_core.config.music_effects_over_time_granularity.Quadruple = Quadruple
+lod_core.config.music_effects_over_time_granularity.Octuple = Octuple
+lod_core.config.music_effects_over_time_granularity.Sexdecuple = 16 fois
+lod_core.config.music_effects_over_time_granularity.Duotrigintuple = 32 fois
+lod_core.config.create_crash_save.label=Sauvegarde en cas de plantage
+lod_core.config.create_crash_save.help=Si le jeu plante, tente de sauvegarder la partie\nautomatiquement (sans écraser de sauvegarde)
+lod_core.config.ignore_steam_input_mode.label=Correctif Steam Input
+lod_core.config.ignore_steam_input_mode.help=Évite les touches en double quand Steam est lancé avec Steam Input.\nÀ modifier seulement si votre clavier ne fonctionne pas.\n\nIgnorer avec manette : ignore le clavier quand la manette est utilisée\nNon : accepte les touches en double de Steam Input
+lod_core.config.ignore_steam_input_mode.VIRTUAL_KEYBOARD_ID=Ignorer le virtuel (conseillé)
+lod_core.config.ignore_steam_input_mode.IGNORE_WHEN_GAMEPAD_USED=Ignorer avec manette
+lod_core.config.ignore_steam_input_mode.NONE=Non (accepter Steam Input)
+lod_core.config.retail_font.label=Police
+lod_core.config.language.label=Langue (menus seulement)
+lod_core.config.language.help=La langue des dialogues est celle de vos disques. Ce réglage ne change que les menus
+lod_core.config.show_fps.label=Afficher les IPS
+
+# Shader config
+lod_core.config.shader_enable_crt.label=Effet cathodique (CRT)
+lod_core.config.shader_scanlines_opacity.label=CRT : opacité des lignes
+lod_core.config.shader_grille_opacity.label=CRT : opacité de la grille
+lod_core.config.shader_pixelate.label=CRT : pixellisation
+lod_core.config.shader_pixelate.NONE=Aucune
+lod_core.config.shader_pixelate.P240=240p (originale)
+lod_core.config.shader_pixelate.P480=480p
+lod_core.config.shader_pixelate.P720=720p
+lod_core.config.shader_pixelate.NATIVE_1_4=1/4 x native
+lod_core.config.shader_pixelate.NATIVE_1_3=1/3 x native
+lod_core.config.shader_pixelate.NATIVE_1_2=1/2 x native
+lod_core.config.shader_roll.label=CRT : défilement
+lod_core.config.shader_roll_speed.label=CRT : vitesse de défilement
+lod_core.config.shader_roll_size.label=CRT : taille du défilement
+lod_core.config.shader_roll_variation.label=CRT : variation du défilement
+lod_core.config.shader_roll_intensity.label=CRT : intensité du défilement
+lod_core.config.shader_noise_opacity.label=CRT : opacité du bruit
+lod_core.config.shader_noise_speed.label=CRT : vitesse du bruit
+lod_core.config.shader_static_intensity.label=CRT : intensité des parasites
+lod_core.config.shader_aberration.label=CRT : aberration
+lod_core.config.shader_brightness.label=CRT : luminosité
+lod_core.config.shader_discolour.label=CRT : décoloration
+lod_core.config.shader_edge_warp.label=CRT : courbure des bords
+lod_core.config.shader_vignette_intensity.label=CRT : intensité du vignettage
+lod_core.config.shader_vignette_opacity.label=CRT : opacité du vignettage
+lod_core.config.shader_bloom_intensity.label=CRT : intensité du halo
+lod_core.config.shader_bloom_threshold.label=CRT : seuil du halo
+lod_core.config.shader_bloom_radius.label=CRT : rayon du halo
+
+# FMV config
+lod_core.config.fmv.skip_keyboard = %s pour passer
+lod_core.config.fmv.skip_controller = %s pour passer
+lod_core.config.fmv.skip_mouse = Cliquez encore pour passer
+
+# Campaign config
+lod_core.config.indicator_mode.label=Repères
+lod_core.config.indicator_mode.help=Repères sur le décor, comme les portes. Bref les montre un instant puis les cache.
+lod_core.config.indicator_mode.OFF=Non
+lod_core.config.indicator_mode.MOMENTARY=Bref
+lod_core.config.indicator_mode.ON=Oui
+lod_core.config.inventory_size.label=Taille de l'inventaire
+lod_core.config.encounter_rate.label=Fréquence des combats
+lod_core.config.encounter_rate.help=Originale : comme à l'époque (boguée). 75%% de combats en moins que prévu dans 2 directions sur 4.\nPrévue : ce que voulaient les développeurs. Beaucoup de combats.\nMoyenne : conseillée. Autant de combats que l'originale, mais répartis dans toutes les directions.
+lod_core.config.encounter_rate.RETAIL=Originale
+lod_core.config.encounter_rate.AVERAGE=Moyenne
+lod_core.config.encounter_rate.INTENDED=Prévue
+lod_core.config.encounter_rate.NONE=Aucun combat
+lod_core.config.addition_mode.label=Mode des additions
+lod_core.config.addition_mode.NORMAL=Normal
+lod_core.config.addition_mode.AUTOMATIC=Automatique
+lod_core.config.auto_dragoon_addition.label=Addition Dragoon automatique
+lod_core.config.addition_overlay_mode.label=Affichage des additions
+lod_core.config.addition_overlay_mode.help=Sans viseur : montre seulement le carré central\nRien : retire tout l'affichage des additions
+lod_core.config.addition_overlay_mode.FULL=Normal
+lod_core.config.addition_overlay_mode.PARTIAL=Sans viseur
+lod_core.config.addition_overlay_mode.OFF=Rien
+lod_core.config.addition_overlay_size.label=Taille du viseur des additions
+lod_core.config.addition_overlay_size.help=Règle la taille du viseur affiché pendant les additions.\nNote : un grand viseur rend souvent les additions plus faciles.
+lod_core.config.addition_timing_window.label=Tolérance des additions
+lod_core.config.addition_timing_window.help=Règle le temps accordé pour appuyer pendant une addition.\n100%% = difficulté originale, 200%% = deux fois plus de temps (plus facile), etc.
+lod_core.config.transformation_mode.label=Transformation en Dragoon
+lod_core.config.transformation_mode.NORMAL=Normale
+lod_core.config.transformation_mode.SHORT=Courte
+lod_core.config.quick_text.label=Texte rapide
+lod_core.config.quick_text.help=Règle la vitesse d'affichage du texte.\nMaintenir : gardez la touche de validation enfoncée pour accélérer\nToujours : le texte est toujours accéléré\nImmédiat : les fenêtres et le texte s'affichent d'un coup
+lod_core.config.quick_text.HOLD=Maintenir
+lod_core.config.quick_text.ALWAYS=Toujours
+lod_core.config.quick_text.INSTANT=Immédiat
+lod_core.config.auto_text.label=Défilement automatique du texte
+lod_core.config.auto_text_delay.label=Délai du défilement (secondes)
+lod_core.config.save_anywhere.label=Sauvegarder partout
+lod_core.config.save_anywhere.help=ATTENTION : ne sauvegardez pas pendant une scène, en traversant un gué, etc.
+lod_core.config.auto_save_after_battle.label=Sauvegarder partout : après chaque combat
+lod_core.config.auto_save_after_battle.help=Crée une nouvelle sauvegarde au retour d'un combat, là où c'est possible.
+lod_core.config.disable_status_effects.label=Désactiver les altérations d'état
+lod_core.config.enemy_hp_bars.label=Barres de vie des ennemis
+lod_core.config.mash_mode.label=Appuis répétés
+lod_core.config.mash_mode.MASH=Marteler
+lod_core.config.mash_mode.HOLD=Maintenir
+lod_core.config.mash_mode.AUTO=Automatique
+lod_core.config.secondary_character_xp_multiplier.label=Expérience des remplaçants
+lod_core.config.secondary_character_xp_multiplier.help=Part de l'expérience gagnée par les personnages absents du groupe actif
+lod_core.config.battle_transition_mode.label=Transition de combat
+lod_core.config.battle_transition_mode.NORMAL=Normale
+lod_core.config.battle_transition_mode.FAST=Rapide
+lod_core.config.battle_transition_mode.INSTANT=Immédiate
+lod_core.config.unlock_party.label=Groupe libre
+lod_core.config.unlock_party.help=Permet de retirer Dart du groupe et de jouer avec 1 ou 2 personnages
+lod_core.config.icon_set.label=Jeu d'icônes
+lod_core.config.icon_set.help=Amélioré utilise pour certains objets des icônes retirées du jeu original
+lod_core.config.icon_set.ENHANCED=Amélioré
+lod_core.config.icon_set.RETAIL=Original
+lod_core.config.run_by_default.label=Courir par défaut
+lod_core.config.run_by_default.help=Le personnage court par défaut et marche quand la touche de course est enfoncée
+lod_core.config.item_group_sort_mode.label=Tri dans les groupes d'objets
+lod_core.config.item_group_sort_mode.help=Règle l'ordre des objets dans un même groupe (potions, sorts, etc.)
+lod_core.config.item_group_sort_mode.ALPHABETICAL=Alphabétique
+lod_core.config.item_group_sort_mode.RETAIL=Original
+lod_core.config.element_icon_config.label=Icônes des éléments
+lod_core.config.element_icon_config.help=Affiche à côté des dégâts une icône qui indique leur type.
+lod_core.config.equip_effects_in_dragoon.label=Effets de l'équipement en Dragoon
+lod_core.config.equip_effects_in_dragoon.help=Garde en forme Dragoon la régénération et les effets de frappe de l'équipement
+
+lod_core.input_actions.menu_up.name=Menu : haut
+lod_core.input_actions.menu_down.name=Menu : bas
+lod_core.input_actions.menu_left.name=Menu : gauche
+lod_core.input_actions.menu_right.name=Menu : droite
+lod_core.input_actions.menu_top.name=Menu : tout en haut
+lod_core.input_actions.menu_bottom.name=Menu : tout en bas
+lod_core.input_actions.menu_home.name=Menu : début
+lod_core.input_actions.menu_end.name=Menu : fin
+lod_core.input_actions.menu_page_up.name=Menu : page précédente
+lod_core.input_actions.menu_page_down.name=Menu : page suivante
+lod_core.input_actions.menu_confirm.name=Menu : valider
+lod_core.input_actions.menu_back.name=Menu : retour
+lod_core.input_actions.menu_delete.name=Menu : supprimer
+lod_core.input_actions.menu_advanced.name=Menu : avancé
+lod_core.input_actions.menu_sort.name=Menu : trier
+lod_core.input_actions.menu_help.name=Menu : aide
+lod_core.input_actions.menu_mods.name=Menu : mods
+lod_core.input_actions.menu_textbox_confirm.name=Menu : valider le texte
+lod_core.input_actions.menu_unequip.name=Menu : retirer l'équipement
+
+lod_core.input_actions.title_update.name=Titre : télécharger la mise à jour
+lod_core.input_actions.title_convert_memcard.name=Titre : convertir la carte mémoire
+
+lod_core.input_actions.fmv_skip.name=Vidéo : passer
+
+lod_core.input_actions.general_toggle_fullscreen.name=Général : plein écran
+lod_core.input_actions.general_speed_up.name=Général : accélérer
+lod_core.input_actions.general_slow_down.name=Général : ralentir
+lod_core.input_actions.general_toggle_speed.name=Général : changer de vitesse
+lod_core.input_actions.general_turbo.name=Général : turbo
+
+lod_core.input_actions.freecam_toggle.name=Caméra libre : activer
+lod_core.input_actions.freecam_forward.name=Caméra libre : avancer
+lod_core.input_actions.freecam_backward.name=Caméra libre : reculer
+lod_core.input_actions.freecam_left.name=Caméra libre : gauche
+lod_core.input_actions.freecam_right.name=Caméra libre : droite
+lod_core.input_actions.freecam_up.name=Caméra libre : monter
+lod_core.input_actions.freecam_down.name=Caméra libre : descendre
+
+lod_core.input_actions.debug_open_debugger.name=Débogage : ouvrir le débogueur
+lod_core.input_actions.debug_pause.name=Débogage : pause
+lod_core.input_actions.debug_frame_advance.name=Débogage : image suivante
+lod_core.input_actions.debug_frame_advance_hold.name=Débogage : image suivante (maintenir)
+lod_core.input_actions.debug_toggle_wireframe.name=Débogage : fil de fer
+lod_core.input_actions.debug_reload_shaders.name=Débogage : recharger les shaders
