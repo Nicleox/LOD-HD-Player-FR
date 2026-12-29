@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "titres": [
+    {
+      "entree": "seraphim/warp/name0.rgba",
+      "fichier": "name0.rgba.gz",
+      "texte": "Sud de Serdio",
+      "octets": 786436,
+      "crc32": "f5a1a069",
+      "sha256": "9d73037625160eeb35bb31eb3318a32aa35c0143bbb345107f7df575dd3a110f"
+    },
+    {
+      "entree": "seraphim/warp/name1.rgba",
+      "fichier": "name1.rgba.gz",
+      "texte": "Nord de Serdio",
+      "octets": 786436,
+      "crc32": "146037c4",
+      "sha256": "a7a427a566a7a240a9456288efcefd356b2d74c3a0e4881d0b9cd1dccbccf62b"
+    },
+    {
+      "entree": "seraphim/warp/name2.rgba",
+      "fichier": "name2.rgba.gz",
+      "texte": "Tibéroa",
+      "octets": 786436,
+      "crc32": "6ec7f717",
+      "sha256": "f192658982f4fcf8987de68197886738a5bc36d7a63ac07555e6979cbca3239c"
+    },
+    {
+      "entree": "seraphim/warp/name3.rgba",
+      "fichier": "name3.rgba.gz",
+      "texte": "Baie d'Ilissa",
+      "octets": 786436,
+      "crc32": "cf252df0",
+      "sha256": "701405e303d9fa76cb5b735ff51299554ffa740f09414f41eccc17fec23cc763"
+    },
+    {
+      "entree": "seraphim/warp/name4.rgba",
+      "fichier": "name4.rgba.gz",
+      "texte": "Mille Séseau",
+      "octets": 786436,
+      "crc32": "470d66b8",
+      "sha256": "c0562976b860b36bb720dd16b3c86d86a029f8b2d861a82f3cbd07564fb60eae"
+    },
+    {
+      "entree": "seraphim/warp/name5.rgba",
+      "fichier": "name5.rgba.gz",
+      "texte": "Gloriano",
+      "octets": 786436,
+      "crc32": "2f94f0b0",
+      "sha256": "c5a09f2a641354ae58a2cf8e52e75a7aed4dabe14faddd719fb56e3a63701692"
+    },
+    {
+      "entree": "seraphim/warp/name6.rgba",
+      "fichier": "name6.rgba.gz",
+      "texte": "Frontière de la Mort",
+      "octets": 786436,
+      "crc32": "d96f2894",
+      "sha256": "d4871ec9c98e8cf595d6678a23c5f5869b9364096fb908063ebac934d855ae05"
+    },
+    {
+      "entree": "seraphim/warp/name7.rgba",
+      "fichier": "name7.rgba.gz",
+      "texte": "Ultimesse",
+      "octets": 786436,
+      "crc32": "22b54509",
+      "sha256": "f0243aa2d5a48a64734cb7c38a42fa48a20639ec479d5a43cb29b69aca4ab5d2"
+    }
+  ]
+}
