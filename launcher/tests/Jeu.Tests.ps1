@@ -1,0 +1,74 @@
+﻿. ([IO.Path]::Combine($PSScriptRoot, 'Faux.ps1'))
+
+# Une installation déjà faite, corrections comprises.
+function New-FauxJeu([string]$Dossier) {
+  $r = New-FausseRacine $Dossier; $c = $r.C; $v = Get-VersionsLivrees $c
+  foreach ($id in 'severed', 'hd', 'java') { Install-Composant $c $id $v.$id }
+  Update-EtatGere $c '0.3-beta' '1.0'
+  New-Dossier $c.Fichiers; [IO.File]::WriteAllText("$($c.Fichiers)/version", '5'); [IO.File]::WriteAllText("$($c.Fichiers)/disc-region", 'sces-03044-fr-v1')
+  Write-MarqueScripts $c.Fichiers @{ moteur = '1.0'; hd = '0.3-beta' }
+  Write-Json $c.Installation @{ schema = 1; versions = @{ moteur = '1.0'; hd = '0.3-beta'; java = '25.0+2'; severed = '3.0'; pack4k = $null }; precedent = $null; disques = 'sces-03044-fr-v1' }
+  New-FauxJava "$($c.Java)/25.0+2/bin/java.exe"
+  return $c
+}
+
+Test 'Arguments : règles de guillemets de Windows' {
+  foreach ($c in @('-Da=b', '-Da=b'), @('', '""'), @('a b', '"a b"'), @('a"b', '"a\"b"'), @('a b\', '"a b\\"'), @('a\"b', '"a\\\"b"'), @('C:\x\y', 'C:\x\y')) { Egal $c[1] (Format-Argument $c[0]) }
+}
+Test 'Jouer : mode HD, options 4K, dossier courant, chemins en Base64' {
+  param($d)
+  $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"; $env:JAVA_TOOL_OPTIONS = '-Dx=y'
+  function Get-Options4K($Chemins, $Reglages) { return @('-Dscenery.a=C:/un dossier/x', '-Dscenery.b=2') }
+  try { Egal 0 (Start-Jeu $c (ConvertFrom-Json '{"mode":"hd"}')).code } finally { $env:JAVA_TOOL_OPTIONS = $null }
+  $a = Get-Arguments 'ReleaseRuntime'
+  foreach ($o in '-Dlod.discs=french', '-Dhdbattle.effects=math', '-Dscenery.a=C:/un dossier/x', '-Dscenery.b=2', '-Xmx4g', '-Djoml.nounsafe=true', '--enable-native-access=ALL-UNNAMED') { Vrai ($a -ccontains $o) $o }
+  Vrai ($a -cnotcontains '-Dlod.videos=false') 'vidéos laissées'
+  $s = [IO.Path]::DirectorySeparatorChar; Egal 'hd' $a[-1]
+  Egal @("$($c.Hd)$($s)0.3-beta$($s)runtime", $c.Etat, $c.Fichiers) @($a[-4..-2] | ForEach-Object { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) })
+  Egal $c.Etat ([IO.File]::ReadAllText("$env:FAUX_NOTES.dossier").Trim()); Egal '' ([IO.File]::ReadAllText("$env:FAUX_NOTES.options").Trim())
+  # Le dossier du test est accentué : Java reçoit un dossier temporaire sans accent, effacé ensuite.
+  $tmp = [IO.File]::ReadAllText("$env:FAUX_NOTES.temp").Trim(); Vrai (Test-Ascii $tmp) $tmp; if ($tmp -cmatch 'lod-fr-') { Egal $false ([IO.Directory]::Exists($tmp)) }
+  $l = Lire-Suivi "$d/s.jsonl"; Vrai (@($l | Where-Object type -eq 'jeu')[0].pid -gt 0) 'pid'; Egal @('ReleaseRuntime') @(Get-Appels)
+  Vrai ([IO.File]::ReadAllText(@([IO.Directory]::GetFiles($c.Journaux, 'jeu-*.log'))[0]) -cmatch 'Starting game') 'journal'
+}
+Test 'Jouer : mode d''origine sans 4K ni effets, réglages respectés' {
+  param($d)
+  $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
+  function Get-Options4K { return @('-Dscenery.a=1') }
+  [void](Set-Reglages $c @{ reglages = @{ videosHD = $false; effetsHD = $false } })
+  [void](Start-Jeu $c @{ mode = 'origine' }); $a = Get-Arguments 'ReleaseRuntime'; Egal 'native' $a[-1]
+  foreach ($o in '-Dscenery.a=1', '-Dhdbattle.effects=math') { Vrai ($a -cnotcontains $o) $o }; Vrai ($a -ccontains '-Dlod.videos=false') 'vidéos coupées'
+  [void](Start-Jeu $c $null); $a = Get-Arguments 'ReleaseRuntime'; Egal 'hd' $a[-1]; Vrai ($a -cnotcontains '-Dhdbattle.effects=math') 'effets coupés'
+  Refuse 'mode' { Start-Jeu $c @{ mode = 'native' } }
+}
+Test 'Jouer : pas installé, fichiers manquants, refus du moteur, plantage' {
+  param($d)
+  $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
+  Refuse 'pas-installe' { Start-Jeu (Get-Chemins "$d/rien") $null }
+  Set-Panne $d 'refus'; Refuse 'jeu-refuse' { Start-Jeu $c $null }
+  Set-Panne $d 'plante'; $x = $null; try { Start-Jeu $c $null } catch { $x = $_.Exception }; Egal 'jeu' $x.Data['code']; Vrai ($x.Data['aide'] -cmatch 'Journal : .*jeu-.*\.log') $x.Data['aide']
+  [IO.File]::Delete("$($c.Fichiers)/version"); $n = @(Get-Appels).Count; Refuse 'incomplet' { Start-Jeu $c $null }; Egal $n @(Get-Appels).Count
+}
+Test 'Jouer : une partie commencée n''est pas coupée par une annulation' {
+  param($d)
+  $c = New-FauxJeu $d; Set-Panne $d 'partie'; Initialize-Suivi "$d/s.jsonl"
+  Egal 0 (Start-Jeu $c $null).code; Egal $true ([IO.File]::Exists("$env:FAUX_NOTES.fini"))
+}
+Test 'Corrections du jeu : marque absente, à jour, nouvelle version, échec' {
+  param($d)
+  $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"; $m = "$($c.Fichiers)/patches/moteur.txt"
+  [IO.File]::Delete($m); [void](Start-Jeu $c $null); Egal @('FrenchScripts', 'ReleaseRuntime') @(Get-Appels); Egal '1.0|0.3-beta' ([IO.File]::ReadAllText($m))
+  $a = Get-Arguments 'FrenchScripts'; Vrai ($a -ccontains '-Dlod.discs=french') 'french'; Egal 'legend.game.release.FrenchScripts' $a[-2]; Egal $c.Fichiers ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[-1])))
+  Egal 1 @(Lire-Suivi "$d/s.jsonl" | Where-Object { $_.type -eq 'info' -and $_.texte -ceq 'Mise à jour des corrections du jeu...' }).Count
+  [void](Start-Jeu $c $null); Egal @('FrenchScripts', 'ReleaseRuntime', 'ReleaseRuntime') @(Get-Appels)
+  [IO.File]::WriteAllText($m, '0.9|0.3-beta'); [void](Start-Jeu $c $null); Egal 2 @(Get-Appels | Where-Object { $_ -ceq 'FrenchScripts' }).Count; Egal '1.0|0.3-beta' ([IO.File]::ReadAllText($m))
+  [IO.File]::Delete($m); Set-Panne $d 'corrections'; $n = @(Get-Appels).Count; Refuse 'corrections' { Start-Jeu $c $null }
+  Egal $false ([IO.File]::Exists($m)); Egal ($n + 1) @(Get-Appels).Count; Egal 'FrenchScripts' @(Get-Appels)[-1]
+}
+Test 'Journaux : les dix derniers de chaque sorte' {
+  param($d)
+  $c = Get-Chemins $d; New-Dossier $c.Journaux
+  foreach ($n in 10..25) { [IO.File]::WriteAllText("$($c.Journaux)/jeu-$n.log", '') }; [IO.File]::WriteAllText("$($c.Journaux)/disques-1.log", '')
+  [IO.File]::WriteAllText((New-Journal $c 'jeu'), ''); $f = @([IO.Directory]::GetFiles($c.Journaux) | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object)
+  Egal 11 $f.Count; Vrai ($f -ccontains 'disques-1.log') 'autre sorte'; Vrai ($f -ccontains 'jeu-17.log' -and $f -cnotcontains 'jeu-16.log') ($f -join ' ')
+}
