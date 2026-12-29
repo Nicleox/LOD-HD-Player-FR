@@ -141,10 +141,22 @@ Test 'Mettre à jour : une annulation pendant la bascule est ignorée, avant ell
 Test 'Mettre à jour : un échec pendant la bascule remet l''ancienne version' {
   param($d)
   Avec-Monde $d { param($m, $c)
-    $vrai = ${function:Update-EtatGere}
+    $vrai = ${function:Update-EtatGere}; $f = Join-Sur $c.Racine 'launcher.precedent'; New-Dossier $f; [IO.File]::WriteAllText([IO.Path]::Combine($f, 'encore'), '')
     function Update-EtatGere($Chemins, $VersionHd, $VersionMoteur) { if ($VersionMoteur -ceq '2.0') { throw 'disque plein' }; & $vrai $Chemins $VersionHd $VersionMoteur }
     $texte = ''; try { [void](Update-Composants $c $tout) } catch { $texte = $_.Exception.Message }; Egal 'disque plein' $texte
     Controle-Ensemble $c '1.0' 'h1'; Vrai (![IO.File]::Exists((Join-Sur $c.Racine 'mise-a-jour.json'))) 'journal'; Vrai (![IO.Directory]::Exists((Join-Sur $c.Racine 'launcher.nouveau'))) 'restes'
+    Vrai ([IO.File]::Exists([IO.Path]::Combine($f, 'encore'))) 'le launcher d''avant encore est toujours là'
+  }
+}
+Test 'Mettre à jour et revenir : finissent d''abord ce qui avait été coupé' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    $vrai = ${function:Update-EtatGere}
+    & { function Update-EtatGere { throw 'coupure' }; try { [void](Update-Composants $c $tout) } catch { } }
+    Vrai ([IO.File]::Exists((Join-Sur $c.Racine 'mise-a-jour.json'))) 'journal gardé'; $m.S.Etat.Demandes.Clear()
+    $r = Update-Composants $c $tout; Egal $false $r.relancer 'déjà fini'; Controle-Ensemble $c '2.0' 'h2'
+    & { function Update-EtatGere { throw 'coupure' }; try { [void](Restore-Precedent $c) } catch { } }
+    Refuse 'pas-de-precedent' { Restore-Precedent $c }; Controle-Ensemble $c '1.0' 'h1'
   }
 }
 Test 'Mettre à jour : le pack 4K suit, et un refus de Drive ne fait pas échouer le reste' {

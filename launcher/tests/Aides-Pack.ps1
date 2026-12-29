@@ -5,7 +5,7 @@
 # $Etat.Annuler : fichier d'annulation créé à la demande numéro AnnulerA.
 function Start-ServeurPlages([hashtable]$Fichiers) {
   $ecoute = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $ecoute.Start()
-  $etat = [hashtable]::Synchronized(@{ Fichiers = $Fichiers; Demandes = (New-Object System.Collections.ArrayList); Coupes = @{}; Html = @(); HtmlApres = @(); Annuler = $null; AnnulerA = 0; Date = 'Sun, 20 Dec 2026 07:46:42 GMT'; Nom = 'Pack 1816.zip' })
+  $etat = [hashtable]::Synchronized(@{ Fichiers = $Fichiers; Demandes = (New-Object System.Collections.ArrayList); Coupes = @{}; Html = @(); HtmlApres = @(); Annuler = $null; AnnulerA = 0; Decale = 0; Date = 'Sun, 20 Dec 2026 07:46:42 GMT'; Nom = 'Pack 1816.zip' })
   $ps = [PowerShell]::Create()
   [void]$ps.AddScript({
     param($ecoute, $etat)
@@ -24,7 +24,7 @@ function Start-ServeurPlages([hashtable]$Fichiers) {
           $type = 'application/octet-stream'
           if ($fin -lt 0 -or $fin -ge $contenu.Length) { $fin = $contenu.Length - 1 }
           $n = [int]($fin - $debut + 1); $tete = '200 OK'
-          if ($plage) { $tete = '206 Partial Content'; $plus = "Content-Range: bytes $debut-$fin/$($contenu.Length)`r`n" }
+          if ($plage) { $tete = '206 Partial Content'; $plus = "Content-Range: bytes $($debut + $etat.Decale)-$fin/$($contenu.Length)`r`n" }
           $plus += "Content-Disposition: attachment; filename=`"$($etat.Nom)`"`r`nLast-Modified: $($etat.Date)`r`n"
         }
         $t = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $tete`r`nContent-Type: $type`r`n${plus}Content-Length: $n`r`nConnection: close`r`n`r`n"); $f.Write($t, 0, $t.Length)

@@ -92,6 +92,18 @@ Test 'Pack : la page web de Drive demande le fichier, et l''archive choisie term
     Vrai ([IO.File]::Exists($a)) 'le fichier de l''utilisateur reste'
   }
 }
+Test 'Pack : un serveur qui donne une autre plage est refusé' {
+  param($d)
+  Avec-Pack $d { param($c) $script:S.Etat.Decale = 1; Refuse 'fichier-requis' { Install-Pack4K $c (Get-DemandePack) } }
+}
+Test 'Pack : le choix est noté avant de commencer' {
+  param($d)
+  Avec-Pack $d { param($c)
+    function Complete-Pack4K { throw 'coupure' }
+    try { [void](Install-Pack4K $c (Get-DemandePack @('arenes'))) } catch { }
+    $e = Get-EtatPack4K $c; Egal $true $e.present; Egal $false $e.complet; Egal @('arenes') @((Read-Etat4K $c).Groupes); Egal 9900 (Get-EspacePack4K $c (Get-DemandePack @('arenes')))
+  }
+}
 Test 'Pack : refus au milieu du téléchargement, le début est gardé' {
   param($d)
   Avec-Pack $d { param($c)
