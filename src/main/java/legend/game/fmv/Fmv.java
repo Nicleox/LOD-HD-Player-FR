@@ -238,6 +238,7 @@ public final class Fmv {
 
   private static Obj texturedObj;
   private static Texture displayTexture;
+  private static ImprovedVideo improved;
   private static final Vector2i oldProjectionSize = new Vector2i();
   private static EngineState.RenderMode oldRenderMode;
   private static final Vector3i oldClearColour = new Vector3i();
@@ -325,6 +326,8 @@ public final class Fmv {
     final byte[] demuxedRaw = new byte[2016 * sectorCount];
     final ByteBuffer demuxed = ByteBuffer.wrap(demuxedRaw);
     final FrameHeader frameHeader = new FrameHeader(demuxedRaw);
+
+    improved = ImprovedVideo.open(ImprovedVideo.DIRECTORY, file, fileData.size() / data.length / sectorCount);
 
     sector = 0;
     frame = 0;
@@ -592,12 +595,16 @@ public final class Fmv {
       final int[] framePixels = new int[frameHeader.getWidth() * frameHeader.getHeight()];
       readDecodedRgb(chromaW, lumaW, cr, cb, luma, frameHeader.getWidth(), frameHeader.getHeight(), framePixels, 0, frameHeader.getWidth());
 
-      if(displayTexture == null || displayTexture.width != frameHeader.getWidth() || displayTexture.height != frameHeader.getHeight()) {
+      final ByteBuffer improvedPixels = improved == null ? null : improved.next();
+      final int textureWidth = improvedPixels == null ? frameHeader.getWidth() : improved.width();
+      final int textureHeight = improvedPixels == null ? frameHeader.getHeight() : improved.height();
+
+      if(displayTexture == null || displayTexture.width != textureWidth || displayTexture.height != textureHeight) {
         if(displayTexture != null) {
           displayTexture.delete();
         }
 
-        displayTexture = Texture.filteredEmpty("FMV", frameHeader.getWidth(), frameHeader.getHeight());
+        displayTexture = Texture.filteredEmpty("FMV", textureWidth, textureHeight);
       }
 
       if(texturedObj == null) {
@@ -608,7 +615,11 @@ public final class Fmv {
       }
 
       displayTexture.use();
-      displayTexture.data(0, 0, frameHeader.getWidth(), frameHeader.getHeight(), TextureDataType.UBYTE, framePixels);
+      if(improvedPixels == null) {
+        displayTexture.data(0, 0, textureWidth, textureHeight, TextureDataType.UBYTE, framePixels);
+      } else {
+        displayTexture.data(0, 0, textureWidth, textureHeight, TextureDataType.UBYTE, improvedPixels);
+      }
 
       final float windowHeight = RENDERER.getNativeHeight();
       final float windowWidth = windowHeight * RENDERER.getRenderAspectRatio();
@@ -666,6 +677,11 @@ public final class Fmv {
       if(displayTexture != null) {
         displayTexture.delete();
         displayTexture = null;
+      }
+
+      if(improved != null) {
+        improved.close();
+        improved = null;
       }
 
       if(inputActionPressed != null) {
