@@ -50,7 +50,7 @@
 
     'In-Game & Modding Suite': '游戏画面与制作工具',
     'Battle, Overworld & Live Studio Authoring': '战斗、探索与模型制作',
-    'Recalibrated 9-hero battle and unarmed field models, HD character & weapon lighting, Fruegel field HD, and optional 4K backgrounds by qmqz in Player {v} — paired with LOD Character Studio {v}.': 'Player {v} 包含重新调整过的 9 位主角战斗模型和不带武器的探索模型、角色与武器的高清光照、探索场景中的高清夫琉盖尔，还可以另外加装 qmqz 制作的 4K 背景。配套的制作工具是 LOD Character Studio {v}。',
+    'Recalibrated 9-hero battle and unarmed field models, HD character & weapon lighting, HD battle effects, Fruegel field HD, and optional 4K backgrounds by qmqz in Player {v} — paired with LOD Character Studio {v}.': 'Player {v} 包含重新调整过的 9 位主角战斗模型和不带武器的探索模型、角色与武器的高清光照、高清战斗特效、探索场景中的高清夫琉盖尔，还可以另外加装 qmqz 制作的 4K 背景。配套的制作工具是 LOD Character Studio {v}。',
     'LOD Character Studio {v} Character Import': 'LOD Character Studio {v} 的角色导入界面',
     '9-character battle & field import, custom weapons & bows, single-clip animation diagnostics, and Interactive Academy v27.': '可以导入 9 位主角的战斗和探索模型、自制武器和弓，检查单个动作，并附带互动教程 Academy v27（英文）。',
     'Watch the YouTube Showcase': '观看 YouTube 展示视频',
@@ -79,7 +79,7 @@
     'Run Setup.cmd': '运行 Setup.cmd',
     'Double-click Setup.cmd and follow the prompts to link Severed Chains 3.0.0 and your retail NTSC-U discs or extracted files folder.': '双击 {0}，按提示选择 Severed Chains 3.0.0，以及你的美版光盘或已解包的 {1} 文件夹。',
     'Launch Play HD.cmd': '运行 Play HD.cmd',
-    "Double-click Play HD.cmd (or Play Native.cmd anytime). Optionally run HD Backgrounds.cmd first to enable qmqz's external 4K field backgrounds. Leave the verification console open until the title screen appears.": '双击 {0}，或随时用 {1} 玩原版。想用 qmqz 的 4K 背景，请先运行 {2} 开启。标题画面出现之前，请不要关闭黑色窗口。',
+    "Double-click Play HD.cmd (or Play Native.cmd anytime). Optionally run HD Backgrounds.cmd first to configure qmqz's external 4K pack, HD Effects, or 60/120 FPS battles. Leave the verification console open until the title screen appears.": '双击 {0}，或随时用 {1} 玩原版。想用 qmqz 的 4K 资源包、调整高清战斗特效或开启 60/120 FPS 战斗，请先运行 {2} 设置。标题画面出现之前，请不要关闭黑色窗口。',
     'SHA-256 Checksums, Optional 4K Backgrounds & Upgrade Notes ({v})': 'SHA-256 校验值、可选的 4K 背景与更新说明（{v}）',
     'Upgrading: From {v} or later, run Update.cmd in your existing install to upgrade in place while preserving saves, scenery.json, scenery-trust/, and user files. From {v} or earlier, download {v}, extract into a new folder, and run Setup.cmd. Do the same if an earlier version stopped with Canonical Ogg digest mismatch or Resume Setup with the original Player media.': '<strong>更新：</strong>如果你用的是 {1} 或更新的版本，请在现有的安装文件夹里运行 {2}。存档、{3}、{4} 和你自己的文件都会保留。如果是 {5} 或更早的版本，请下载 {6}，解压到新文件夹，再运行 {7}。如果旧版本曾停在 {8} 或 {9}，也请这样做。',
     'Optional 4K field backgrounds (credit: qmqz): Download externally (Official link · Alternate link approved by qmqz · OneDrive link approved by qmqz — all three carry the same file), extract outside Player, and configure with HD Backgrounds.cmd. See External Scenery Guide.': '<strong>可选的 4K 背景（制作：qmqz）：</strong>需要另外下载（{1|官方链接} · {2|qmqz 认可的备用链接} · {3|qmqz 认可的 OneDrive 链接}，三个链接的文件相同），解压到 Player 以外的文件夹，再用 {4} 设置。详见 {5|4K 背景说明（英文）}。',
