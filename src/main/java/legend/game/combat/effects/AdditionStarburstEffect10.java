@@ -233,7 +233,7 @@ public class AdditionStarburstEffect10 implements Effect<EffectManagerParams.Voi
 
         final float outerU = (i & 1) == 0 ? 0.0f : 1.0f;
         this.completedBuffer.vertex(xArray[0], yArray[0], 0.0f, outerU, 1.0f, 0.0f, 0.0f, 0.0f);
-        this.completedBuffer.vertex(xArray[1], yArray[1], 0.0f, 0.5f, 0.5f, cr, cg, cb);
+        this.completedBuffer.vertex(xArray[1], yArray[1], 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f);
         this.completedBuffer.vertex(xArray[2], yArray[2], 0.0f, outerU, 0.0f, cr, cg, cb);
       }
     }

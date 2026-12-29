@@ -64,6 +64,55 @@ class Phase2BEffectsTest {
     assertTrue(stdShader.contains("evalProceduralMask(int mode, vec2 uv)"));
     assertTrue(stdShader.contains("pow(max(c00.rgb, vec3(0.0)), vec3(2.2))"));
     assertTrue(stdShader.contains("pow(max(rgbSum / coverage, vec3(0.0)), vec3(1.0 / 2.2))"));
+
+    // Phase 2B independent review regression guards
+    final String lineParticle = Files.readString(Path.of("src/main/java/legend/game/combat/particles/LineParticle.java"));
+    assertTrue(lineParticle.contains("this.identity.translation(widescreenOffsetX, 0.0f, 0.0f)"), "LineParticle must apply widescreenOrthoOffsetX");
+    assertTrue(lineParticle.contains("this.nativeBuffer.lineSegment("), "LineParticle native fallback must use exact lineSegment");
+
+    final String starburst = Files.readString(Path.of("src/main/java/legend/game/combat/effects/AdditionStarburstEffect10.java"));
+    assertTrue(starburst.contains("this.completedBuffer.vertex(xArray[1], yArray[1], 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f);"),
+      "Completed Addition starburst vertex 1 must preserve black RGB inheritance");
+
+    final String hdEffects = Files.readString(Path.of("src/main/java/legend/game/combat/hd/HdEffects.java"));
+    assertTrue(hdEffects.contains("MODE == Mode.COMPARE ? compareStep == (FOUR_WAY ? 3 : 2) : MODE == Mode.MATH"),
+      "proceduralPass must gate 3-way COMPARE mode to step 2");
+  }
+
+  @Test
+  void lineSegmentMatchesExactEndpointsWithoutCapExtension() {
+    final float[][] captured = {null};
+    final NoopApi api = new NoopApi() {
+      @Override
+      public Mesh makeMesh(
+        final String name, final VertexOrder vertexOrder, final float[] vertexData, final int vertexCount,
+        final boolean textured, final boolean translucent, final Translucency translucencyMode, final BufferUsage bufferUsage
+      ) {
+        captured[0] = vertexData;
+        return new Mesh() {
+          @Override public void update() { }
+          @Override public void delete() { }
+          @Override public void attribute(final int index, final long offset, final int size, final int stride) { }
+          @Override public void draw() { }
+          @Override public void draw(final int start, final int count) { }
+          @Override public float[] vertices() { return vertexData; }
+          @Override public boolean textured() { return textured; }
+          @Override public boolean translucent() { return translucent; }
+          @Override public Translucency translucencyMode() { return translucencyMode; }
+        };
+      }
+    };
+    final StreamingPolyBuffer buf = new StreamingPolyBuffer("Exact line", VertexOrder.TRIANGLES, Translucency.B_PLUS_F, () -> api);
+    buf.begin();
+    buf.lineSegment(10.0f, 20.0f, 5.0f, 1.0f, 0.0f, 0.0f, 30.0f, 20.0f, 5.0f, 0.0f, 1.0f, 0.0f);
+    assertEquals(6, buf.vertexCount());
+    assertNotNull(buf.upload());
+    // Stride = 16 floats: vertex 0 = (x0, y0, z0), vertex 2 = (x1, y1, z1) with no extension along X.
+    assertEquals(10.0f, captured[0][0], 1e-6f);
+    assertEquals(20.0f, captured[0][1], 1e-6f);
+    assertEquals(30.0f, captured[0][2 * 16], 1e-6f);
+    assertEquals(20.0f, captured[0][2 * 16 + 1], 1e-6f);
+    buf.delete();
   }
 
   @Test

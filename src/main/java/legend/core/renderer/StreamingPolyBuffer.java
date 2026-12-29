@@ -88,6 +88,31 @@ public final class StreamingPolyBuffer {
     this.vertex(x, y, z, 0.5f, 0.5f, r, g, b);
   }
 
+  /** Appends an exact native 2-triangle line quad matching {@code RenderEngine.queueLine} (width 1, no end extension). */
+  public void lineSegment(
+    final float x0, final float y0, final float z0, final float r0, final float g0, final float b0,
+    final float x1, final float y1, final float z1, final float r1, final float g1, final float b1
+  ) {
+    final float dx = x0 - x1;
+    final float dy = y0 - y1;
+    final float len = (float)Math.sqrt(dx * dx + dy * dy);
+    if(len <= 1e-4f) {
+      return;
+    }
+    final float invLen = 1.0f / len;
+    final float px = -dy * invLen;
+    final float py = dx * invLen;
+
+    // Triangle 1: (0,0), (1,0), (0,1)
+    this.vertex(x0, y0, z0, 0.0f, 0.0f, r0, g0, b0);
+    this.vertex(x0 + px, y0 + py, z0, 1.0f, 0.0f, r0, g0, b0);
+    this.vertex(x1, y1, z1, 0.0f, 1.0f, r1, g1, b1);
+    // Triangle 2: (1,0), (1,1), (0,1)
+    this.vertex(x0 + px, y0 + py, z0, 1.0f, 0.0f, r0, g0, b0);
+    this.vertex(x1 + px, y1 + py, z1, 1.0f, 1.0f, r1, g1, b1);
+    this.vertex(x1, y1, z1, 0.0f, 1.0f, r1, g1, b1);
+  }
+
   /** Appends a 2-triangle screen-space capsule quad between {@code (x0,y0)} and {@code (x1,y1)} with half-width {@code halfWidth}. */
   public void capsuleSegment(
     final float x0, final float y0, final float z0, final float r0, final float g0, final float b0,

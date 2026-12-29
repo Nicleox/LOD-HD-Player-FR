@@ -153,12 +153,11 @@ public class LineParticle extends ParticleEffectData98 {
         if(this.nativeBuffer == null) {
           this.nativeBuffer = new StreamingPolyBuffer("Line particle", VertexOrder.TRIANGLES, Translucency.B_PLUS_F);
         }
-        this.nativeBuffer.capsuleSegment(
+        this.nativeBuffer.lineSegment(
           particleMetrics.p0.x, particleMetrics.p0.y, z,
           particleMetrics.colour0_40.x, particleMetrics.colour0_40.y, particleMetrics.colour0_40.z,
           particleMetrics.p1.x, particleMetrics.p1.y, z,
-          particleMetrics.colour1_44.x, particleMetrics.colour1_44.y, particleMetrics.colour1_44.z,
-          0.5f
+          particleMetrics.colour1_44.x, particleMetrics.colour1_44.y, particleMetrics.colour1_44.z
         );
       }
       if(HdEffects.isMath()) {
@@ -179,10 +178,11 @@ public class LineParticle extends ParticleEffectData98 {
   }
 
   private void flushBuffers() {
+    final float widescreenOffsetX = RENDERER.getWidescreenOrthoOffsetX();
     if(this.nativeBuffer != null && !this.nativeBuffer.isEmpty()) {
       final MeshObj obj = this.nativeBuffer.upload();
       if(obj != null) {
-        this.identity.identity();
+        this.identity.translation(widescreenOffsetX, 0.0f, 0.0f);
         final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.identity, QueuedModelStandard.class)
           .vertices(0, this.nativeBuffer.vertexCount())
           .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY());
@@ -194,7 +194,7 @@ public class LineParticle extends ParticleEffectData98 {
     if(this.capsuleBuffer != null && !this.capsuleBuffer.isEmpty()) {
       final MeshObj obj = this.capsuleBuffer.upload();
       if(obj != null) {
-        this.identity.identity();
+        this.identity.translation(widescreenOffsetX, 0.0f, 0.0f);
         final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.identity, QueuedModelStandard.class)
           .vertices(0, this.capsuleBuffer.vertexCount())
           .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY())

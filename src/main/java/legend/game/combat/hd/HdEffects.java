@@ -214,9 +214,9 @@ public final class HdEffects {
     return FOUR_WAY ? compareStep >= 2 : isMath();
   }
 
-  /** True when analytic untextured/shadow upgrades should render ({@code MATH} mode, or step 3 in {@code FOUR_WAY}). */
+  /** True when analytic untextured/shadow upgrades should render ({@code MATH} mode, or final step in {@code COMPARE}). */
   public static boolean proceduralPass() {
-    return FOUR_WAY ? compareStep == 3 : isMath();
+    return MODE == Mode.COMPARE ? compareStep == (FOUR_WAY ? 3 : 2) : MODE == Mode.MATH;
   }
 
   private HdEffects() { }
