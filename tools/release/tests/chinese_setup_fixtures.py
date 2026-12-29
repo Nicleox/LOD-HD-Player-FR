@@ -158,7 +158,6 @@ def release(files, launchers, output, name, version, write):
         bundle.extractall(output / ('media-' + name))
 
 
-NEXT = '0.3.0-beta'
 EXTRA = {}  # more files for the new and the next version
 
 
@@ -169,7 +168,9 @@ def new_release(output, jdk):
     chinese.configure()
     files = initial_files(engine(output, jdk))
     # The next version, to update to.
-    for name, version in (('new', chinese.VERSION), ('next', NEXT)):
+    major, minor, patch = whats_new.version_number(chinese.VERSION)
+    next_version = f'{major}.{minor}.{patch + 1}-beta'
+    for name, version in (('new', chinese.VERSION), ('next', next_version)):
         news = whats_new.check([dict(version=version, zh=['新一', '新二', '新三'], tw=['繁一', '繁二', '繁三'], en=['News one', 'News two', 'News three'])],
                                version, chinese.release.update_settings()['languages'])
         release(dict(files, **EXTRA, **{'runtime/version.txt': version.encode()}), chinese.runtime_files(), output, name, version,
