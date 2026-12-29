@@ -29,3 +29,25 @@ The numbers and labels in `src/main/resources/chinese/labels.png`, `labels-tw.pn
 ## Local game-support prerequisites
 
 The official game-support objects (`gfx/intro.mp4` and `patches/replacements/chester.tim`) are local prerequisites. Obtain them from [the official Severed Chains 3.0.0 distribution](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains/releases/tag/release-3.0.0). Original PS1 resources and player saves are supplied locally.
+
+## Version française
+
+L'archive `LOD-FR-v<version>.zip` contient le launcher et le moteur de ce dépôt, rien d'autre. Le moteur est un seul JAR, sans ses bibliothèques : elles viennent du paquet LOD HD Player.
+
+**Code source.** Les sources complètes de chaque version (moteur, launcher, scripts de construction) sont sur sa page de [téléchargement](https://github.com/Nicleox/LOD-HD-Player-FR/releases), dans « Source code (zip) », prises à l'étiquette de la version. Le fichier `META-INF/MANIFEST.MF` du JAR donne le commit exact.
+
+**Dessiné avec des polices libres**, qui ne sont pas incluses :
+
+- `src/main/resources/french/title_menu.png`, les mots du menu titre : [Noto Serif Regular](https://github.com/notofonts/latin-greek-cyrillic), SIL Open Font License 1.1, par `tools/lang/title_menu_fr.py`. Les icônes de la dernière ligne viennent de `gfx/ui/title_menu.png` (Severed Chains).
+- `launcher/titres`, les noms des régions : [Liberation Serif](https://github.com/liberationfonts/liberation-fonts), SIL Open Font License 1.1, par `tools/french/titres.py`.
+
+**Téléchargé par le launcher**, depuis la page de chaque auteur, jamais redistribué ici :
+
+| Composant | Quand | Licence |
+|---|---|---|
+| [Java Eclipse Temurin](https://adoptium.net/) | à l'installation | GPL 2 avec exception Classpath, textes dans son dossier `legal` |
+| [LOD HD Player](https://github.com/daemon2007/LOD-HD-Player), de daemon2007 : modèles HD et bibliothèques | à l'installation | AGPL-3.0, avis dans `runtime/notices` ; sources du moteur et des bibliothèques jointes à [ses versions](https://github.com/daemon2007/LOD-HD-Player/releases) |
+| [Severed Chains 3.0.0](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains/releases/tag/release-3.0.0) | à l'installation | AGPL-3.0 |
+| [Pack 4K](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl), de qmqz | si tu le choisis | droits de qmqz |
+| [SeedVR2](https://github.com/ByteDance-Seed/SeedVR), de ByteDance, avec l'[outil de numz](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler) | si tu améliores les cinématiques | Apache 2.0 |
+| [uv](https://github.com/astral-sh/uv), d'Astral, puis Python et les paquets listés dans `launcher/cinematiques/outils.json` | si tu améliores les cinématiques | uv : Apache 2.0 ou MIT ; les autres : la licence de chacun |
