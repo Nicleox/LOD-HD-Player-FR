@@ -617,6 +617,32 @@ class HdPoseBlendTest {
   }
 
   @Test
+  void forwardShaftUsesItsOwnRotationAndTracksTheBlendedPalm() {
+    final Matrix4f root = new Matrix4f().translation(42, -13, 2);
+    final Vector3f palm = new Vector3f(110, 5, 0);
+    final Object clip = new Object();
+    final float[] p0 = pose(0);
+    final float[] p1 = pose(60);
+    final Matrix4f now = new Matrix4f(root).translate(palm).translate(20, 0, 0);
+    final Matrix4f next = new Matrix4f(root).translate(new Vector3f(palm).rotateZ((float)Math.toRadians(60)))
+      .rotateZ((float)Math.toRadians(-12)).translate(20, 0, 0);
+    skinInto(p0, this.mesh);
+    this.blend.recordForward(1, p0, p1, root, now, 2, clip, true, next, palm);
+    assertEquals(HdPoseBlend.Mode.FORWARD, this.blend.mode());
+    for(int i = 0; i < 6; i++) {
+      this.blend.blend((i + 1) / 6f, i / 6f);
+      final Vector3f contact = this.weapon.transformPosition(new Vector3f(-20, 0, 0));
+      final Vector3f expected = root.transformPosition(new Vector3f(palm).rotateZ((float)Math.toRadians(i * 10)));
+      assertEquals(0f, contact.distance(expected), 0.001f);
+      assertEquals(-2 * i, Math.toDegrees(Math.atan2(this.weapon.m01(), this.weapon.m00())), 0.001);
+    }
+    skinInto(p1, this.mesh);
+    this.blend.recordForward(2, p1, null, root, next, 2, clip, true);
+    this.blend.blend(1 / 6f, 0);
+    assertTrue(this.weapon.equals(next, 0.001f));
+  }
+
+  @Test
   void clipSwitchOnlyEntryAndRootBlendedHoldExitPreventPopsAndBackwardReversals() {
     final Object dashClip = new Object();
     final Object swingClip = new Object();

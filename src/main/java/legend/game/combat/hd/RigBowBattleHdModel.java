@@ -435,6 +435,7 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
     if(NextTickPose.ENABLED) {
       final boolean canForward = this.live == null && this.skin.canSolveOnly();
       float[] lookahead = null;
+      Matrix4f predictedBow = null;
       if(canForward) {
         if(this.nextPose == null) {
           this.nextPose = new NextTickPose();
@@ -445,11 +446,15 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
           }
           this.skin.solve(this.nextPose.scratch());
           this.skin.capturePalette(this.nextPalette);
-          lookahead = this.nextPalette;
+          if(bowDrawn && this.holding) {
+            predictedBow = this.bow.predictBow(this.nextPose.scratch(), this.palm());
+          }
+          if(!bowDrawn || predictedBow != null) lookahead = this.nextPalette;
         }
       }
       this.poseBlend.recordForward(RENDERER.interpolationTick() + 1, this.palette, lookahead, this.world,
-        bowDrawn ? this.bow.drawnWorld() : null, bowDrawn && this.holding ? this.holdJoints[1] : -1, model.keyframes_90, canForward);
+        bowDrawn ? this.bow.drawnWorld() : null, bowDrawn && this.holding ? this.holdJoints[1] : -1, model.keyframes_90, canForward,
+        predictedBow, this.palmPoint);
     } else {
       this.poseBlend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, bowDrawn ? this.bow.drawnWorld() : null, bowDrawn && this.holding ? this.holdJoints[1] : -1);
     }

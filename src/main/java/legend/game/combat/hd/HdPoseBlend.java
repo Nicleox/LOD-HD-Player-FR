@@ -88,6 +88,8 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
     int holder = -1;
     final Matrix4f weaponWorld = new Matrix4f();
     final Pose rel = new Pose();
+    final Pose weaponPose = new Pose();
+    final Vector3f weaponGrip = new Vector3f();
     /** Distance the root travelled during the tick */
     float motion;
     boolean valid;
@@ -136,6 +138,9 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
   private final Matrix4f tempRoot = new Matrix4f();
   private final Matrix4f tempJoint = new Matrix4f();
   private final Matrix4f tempRel = new Matrix4f();
+  private final Vector3f palm = new Vector3f();
+  private final Vector3f gripPoint = new Vector3f();
+  private final Vector3f palmWorld = new Vector3f();
   private final Matrix4f tempWeapon = new Matrix4f();
   private final Matrix3f tempLinear = new Matrix3f();
   private final Matrix3f tempNormal = new Matrix3f();
@@ -244,6 +249,12 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
    */
   void recordForward(final long tick, final float[] palette, @Nullable final float[] nextPalette, final Matrix4f root,
     @Nullable final Matrix4f weaponWorld, final int holderJoint, @Nullable final Object clipIdentity, final boolean allowForward) {
+    this.recordForward(tick, palette, nextPalette, root, weaponWorld, holderJoint, clipIdentity, allowForward, null, null);
+  }
+
+  void recordForward(final long tick, final float[] palette, @Nullable final float[] nextPalette, final Matrix4f root,
+    @Nullable final Matrix4f weaponWorld, final int holderJoint, @Nullable final Object clipIdentity, final boolean allowForward,
+    @Nullable final Matrix4f predictedWeapon, @Nullable final Vector3f palmPoint) {
     final Mode prevMode = this.mode;
     final Object prevClip = this.lastClip;
     final boolean prevValid = this.current.valid;
@@ -257,7 +268,12 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
       if(this.next == null) {
         this.next = new Frame(this.rig.joints(), 0);
       }
-      this.fillFrame(this.next, tick + 1, nextPalette, false, root, null, -1);
+      this.fillFrame(this.next, tick + 1, nextPalette, false, root, predictedWeapon, holderJoint);
+      if(this.current.hasWeapon && this.next.hasWeapon) {
+        this.palm.set(palmPoint != null ? palmPoint : this.rig.pivot(holderJoint));
+        this.weaponAnchor(this.current);
+        this.weaponAnchor(this.next);
+      }
       this.next.motion = 0.0f;
       this.next.valid = true;
     } else if(this.next != null) {
@@ -288,6 +304,11 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
     }
 
     this.lastClip = clipIdentity;
+  }
+
+  private void weaponAnchor(final Frame frame) {
+    frame.weaponPose.set(frame.weaponWorld);
+    this.tempRel.set(frame.rel.matrix).invert().transformPosition(frame.weaponGrip.set(this.palm));
   }
 
   private void fillFrame(final Frame frame, final long tick, final float[] palette, final boolean copyVertices, final Matrix4f root,
@@ -584,6 +605,16 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
       }
       this.jointMatrix(activePalette, weaponFrame.holder, this.tempJoint);
       this.tempWeapon.set(this.tempRoot).mul(this.tempJoint).mul(this.tempRel);
+      if(poseTo == this.next && poseTo.hasWeapon && poseFrom.hasWeapon) {
+        // The wrist can roll independently of a shaft. Interpolate its native world rotation,
+        // then put the interpolated contact point on the actual blended palm.
+        FrameInterpolator.blendPose(poseFrom.weaponPose, poseTo.weaponPose, poseRatio, this.tempWeapon);
+        poseFrom.weaponGrip.lerp(poseTo.weaponGrip, poseRatio, this.gripPoint);
+        this.tempWeapon.transformDirection(this.gripPoint);
+        this.tempJoint.transformPosition(this.palm, this.palmWorld);
+        this.tempRoot.transformPosition(this.palmWorld);
+        this.tempWeapon.setTranslation(this.palmWorld.sub(this.gripPoint));
+      }
       this.output.weapon(this.tempWeapon);
 
       final float distance = this.grip(activePalette, weaponFrame.holder, this.tempRoot, this.tempWeapon);

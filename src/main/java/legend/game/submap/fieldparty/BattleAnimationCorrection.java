@@ -307,6 +307,7 @@ public final class BattleAnimationCorrection {
   /** True if any keyframe carries a visual root offset (Phase 8.1F.4; only accepted by bodies that opt in). */
   public final boolean hasRoot;
   private final List<Keyframe> weaponKeys;
+  private final boolean hasWorldWeapon;
 
   private BattleAnimationCorrection(final JsonObject o, final String clipSha, final String fingerprint, final int battleSlot, final List<String> corrected, final List<Keyframe> keyframes,
     final boolean blendRangeEnabled, final float blendInStart, final float blendInEnd, final float blendOutStart, final float blendOutEnd, final float strength, final Easing easing, final boolean holdPose, final int handJointIndex) {
@@ -330,6 +331,7 @@ public final class BattleAnimationCorrection {
     this.keyframes = List.copyOf(keyframes);
     this.weaponKeys = keyframes.stream().filter(Keyframe::weaponKey).toList();
     this.hasWeapon = !this.weaponKeys.isEmpty();
+    this.hasWorldWeapon = this.weaponKeys.stream().anyMatch(k -> !k.weaponHandRelative && !k.weaponNative);
     this.weaponName = str(o, "weapon_name");
     this.weaponSha = str(o, "weapon_sha256");
     this.blendRangeEnabled = blendRangeEnabled;
@@ -1305,6 +1307,10 @@ public final class BattleAnimationCorrection {
    * @return true if {@code world} was changed
    */
   public boolean applyWeapon(final float keyPos, final Model124 model, final FieldPartyRigSkin rig, final MV root, final Matrix4f world, final int holderHandJoint) {
+    return this.applyWeapon(keyPos, model, rig, root, world, holderHandJoint, true);
+  }
+
+  private boolean applyWeapon(final float keyPos, final Model124 model, final FieldPartyRigSkin rig, final MV root, final Matrix4f world, final int holderHandJoint, final boolean countDraw) {
     if(this.weaponKeys.isEmpty()) {
       return false;
     }
@@ -1322,7 +1328,7 @@ public final class BattleAnimationCorrection {
     }
     final boolean handKey = (k0.weaponHandRelative && !k0.weaponNative) || (k1.weaponHandRelative && !k1.weaponNative);
     if(handKey && holderHandJoint != this.handJointIndex) {
-      weaponHolderMismatchFrames++;
+      if(countDraw) weaponHolderMismatchFrames++;
       return false;
     }
     // production (native) components of this frame
@@ -1367,7 +1373,7 @@ public final class BattleAnimationCorrection {
       }
       world.set3x3(this.wTmpRot);
     }
-    if(handKey) {
+    if(handKey && countDraw) {
       weaponHandRelativeFrames++;
     }
     return true;
@@ -1611,7 +1617,15 @@ public final class BattleAnimationCorrection {
     /** True if the active correction for this clip carries a Studio visual root offset or a non-hand-relative (WORLD) weapon override. */
     public boolean hasWorldWeaponOrRootShift(final Model124 model) {
       final BattleAnimationCorrection c = this.active(model);
-      return c != null && (c.hasRoot || c.hasWeapon && !c.hasHandRelative);
+      return c != null && (c.hasRoot || c.hasWorldWeapon || c.hasWeapon && !c.hasHandRelative);
+    }
+
+    /** Apply the same authored keys to a scratch weapon without counting or reporting a draw. */
+    public void predictWeapon(final Model124 model, final FieldPartyRigSkin rig, final MV root, final Matrix4f world, final int holderHandJoint) {
+      final BattleAnimationCorrection c = this.active(model);
+      if(c != null && c.hasWeapon) {
+        c.applyWeapon(keyPos(model), model, rig, root, world, holderHandJoint, false);
+      }
     }
 
     /** As above; {@code holderHandJoint} is the joint index of the hand the native logic currently uses as holder (or -1): HAND_RELATIVE keys apply only for their authored hand. */

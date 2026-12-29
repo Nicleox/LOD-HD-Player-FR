@@ -662,21 +662,38 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
       final boolean canForward = this.live == null && !capture && !TELEMETRY && this.skin.canSolveOnly()
         && (this.replay == null || !this.replay.hasWorldWeaponOrRootShift(model));
       float[] lookahead = null;
+      Matrix4f predictedWeapon = null;
       if(canForward) {
         if(this.nextPose == null) {
           this.nextPose = new NextTickPose();
         }
-        if(this.nextPose.predict(model)) {
+        if(this.nextPose.predict(model) && (!weapon || this.holding && this.closestHolder(this.nextPose.scratch()) == this.holder)) {
           if(this.nextPalette == null) {
             this.nextPalette = new float[this.skin.joints() * 21];
           }
-          this.skin.solve(this.nextPose.scratch());
+          final Model124 predicted = this.nextPose.scratch();
+          final float currentReach = this.handRelReach;
+          try {
+            if(this.replay != null) {
+              this.handRelReach = this.replay.handRelativeWeight(predicted, this.holderHandJoint());
+            }
+            this.skin.solve(predicted);
+          } finally {
+            this.handRelReach = currentReach;
+          }
           this.skin.capturePalette(this.nextPalette);
+          if(weapon) {
+            predictedWeapon = this.spear.predictCarried(predicted, this.palm());
+            if(this.replay != null) {
+              this.replay.predictWeapon(predicted, this.skin, this.root, predictedWeapon, this.holderHandJoint());
+            }
+          }
           lookahead = this.nextPalette;
         }
       }
       this.poseBlend.recordForward(RENDERER.interpolationTick() + 1, this.palette, lookahead, this.world,
-        weapon ? this.spear.drawnWorld() : null, weapon ? this.holderHandJoint() : -1, model.keyframes_90, canForward);
+        weapon ? this.spear.drawnWorld() : null, weapon ? this.holderHandJoint() : -1, model.keyframes_90, canForward,
+        predictedWeapon, weapon && this.holding ? this.palmPoint[this.holder] : null);
     } else {
       this.poseBlend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, weapon ? this.spear.drawnWorld() : null, weapon ? this.holderHandJoint() : -1);
     }
@@ -718,6 +735,11 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
 
   /** Per frame: the hand whose native part is closer to the native shaft holds the spear (with hysteresis). Hand centroids come from the native hand parts' own vertices (the part origins are not the palms). */
   private void chooseHolder(final Model124 model) {
+    this.holder = this.closestHolder(model);
+    HdBattleProp.noteHolder(this.holder);
+  }
+
+  private int closestHolder(final Model124 model) {
     final Matrix4f part = this.spear.partWorld(model);
     final Vector3f axis = this.spear.shaftAxisWorld(model);
     final Vector3f onShaft = this.spear.shaftPointWorld(part);
@@ -737,10 +759,7 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
       distance[side] = d.fma(-d.dot(axis), axis).length();
     }
     final int other = 1 - this.holder;
-    if(distance[other] + SWITCH_MARGIN < distance[this.holder]) {
-      this.holder = other;
-    }
-    HdBattleProp.noteHolder(this.holder);
+    return distance[other] + SWITCH_MARGIN < distance[this.holder] ? other : this.holder;
   }
 
   private Vector3f jointPoint(final int slot) {

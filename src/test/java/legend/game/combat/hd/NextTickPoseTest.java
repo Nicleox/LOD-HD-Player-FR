@@ -145,6 +145,11 @@ final class NextTickPoseTest {
     paused.animationState_9c = 2;
     assertFalse(predictor.predict(paused), "paused clip must not predict");
 
+    final Model124 restarting = makeModel(1.0f, false);
+    restarting.animationState_9c = 0;
+    restarting.currentKeyframe_94 = 1;
+    assertFalse(predictor.predict(restarting), "a restart resets the key before the next weapon pose");
+
     final Model124 ended = makeModel(1.0f, false);
     ended.remainingFrames_9e = 0;
     assertFalse(predictor.predict(ended), "final frame must not predict");

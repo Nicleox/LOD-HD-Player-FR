@@ -36,7 +36,7 @@ final class NextTickPose {
       || src.keyframes_90 == null || src.keyframes_90.length == 0) {
       return false;
     }
-    if(src.animationState_9c == 2 || src.remainingFrames_9e <= 0 || src.ub_a3 != 0) {
+    if(src.animationState_9c != 1 || src.remainingFrames_9e <= 0 || src.ub_a3 != 0) {
       return false;
     }
     final int baseFpk = Math.round(2 * src.interpolationScale);
