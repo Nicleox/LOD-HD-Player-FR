@@ -7,6 +7,8 @@ public class ShaderOptionsBattleTmdEffect extends ShaderOptionsBattleTmd {
   private final ShaderUniformInt effectTmdMode;
   private final ShaderUniformInt effectBlockCount;
   private final ShaderUniformVec4 effectBlocks;
+  private final ShaderUniformFloat effectTimeSeconds;
+  private final ShaderUniformInt depthAvailable;
 
   public ShaderOptionsBattleTmdEffect(
     final ShaderUniformFloat modelIndex,
@@ -21,12 +23,21 @@ public class ShaderOptionsBattleTmdEffect extends ShaderOptionsBattleTmd {
     final ShaderUniformVec3 battleColour,
     final ShaderUniformInt effectTmdMode,
     final ShaderUniformInt effectBlockCount,
-    final ShaderUniformVec4 effectBlocks
+    final ShaderUniformVec4 effectBlocks,
+    final ShaderUniformFloat effectTimeSeconds,
+    final ShaderUniformInt depthAvailable
   ) {
     super(modelIndex, colourUniform, uvOffsetUniform, clutUniform, tpageUniform, discardTranslucency, tmdTranslucency, usePs1Depth, ctmdFlags, battleColour);
     this.effectTmdMode = effectTmdMode;
     this.effectBlockCount = effectBlockCount;
     this.effectBlocks = effectBlocks;
+    this.effectTimeSeconds = effectTimeSeconds;
+    this.depthAvailable = depthAvailable;
+  }
+
+  void surface(final float seconds, final boolean depthAvailable) {
+    this.effectTimeSeconds.set(seconds);
+    this.depthAvailable.set(depthAvailable ? 1 : 0);
   }
 
   public ShaderOptionsBattleTmdEffect effectTmdMode(final int mode) {

@@ -61,6 +61,7 @@ import static org.lwjgl.opengles.GLES20.GL_LESS;
 import static org.lwjgl.opengles.GLES20.GL_NEVER;
 import static org.lwjgl.opengles.GLES20.GL_NOTEQUAL;
 import static org.lwjgl.opengles.GLES20.GL_ONE;
+import static org.lwjgl.opengles.GLES20.GL_ONE_MINUS_DST_COLOR;
 import static org.lwjgl.opengles.GLES20.GL_ONE_MINUS_SRC_ALPHA;
 import static org.lwjgl.opengles.GLES20.GL_SHADING_LANGUAGE_VERSION;
 import static org.lwjgl.opengles.GLES20.GL_SRC_ALPHA;
@@ -72,6 +73,7 @@ import static org.lwjgl.opengles.GLES20.GL_VERSION;
 import static org.lwjgl.opengles.GLES20.glBindFramebuffer;
 import static org.lwjgl.opengles.GLES20.glBlendEquation;
 import static org.lwjgl.opengles.GLES20.glBlendFunc;
+import static org.lwjgl.opengles.GLES20.glBlendFuncSeparate;
 import static org.lwjgl.opengles.GLES20.glClear;
 import static org.lwjgl.opengles.GLES20.glClearColor;
 import static org.lwjgl.opengles.GLES20.glDepthFunc;
@@ -116,6 +118,7 @@ public class GlesApi implements RenderApi {
   private int depthComparator;
 
   private Translucency translucency;
+  private AdditiveBlend additiveBlend = AdditiveBlend.ADD;
 
   private boolean debugEnabled;
 
@@ -375,7 +378,16 @@ public class GlesApi implements RenderApi {
 
   @Override
   public void translucency(@Nullable final Translucency translucency) {
-    if(this.translucency != translucency) {
+    this.translucency(translucency, AdditiveBlend.ADD);
+  }
+
+  @Override
+  public void additiveBlend(final AdditiveBlend blend) {
+    this.translucency(Translucency.B_PLUS_F, blend);
+  }
+
+  private void translucency(@Nullable final Translucency translucency, final AdditiveBlend blend) {
+    if(this.translucency != translucency || this.additiveBlend != blend) {
       if(this.translucency == null) {
         // Do not update the depth mask so that we don't prevent things further away than this from rendering
         glDepthMask(false);
@@ -394,7 +406,12 @@ public class GlesApi implements RenderApi {
 
         case B_PLUS_F -> {
           glBlendEquation(GL_FUNC_ADD);
-          glBlendFunc(GL_ONE, GL_ONE);
+          if(blend == AdditiveBlend.SCREEN) {
+            // Screen RGB against the remaining headroom, preserving additive alpha.
+            glBlendFuncSeparate(GL_ONE_MINUS_DST_COLOR, GL_ONE, GL_ONE, GL_ONE);
+          } else {
+            glBlendFunc(GL_ONE, GL_ONE);
+          }
         }
 
         case B_MINUS_F -> {
@@ -408,6 +425,7 @@ public class GlesApi implements RenderApi {
       }
 
       this.translucency = translucency;
+      this.additiveBlend = blend;
     }
   }
 

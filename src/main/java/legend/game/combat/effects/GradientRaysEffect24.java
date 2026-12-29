@@ -1,12 +1,12 @@
 package legend.game.combat.effects;
 
-import legend.core.renderer.BufferUsage;
+import legend.core.renderer.MeshObj;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.gte.MV;
 import legend.core.memory.Method;
-import legend.core.renderer.Obj;
-import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.StreamingPolyBuffer;
 import legend.core.renderer.VertexOrder;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Vector2f;
@@ -52,9 +52,11 @@ public class GradientRaysEffect24 implements Effect<EffectManagerParams.VoidType
   private final MV tempTransforms = new MV();
   private final MV finalTransforms = new MV();
   private final MV renderTransforms = new MV();
+  private final StreamingPolyBuffer[] rayBuffers;
 
   public GradientRaysEffect24(final int count) {
     this.rays_00 = new GradientRaysEffectInstance04[count];
+    this.rayBuffers = new StreamingPolyBuffer[count];
     this.count_04 = count;
 
     Arrays.setAll(this.rays_00, i -> new GradientRaysEffectInstance04());
@@ -103,7 +105,7 @@ public class GradientRaysEffect24 implements Effect<EffectManagerParams.VoidType
 
       //LAB_8010afcc
       for(int i = 0; i < rayEffect.count_04; i++) {
-        this.renderGradientRay(manager, rayEffect.rays_00[i]);
+        this.renderGradientRay(manager, rayEffect.rays_00[i], i);
       }
     }
     //LAB_8010aff0
@@ -111,12 +113,17 @@ public class GradientRaysEffect24 implements Effect<EffectManagerParams.VoidType
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
-
+    for(int i = 0; i < this.rayBuffers.length; i++) {
+      if(this.rayBuffers[i] != null) {
+        this.rayBuffers[i].delete();
+        this.rayBuffers[i] = null;
+      }
+    }
   }
 
   /** Used in Rose transform */
   @Method(0x8010a860L)
-  private void renderGradientRay(final EffectManagerData6c<EffectManagerParams.VoidType> manager, final GradientRaysEffectInstance04 gradientRay) {
+  private void renderGradientRay(final EffectManagerData6c<EffectManagerParams.VoidType> manager, final GradientRaysEffectInstance04 gradientRay, final int rayIndex) {
     final GradientRaysEffect24 effect = (GradientRaysEffect24)manager.effect_44;
 
     //LAB_8010a968
@@ -178,38 +185,38 @@ public class GradientRaysEffect24 implements Effect<EffectManagerParams.VoidType
 
       //LAB_8010ad68
       //LAB_8010ad6c
-      final PolyBuilder builder = new PolyBuilder("GradientRay", VertexOrder.TRIANGLE_STRIP)
-        .bufferUsage(BufferUsage.STREAMING)
-        .translucency(Translucency.B_PLUS_F)
-        .addVertex(this.sxy0.x, this.sxy0.y, 0)
-        .monochrome(0);
+      StreamingPolyBuffer buffer = this.rayBuffers[rayIndex];
+      if(buffer == null) {
+        buffer = new StreamingPolyBuffer("GradientRay", VertexOrder.TRIANGLE_STRIP, Translucency.B_PLUS_F);
+        this.rayBuffers[rayIndex] = buffer;
+      }
+      buffer.begin();
 
+      buffer.vertex(this.sxy0.x, this.sxy0.y, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f);
       if(effect.type_1c == 1) {
-        builder
-          .addVertex(this.sxy1.x, this.sxy1.y, 0)
-          .addVertex(this.sxy2.x, this.sxy2.y, 0)
-          .rgb(r, g, b)
-          .addVertex(this.sxy3.x, this.sxy3.y, 0);
+        buffer.vertex(this.sxy1.x, this.sxy1.y, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f);
+        buffer.vertex(this.sxy2.x, this.sxy2.y, 0.0f, 1.0f, 0.5f, r, g, b);
+        buffer.vertex(this.sxy3.x, this.sxy3.y, 0.0f, 0.5f, 1.0f, r, g, b);
       } else if(effect.type_1c == 2) {
-        builder
-          .addVertex(this.sxy1.x, this.sxy1.y, 0)
-          .rgb(r / 2, g / 2, b / 2)
-          .addVertex(this.sxy2.x, this.sxy2.y, 0)
-          .addVertex(this.sxy3.x, this.sxy3.y, 0)
-          .rgb(r, g, b);
+        buffer.vertex(this.sxy1.x, this.sxy1.y, 0.0f, 0.0f, 0.5f, r / 2, g / 2, b / 2);
+        buffer.vertex(this.sxy2.x, this.sxy2.y, 0.0f, 1.0f, 0.5f, r / 2, g / 2, b / 2);
+        buffer.vertex(this.sxy3.x, this.sxy3.y, 0.0f, 0.5f, 1.0f, r, g, b);
       } else {
         // I don't think there is another type in the scripts, but just to be sure.
-        builder
-          .addVertex(this.sxy1.x, this.sxy1.y, 0)
-          .addVertex(this.sxy2.x, this.sxy2.y, 0)
-          .addVertex(this.sxy3.x, this.sxy3.y, 0);
+        buffer.vertex(this.sxy1.x, this.sxy1.y, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f);
+        buffer.vertex(this.sxy2.x, this.sxy2.y, 0.0f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f);
+        buffer.vertex(this.sxy3.x, this.sxy3.y, 0.0f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f);
       }
 
-      final Obj obj = builder.build();
-      obj.delete();
-
-      this.renderTransforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), z * 4);
-      RENDERER.queueOrthoModel(obj, this.renderTransforms, QueuedModelStandard.class);
+      final MeshObj obj = buffer.upload();
+      if(obj != null) {
+        this.renderTransforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), z * 4);
+        final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.renderTransforms, QueuedModelStandard.class)
+          .vertices(0, buffer.vertexCount());
+        if(HdEffects.isMath()) {
+          queued.proceduralMode(HdEffects.PROC_RAY_SOFT);
+        }
+      }
     }
     //LAB_8010ae18
   }

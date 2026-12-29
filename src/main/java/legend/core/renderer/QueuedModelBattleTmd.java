@@ -58,6 +58,7 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   @Nullable
   private TmdRingSubdivider.Stats roundedStats;
   private boolean usingEffectShader;
+  private boolean analyticShadow;
 
   public QueuedModelBattleTmd(final RenderBatch batch, final Shader<ShaderOptionsBattleTmd> shader, final ShaderOptionsBattleTmd shaderOptions, final FloatBuffer lightingBuffer) {
     this(batch, shader, shaderOptions, null, null, lightingBuffer);
@@ -151,6 +152,12 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   }
 
   @Nullable
+  /** Enables analytic radial ellipse rendering for battle ground shadows in {@code battle_tmd_effect.fsh}. */
+  public QueuedModelBattleTmd analyticShadow(final boolean analyticShadow) {
+    this.analyticShadow = analyticShadow;
+    return this;
+  }
+
   public HdEffects.TmdEffectPlan effectTmdPlan() {
     return this.effectPlan;
   }
@@ -182,6 +189,7 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     this.roundedObj = null;
     this.roundedStats = null;
     this.usingEffectShader = false;
+    this.analyticShadow = false;
   }
 
   @Override
@@ -207,24 +215,45 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   }
 
   // Select only known translucent effect surfaces. Texture pages alone are shared across spells.
-  private static int surfaceMode(@Nullable final HdEffects.EffectPartSource source) {
+  static int surfaceMode(@Nullable final HdEffects.EffectPartSource source) {
     if(source == null || source.objIndex() != 0) {
       return 2;
     }
     final int part = source.partIndex();
     return switch(source.packageId()) {
       case 4176 -> part == 6 || part == 10 ? 3 : 2; // Demon's Gate curtains
-      case 4178 -> part == 13 || part == 14 ? 4 : 2; // Dark Mist ribbons
+      case 4178 -> part == 13 || part == 14 ? 4 : 2; // Dark Dragon ribbons
+      case 4328 -> part == 2 ? 4 : 2; // Dark Mist item, scrolling translucent mesh
       case 4274 -> part == 6 ? 5 : part >= 8 && part <= 10 ? 6 : 2; // Gates floor and beam
-      case 4172 -> part == 14 || part == 15 ? 6 : 2; // Astral Drain
+      case 4170 -> part == 14 || part == 15 ? 6 : 2; // Astral Drain, scrolling ring meshes
+      case 4172 -> part == 14 || part == 15 ? 7 : 2; // Death Dimension retains only its prior colour lift
       case 4166 -> part == 16 ? 6 : 2; // White Silver Dragon tube
       default -> 2;
     };
   }
 
   @Override
+  RenderApi.AdditiveBlend additiveBlend() {
+    if(this.usingEffectShader && HdEffects.geometryPass() && this.effectPlan != null) {
+      final HdEffects.EffectPartSource source = this.effectPlan.source();
+      // Only the stacked luminous rings and tube, never the dragon body or other packages.
+      if(source != null && source.packageId() == 4166 && source.objIndex() == 0
+        && (source.partIndex() == 16 || source.partIndex() >= 5 && source.partIndex() <= 9)) {
+        return RenderApi.AdditiveBlend.SCREEN;
+      }
+    }
+    return RenderApi.AdditiveBlend.ADD;
+  }
+
+  @Override
   public boolean hasTranslucency(final int index) {
     return super.hasTranslucency(index) || (this.ctmdFlags & 0x2) != 0;
+  }
+
+  private boolean needsOpaqueDepth() {
+    return this.shouldRender(Translucency.HALF_B_PLUS_HALF_F)
+      || this.shouldRender(Translucency.B_PLUS_F)
+      || this.shouldRender(Translucency.B_PLUS_QUARTER_F);
   }
 
   @Override
@@ -240,11 +269,18 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
     final boolean rangedDraw = this.startVertex != 0 || this.vertexCount != 0;
     final boolean useRoundedMesh = (!HdEffects.FOUR_WAY || HdEffects.geometryPass()) && resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
-    final boolean useEffect = mode != 0 && discardMode != 1 && shaderUsable && !(HdEffects.FOUR_WAY && HdEffects.compareStep() == 2);
+    final boolean useAnalyticShadow = this.analyticShadow && HdEffects.proceduralPass() && shaderUsable && discardMode != 1;
+    final boolean eligible = mode != 0 && shaderUsable && !(HdEffects.FOUR_WAY && HdEffects.compareStep() == 2);
+    final boolean useEffect = useAnalyticShadow || (eligible && discardMode != 1);
+    final int surface = useAnalyticShadow ? HdEffects.PROC_SHADOW_ELLIPSE : (eligible && HdEffects.geometryPass() ? surfaceMode(plan.source()) : mode);
+    final boolean softIntersection = !useAnalyticShadow && surface >= 3 && surface <= 6 && this.textures[2] == null;
+    if(discardMode == 1 && softIntersection && this.needsOpaqueDepth() && RENDERER != null) {
+      RENDERER.requestOpaqueDepth();
+    }
     this.usingEffectShader = useEffect;
 
     if(this.originalObj != null) {
-      this.obj = useRoundedMesh ? this.roundedObj : this.originalObj;
+      this.obj = !useAnalyticShadow && useRoundedMesh ? this.roundedObj : this.originalObj;
     }
 
     if(plan != null && discardMode != 1 && HdEffectSpriteLogger.ENABLED) {
@@ -267,14 +303,15 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
       if(this.effectBlockBuffer == null) {
         this.effectBlockBuffer = BufferUtils.createFloatBuffer(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
       }
-      final int blockCount = HdEffects.packTmdBlockBuffer(
+      final int blockCount = useAnalyticShadow ? 0 : HdEffects.packTmdBlockBuffer(
         plan,
         mode,
         this.effectBlockBuffer,
         RENDERER != null ? RENDERER::isClutAnimated : null
       );
       this.effectBlockBuffer.position(0).limit(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
-      opts.effectTmdMode(HdEffects.geometryPass() ? surfaceMode(plan.source()) : mode);
+      opts.effectTmdMode(surface);
+      opts.surface(RENDERER == null ? 0.0f : RENDERER.effectTimeSeconds(), softIntersection && RENDERER != null && RENDERER.bindOpaqueDepth());
       opts.effectBlockCount(blockCount);
       opts.effectBlocks(this.effectBlockBuffer);
       return;

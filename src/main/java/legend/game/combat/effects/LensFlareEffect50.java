@@ -3,6 +3,7 @@ package legend.game.combat.effects;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import legend.core.renderer.BufferUsage;
+import legend.core.renderer.MeshObj;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.Transformations;
 import legend.core.gpu.Bpp;
@@ -11,7 +12,10 @@ import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
 import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.StreamingPolyBuffer;
+import legend.core.renderer.VertexOrder;
 import legend.game.combat.bent.BattleEntity27c;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Math;
@@ -49,6 +53,8 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
 
   private final IntList visibleFlareIndices = new IntArrayList();
   private final MV transforms = new MV();
+  private StreamingPolyBuffer flareBuffer;
+  private Translucency flareTranslucency;
 
   public LensFlareEffect50() {
     Arrays.setAll(this.instances_38, i -> new LensFlareEffectInstance3c());
@@ -106,11 +112,27 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
       final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
 
       final int flags = manager.params_10.flags_00;
+      final Translucency translucency = (flags >>> 30 & 1) != 0 ? Translucency.of(flags >>> 28 & 0b11) : null;
+      final boolean buildNative = !HdEffects.isMath() || HdEffects.FOUR_WAY;
 
       //LAB_8010c9fc
-      final PolyBuilder builder = new PolyBuilder("Lens flare")
-        .bufferUsage(BufferUsage.STREAMING)
-        .bpp(Bpp.BITS_4);
+      final PolyBuilder builder = buildNative
+        ? new PolyBuilder("Lens flare")
+          .bufferUsage(BufferUsage.STREAMING)
+          .bpp(Bpp.BITS_4)
+        : null;
+      StreamingPolyBuffer analytic = null;
+      if(HdEffects.isMath()) {
+        if(this.flareBuffer == null || this.flareTranslucency != translucency) {
+          if(this.flareBuffer != null) {
+            this.flareBuffer.delete();
+          }
+          this.flareBuffer = new StreamingPolyBuffer("Lens flare analytic", VertexOrder.TRIANGLES, translucency);
+          this.flareTranslucency = translucency;
+        }
+        analytic = this.flareBuffer;
+        analytic.begin();
+      }
 
       for(int i = 0; i < 5; i++) {
         final LensFlareEffectInstance3c inst = this.instances_38[i];
@@ -130,58 +152,80 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
           final int b = manager.params_10.colour_1c.z * this.brightness_48 >> 8;
 
           if(i == 0) {
-            // This flare is a textured gradient circle rendered in 4 quadrants
-            for(int j = 0; j < 4; j++) {
-              final float x = (inst.widthScale_2e * w) * lensFlareTranslationMagnitudeFactors_800fb910[j][0];
-              final float y = (inst.heightScale_30 * h) * lensFlareTranslationMagnitudeFactors_800fb910[j][1];
-              final int halfW = displayWidth_1f8003e0 / 2;
-              final int halfH = displayHeight_1f8003e4 / 2;
-              final float[][] flareVertexPositions = new float[4][2];
-              flareVertexPositions[0][0] = inst.x_04 - halfW + x;
-              flareVertexPositions[0][1] = inst.y_06 - halfH + y;
-              flareVertexPositions[1][0] = inst.x_04 - halfW + x + (w * inst.widthScale_2e);
-              flareVertexPositions[1][1] = inst.y_06 - halfH + y;
-              flareVertexPositions[2][0] = inst.x_04 - halfW + x;
-              flareVertexPositions[2][1] = inst.y_06 - halfH + y + (h * inst.heightScale_30);
-              flareVertexPositions[3][0] = inst.x_04 - halfW + x + (w * inst.widthScale_2e);
-              flareVertexPositions[3][1] = inst.y_06 - halfH + y + (h * inst.heightScale_30);
+            if(buildNative) {
+              // This flare is a textured gradient circle rendered in 4 quadrants
+              for(int j = 0; j < 4; j++) {
+                final float x = (inst.widthScale_2e * w) * lensFlareTranslationMagnitudeFactors_800fb910[j][0];
+                final float y = (inst.heightScale_30 * h) * lensFlareTranslationMagnitudeFactors_800fb910[j][1];
+                final int halfW = displayWidth_1f8003e0 / 2;
+                final int halfH = displayHeight_1f8003e4 / 2;
+                final float[][] flareVertexPositions = new float[4][2];
+                flareVertexPositions[0][0] = inst.x_04 - halfW + x;
+                flareVertexPositions[0][1] = inst.y_06 - halfH + y;
+                flareVertexPositions[1][0] = inst.x_04 - halfW + x + (w * inst.widthScale_2e);
+                flareVertexPositions[1][1] = inst.y_06 - halfH + y;
+                flareVertexPositions[2][0] = inst.x_04 - halfW + x;
+                flareVertexPositions[2][1] = inst.y_06 - halfH + y + (h * inst.heightScale_30);
+                flareVertexPositions[3][0] = inst.x_04 - halfW + x + (w * inst.widthScale_2e);
+                flareVertexPositions[3][1] = inst.y_06 - halfH + y + (h * inst.heightScale_30);
 
-              final GpuCommandPoly cmd = new GpuCommandPoly(4)
-                .bpp(Bpp.BITS_4)
-                .clut(clutX, clutY)
-                .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
-                .rgb(r, g, b)
-                .pos(0, flareVertexPositions[lensFlareVertexIndices_800fb930[j][0]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][0]][1])
-                .pos(1, flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][1])
-                .pos(2, flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][1])
-                .pos(3, flareVertexPositions[lensFlareVertexIndices_800fb930[j][3]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][3]][1])
-                .uv(0, u, v)
-                .uv(1, u + w - 1, v)
-                .uv(2, u, v + h - 1)
-                .uv(3, u + w - 1, v + h - 1);
+                final GpuCommandPoly cmd = new GpuCommandPoly(4)
+                  .bpp(Bpp.BITS_4)
+                  .clut(clutX, clutY)
+                  .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
+                  .rgb(r, g, b)
+                  .pos(0, flareVertexPositions[lensFlareVertexIndices_800fb930[j][0]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][0]][1])
+                  .pos(1, flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][1])
+                  .pos(2, flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][1])
+                  .pos(3, flareVertexPositions[lensFlareVertexIndices_800fb930[j][3]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][3]][1])
+                  .uv(0, u, v)
+                  .uv(1, u + w - 1, v)
+                  .uv(2, u, v + h - 1)
+                  .uv(3, u + w - 1, v + h - 1);
 
-              builder
-                .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][0]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][0]][1], 0)
-                .clut(clutX, clutY)
-                .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
-                .uv(u, v)
-                .rgb(r / 255.0f, g / 255.0f, b /  255.0f)
-                .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][1], 0)
-                .uv(u + w - 1, v)
-                .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][1], 0)
-                .uv(u, v + h - 1)
-                .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][1], 0)
-                .uv(u, v + h - 1)
-                .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][1], 0)
-                .uv(u + w - 1, v)
-                .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][3]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][3]][1], 0)
-                .uv(u + w - 1, v + h - 1);
+                builder
+                  .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][0]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][0]][1], 0)
+                  .clut(clutX, clutY)
+                  .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
+                  .uv(u, v)
+                  .rgb(r / 255.0f, g / 255.0f, b /  255.0f)
+                  .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][1], 0)
+                  .uv(u + w - 1, v)
+                  .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][1], 0)
+                  .uv(u, v + h - 1)
+                  .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][2]][1], 0)
+                  .uv(u, v + h - 1)
+                  .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][1]][1], 0)
+                  .uv(u + w - 1, v)
+                  .addVertex(flareVertexPositions[lensFlareVertexIndices_800fb930[j][3]][0], flareVertexPositions[lensFlareVertexIndices_800fb930[j][3]][1], 0)
+                  .uv(u + w - 1, v + h - 1);
 
-              if((flags >>> 30 & 1) != 0) {
-                cmd.translucent(Translucency.of(flags >>> 28 & 0b11));
+                if((flags >>> 30 & 1) != 0) {
+                  cmd.translucent(Translucency.of(flags >>> 28 & 0b11));
+                }
+
+                GPU.queueCommand(30, cmd);
               }
-
-              GPU.queueCommand(30, cmd);
+            }
+            if(analytic != null) {
+              // Single centered quad across the 4-quadrant flare disc (eliminates quadrant seams).
+              final float halfW = displayWidth_1f8003e0 / 2.0f;
+              final float halfH = displayHeight_1f8003e4 / 2.0f;
+              final float qw = w * inst.widthScale_2e;
+              final float qh = h * inst.heightScale_30;
+              final float x0 = inst.x_04 - halfW - qw;
+              final float y0 = inst.y_06 - halfH - qh;
+              final float x1 = inst.x_04 - halfW + qw;
+              final float y1 = inst.y_06 - halfH + qh;
+              final float rf = r / 255.0f;
+              final float gf = g / 255.0f;
+              final float bf = b / 255.0f;
+              analytic.vertex(x0, y0, 0.0f, 0.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x1, y0, 0.0f, 1.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x0, y1, 0.0f, 0.0f, 1.0f, rf, gf, bf);
+              analytic.vertex(x0, y1, 0.0f, 0.0f, 1.0f, rf, gf, bf);
+              analytic.vertex(x1, y0, 0.0f, 1.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x1, y1, 0.0f, 1.0f, 1.0f, rf, gf, bf);
             }
           } else {
             //LAB_8010ceec
@@ -192,42 +236,55 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
             final float w2 = w * inst.widthScale_2e;
             final float h2 = h * inst.heightScale_30;
 
-            final GpuCommandPoly cmd = new GpuCommandPoly(4)
-              .bpp(Bpp.BITS_4)
-              .clut(clutX, clutY)
-              .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
-              .rgb(r, g, b)
-              .pos(0, x, y)
-              .pos(1, x + w2, y)
-              .pos(2, x, y + h2)
-              .pos(3, x + w2, y + h2)
-              .uv(0, u, v)
-              .uv(1, u + w - 1, v)
-              .uv(2, u, v + h - 1)
-              .uv(3, u + w - 1, v + h - 1);
+            if(buildNative) {
+              final GpuCommandPoly cmd = new GpuCommandPoly(4)
+                .bpp(Bpp.BITS_4)
+                .clut(clutX, clutY)
+                .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
+                .rgb(r, g, b)
+                .pos(0, x, y)
+                .pos(1, x + w2, y)
+                .pos(2, x, y + h2)
+                .pos(3, x + w2, y + h2)
+                .uv(0, u, v)
+                .uv(1, u + w - 1, v)
+                .uv(2, u, v + h - 1)
+                .uv(3, u + w - 1, v + h - 1);
 
-            builder
-              .addVertex(x, y, 0)
-              .clut(clutX, clutY)
-              .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
-              .uv(u, v)
-              .rgb(r / 255.0f, g / 255.0f, b /  255.0f)
-              .addVertex(x + w2, y, 0)
-              .uv(u + w - 1, v)
-              .addVertex(x, y + h2, 0)
-              .uv(u, v + h - 1)
-              .addVertex(x, y + h2, 0)
-              .uv(u, v + h - 1)
-              .addVertex(x + w2, y, 0)
-              .uv(u + w - 1, v)
-              .addVertex(x + w2, y + h2, 0)
-              .uv(u + w - 1, v + h - 1);
+              builder
+                .addVertex(x, y, 0)
+                .clut(clutX, clutY)
+                .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
+                .uv(u, v)
+                .rgb(r / 255.0f, g / 255.0f, b /  255.0f)
+                .addVertex(x + w2, y, 0)
+                .uv(u + w - 1, v)
+                .addVertex(x, y + h2, 0)
+                .uv(u, v + h - 1)
+                .addVertex(x, y + h2, 0)
+                .uv(u, v + h - 1)
+                .addVertex(x + w2, y, 0)
+                .uv(u + w - 1, v)
+                .addVertex(x + w2, y + h2, 0)
+                .uv(u + w - 1, v + h - 1);
 
-            if((flags >>> 30 & 1) != 0) {
-              cmd.translucent(Translucency.of(flags >>> 28 & 0b11));
+              if((flags >>> 30 & 1) != 0) {
+                cmd.translucent(Translucency.of(flags >>> 28 & 0b11));
+              }
+
+              GPU.queueCommand(30, cmd);
             }
-
-            GPU.queueCommand(30, cmd);
+            if(analytic != null) {
+              final float rf = r / 255.0f;
+              final float gf = g / 255.0f;
+              final float bf = b / 255.0f;
+              analytic.vertex(x, y, 0.0f, 0.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x + w2, y, 0.0f, 1.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x, y + h2, 0.0f, 0.0f, 1.0f, rf, gf, bf);
+              analytic.vertex(x, y + h2, 0.0f, 0.0f, 1.0f, rf, gf, bf);
+              analytic.vertex(x + w2, y, 0.0f, 1.0f, 0.0f, rf, gf, bf);
+              analytic.vertex(x + w2, y + h2, 0.0f, 1.0f, 1.0f, rf, gf, bf);
+            }
           }
         }
         //LAB_8010d198
@@ -238,7 +295,24 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
         builder.translucency(Translucency.of(flags >>> 28 & 0b11));
       }
 
-      this.renderPolyObj(builder);
+      if(buildNative) {
+        this.renderPolyObj(builder);
+      } else {
+        this.visibleFlareIndices.clear();
+      }
+      if(analytic != null && !analytic.isEmpty()) {
+        final MeshObj obj = analytic.upload();
+        if(obj != null) {
+          this.transforms.identity();
+          this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 120.0f);
+          final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+            .vertices(0, analytic.vertexCount())
+            .proceduralMode(HdEffects.PROC_LENS_FLARE);
+          if(HdEffects.FOUR_WAY) {
+            queued.proceduralVariant(true);
+          }
+        }
+      }
     }
     //LAB_8010d1ac
   }
@@ -252,13 +326,17 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
       final int flareIndex = this.visibleFlareIndices.getInt(i);
       this.transforms.identity();
       this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 120.0f);
+      final QueuedModelStandard queued;
       if(flareIndex == 0) {
         vertexIndexOffset = 18;
-        RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+        queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
           .vertices(i * 24, 24);
       } else {
-        RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+        queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
           .vertices(vertexIndexOffset + i * 6, 6);
+      }
+      if(HdEffects.FOUR_WAY) {
+        queued.proceduralVariant(false);
       }
     }
 
@@ -267,7 +345,10 @@ public class LensFlareEffect50 implements Effect<EffectManagerParams.VoidType> {
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
-
+    if(this.flareBuffer != null) {
+      this.flareBuffer.delete();
+      this.flareBuffer = null;
+    }
   }
 
   private static final int[] lensFlareGlowScales_800fb8fc = {0xf0, 0xa0, 0x60, 0x30, 0x10};

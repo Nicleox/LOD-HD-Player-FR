@@ -1,12 +1,11 @@
 package legend.game.combat.effects;
 
-import legend.core.renderer.BufferUsage;
+import legend.core.renderer.MeshObj;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.core.memory.types.QuadConsumer;
-import legend.core.renderer.Obj;
-import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.StreamingPolyBuffer;
 import legend.core.renderer.VertexOrder;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
@@ -29,6 +28,11 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
   private int r_0c;
   private int g_0d;
   private int b_0e;
+  private StreamingPolyBuffer nativeBuffer;
+  private Translucency nativeTranslucency;
+  private StreamingPolyBuffer roundedBuffer;
+  private Translucency roundedTranslucency;
+  private StreamingPolyBuffer activeBuffer;
 
   private final QuadConsumer<EffectManagerData6c<EffectManagerParams.RadialGradientType>, Integer, Vector2f[], Translucency> renderer_10;
 
@@ -46,25 +50,16 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
   /** Renders things like the two-tone disc at the start of Detonating Arrow */
   @Method(0x800d1d3cL)
   private void renderDiscGradientEffect(final EffectManagerData6c<EffectManagerParams.RadialGradientType> manager, final int angle, final Vector2f[] vertices, final Translucency translucency) {
-    if(manager.params_10.flags_00 >= 0) {
-      final Obj obj = new PolyBuilder("Ring gradient triangle", VertexOrder.TRIANGLES)
-        .bufferUsage(BufferUsage.STREAMING)
-        .translucency(translucency)
-        .addVertex(vertices[0].x, vertices[0].y, 0.0f)
-        .rgb(manager.params_10.colour_1c.x / 255.0f, manager.params_10.colour_1c.y / 255.0f, manager.params_10.colour_1c.z / 255.0f)
-        .addVertex(vertices[1].x, vertices[1].y, 0.0f)
-        .rgb(this.r_0c / 255.0f, this.g_0d / 255.0f, this.b_0e / 255.0f)
-        .addVertex(vertices[2].x, vertices[2].y, 0.0f)
-        .build();
-
-      final MV transforms = new MV();
-      transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), this.z_04 + manager.params_10.z_22);
-      final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
-      if(legend.game.combat.hd.HdEffects.FOUR_WAY) {
-        queued.geometryVariant(this.rounded);
-      }
-
-      obj.delete(); // Mark for deletion after this frame
+    if(manager.params_10.flags_00 >= 0 && this.activeBuffer != null) {
+      final float r0 = manager.params_10.colour_1c.x / 255.0f;
+      final float g0 = manager.params_10.colour_1c.y / 255.0f;
+      final float b0 = manager.params_10.colour_1c.z / 255.0f;
+      final float r1 = this.r_0c / 255.0f;
+      final float g1 = this.g_0d / 255.0f;
+      final float b1 = this.b_0e / 255.0f;
+      this.activeBuffer.vertex(vertices[0].x, vertices[0].y, 0.0f, r0, g0, b0);
+      this.activeBuffer.vertex(vertices[1].x, vertices[1].y, 0.0f, r1, g1, b1);
+      this.activeBuffer.vertex(vertices[2].x, vertices[2].y, 0.0f, r1, g1, b1);
     }
 
     //LAB_800d1e70
@@ -78,7 +73,7 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
   /** Renders things like the ring effect when using a healing potion */
   @Method(0x800d21b8L)
   private void renderRingGradientEffect(final EffectManagerData6c<EffectManagerParams.RadialGradientType> manager, final int angle, final Vector2f[] vertices, final Translucency translucency) {
-    if(manager.params_10.flags_00 >= 0) {
+    if(manager.params_10.flags_00 >= 0 && this.activeBuffer != null) {
       //TODO why does rsin/rcos not have to be >> 12?
       final Vector3f sp0x20 = new Vector3f(
         rcos(angle) * (manager.params_10.scale_16.x / this.scaleModifier_01 + manager.params_10.size_28 / 4096.0f),
@@ -99,25 +94,18 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
       final Vector2f screenVert1 = new Vector2f();
       FUN_800cfb14(manager, sp0x30, screenVert1);
 
-      final Obj obj = new PolyBuilder("Ring gradient quad", VertexOrder.TRIANGLE_STRIP)
-        .bufferUsage(BufferUsage.STREAMING)
-        .translucency(translucency)
-        .addVertex(screenVert0.x, screenVert0.y, 0.0f)
-        .rgb(manager.params_10.colour_1c.x / 255.0f, manager.params_10.colour_1c.y / 255.0f, manager.params_10.colour_1c.z / 255.0f)
-        .addVertex(screenVert1.x, screenVert1.y, 0.0f)
-        .addVertex(vertices[1].x, vertices[1].y, 0.0f)
-        .rgb(this.r_0c / 255.0f, this.g_0d / 255.0f, this.b_0e / 255.0f)
-        .addVertex(vertices[2].x, vertices[2].y, 0.0f)
-        .build();
-
-      final MV transforms = new MV();
-      transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), this.z_04 + manager.params_10.z_22);
-      final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
-      if(legend.game.combat.hd.HdEffects.FOUR_WAY) {
-        queued.geometryVariant(this.rounded);
-      }
-
-      obj.delete(); // Mark for deletion after this frame
+      final float r0 = manager.params_10.colour_1c.x / 255.0f;
+      final float g0 = manager.params_10.colour_1c.y / 255.0f;
+      final float b0 = manager.params_10.colour_1c.z / 255.0f;
+      final float r1 = this.r_0c / 255.0f;
+      final float g1 = this.g_0d / 255.0f;
+      final float b1 = this.b_0e / 255.0f;
+      this.activeBuffer.vertex(screenVert0.x, screenVert0.y, 0.0f, r0, g0, b0);
+      this.activeBuffer.vertex(screenVert1.x, screenVert1.y, 0.0f, r0, g0, b0);
+      this.activeBuffer.vertex(vertices[1].x, vertices[1].y, 0.0f, r1, g1, b1);
+      this.activeBuffer.vertex(screenVert1.x, screenVert1.y, 0.0f, r0, g0, b0);
+      this.activeBuffer.vertex(vertices[2].x, vertices[2].y, 0.0f, r1, g1, b1);
+      this.activeBuffer.vertex(vertices[1].x, vertices[1].y, 0.0f, r1, g1, b1);
     }
 
     //LAB_800d2460
@@ -173,6 +161,10 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
       this.g_0d = manager.params_10.colour_24 >>>  8 & 0xff;
       this.b_0e = manager.params_10.colour_24 & 0xff;
 
+      final Translucency translucency = (manager.params_10.flags_00 & 0x1000_0000) != 0 ? Translucency.B_PLUS_F : Translucency.B_MINUS_F;
+      this.activeBuffer = this.bufferFor(rounded, translucency);
+      this.activeBuffer.begin();
+
       //LAB_800d25b4
       for(int angle = 0; angle < 0x1000; ) {
         final Vector2f screenVert1 = new Vector2f(screenVert2);
@@ -184,16 +176,56 @@ public class RadialGradientEffect14 implements Effect<EffectManagerParams.Radial
         );
 
         FUN_800cfb14(manager, sp0x38, screenVert2);
-        this.renderer_10.accept(manager, angle, new Vector2f[] {screenVert0, screenVert1, screenVert2}, (manager.params_10.flags_00 & 0x1000_0000) != 0 ? Translucency.B_PLUS_F : Translucency.B_MINUS_F);
+        this.renderer_10.accept(manager, angle, new Vector2f[] {screenVert0, screenVert1, screenVert2}, translucency);
         angle += this.angleStep_08;
       }
+
+      final MeshObj obj = this.activeBuffer.upload();
+      if(obj != null) {
+        final MV transforms = new MV();
+        transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), this.z_04 + manager.params_10.z_22);
+        final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, transforms, QueuedModelStandard.class)
+          .vertices(0, this.activeBuffer.vertexCount());
+        if(legend.game.combat.hd.HdEffects.FOUR_WAY) {
+          queued.geometryVariant(this.rounded);
+        }
+      }
+      this.activeBuffer = null;
     }
 
     //LAB_800d2710
   }
 
+  private StreamingPolyBuffer bufferFor(final boolean rounded, final Translucency translucency) {
+    if(rounded) {
+      if(this.roundedBuffer == null || this.roundedTranslucency != translucency) {
+        if(this.roundedBuffer != null) {
+          this.roundedBuffer.delete();
+        }
+        this.roundedBuffer = new StreamingPolyBuffer("Radial gradient rounded", VertexOrder.TRIANGLES, translucency);
+        this.roundedTranslucency = translucency;
+      }
+      return this.roundedBuffer;
+    }
+    if(this.nativeBuffer == null || this.nativeTranslucency != translucency) {
+      if(this.nativeBuffer != null) {
+        this.nativeBuffer.delete();
+      }
+      this.nativeBuffer = new StreamingPolyBuffer("Radial gradient", VertexOrder.TRIANGLES, translucency);
+      this.nativeTranslucency = translucency;
+    }
+    return this.nativeBuffer;
+  }
+
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.RadialGradientType>> state) {
-
+    if(this.nativeBuffer != null) {
+      this.nativeBuffer.delete();
+      this.nativeBuffer = null;
+    }
+    if(this.roundedBuffer != null) {
+      this.roundedBuffer.delete();
+      this.roundedBuffer = null;
+    }
   }
 }

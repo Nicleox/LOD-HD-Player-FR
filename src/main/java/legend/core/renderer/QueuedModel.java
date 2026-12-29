@@ -42,6 +42,7 @@ public abstract class QueuedModel<Options extends ShaderOptionsBase, T extends Q
   @Nullable
   Object interpolationKey;
   InterpolationMode interpolationMode = InterpolationMode.INDIVIDUAL;
+  boolean interpolateOrtho;
 
   final Texture[] textures = new Texture[32];
   boolean texturesUsed;
@@ -184,6 +185,16 @@ public abstract class QueuedModel<Options extends ShaderOptionsBase, T extends Q
     return (T)this;
   }
 
+  /** Opts an ortho-pool 2D battle particle into sub-frame interpolation without affecting UI/HUD draws. */
+  public T interpolateOrtho(final Object owner, final Object key) {
+    this.interpolationMode = InterpolationMode.INDIVIDUAL;
+    this.interpolationOwner = owner;
+    this.interpolationKey = key;
+    this.interpolateOrtho = true;
+    //noinspection unchecked
+    return (T)this;
+  }
+
   /** The matrix used for lighting, if this kind of model has one */
   @Nullable
   Matrix4f getLightDirection() {
@@ -201,6 +212,7 @@ public abstract class QueuedModel<Options extends ShaderOptionsBase, T extends Q
     this.interpolationMode = InterpolationMode.INDIVIDUAL;
     this.interpolationOwner = null;
     this.interpolationKey = null;
+    this.interpolateOrtho = false;
     this.screenspaceOffset.zero();
     this.colour.set(1.0f, 1.0f, 1.0f);
     this.clutOverride.zero();
@@ -258,6 +270,11 @@ public abstract class QueuedModel<Options extends ShaderOptionsBase, T extends Q
     this.shaderOptions.clut(this.clutOverride);
     this.shaderOptions.tpage(this.tpageOverride);
     this.shaderOptions.uvOffset(this.uvOffset);
+  }
+
+  /** Used only for full additive draws in the translucent pass. */
+  RenderApi.AdditiveBlend additiveBlend() {
+    return RenderApi.AdditiveBlend.ADD;
   }
 
   public boolean shouldRender(@Nullable final Translucency translucency) {

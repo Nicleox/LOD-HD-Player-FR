@@ -3,6 +3,7 @@ package legend.game.combat.effects;
 import legend.core.MathHelper;
 import legend.core.memory.Method;
 import legend.game.combat.bent.BattleEntity27c;
+import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.scripting.ScriptState;
 import org.joml.Vector3f;
 
@@ -40,20 +41,29 @@ public class MonsterDeathEffect34 implements Effect<EffectManagerParams.VoidType
   public void render(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
     final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
 
-    //LAB_800d30fc
-    for(int objIndex = 0; objIndex < this.modelObjectCount_04; objIndex++) {
-      final MonsterDeathEffectObjectDestructor30 obj = this.objectDestructorArray_30[objIndex];
+    if(HdEffectSpriteLogger.ENABLED) {
+      HdEffectSpriteLogger.setSource("MonsterDeathEffect34");
+    }
+    try {
+      //LAB_800d30fc
+      for(int objIndex = 0; objIndex < this.modelObjectCount_04; objIndex++) {
+        final MonsterDeathEffectObjectDestructor30 obj = this.objectDestructorArray_30[objIndex];
 
-      if(obj.destructionState_00 == 1) {
-        this.sprite_0c.r_14 = obj.r_24 >>> 8;
-        this.sprite_0c.g_15 = obj.g_26 >>> 8;
-        this.sprite_0c.b_16 = obj.b_28 >>> 8;
-        this.sprite_0c.angle_20 = obj.angleModifier_0c;
-        this.sprite_0c.scaleX_1c = manager.params_10.scale_16.x + obj.scaleModifier_04;
-        this.sprite_0c.scaleY_1e = manager.params_10.scale_16.y + obj.scaleModifier_04;
-        this.sprite_0c.render(obj.translation_14);
+        if(obj.destructionState_00 == 1) {
+          this.sprite_0c.r_14 = obj.r_24 >>> 8;
+          this.sprite_0c.g_15 = obj.g_26 >>> 8;
+          this.sprite_0c.b_16 = obj.b_28 >>> 8;
+          this.sprite_0c.angle_20 = obj.angleModifier_0c;
+          this.sprite_0c.scaleX_1c = manager.params_10.scale_16.x + obj.scaleModifier_04;
+          this.sprite_0c.scaleY_1e = manager.params_10.scale_16.y + obj.scaleModifier_04;
+          this.sprite_0c.render(obj.translation_14);
+        }
+        //LAB_800d3174
       }
-      //LAB_800d3174
+    } finally {
+      if(HdEffectSpriteLogger.ENABLED) {
+        HdEffectSpriteLogger.setSource(null);
+      }
     }
     //LAB_800d3190
   }

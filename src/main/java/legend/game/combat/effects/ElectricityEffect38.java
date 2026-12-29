@@ -1,14 +1,14 @@
 package legend.game.combat.effects;
 
 import legend.core.MathHelper;
-import legend.core.renderer.BufferUsage;
+import legend.core.renderer.MeshObj;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.core.memory.types.TriConsumer;
-import legend.core.renderer.Obj;
-import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.StreamingPolyBuffer;
 import legend.core.renderer.VertexOrder;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Math;
@@ -68,6 +68,14 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
   public LightningBoltEffect14[] bolts_34;
 
   public final MV transforms = new MV();
+  private StreamingPolyBuffer type0Buffer;
+  private Translucency type0Translucency;
+  private StreamingPolyBuffer type0CapsuleBuffer;
+  private Translucency type0CapsuleTranslucency;
+  private StreamingPolyBuffer type1Buffer;
+  private Translucency type1Translucency;
+  private StreamingPolyBuffer type1CapsuleBuffer;
+  private Translucency type1CapsuleTranslucency;
 
   public ElectricityEffect38(final int renderIndex, final int scriptIndex, final int boltAngleRangeCutoff, final int boltCount, final int segmentOriginTranslationMagnitude, final float boltAngleStep, final int segmentOriginTranslationModifier, final int boltSegmentCount, final int numColourFadeSteps, final boolean colourShouldFade, final boolean fadeSuccessiveSegments, final boolean reinitializeNodes, final boolean addSuccessiveSegmentOriginTranslations, final boolean type1RendererType, final boolean hasMonochromeBase) {
     this.renderIndex = renderIndex;
@@ -119,7 +127,22 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.ElectricityType>> state) {
-
+    if(this.type0Buffer != null) {
+      this.type0Buffer.delete();
+      this.type0Buffer = null;
+    }
+    if(this.type0CapsuleBuffer != null) {
+      this.type0CapsuleBuffer.delete();
+      this.type0CapsuleBuffer = null;
+    }
+    if(this.type1Buffer != null) {
+      this.type1Buffer.delete();
+      this.type1Buffer = null;
+    }
+    if(this.type1CapsuleBuffer != null) {
+      this.type1CapsuleBuffer.delete();
+      this.type1CapsuleBuffer = null;
+    }
   }
 
   @Method(0x80102618L)
@@ -299,9 +322,27 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
 
     final Translucency translucency = Translucency.of(manager.params_10.flags_00 >>> 28 & 0x3);
 
-    final PolyBuilder builder = new PolyBuilder("Electricity effect type 0", VertexOrder.TRIANGLES)
-      .bufferUsage(BufferUsage.STREAMING)
-      .translucency(translucency);
+    if(this.type0Buffer == null || this.type0Translucency != translucency) {
+      if(this.type0Buffer != null) {
+        this.type0Buffer.delete();
+      }
+      this.type0Buffer = new StreamingPolyBuffer("Electricity effect type 0", VertexOrder.TRIANGLES, translucency);
+      this.type0Translucency = translucency;
+    }
+    final StreamingPolyBuffer builder = this.type0Buffer;
+    builder.begin();
+    StreamingPolyBuffer capsule = null;
+    if(HdEffects.isMath()) {
+      if(this.type0CapsuleBuffer == null || this.type0CapsuleTranslucency != translucency) {
+        if(this.type0CapsuleBuffer != null) {
+          this.type0CapsuleBuffer.delete();
+        }
+        this.type0CapsuleBuffer = new StreamingPolyBuffer("Electricity bolt type 0", VertexOrder.TRIANGLES, translucency);
+        this.type0CapsuleTranslucency = translucency;
+      }
+      capsule = this.type0CapsuleBuffer;
+      capsule.begin();
+    }
 
     //LAB_80103200
     //LAB_8010322c
@@ -384,13 +425,12 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
               }
 
               //LAB_80103834
-              builder
-                .addVertex(baseX0, baseY0, (manager.params_10.z_22 + zMod) * 4.0f)
-                .monochrome((baseColour >>> 9) / 255.0f)
-                .addVertex(centerLineOriginX, centerLineOriginY, (manager.params_10.z_22 + zMod) * 4.0f)
-                .monochrome((baseColour >>> 8) / 255.0f)
-                .addVertex(baseX2, baseY2, (manager.params_10.z_22 + zMod) * 4.0f)
-                .monochrome((baseColour >>> 9) / 255.0f);
+              final float zBase = (manager.params_10.z_22 + zMod) * 4.0f;
+              final float edgeShade = (baseColour >>> 9) / 255.0f;
+              final float midShade = (baseColour >>> 8) / 255.0f;
+              builder.vertex(baseX0, baseY0, zBase, edgeShade, edgeShade, edgeShade);
+              builder.vertex(centerLineOriginX, centerLineOriginY, zBase, midShade, midShade, midShade);
+              builder.vertex(baseX2, baseY2, zBase, edgeShade, edgeShade, edgeShade);
             }
 
             //LAB_80103994
@@ -417,6 +457,18 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
             vertexArray[2].y = (vertexArray[2].y - vertexArray[3].y) / manager.params_10.sizeDivisor_30 + vertexArray[3].y;
             renderSegmentGradient(builder, currentSegment.innerColour_10, nextSegment.innerColour_10, vertexArray, zMod, manager.params_10.z_22, translucency);
 
+            if(capsule != null) {
+              final float boltZ = (manager.params_10.z_22 + zMod) * 4.0f;
+              final float hw = Math.max(1.8f, scale * 0.65f);
+              capsule.capsuleSegment(
+                centerLineOriginX, centerLineOriginY, boltZ,
+                HdEffects.clampedBoltChannel(currentSegment.outerColour_16.x), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.y), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.z),
+                centerLineEndpointX, centerLineEndpointY, boltZ,
+                HdEffects.clampedBoltChannel(nextSegment.outerColour_16.x), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.y), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.z),
+                hw
+              );
+            }
+
             refOuterOriginA.set(outerEndpointXa, outerEndpointYa);
             refOuterOriginB.set(outerEndpointXb, outerEndpointYb);
             previousOriginX = centerLineOriginX;
@@ -429,12 +481,30 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
       }
     }
 
-    if(builder.count() != 0) {
-      final Obj obj = builder.build();
-      obj.delete();
-
-      this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
-      RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+    if(!HdEffects.isMath() || HdEffects.FOUR_WAY) {
+      if(!builder.isEmpty()) {
+        final MeshObj obj = builder.upload();
+        if(obj != null) {
+          this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
+          final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+            .vertices(0, builder.vertexCount());
+          if(HdEffects.FOUR_WAY) {
+            queued.proceduralVariant(false);
+          }
+        }
+      }
+    }
+    if(capsule != null && !capsule.isEmpty()) {
+      final MeshObj obj = capsule.upload();
+      if(obj != null) {
+        this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
+        final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+          .vertices(0, capsule.vertexCount())
+          .proceduralMode(HdEffects.PROC_ELECTRIC_BOLT);
+        if(HdEffects.FOUR_WAY) {
+          queued.proceduralVariant(true);
+        }
+      }
     }
   }
 
@@ -473,9 +543,27 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
 
       final Translucency translucency = Translucency.of(manager.params_10.flags_00 >>> 28 & 0x3);
 
-      final PolyBuilder builder = new PolyBuilder("Lightning effect type 1", VertexOrder.TRIANGLES)
-        .bufferUsage(BufferUsage.STREAMING)
-        .translucency(translucency);
+      if(this.type1Buffer == null || this.type1Translucency != translucency) {
+        if(this.type1Buffer != null) {
+          this.type1Buffer.delete();
+        }
+        this.type1Buffer = new StreamingPolyBuffer("Lightning effect type 1", VertexOrder.TRIANGLES, translucency);
+        this.type1Translucency = translucency;
+      }
+      final StreamingPolyBuffer builder = this.type1Buffer;
+      builder.begin();
+      StreamingPolyBuffer capsule = null;
+      if(HdEffects.isMath()) {
+        if(this.type1CapsuleBuffer == null || this.type1CapsuleTranslucency != translucency) {
+          if(this.type1CapsuleBuffer != null) {
+            this.type1CapsuleBuffer.delete();
+          }
+          this.type1CapsuleBuffer = new StreamingPolyBuffer("Lightning bolt type 1", VertexOrder.TRIANGLES, translucency);
+          this.type1CapsuleTranslucency = translucency;
+        }
+        capsule = this.type1CapsuleBuffer;
+        capsule.begin();
+      }
 
       //LAB_80103f18
       //LAB_80103f44
@@ -572,6 +660,18 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
                 vertexArray[2].y = (vertexArray[2].y - vertexArray[3].y) / manager.params_10.sizeDivisor_30 + vertexArray[3].y;
                 renderSegmentGradient(builder, currentSegment.innerColour_10, nextSegment.innerColour_10, vertexArray, bolt.sz3_0c, manager.params_10.z_22, translucency);
 
+                if(capsule != null) {
+                  final float boltZ = (manager.params_10.z_22 + bolt.sz3_0c) * 4.0f;
+                  final float hw = Math.max(1.8f, currentSegmentScale * 0.65f);
+                  capsule.capsuleSegment(
+                    currentSegmentOrigin.x_00, currentSegmentOrigin.y_04, boltZ,
+                    HdEffects.clampedBoltChannel(currentSegment.outerColour_16.x), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.y), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.z),
+                    nextSegmentOrigin.x_00, nextSegmentOrigin.y_04, boltZ,
+                    HdEffects.clampedBoltChannel(nextSegment.outerColour_16.x), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.y), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.z),
+                    hw
+                  );
+                }
+
                 outerOriginXa = outerEndpointXa;
                 outerOriginYa = outerEndpointYa;
                 outerOriginXb = outerEndpointXb;
@@ -615,6 +715,18 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
                   vertexArray[2].x = centerLineOriginX + currentSegmentQuarterScale;
                   renderSegmentGradient(builder, currentSegment.innerColour_10, nextSegment.innerColour_10, vertexArray, bolt.sz3_0c, manager.params_10.z_22, translucency);
 
+                  if(capsule != null) {
+                    final float boltZ = (manager.params_10.z_22 + bolt.sz3_0c) * 4.0f;
+                    final float hw = Math.max(1.8f, (currentSegmentScale + nextSegmentScale) * 0.35f);
+                    capsule.capsuleSegment(
+                      centerLineOriginX, centerLineOriginY, boltZ,
+                      HdEffects.clampedBoltChannel(currentSegment.outerColour_16.x), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.y), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.z),
+                      centerLineEndpointX, centerLineEndpointY, boltZ,
+                      HdEffects.clampedBoltChannel(nextSegment.outerColour_16.x), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.y), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.z),
+                      hw
+                    );
+                  }
+
                   centerLineOriginX = centerLineEndpointX;
                   centerLineOriginY = centerLineEndpointY;
                   centerLineEndpointX = nextSegmentOrigin.x_00;
@@ -627,11 +739,29 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
       }
 
       if(effectShouldRender) {
-        final Obj obj = builder.build();
-        obj.delete();
-
-        this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
-        RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+        if((!HdEffects.isMath() || HdEffects.FOUR_WAY) && !builder.isEmpty()) {
+          final MeshObj obj = builder.upload();
+          if(obj != null) {
+            this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
+            final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+              .vertices(0, builder.vertexCount());
+            if(HdEffects.FOUR_WAY) {
+              queued.proceduralVariant(false);
+            }
+          }
+        }
+        if(capsule != null && !capsule.isEmpty()) {
+          final MeshObj obj = capsule.upload();
+          if(obj != null) {
+            this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
+            final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+              .vertices(0, capsule.vertexCount())
+              .proceduralMode(HdEffects.PROC_ELECTRIC_BOLT);
+            if(HdEffects.FOUR_WAY) {
+              queued.proceduralVariant(true);
+            }
+          }
+        }
       }
     }
   }

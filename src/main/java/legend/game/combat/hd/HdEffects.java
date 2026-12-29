@@ -151,6 +151,15 @@ public final class HdEffects {
   public static final Mode MODE = parseMode(System.getProperty("hdbattle.effects"));
   public static final int SHAPE_STAR = 12;
   public static final int STAR_SIZE = 32;
+  /** Analytic untextured procedural modes encoded as negative {@code smoothSprite} values in {@code standard.fsh}. */
+  public static final int PROC_NONE = 0;
+  public static final int PROC_BOKEH_DOT = -1;
+  public static final int PROC_CAPSULE_STREAK = -2;
+  public static final int PROC_RAY_SOFT = -3;
+  public static final int PROC_LENS_FLARE = -4;
+  public static final int PROC_ELECTRIC_BOLT = -5;
+  /** Dedicated {@code effectTmdMode} in {@code battle_tmd_effect.fsh} for analytic ground shadows. */
+  public static final int PROC_SHADOW_ELLIPSE = 8;
   /** FNV-1a 64-bit hash of the decoded 32x32 ARGB pixels of the sparkle star sprite. */
   public static final long STAR_HASH = 0x37950e3e3b7f627cL;
 
@@ -207,6 +216,22 @@ public final class HdEffects {
     return FOUR_WAY ? compareStep >= 2 : isMath();
   }
 
+  /** True when analytic untextured/shadow upgrades should render ({@code MATH} mode, or final step in {@code COMPARE}). */
+  public static boolean proceduralPass() {
+    return MODE == Mode.COMPARE ? compareStep == (FOUR_WAY ? 3 : 2) : MODE == Mode.MATH;
+  }
+
+  /**
+   * Normalizes an 8.8 fixed-point bolt colour channel to {@code [0, 1]}, clamping negative fade values
+   * to {@code 0} before shifting so they cannot wrap via {@code >>> 8} into bright white / HDR spikes.
+   */
+  public static float clampedBoltChannel(final int value) {
+    if(value <= 0) {
+      return 0.0f;
+    }
+    return Math.min(1.0f, (value >>> 8) / 255.0f);
+  }
+
   private HdEffects() { }
 
   public static Mode parseMode(@Nullable final String value) {
@@ -256,6 +281,13 @@ public final class HdEffects {
   public static int resolveSpriteMode(final Mode mode, final int spriteMode, final int step) {
     if(spriteMode == 0 || mode == Mode.ORIGINAL) {
       return 0;
+    }
+
+    if(spriteMode < 0) {
+      if(mode == Mode.COMPARE) {
+        return step == (FOUR_WAY ? 3 : 2) ? spriteMode : 0;
+      }
+      return mode == Mode.MATH ? spriteMode : 0;
     }
 
     if(mode == Mode.COMPARE) {

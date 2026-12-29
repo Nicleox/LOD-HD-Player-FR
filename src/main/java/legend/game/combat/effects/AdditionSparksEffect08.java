@@ -3,7 +3,10 @@ package legend.game.combat.effects;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
 import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.QuadBuilder;
+import legend.core.renderer.QueuedModelStandard;
 import legend.core.renderer.VertexOrder;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Matrix4f;
@@ -22,6 +25,7 @@ public class AdditionSparksEffect08 implements Effect<EffectManagerParams.VoidTy
   private final AdditionSparksEffectInstance4c[] instances_04;
 
   private Obj spark;
+  private Obj capsuleSpark;
   private final Matrix4f transforms = new Matrix4f();
 
   public AdditionSparksEffect08(final int count, final int distance, final int ticks, final int r, final int g, final int b) {
@@ -70,7 +74,7 @@ public class AdditionSparksEffect08 implements Effect<EffectManagerParams.VoidTy
   public void render(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
     final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
 
-    if(this.spark == null) {
+    if(this.spark == null && (!HdEffects.isMath() || HdEffects.FOUR_WAY)) {
       this.spark = new PolyBuilder("Addition spark", VertexOrder.TRIANGLE_STRIP)
         .addVertex(0.0f, 0.0f, 0.0f)
         .monochrome(1.0f)
@@ -78,6 +82,16 @@ public class AdditionSparksEffect08 implements Effect<EffectManagerParams.VoidTy
         .addVertex(0.0f, 1.0f, 0.0f)
         .monochrome(0.5f)
         .addVertex(1.0f, 1.0f, 0.0f)
+        .build();
+    }
+    if(this.capsuleSpark == null && HdEffects.isMath()) {
+      this.capsuleSpark = new QuadBuilder("Addition spark capsule")
+        .pos(-0.5f, 0.0f, 0.0f)
+        .size(1.0f, 1.0f)
+        .monochrome(0, 1.0f)
+        .monochrome(2, 1.0f)
+        .monochrome(1, 0.5f)
+        .monochrome(3, 0.5f)
         .build();
     }
 
@@ -127,9 +141,28 @@ public class AdditionSparksEffect08 implements Effect<EffectManagerParams.VoidTy
           start.y += GPU.getOffsetY();
           end.x += GPU.getOffsetX();
           end.y += GPU.getOffsetY();
-          RENDERER.queueLine(this.spark, this.transforms, (s7 + a3) * 4.0f, start, end)
-            .translucency(Translucency.B_PLUS_F)
-            .colour((inst.r_40 >>> 8) / 255.0f, (inst.g_42 >>> 8) / 255.0f, (inst.b_44 >>> 8) / 255.0f);
+          final float cr = (inst.r_40 >>> 8) / 255.0f;
+          final float cg = (inst.g_42 >>> 8) / 255.0f;
+          final float cb = (inst.b_44 >>> 8) / 255.0f;
+          final float z = (s7 + a3) * 4.0f;
+          if(this.spark != null) {
+            final QueuedModelStandard nativeSpark = RENDERER.queueLine(this.spark, this.transforms, z, start, end)
+              .translucency(Translucency.B_PLUS_F)
+              .colour(cr, cg, cb);
+            if(HdEffects.FOUR_WAY) {
+              nativeSpark.proceduralVariant(false);
+            }
+          }
+          if(this.capsuleSpark != null) {
+            final QueuedModelStandard hdSpark = RENDERER.queueLine(this.capsuleSpark, this.transforms, z, start, end, 2.6f)
+              .translucency(Translucency.B_PLUS_F)
+              .colour(cr, cg, cb)
+              .proceduralMode(HdEffects.PROC_CAPSULE_STREAK)
+              .interpolateOrtho(this, inst);
+            if(HdEffects.FOUR_WAY) {
+              hdSpark.proceduralVariant(true);
+            }
+          }
         }
 
         //LAB_800d0ca0
@@ -152,6 +185,10 @@ public class AdditionSparksEffect08 implements Effect<EffectManagerParams.VoidTy
     if(this.spark != null) {
       this.spark.delete();
       this.spark = null;
+    }
+    if(this.capsuleSpark != null) {
+      this.capsuleSpark.delete();
+      this.capsuleSpark = null;
     }
   }
 }

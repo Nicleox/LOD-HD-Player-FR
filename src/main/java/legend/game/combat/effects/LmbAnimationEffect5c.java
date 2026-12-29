@@ -17,7 +17,9 @@ import legend.game.combat.deff.LmbTransforms14;
 import legend.game.combat.deff.LmbType0;
 import legend.game.combat.deff.LmbType1;
 import legend.game.combat.deff.LmbType2;
+import legend.game.combat.hd.EffectShapeCatalog;
 import legend.game.combat.hd.HdEffectSpriteLogger;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.game.tmd.TmdObjTable1c;
 import legend.core.renderer.Translucency;
@@ -56,8 +58,11 @@ public class LmbAnimationEffect5c implements Effect<EffectManagerParams.AnimType
   /** Related to processing type 2 LMBs */
   private static final byte[] lmbType2TransformationData_8011a048 = new byte[0x300];
 
+  private record SpriteHint(int shape, float[] rect, int clutX, int clutY, int usedClutMask) { }
+
   /** Needed to track queue depths for poly renderer */
   private final FloatList zDepths = new FloatArrayList();
+  private final java.util.List<SpriteHint> spriteHints = new java.util.ArrayList<>();
   private final Vector3f worldCoords = new Vector3f();
   private final Vector2f screenCoords = new Vector2f();
   private final MV w2sTransform = new MV();
@@ -234,15 +239,31 @@ public class LmbAnimationEffect5c implements Effect<EffectManagerParams.AnimType
         .uv(u + w - 1, v + h - 1);
 
       final int translucency = (manager.params_10.flags_00 >>> 30 & 1) != 0 ? manager.params_10.flags_00 >>> 28 & 0b11 : -1;
+      final int vramX = effect.metrics_54.u_00 & 0x3c0;
+      final int vramY = (effect.metrics_54.v_02 & 0x100) != 0 ? 256 : 0;
+      final int clutX = (clut & 0b111111) * 16;
+      final int clutY = clut >>> 6;
+      SpriteHint hint = null;
       if(translucency >= 0) {
         cmd.translucent(Translucency.of(translucency));
         effect.builder.translucency(Translucency.of(translucency));
+        if(HdEffects.isSmooth()) {
+          final float[] rect = HdEffects.normalizeSpriteRect(u, v, w, h);
+          final int shape = HdEffects.isMath() && GPU != null
+            ? HdEffects.resolveSpriteShape(GPU, u, v, w, h, vramX, vramY, clutX, clutY)
+            : 0;
+          if(HdEffects.allowsMathTranslucency(shape, translucency)) {
+            final int mask = shape >= EffectShapeCatalog.BASE_SHAPE_ID && GPU != null
+              ? HdEffects.resolveSpriteUsedClutMask(GPU, u, v, w, h, vramX, vramY, clutX, clutY)
+              : 0;
+            hint = new SpriteHint(shape, rect, clutX, clutY, mask);
+          } else {
+            hint = new SpriteHint(0, rect, clutX, clutY, 0);
+          }
+        }
       }
+      effect.spriteHints.add(hint);
       if(HdEffectSpriteLogger.ENABLED) {
-        final int vramX = effect.metrics_54.u_00 & 0x3c0;
-        final int vramY = (effect.metrics_54.v_02 & 0x100) != 0 ? 256 : 0;
-        final int clutX = (clut & 0b111111) * 16;
-        final int clutY = clut >>> 6;
         HdEffectSpriteLogger.log("LmbAnimationEffect5c", u, v, w, h, vramX, vramY, clutX, clutY, translucency, r - l, b - t, colour.x, colour.y, colour.z);
       }
 
@@ -914,12 +935,24 @@ public class LmbAnimationEffect5c implements Effect<EffectManagerParams.AnimType
       for(int i = 0; i < this.zDepths.size(); i++) {
         this.transforms.identity();
         this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), this.zDepths.getFloat(i));
-        RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+        final QueuedModelStandard model = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
           .vertices(i * 6, 6);
+        final SpriteHint hint = i < this.spriteHints.size() ? this.spriteHints.get(i) : null;
+        if(hint != null) {
+          if(hint.shape() > 0) {
+            model.mathSprite(hint.shape(), hint.rect()[0], hint.rect()[1], hint.rect()[2], hint.rect()[3], hint.clutX(), hint.clutY());
+            if(hint.shape() >= EffectShapeCatalog.BASE_SHAPE_ID) {
+              model.spriteUsedClutMask(hint.usedClutMask());
+            }
+          } else {
+            model.smoothSprite(hint.rect()[0], hint.rect()[1], hint.rect()[2], hint.rect()[3]);
+          }
+        }
       }
 
       this.builder = null;
       this.zDepths.clear();
+      this.spriteHints.clear();
     }
   }
 
