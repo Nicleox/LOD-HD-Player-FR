@@ -1,6 +1,5 @@
 """Tests de construire.py sur un petit dépôt inventé : python3 -m unittest discover -s tools/french"""
 import hashlib
-import io
 import json
 import os
 import shutil
@@ -34,10 +33,9 @@ class Depot(unittest.TestCase):
         self.base = Path(dossier.name)
         self.depot = self.base / "l'essai é"
         self.sorties = 0
-        for cible, valeur in (('MOTS_PRIVES', ('jeanmachin',)),):
-            corr = mock.patch.object(construire, cible, valeur)
-            corr.start()
-            self.addCleanup(corr.stop)
+        mots = mock.patch.object(construire, 'MOTS_PRIVES', ('jeanmachin',))
+        mots.start()
+        self.addCleanup(mots.stop)
         env = mock.patch.dict(os.environ, {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_AUTHOR_NAME': 't',
                                            'GIT_AUTHOR_EMAIL': 't@t', 'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@t'})
         env.start()
@@ -186,8 +184,12 @@ class Moteur(Depot):
 
     def test_plus_vieux_que_les_sources(self):
         jar = self.depot / construire.MOTEUR
-        os.utime(jar, ns=(1, (self.depot / 'src/main/java/legend/game/Main.java').stat().st_mtime_ns - 1))
+        source = 2 * 10**18
+        os.utime(self.depot / 'build.gradle', ns=(1, source))
+        os.utime(jar, ns=(1, source - 1))
         self.refuse('plus vieux')
+        os.utime(jar, ns=(1, source))
+        self.construire()
 
     def test_sources_changees_depuis(self):
         ancien = self.git('rev-parse', 'HEAD')
@@ -215,6 +217,16 @@ class Moteur(Depot):
                 self.moteur(ajouts={nom: octets})
                 self.refuse(nom)
 
+    def test_type_interdit_meme_dans_les_sources(self):
+        self.livrer('src/main/resources/french/video.mp4', b'x')
+        self.moteur(ajouts={'french/video.mp4': b'x'})
+        self.refuse('french/video.mp4')
+
+    def test_fichier_en_double(self):
+        with self.assertWarns(UserWarning), zipfile.ZipFile(self.depot / construire.MOTEUR, 'a') as z:
+            z.writestr('legend/game/Main.class', b'\xca\xfe')
+        self.refuse('deux fois')
+
     def test_incomplet(self):
         self.moteur(retirer=('french/disc-text.tsv',))
         self.refuse('french/disc-text.tsv')
@@ -229,8 +241,8 @@ class ListeBlanche(Depot):
         for nom in ('launcher/autre.ps1', 'launcher/noyau/Autre.ps1', 'launcher/images/video.mp4', 'launcher/images/sous/x.png', 'launcher/mod.jar',
                     'launcher/cinematiques/modele.safetensors'):
             with self.subTest(nom):
-                self.livrer(nom, b'x')
-                self.refuse(nom)
+                self.livrer(nom, BOM + b'x\r\n')
+                self.refuse(f"non prévu dans l'archive : {nom}")
                 self.git('rm', '-q', nom)
 
     def test_fichier_obligatoire_absent(self):
