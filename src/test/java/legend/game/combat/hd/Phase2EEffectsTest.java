@@ -148,6 +148,8 @@ class Phase2EEffectsTest {
       "GL_RGBA16F must use linear ADD so GL_ONE_MINUS_DST_COLOR cannot turn negative when dst > 1.0");
 
     final String hdr = Files.readString(Path.of("src/main/java/legend/core/renderer/HdrPipeline.java"));
+    assertTrue(hdr.contains("TextureInternalFormat.R11F_G11F_B10F"),
+      "HDR scene/bloom must use unsigned R11F_G11F_B10F so B_MINUS_F floors at 0.0 instead of erasing subsequent B_PLUS_F sparks");
     assertTrue(hdr.contains("this.tonemapOptions.hdrScene.set(0);"));
     assertTrue(hdr.contains("this.tonemapOptions.bloomTex.set(1);"));
     assertTrue(!hdr.contains("shader.uniformInt(\"bloomTex\").set("),

@@ -38,6 +38,7 @@ import static org.lwjgl.opengles.GLES20.glGenTextures;
 import static org.lwjgl.opengles.GLES20.glTexImage2D;
 import static org.lwjgl.opengles.GLES20.glTexParameteri;
 import static org.lwjgl.opengles.GLES20.glTexSubImage2D;
+import static org.lwjgl.opengles.GLES30.GL_R11F_G11F_B10F;
 import static org.lwjgl.opengles.GLES30.GL_R32UI;
 import static org.lwjgl.opengles.GLES30.GL_RED_INTEGER;
 import static org.lwjgl.opengles.GLES30.GL_RGB8;
@@ -99,6 +100,7 @@ public final class GlesTexture extends Texture {
       case RGB_8 -> GL_RGB8;
       case RGBA_8 -> GL_RGBA8;
       case RGBA_16F -> GL_RGBA16F;
+      case R11F_G11F_B10F -> GL_R11F_G11F_B10F;
       case R_32_UINT -> GL_R32UI;
       case DEPTH_COMPONENT -> GL_DEPTH_COMPONENT;
     };

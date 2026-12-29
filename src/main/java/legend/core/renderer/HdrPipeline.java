@@ -8,8 +8,13 @@ import javax.annotation.Nullable;
 import static legend.core.renderer.RenderEngine.loadShader;
 
 /**
- * Internal desktop-GL {@code GL_RGBA16F} HDR battle framebuffer + 4-level Dual-Kawase emissive bloom
+ * Internal desktop-GL unsigned HDR ({@code GL_R11F_G11F_B10F}) battle framebuffer + 4-level Dual-Kawase emissive bloom
  * + identity-preserving shoulder tone-mapping back to the standard {@code GL_RGBA8} render buffer.
+ * <p>
+ * Using unsigned {@code GL_R11F_G11F_B10F} (instead of signed {@code GL_RGBA16F}) keeps {@code B_MINUS_F}
+ * subtractive blending automatically floored at {@code 0.0} between draws — preventing dark spells like
+ * Rose's transform sphere from accumulating negative values that erase subsequent {@code B_PLUS_F} sparkles —
+ * while preserving full {@code [0, +65024]} HDR headroom at half the memory bandwidth.
  * <p>
  * Allocated lazily only when HDR is active ({@code HdEffects.isMath()} in battle on desktop GL),
  * leaving {@code ORIGINAL}, {@code SMOOTH}, GLES, UI, and non-battle paths untouched on {@code GL_RGBA8}.
@@ -149,7 +154,7 @@ final class HdrPipeline {
     this.releaseTargets();
     try {
       this.sceneTex = api.makeTexture(null, "HDR battle scene", w, h,
-        TextureInternalFormat.RGBA_16F, TextureDataFormat.RGBA, TextureDataType.FLOAT, true, true, false, false);
+        TextureInternalFormat.R11F_G11F_B10F, TextureDataFormat.RGB, TextureDataType.FLOAT, true, true, false, false);
       this.sceneTex.persistent = true;
       this.sceneFbo = api.makeFrameBuffer("HDR battle scene", new FrameBufferAttachment[] {
         new FrameBufferAttachment(FrameBufferAttachmentType.COLOUR, this.sceneTex),
@@ -164,7 +169,7 @@ final class HdrPipeline {
         this.bloomW[i] = lw;
         this.bloomH[i] = lh;
         final Texture tex = api.makeTexture(null, "HDR bloom " + i, lw, lh,
-          TextureInternalFormat.RGBA_16F, TextureDataFormat.RGBA, TextureDataType.FLOAT, true, true, false, false);
+          TextureInternalFormat.R11F_G11F_B10F, TextureDataFormat.RGB, TextureDataType.FLOAT, true, true, false, false);
         tex.persistent = true;
         this.bloomTex[i] = tex;
         this.bloomFbo[i] = api.makeFrameBuffer("HDR bloom " + i, new FrameBufferAttachment[] {
