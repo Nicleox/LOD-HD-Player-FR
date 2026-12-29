@@ -42,6 +42,7 @@ import legend.game.types.MoonMusic08;
 import legend.game.types.NewRootStruct;
 import legend.game.types.TmdAnimationFile;
 import legend.game.unpacker.FileData;
+import legend.game.unpacker.FrenchDiscs;
 import legend.game.unpacker.Loader;
 import legend.lodmod.LodEncounters;
 import legend.lodmod.LodMod;
@@ -58,6 +59,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -189,6 +191,8 @@ public class RetailSubmap extends Submap {
   private final Object cameraLock = new Object();
   private Texture backgroundTexture;
   private Rect4i backgroundRect;
+  /** The part of {@link #backgroundRect} that can be seen */
+  private Rect4i drawnRect;
   private Obj backgroundObj;
   private final MV backgroundTransforms = new MV();
   private Texture[] foregroundTextures;
@@ -985,6 +989,7 @@ public class RetailSubmap extends Submap {
     final SubmapEnvironmentTextureEvent event = EVENTS.postEvent(new SubmapEnvironmentTextureEvent(this.smap, gameState_800babc8, this, drgnBinIndex_800bc058, this.cut, this.envForegroundTextureCount_800cb580));
 
     this.backgroundRect = Rect4i.bound(rects);
+    this.drawnRect = FrenchDiscs.enabled() ? drawnArea(rects, this.envBackgroundTextureCount_800cb57c) : this.backgroundRect;
     final IntBuffer empty = BufferUtils.createIntBuffer(this.backgroundRect.w * this.backgroundRect.h);
 
     if(event.background != null) {
@@ -1061,6 +1066,22 @@ public class RetailSubmap extends Submap {
     }
 
     this.envTextures = null;
+  }
+
+  /**
+   * Some places have a foreground that is wider than their background. The original screen never showed that far, but a wider one does: there would be
+   * grass next to a black hole. Everything stops at the sides of the background instead.
+   */
+  static Rect4i drawnArea(final Rect4i[] rects, final int backgroundCount) {
+    final Rect4i all = Rect4i.bound(rects);
+    final Rect4i[] backgrounds = Arrays.stream(rects, 0, backgroundCount).filter(Objects::nonNull).toArray(Rect4i[]::new);
+
+    if(backgrounds.length == 0) {
+      return all;
+    }
+
+    final Rect4i background = Rect4i.bound(backgrounds);
+    return new Rect4i(background.x, all.y, background.w, all.h);
   }
 
   @Override
@@ -1366,7 +1387,7 @@ public class RetailSubmap extends Submap {
   @Override
   public void preDraw() {
     RENDERER.scissorStack.push();
-    RENDERER.scissorStack.setRescale(this.backgroundRect.x + Math.round(GPU.getOffsetX() + this.submapOffsetX_800cb560 + this.screenOffset.x), this.backgroundRect.y, this.backgroundRect.w, this.backgroundRect.h);
+    RENDERER.scissorStack.setRescale(this.drawnRect.x + Math.round(GPU.getOffsetX() + this.submapOffsetX_800cb560 + this.screenOffset.x), this.drawnRect.y, this.drawnRect.w, this.drawnRect.h);
   }
 
   @Override

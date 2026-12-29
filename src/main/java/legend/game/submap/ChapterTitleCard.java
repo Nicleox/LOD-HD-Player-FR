@@ -9,6 +9,7 @@ import legend.core.renderer.QuadBuilder;
 import legend.game.tim.Tim;
 import legend.core.renderer.Translucency;
 import legend.game.unpacker.FileData;
+import legend.game.unpacker.FrenchDiscs;
 import org.joml.Vector2f;
 
 import java.util.List;
@@ -25,6 +26,23 @@ public class ChapterTitleCard {
     RENDER,
     COMPLETE
   }
+
+  /**
+   * Where the number and the name are in their pictures and on the screen. The French discs have wider numbers ("Chapitre 1") and names that use
+   * the colours of the numbers.
+   *
+   * @param numberLeft From the left of the number to the origin
+   */
+  record Layout(int numberWidth, int numberLeft, int nameHeight, int nameClut) {
+    static final Layout RETAIL = new Layout(92, 58, 61, 508);
+    static final Layout FRENCH = new Layout(128, 76, 46, 510);
+
+    static Layout current() {
+      return FrenchDiscs.enabled() ? FRENCH : RETAIL;
+    }
+  }
+
+  private final Layout layout = Layout.current();
   private final int[] chapterCardDirs = {6670, 6671, 6672, 6673};
 
   private ChapterTitleState chapterTitleState_800c6708;
@@ -114,16 +132,16 @@ public class ChapterTitleCard {
       .vramPos(512, 256)
       .monochrome(1.0f)
       .uv(0, 64)
-      .uvSize(92, 36)
+      .uvSize(this.layout.numberWidth, 36)
       .posSize(1.0f, 1.0f)
       // Name
       .add()
       .bpp(Bpp.BITS_4)
-      .clut(512, 508)
+      .clut(512, this.layout.nameClut)
       .vramPos(512, 256)
       .monochrome(1.0f)
       .uv(0, 0)
-      .uvSize(256, 61)
+      .uvSize(256, this.layout.nameHeight)
       .posSize(1.0f, 1.0f)
       .build();
 
@@ -135,17 +153,17 @@ public class ChapterTitleCard {
       .vramPos(512, 256)
       .monochrome(1.0f)
       .uv(0, 64)
-      .uvSize(92, 36)
+      .uvSize(this.layout.numberWidth, 36)
       .posSize(1.0f, 1.0f)
       // Name
       .add()
       .bpp(Bpp.BITS_4)
       .translucency(Translucency.B_PLUS_F)
-      .clut(512, 508)
+      .clut(512, this.layout.nameClut)
       .vramPos(512, 256)
       .monochrome(1.0f)
       .uv(0, 0)
-      .uvSize(256, 61)
+      .uvSize(256, this.layout.nameHeight)
       .posSize(1.0f, 1.0f)
       .build();
 
@@ -157,17 +175,17 @@ public class ChapterTitleCard {
       .vramPos(512, 256)
       .monochrome(1.0f)
       .uv(0, 64)
-      .uvSize(92, 36)
+      .uvSize(this.layout.numberWidth, 36)
       .posSize(1.0f, 1.0f)
       // Name
       .add()
       .bpp(Bpp.BITS_4)
       .translucency(Translucency.B_PLUS_F)
-      .clut(512, 509)
+      .clut(512, this.layout.nameClut + 1)
       .vramPos(512, 256)
       .monochrome(1.0f)
       .uv(0, 0)
-      .uvSize(256, 61)
+      .uvSize(256, this.layout.nameHeight)
       .posSize(1.0f, 1.0f)
       .build();
 
@@ -179,17 +197,17 @@ public class ChapterTitleCard {
       .vramPos(512, 256)
       .monochrome(1.0f)
       .uv(0, 64)
-      .uvSize(92, 36)
+      .uvSize(this.layout.numberWidth, 36)
       .posSize(1.0f, 1.0f)
       // Name
       .add()
       .bpp(Bpp.BITS_4)
       .translucency(Translucency.B_MINUS_F)
-      .clut(512, 509)
+      .clut(512, this.layout.nameClut + 1)
       .vramPos(512, 256)
       .monochrome(1.0f)
       .uv(0, 0)
-      .uvSize(256, 61)
+      .uvSize(256, this.layout.nameHeight)
       .posSize(1.0f, 1.0f)
       .build();
   }
@@ -360,9 +378,9 @@ public class ChapterTitleCard {
         if(this.chapterTitleDropShadowOffset_800c670c.x != 0) {
           final Obj shadow = this.chapterTitleNum_800c6738 == 1 ? this.shadowBpf : this.shadowBmf;
 
-          left = this.chapterTitleDropShadowOffset_800c670c.x + this.chapterTitleOrigin_800c687c.x + this.chapterTitleNumberOffset_800c6714.x - 58;
+          left = this.chapterTitleDropShadowOffset_800c670c.x + this.chapterTitleOrigin_800c687c.x + this.chapterTitleNumberOffset_800c6714.x - this.layout.numberLeft;
           top = this.chapterTitleDropShadowOffset_800c670c.y + this.chapterTitleOrigin_800c687c.y + this.chapterTitleNumberOffset_800c6714.y - 66;
-          right = this.chapterTitleDropShadowOffset_800c670c.x + this.chapterTitleOrigin_800c687c.x - (this.chapterTitleNumberOffset_800c6714.x - 34);
+          right = this.chapterTitleDropShadowOffset_800c670c.x + this.chapterTitleOrigin_800c687c.x - (this.chapterTitleNumberOffset_800c6714.x - (this.layout.numberWidth - this.layout.numberLeft));
           bottom = this.chapterTitleDropShadowOffset_800c670c.y + this.chapterTitleOrigin_800c687c.y - (this.chapterTitleNumberOffset_800c6714.y + 30);
 
           //LAB_800e3b14
@@ -375,7 +393,7 @@ public class ChapterTitleCard {
           left = this.chapterTitleDropShadowOffset_800c670c.x + this.chapterTitleOrigin_800c687c.x - (this.chapterTitleNameOffset_800c671c.x + 140);
           top = this.chapterTitleDropShadowOffset_800c670c.y + this.chapterTitleOrigin_800c687c.y - (this.chapterTitleNameOffset_800c671c.y + 16);
           right = this.chapterTitleDropShadowOffset_800c670c.x + this.chapterTitleOrigin_800c687c.x + this.chapterTitleNameOffset_800c671c.x + 116;
-          bottom = this.chapterTitleDropShadowOffset_800c670c.y + this.chapterTitleOrigin_800c687c.y + this.chapterTitleNameOffset_800c671c.y + 45;
+          bottom = this.chapterTitleDropShadowOffset_800c670c.y + this.chapterTitleOrigin_800c687c.y + this.chapterTitleNameOffset_800c671c.y + this.layout.nameHeight - 16;
 
           this.transforms.scaling(right - left, bottom - top, 1.0f);
           this.transforms.transfer.set(GPU.getOffsetX() + left, GPU.getOffsetY() + top, 112.1f);
@@ -387,9 +405,9 @@ public class ChapterTitleCard {
         final Obj text = this.chapterTitleIsTranslucent_800c6724 ? this.textTransparent : this.text;
 
         //LAB_800e37a0
-        left = this.chapterTitleOrigin_800c687c.x + this.chapterTitleNumberOffset_800c6714.x - 58;
+        left = this.chapterTitleOrigin_800c687c.x + this.chapterTitleNumberOffset_800c6714.x - this.layout.numberLeft;
         top = this.chapterTitleOrigin_800c687c.y + this.chapterTitleNumberOffset_800c6714.y - 66;
-        right = this.chapterTitleOrigin_800c687c.x - (this.chapterTitleNumberOffset_800c6714.x - 34);
+        right = this.chapterTitleOrigin_800c687c.x - (this.chapterTitleNumberOffset_800c6714.x - (this.layout.numberWidth - this.layout.numberLeft));
         bottom = this.chapterTitleOrigin_800c687c.y - (this.chapterTitleNumberOffset_800c6714.y + 30);
 
         this.transforms.scaling(right - left, bottom - top, 1.0f);
@@ -401,7 +419,7 @@ public class ChapterTitleCard {
         left = this.chapterTitleOrigin_800c687c.x - (this.chapterTitleNameOffset_800c671c.x + 140);
         top = this.chapterTitleOrigin_800c687c.y - (this.chapterTitleNameOffset_800c671c.y + 16);
         right = this.chapterTitleOrigin_800c687c.x + this.chapterTitleNameOffset_800c671c.x + 116;
-        bottom = this.chapterTitleOrigin_800c687c.y + this.chapterTitleNameOffset_800c671c.y + 45;
+        bottom = this.chapterTitleOrigin_800c687c.y + this.chapterTitleNameOffset_800c671c.y + this.layout.nameHeight - 16;
 
         this.transforms.scaling(right - left, bottom - top, 1.0f);
         this.transforms.transfer.set(GPU.getOffsetX() + left, GPU.getOffsetY() + top, 112.0f);
