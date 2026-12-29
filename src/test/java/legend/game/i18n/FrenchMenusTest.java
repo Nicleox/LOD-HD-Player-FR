@@ -1,14 +1,17 @@
 package legend.game.i18n;
 
 import com.google.gson.JsonParser;
+import legend.game.Main;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.legendofdragoon.modloader.i18n.LangManager;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -63,6 +66,26 @@ class FrenchMenusTest {
     }
 
     assertTrue(missing.isEmpty(), "Missing from " + font + ": " + missing);
+  }
+
+  private static String shown(final Locale locale, final String key) throws IOException {
+    final LangManager.Access[] access = new LangManager.Access[1];
+    final LangManager lang = new LangManager(a -> access[0] = a);
+    access[0].loadLangOverrides(Path.of("lang"), locale);
+    access[0].addLangOverrides(FrenchMenus.menus(locale));
+    return lang.getTranslation(key);
+  }
+
+  /** This JVM's language is fr-CH, for which the mod loader finds no translation. It also loads English last, over any other language. */
+  @Test
+  void frenchDiscsStartInFrenchWhateverTheComputersLanguage() throws IOException {
+    assertEquals("introuvable", shown(Main.ORIGINAL_LOCALE, "unpacker.disk_not_found"));
+    assertEquals("Charger", shown(Main.ORIGINAL_LOCALE, "lod_core.ui.ingame_menu.load"));
+  }
+
+  @Test
+  void anotherLanguageCanStillBeChosen() throws IOException {
+    assertEquals("not found", shown(Locale.ENGLISH, "unpacker.disk_not_found"));
   }
 
   @Test

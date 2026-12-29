@@ -1226,6 +1226,8 @@ tasks.register('frenchTest', Test) {
   useJUnitPlatform()
   include '**/French*Test.class'
   systemProperty 'lod.discs', 'french'
+  systemProperty 'user.language', 'fr'
+  systemProperty 'user.country', 'CH'
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 

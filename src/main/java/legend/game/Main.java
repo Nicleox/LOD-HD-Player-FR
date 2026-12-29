@@ -30,7 +30,8 @@ import static legend.game.Scus94491BpeSegment_8005.submapCut_80052c30;
 import static legend.game.Scus94491BpeSegment_800b.gameState_800babc8;
 
 public final class Main {
-  public static final Locale ORIGINAL_LOCALE = Locale.getDefault();
+  /** The French discs start in French on any computer. Read from the property, since FrenchDiscs would start logging before it's configured. */
+  public static final Locale ORIGINAL_LOCALE = "french".equals(System.getProperty("lod.discs")) ? Locale.FRENCH : Locale.getDefault();
 
   static {
     System.setProperty("log4j.skipJansi", "false");
