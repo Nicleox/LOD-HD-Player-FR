@@ -52,8 +52,7 @@ Test 'Pack : coupé puis repris au même octet' {
 Test 'Pack : arrêté au milieu d''un gros fichier, il reprend la fois suivante sans rien perdre' {
   param($d)
   Avec-Pack $d { param($c)
-    function Start-Sleep { [IO.File]::WriteAllText([IO.Path]::Combine($d, 's.jsonl.annuler'), '') }
-    $script:S.Etat.Coupes[4] = 300000; $vu = $false
+    $script:S.Etat.Annuler = [IO.Path]::Combine($d, 's.jsonl.annuler'); $script:S.Etat.Coupes[4] = 300000; $vu = $false
     try { [void](Install-Pack4K $c (Get-DemandePack)) } catch [OperationCanceledException] { $vu = $true }
     Vrai $vu 'annulé'
     $e = Get-EtatPack4K $c; Egal $true $e.present; Egal $false $e.complet
@@ -96,7 +95,7 @@ Test 'Pack : la page web de Drive demande le fichier, et l''archive choisie term
 Test 'Pack : refus au milieu du téléchargement, le début est gardé' {
   param($d)
   Avec-Pack $d { param($c)
-    function Start-Sleep { $script:S.Etat.Html = @('/pack') }
+    $script:S.Etat.HtmlApres = @('/pack')
     $script:S.Etat.Coupes[4] = 610000; Refuse 'fichier-requis' { Install-Pack4K $c (Get-DemandePack @('decors')) }
     Controle-Contenus $c @('Disc1-4K/005.zip', 'Disc1-4K/006.zip'); Egal 2 (Read-Etat4K $c).Verifies.Count
   }

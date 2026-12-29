@@ -76,19 +76,24 @@ function Read-Lecteur($Lecteur, [byte[]]$Tampon, [int]$Place, [long]$Max) {
   if ($n -le 0) { Stop-Archive 'il est incomplet' }
   while ($true) {
     Test-Annulation
+    $lu = 0
     try {
       if (!$Lecteur.Flux) { $Lecteur.Flux = Open-Plage $Lecteur.Source $Lecteur.Position ($Lecteur.Fin - $Lecteur.Position) }
-      if ($Lecteur.Source.Genre -eq 'fichier') { $lu = $Lecteur.Flux.Read($Tampon, $Place, $n) }
-      else {
-        $lecture = $Lecteur.Flux.ReadAsync($Tampon, $Place, $n)
+      # Le réseau donne de petits morceaux : on remplit le tampon avant de le rendre, sinon PowerShell devient le frein.
+      $flux = $Lecteur.Flux
+      while ($lu -lt $n) {
+        $lecture = $flux.ReadAsync($Tampon, $Place + $lu, $n - $lu)
         if (!$lecture.Wait(60000)) { throw (New-Object IO.IOException('Le serveur ne répond plus')) }
-        $lu = $lecture.Result
+        $morceau = $lecture.Result
+        if ($morceau -le 0) { throw (New-Object IO.IOException('Le fichier s''arrête trop tôt')) }
+        $lu += $morceau
       }
-      if ($lu -le 0) { throw (New-Object IO.IOException('Le fichier s''arrête trop tôt')) }
       $Lecteur.Position += $lu
       $Lecteur.Echecs = 0
       return $lu
     } catch {
+      # Ce qui est arrivé avant la coupure est bon à prendre. L'appel suivant rouvrira la suite.
+      if ($lu) { Close-Lecteur $Lecteur; $Lecteur.Position += $lu; $Lecteur.Echecs = 0; return $lu }
       $e = $_.Exception
       while ($e.InnerException) { $e = $e.InnerException }
       Close-Lecteur $Lecteur
