@@ -3,6 +3,7 @@ package legend.game.i18n;
 import legend.game.unpacker.ChineseDiscs;
 import legend.game.unpacker.DevelopmentAssetSource;
 import legend.game.unpacker.FileData;
+import legend.game.unpacker.FrenchDiscs;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -114,6 +115,10 @@ public final class ChineseMenus {
 
   /** For English text that's written in the code. Pass it through here when it's displayed, not where it's stored or compared. */
   public static String text(final String english) {
+    if(FrenchDiscs.enabled() && english != null) {
+      return FrenchMenus.text(english);
+    }
+
     if(!ChineseDiscs.enabled() || english == null) {
       return english;
     }
@@ -122,12 +127,16 @@ public final class ChineseMenus {
   }
 
   public static String monster(final int id, final String english) {
+    if(FrenchDiscs.enabled()) {
+      return FrenchMenus.monster(id, english);
+    }
+
     return ChineseDiscs.enabled() ? menus().getOrDefault("monster." + id, english) : english;
   }
 
   /** Saves keep their English names on disk ("Seles 3"), so that they stay readable without the Chinese discs */
   public static String saveName(final String name) {
-    if(!ChineseDiscs.enabled()) {
+    if(!ChineseDiscs.enabled() && !FrenchDiscs.enabled()) {
       return name;
     }
 

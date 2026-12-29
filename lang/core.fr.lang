@@ -169,11 +169,11 @@ lod_core.ui.too_many_items.sort=Trier
 
 lod_core.ui.shop.category_buy=Acheter
 lod_core.ui.shop.category_sell=Vendre
-lod_core.ui.shop.category_carried=Possédés
-lod_core.ui.shop.category_leave=Sortir
+lod_core.ui.shop.category_carried=Porté
+lod_core.ui.shop.category_leave=Quitter
 lod_core.ui.shop.items=Objets
 lod_core.ui.shop.equipment=Équipement
-lod_core.ui.shop.goods=Biens
+lod_core.ui.shop.goods=Collection
 lod_core.ui.shop.gold=Or
 lod_core.ui.shop.not_enough_gold=Pas assez d'or
 lod_core.ui.shop.carrying=Possédés : %d
@@ -191,23 +191,23 @@ lod_core.ui.shop.you_have_nothing_to_sell=Vous n'avez rien\nà vendre
 lod_core.ui.ingame_menu.use_item=Utiliser
 lod_core.ui.ingame_menu.equipment=Équipement
 lod_core.ui.ingame_menu.inventory=Inventaire
-lod_core.ui.ingame_menu.goods=Biens
+lod_core.ui.ingame_menu.goods=Collection
 lod_core.ui.ingame_menu.mogul_dabas=Creuser
 lod_core.ui.ingame_menu.quit=Quitter
 lod_core.ui.ingame_menu.quit_confirm=Revenir au menu principal ?
-lod_core.ui.ingame_menu.status=Statut
-lod_core.ui.ingame_menu.additions=Additions
+lod_core.ui.ingame_menu.status=Situation
+lod_core.ui.ingame_menu.additions=Combos
 lod_core.ui.ingame_menu.replace=Remplacer
 lod_core.ui.ingame_menu.options=Options
 lod_core.ui.ingame_menu.load=Charger
 lod_core.ui.ingame_menu.save=Sauver
 
-lod_core.ui.additions.no_additions=Aucune addition disponible
+lod_core.ui.additions.no_additions=Pas de combo disponible
 
 lod_core.ui.equipment.unequip=Retirer
 
-lod_core.ui.post_battle.addition_unlocked=Nouvelle addition
-lod_core.ui.post_battle.spell_unlocked=Nouveau sort
+lod_core.ui.post_battle.addition_unlocked=Nouveau combo
+lod_core.ui.post_battle.spell_unlocked=Nouvelle magie
 
 lod_core.ui.item_list.items=Objets
 lod_core.ui.item_list.equipment=Équipement
@@ -216,7 +216,7 @@ lod_core.ui.item_list.discard=Jeter
 lod_core.ui.item_list.back=Retour
 lod_core.ui.item_list.discard_confirm=Jeter ?
 
-lod_core.ui.goods.goods=Biens
+lod_core.ui.goods.goods=Collection
 
 # Core items
 lod_core.items.nothing.name=Rien
@@ -342,19 +342,19 @@ lod_core.config.encounter_rate.RETAIL=Originale
 lod_core.config.encounter_rate.AVERAGE=Moyenne
 lod_core.config.encounter_rate.INTENDED=Prévue
 lod_core.config.encounter_rate.NONE=Aucun combat
-lod_core.config.addition_mode.label=Mode des additions
+lod_core.config.addition_mode.label=Mode des combos
 lod_core.config.addition_mode.NORMAL=Normal
 lod_core.config.addition_mode.AUTOMATIC=Automatique
-lod_core.config.auto_dragoon_addition.label=Addition Dragoon automatique
-lod_core.config.addition_overlay_mode.label=Affichage des additions
-lod_core.config.addition_overlay_mode.help=Sans viseur : montre seulement le carré central\nRien : retire tout l'affichage des additions
+lod_core.config.auto_dragoon_addition.label=Combo Dragoon automatique
+lod_core.config.addition_overlay_mode.label=Affichage des combos
+lod_core.config.addition_overlay_mode.help=Sans viseur : montre seulement le carré central\nRien : retire tout l'affichage des combos
 lod_core.config.addition_overlay_mode.FULL=Normal
 lod_core.config.addition_overlay_mode.PARTIAL=Sans viseur
 lod_core.config.addition_overlay_mode.OFF=Rien
-lod_core.config.addition_overlay_size.label=Taille du viseur des additions
-lod_core.config.addition_overlay_size.help=Règle la taille du viseur affiché pendant les additions.\nNote : un grand viseur rend souvent les additions plus faciles.
-lod_core.config.addition_timing_window.label=Tolérance des additions
-lod_core.config.addition_timing_window.help=Règle le temps accordé pour appuyer pendant une addition.\n100%% = difficulté originale, 200%% = deux fois plus de temps (plus facile), etc.
+lod_core.config.addition_overlay_size.label=Taille du viseur des combos
+lod_core.config.addition_overlay_size.help=Règle la taille du viseur affiché pendant les combos.\nNote : un grand viseur rend souvent les combos plus faciles.
+lod_core.config.addition_timing_window.label=Tolérance des combos
+lod_core.config.addition_timing_window.help=Règle le temps accordé pour appuyer pendant un combo.\n100%% = difficulté originale, 200%% = deux fois plus de temps (plus facile), etc.
 lod_core.config.transformation_mode.label=Transformation en Dragoon
 lod_core.config.transformation_mode.NORMAL=Normale
 lod_core.config.transformation_mode.SHORT=Courte

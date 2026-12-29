@@ -6,6 +6,7 @@ import org.apache.logging.log4j.Logger;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,6 +30,9 @@ public final class FrenchDiscs {
   public static final String MARKER = ChineseDiscs.MARKER;
   public static final String MARKER_VALUE = "sces-03044-fr-v1";
 
+  /** The unpacked main program, which has some of the menu text */
+  public static final String ENGINE = "engine";
+
   // Where the images and the shadow model are in the unpacked main program
   static final int SHADOW_CTMD = 0x3dc;
   static final int SHADOW_ANIM = 0x528;
@@ -38,7 +42,7 @@ public final class FrenchDiscs {
 
   /** The character that each code on the discs stands for */
   private static final String CHARACTERS =
-    " !\"#$'()*+,-./0123456789:;?" +
+    " !\"%&'()*+,-./0123456789:;?" +
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
     "\u00ab\u00bb_" +
     "abcdefghijklmnopqrstuvwxyz" +
@@ -70,6 +74,45 @@ public final class FrenchDiscs {
   /** Runs once all files are on disk */
   static void finish(final Path root) throws IOException {
     Files.writeString(root.resolve(MARKER), MARKER_VALUE);
+  }
+
+  // Battle letters
+
+  /** The big letters of addition names. In the texture on the French discs, these follow the ones that the US discs have. */
+  private static final String ACCENTED_BATTLE_LETTERS = "\u00dc\u00e1\u00e4\u00e2\u00e9\u00ea\u00ef\u00f1\u00f3\u00f6\u00fb_.,";
+  private static final int[] ACCENTED_BATTLE_LETTER_WIDTHS = {-1, 1, 1, 1, 1, 1, 5, 1, 1, 1, 1, -1, 2, 2};
+
+  /** @return the characters in the order of the texture, up to the first 0 */
+  public static int[] battleLetters(final int[] us) {
+    if(!ENABLED) {
+      return us;
+    }
+
+    final int count = battleLetterCount(us);
+    final int[] letters = Arrays.copyOf(us, Math.max(us.length, count + ACCENTED_BATTLE_LETTERS.length() + 1));
+    for(int i = 0; i < ACCENTED_BATTLE_LETTERS.length(); i++) {
+      letters[count + i] = ACCENTED_BATTLE_LETTERS.charAt(i);
+    }
+    letters[count + ACCENTED_BATTLE_LETTERS.length()] = 0;
+    return letters;
+  }
+
+  public static int[] battleLetterWidths(final int[] us) {
+    if(!ENABLED) {
+      return us;
+    }
+
+    final int[] widths = Arrays.copyOf(us, us.length + ACCENTED_BATTLE_LETTER_WIDTHS.length);
+    System.arraycopy(ACCENTED_BATTLE_LETTER_WIDTHS, 0, widths, us.length, ACCENTED_BATTLE_LETTER_WIDTHS.length);
+    return widths;
+  }
+
+  private static int battleLetterCount(final int[] letters) {
+    int count = 0;
+    while(letters[count] != 0) {
+      count++;
+    }
+    return count;
   }
 
   // Text

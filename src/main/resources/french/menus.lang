@@ -1,0 +1,15 @@
+# French versions of texts that are written in the code, for which the discs have none. Used only with -Dlod.discs=french.
+text.,\ SP\:=, SP :
+text.,\ damage\:=, dégâts :
+text.<default>=<par défaut>
+text.Hits\:=Coups :
+text.Load\ Game=Charger
+text.New\ Campaign=Nouvelle partie
+text.No=Non
+text.Turn\ Order=Ordre
+text.Unknown=Inconnu
+text.Unknown\ Chapter=Chapitre inconnu
+text.Unknown\ Location=Lieu inconnu
+text.Yes=Oui
+text.Intro\ Forest=Forêt
+lod.items.enemy_healing_potion.name=Potion ennemie

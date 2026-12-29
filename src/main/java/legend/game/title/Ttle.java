@@ -28,8 +28,10 @@ import legend.core.renderer.SubmapWidescreenMode;
 import legend.core.renderer.Texture;
 import legend.core.renderer.Translucency;
 import legend.core.tags.Tag;
+import legend.game.Main;
 import legend.game.EngineState;
 import legend.game.i18n.ChineseMenus;
+import legend.game.i18n.FrenchMenus;
 import legend.game.i18n.ChineseScript;
 import legend.game.i18n.I18n;
 import legend.game.inventory.WhichMenu;
@@ -54,6 +56,7 @@ import legend.game.types.GsRVIEW2;
 import legend.game.types.MessageBoxResult;
 import legend.game.types.MessageBoxType;
 import legend.game.unpacker.ChineseDiscs;
+import legend.game.unpacker.FrenchDiscs;
 import legend.game.unpacker.FileData;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -464,6 +467,18 @@ public class Ttle extends EngineState<Ttle> {
         return;
       } catch(final IOException | RuntimeException e) {
         LOGGER.error("Failed to load the Chinese title menu, using the English one", e);
+      }
+    }
+
+    if(FrenchDiscs.enabled() && Main.ORIGINAL_LOCALE.getLanguage().equals("fr")) {
+      try {
+        this.menuTextTex = Texture.filteredPngBytes("Menu", FrenchMenus.titleMenu());
+        this.menuTextWidth = FrenchMenus.TITLE_MENU_WIDTHS;
+        this.updateHotkeyX = FrenchMenus.TITLE_HOTKEY_X;
+        this.memcardHotkeyX = FrenchMenus.TITLE_MEMCARD_HOTKEY_X;
+        return;
+      } catch(final IOException | RuntimeException e) {
+        LOGGER.error("Failed to load the French title menu, using the English one", e);
       }
     }
 

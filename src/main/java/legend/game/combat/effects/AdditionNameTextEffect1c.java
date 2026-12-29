@@ -10,6 +10,7 @@ import legend.game.scripting.ScriptState;
 import legend.game.scripting.ScriptedObject;
 import legend.core.renderer.Translucency;
 import legend.game.unpacker.ChineseDiscs;
+import legend.game.unpacker.FrenchDiscs;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
@@ -51,9 +52,9 @@ public class AdditionNameTextEffect1c implements ScriptedObject {
     return GameEngine.DEFAULT_FONT;
   }
 
-  /** Only ever true with the Chinese discs */
+  /** Only ever true with the Chinese or French discs */
   public static boolean usesFont(final char chr) {
-    return ChineseDiscs.enabled() && !isBattleLetter(chr);
+    return (ChineseDiscs.enabled() || FrenchDiscs.enabled()) && !isBattleLetter(chr);
   }
 
   static boolean isBattleLetter(final char chr) {

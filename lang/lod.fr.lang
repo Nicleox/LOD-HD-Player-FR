@@ -32,7 +32,7 @@ lod.battle_actions.transform.name.0=Redevenir humain maintenant
 lod.battle_actions.transform.name.1=Redevenir humain après le tour
 lod.battle_actions.special.name=Spécial
 lod.battle_actions.d_attack.name=Attaque
-lod.battle_actions.additions.name=Changer d'addition
+lod.battle_actions.additions.name=Changer de combo
 
 # Statuses
 lod.status.poison.name=Poison
@@ -67,7 +67,7 @@ lod.input_actions.smap_save.name=Lieu : nouvelle sauvegarde
 lod.input_actions.bttl_attack.name=Combat : attaque
 lod.input_actions.bttl_counter.name=Combat : contre-attaque
 lod.input_actions.bttl_rotate_camera.name=Combat : changer de caméra
-lod.input_actions.bttl_additions.name=Combat : changer d'addition
+lod.input_actions.bttl_additions.name=Combat : changer de combo
 lod.input_actions.bttl_transform.name=Combat : transformation
 lod.input_actions.bttl_special.name=Combat : spécial
 lod.input_actions.bttl_escape.name=Combat : fuite

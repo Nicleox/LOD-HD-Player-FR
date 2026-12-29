@@ -2,7 +2,9 @@ package legend.game.i18n;
 
 import com.google.gson.JsonParser;
 import legend.game.Main;
+import legend.game.types.LodString;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.legendofdragoon.modloader.i18n.LangManager;
@@ -12,11 +14,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -86,6 +90,51 @@ class FrenchMenusTest {
   @Test
   void anotherLanguageCanStillBeChosen() throws IOException {
     assertEquals("not found", shown(Locale.ENGLISH, "unpacker.disk_not_found"));
+  }
+
+  /** Made-up files laid out like the discs' */
+  private static Path discs(final Path root, final String text) throws IOException {
+    final int[] codes = IntStream.concat(text.chars().map(chr -> LodString.toLodChar((char)chr)), IntStream.of(0xa0ff)).toArray();
+    final byte[] file = new byte[0xe1000];
+    for(final String row : Files.readAllLines(Path.of("src/main/resources/french/disc-text.tsv"))) {
+      if(!row.startsWith("#")) {
+        final int offset = Integer.parseInt(row.split("\t")[2], 16);
+        for(int i = 0; i < codes.length; i++) {
+          final int code = codes[i] >= 0x9000 && codes[i] < 0xa000 ? 0 : codes[i];
+          file[offset + i * 2] = (byte)code;
+          file[offset + i * 2 + 1] = (byte)(code >> 8);
+        }
+      }
+    }
+
+    Files.createDirectories(root.resolve("OVL"));
+    for(final String name : List.of("S_ITEM", "S_BTLD", "WMAP", "BTTL")) {
+      Files.write(root.resolve("OVL").resolve(name + ".OV_"), file);
+    }
+    Files.write(root.resolve("engine"), file);
+    return root;
+  }
+
+  @Test
+  void namesAreReadFromTheDiscs(@TempDir final Path root) throws IOException {
+    final Map<String, String> texts = FrenchMenus.readDiscText(discs(root, " \u00e9\u00f4 \n\u00fb"));
+    assertEquals("\u00e9\u00f4\n\u00fb", texts.get("lod.equipment.broad_sword.name"));
+    assertEquals("\u00e9\u00f4\n\u00fb", texts.get("monster.0"));
+  }
+
+  @Test
+  void everyNameHasAPlaceOnTheDiscsOrATranslation() throws IOException {
+    final Set<String> available = Files.readAllLines(Path.of("src/main/resources/french/disc-text.tsv")).stream().map(row -> row.split("\t")[0]).collect(Collectors.toCollection(TreeSet::new));
+    available.addAll(read("src/main/resources/french/menus.lang").stringPropertyNames());
+    final Properties english = read("src/main/resources/lod/lang/en.lang");
+    assertEquals(Set.of(), english.stringPropertyNames().stream().filter(key -> ON_DISC.matcher(key).matches() && !english.getProperty(key).isBlank() && !available.contains(key)).collect(Collectors.toCollection(TreeSet::new)));
+  }
+
+  @Test
+  void textInTheCodeIsTranslated() {
+    assertEquals("Oui", ChineseMenus.text("Yes"));
+    assertEquals("Not translated", ChineseMenus.text("Not translated"));
+    assertEquals("Nouvelle partie 3", ChineseMenus.saveName("New Campaign 3"));
   }
 
   @Test

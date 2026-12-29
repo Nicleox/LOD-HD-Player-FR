@@ -1428,6 +1428,7 @@ public final class Unpacker {
 
     if(FrenchDiscs.enabled()) {
       FrenchDiscs.checkEngine(node.data);
+      transformations.addNode(FrenchDiscs.ENGINE, node.data);
       transformations.addNode("shadow.ctmd", node.data.slice(FrenchDiscs.SHADOW_CTMD, 0x14c));
       transformations.addNode("shadow.anim", node.data.slice(FrenchDiscs.SHADOW_ANIM, 0x28));
       transformations.addNode("shadow.tim", getTimSize(node.data.slice(FrenchDiscs.SHADOW_TIM)));
