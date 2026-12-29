@@ -1,0 +1,140 @@
+﻿. ([IO.Path]::Combine($PSScriptRoot, 'Faux.ps1'))
+
+Test 'Installer : tout, puis de nouveau sans rien refaire' {
+  param($d)
+  $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  $script:Lien = 0; function New-Raccourci { $script:Lien++ }
+  New-Dossier "$($c.Etat)/saves"; [IO.File]::WriteAllText("$($c.Etat)/saves/a.dsav", 'partie')
+  $e = Install-Tout $c @{ disques = @($r.Images); pack4k = $null; raccourci = $true }
+  Egal $true $e.installe; Egal @('ReleaseExtraction', 'Controle') @(Get-Appels); Egal 1 $script:Lien
+  Egal ([ordered]@{ moteur = '1.0'; hd = '0.3-beta'; java = '25.0+2'; severed = '3.0'; pack4k = $null }) (Read-Json $c.Installation).versions; Egal 'sces-03044-fr-v1' (Read-Json $c.Installation).disques
+  # Le paquet : seulement ce qui sert.
+  $hd = "$($c.Hd)/0.3-beta"
+  Egal @('assets', 'lib', 'notices') @(Get-ChildItem -LiteralPath "$hd/runtime" | Sort-Object Name | ForEach-Object Name)
+  Egal @('distribution-index.json', 'runtime', 'state') @(Get-ChildItem -LiteralPath $hd | Sort-Object Name | ForEach-Object Name)
+  Egal 'modele' ([IO.File]::ReadAllText("$hd/runtime/assets/b/mesh.bin")); Egal 'chester' ([IO.File]::ReadAllText("$hd/state/patches/replacements/chester.tim"))
+  # L'état : fichiers gérés, textes français, sauvegarde intacte.
+  foreach ($f in @('.hd-state-v1', 'sc-hd-m3-2b'), @('lang/core.fr.lang', 'fr'), @('gfx/intro.mp4', 'intro'), @('saves/a.dsav', 'partie')) { Egal $f[1] ([IO.File]::ReadAllText("$($c.Etat)/$($f[0])")) $f[0] }
+  # Les disques : la marque des corrections, plus de dossier provisoire, archives effacées.
+  Egal '1.0|0.3-beta' ([IO.File]::ReadAllText("$($c.Fichiers)/patches/moteur.txt")); Egal $false ([IO.Directory]::Exists("$($c.Racine)/disques.tmp")); Egal @('files') @(Get-ChildItem -LiteralPath $c.Disques | ForEach-Object Name)
+  Egal 0 @(Get-ChildItem -LiteralPath $c.Telechargements).Count
+  # Les arguments de l'extraction, disques dans l'ordre.
+  $a = Get-Arguments 'ReleaseExtraction'; Vrai ($a -ccontains '-Dlod.discs=french') 'french'; Vrai ($a -ccontains "../moteur/1.0/lod-fr.jar$([IO.Path]::PathSeparator)../hd/0.3-beta/runtime/lib/*") 'classpath'
+  Egal @(@("$($c.Racine)$([IO.Path]::DirectorySeparatorChar)disques.tmp") + $r.Images) @($a[-5..-1] | ForEach-Object { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) })
+  # Le suivi.
+  $s = Lire-Suivi "$d/s.jsonl"; Egal @('java', 'severed', 'hd', 'disques', 'etat', 'controle', 'raccourci') @($s | Where-Object type -eq 'etape' | ForEach-Object id); Egal @(1, 2, 3, 4, 5, 6, 7) @($s | Where-Object type -eq 'etape' | ForEach-Object n)
+  $p = @($s | Where-Object { $_.type -eq 'progres' -and $_.id -eq 'disques' })[-1]; Egal 2 $p.fait 'patches et tmp ne comptent pas'; Egal 114279 $p.total; Egal 'elements' $p.unite
+  Vrai (@($s | Where-Object { $_.type -eq 'info' -and $_.texte -cmatch '^Place nécessaire' }).Count -eq 1) 'place dite'
+  # De nouveau, sans les disques : rien n'est refait.
+  $e = Install-Tout $c @{ disques = @() }; Egal $true $e.installe; Egal 2 @(Get-Appels).Count
+}
+Test 'Installer : les disques sont contrôlés avant tout travail' {
+  param($d)
+  $r = New-FausseRacine $d
+  Refuse 'disques' { Install-Tout $r.C @{ disques = @($r.Images[0..2]) } }
+  Egal $false ([IO.Directory]::Exists($r.C.Java))
+}
+Test 'Installer : lecture des disques en échec, puis reprise à cette étape' {
+  param($d)
+  $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Initialize-Suivi "$d/s.jsonl"
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  Set-Panne $d 'erreur'
+  $x = $null; try { Install-Tout $c @{ disques = @($r.Images) } } catch { $x = $_.Exception }
+  Egal 'extraction' $x.Data['code']; Vrai ($x.Message -cmatch 'édition française') $x.Message; Vrai ($x.Data['aide'] -cmatch 'Journal : .*disques-.*\.log') $x.Data['aide']
+  Egal $false ([IO.Directory]::Exists("$($c.Racine)/disques.tmp")); Egal $false ([IO.File]::Exists($c.Installation)); Egal $false (Get-EtatInstallation $c).installe
+  Set-Panne $d 'incomplet'; Refuse 'extraction' { Install-Tout $c @{ disques = @($r.Images) } }; Egal $false ([IO.Directory]::Exists($c.Disques))
+  # Les archives sont effacées et l'adresse ne répond pas : seule la reprise peut réussir.
+  Set-Panne $d ''; Egal $true (Install-Tout $c @{ disques = @($r.Images) }).installe
+}
+Test 'Installer : annuler arrête Java et nettoie' {
+  param($d)
+  $r = New-FausseRacine $d; New-FauxJava "$d/faux/java.exe"; Initialize-Suivi "$d/s.jsonl"; Set-Panne $d 'lent'
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  $vu = $false; $t = [Diagnostics.Stopwatch]::StartNew(); try { Install-Tout $r.C @{ disques = @($r.Images) } } catch [OperationCanceledException] { $vu = $true }
+  Vrai $vu 'annulé'; Vrai ($t.Elapsed.TotalSeconds -lt 30) 'sans attendre Java'
+  Egal $null (Get-Process -Id ([int][IO.File]::ReadAllText("$env:FAUX_NOTES.pid")) -ErrorAction SilentlyContinue); Egal $false ([IO.Directory]::Exists("$($r.C.Racine)/disques.tmp"))
+}
+Test 'Installer : le contrôle final refusé n''inscrit rien' {
+  param($d)
+  $r = New-FausseRacine $d; New-FauxJava "$d/faux/java.exe"; Set-Panne $d 'refus'; Initialize-Suivi "$d/s.jsonl"
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  Refuse 'controle' { Install-Tout $r.C @{ disques = @($r.Images) } }; Egal $false ([IO.File]::Exists($r.C.Installation))
+}
+Test 'Installer : pas assez de place, chemin trop long, lien' {
+  param($d)
+  $r = New-FausseRacine $d; $script:Demande = 0
+  function Assert-Espace($Chemin, $Octets) { $script:Demande = $Octets; Stop-Tache 'espace' 'x' }
+  Refuse 'espace' { Install-Tout $r.C @{ disques = @($r.Images) } }; Vrai ($script:Demande -gt 4500000000) "$script:Demande"; Egal $false ([IO.Directory]::Exists($r.C.Java))
+  Refuse 'chemin-long' { Install-Tout (Get-Chemins ("$d/" + 'a' * 150)) $null }
+  function Get-AttributsFichier { return 0x410 }; Refuse 'racine-lien' { Install-Tout $r.C @{ disques = @($r.Images) } }
+}
+Test 'Place : moins ce qui est déjà là, plus le pack et son archive' {
+  param($d)
+  $r = New-FausseRacine $d; $v = Get-VersionsLivrees $r.C; $tout = Get-EspaceNecessaire $r.C $v @{}
+  Egal 2000 ((Get-EspaceNecessaire $r.C $v @{ pack4k = @{ choisi = $true; archive = $null } }) - $tout); Egal 1000 ((Get-EspaceNecessaire $r.C $v @{ pack4k = @{ choisi = $true; archive = 'x.zip' } }) - $tout)
+  [IO.File]::Delete("$($r.C.Telechargements)/hd.zip"); Egal ([long]$v.hd.octets) ((Get-EspaceNecessaire $r.C $v @{}) - $tout)
+  New-Dossier $r.C.Fichiers; [IO.File]::WriteAllText("$($r.C.Fichiers)/version", '5'); [IO.File]::WriteAllText("$($r.C.Fichiers)/disc-region", 'sces-03044-fr-v1')
+  Vrai ((Get-EspaceNecessaire $r.C $v @{}) -lt 100000) 'disques déjà lus'
+}
+Test 'Installer : le pack 4K reçoit sa demande et règle les groupes' {
+  param($d)
+  $r = New-FausseRacine $d; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  $script:Pack = $null; function Install-Pack4K($Chemins, $Demande) { Vrai (Read-Json $Chemins.Installation).disques 'jeu déjà jouable'; $script:Pack = $Demande }
+  $e = Install-Tout $r.C @{ disques = @($r.Images); pack4k = @{ choisi = $true; archive = 'p.zip'; groupes = @('boss') } }
+  Egal 'p.zip' $script:Pack.archive; Egal @('boss') $e.reglages.pack4k.groupes
+}
+Test 'Paquet HD : contenu abîmé, fichier local inconnu ou format inconnu refusés, rien de laissé' {
+  param($d)
+  $r = New-FausseRacine $d; $c = $r.C; $z = "$($c.Telechargements)/p.zip"
+  New-PaquetHd $z @{} @{ 'modele' = 'mOdele' }; Refuse 'archive' { Install-Composant $c 'hd' (New-Composant $z '9') }; [IO.File]::Delete($z)
+  New-PaquetHd $z @{ 'runtime/../../x' = 'x' }; Install-Composant $c 'hd' (New-Composant $z '8')
+  New-PaquetHd $z @{ 'state/../../x' = 'x' }; Refuse 'chemin-refuse' { Install-Composant $c 'hd' (New-Composant $z '9') }; [IO.File]::Delete($z)
+  New-Zip $z @{ 'distribution-index.json' = '{"schema":"autre","files":[]}' }; Refuse 'paquet-hd' { Install-Composant $c 'hd' (New-Composant $z '9') }
+  Egal @('8') @(Get-ChildItem -LiteralPath $c.Hd | ForEach-Object Name)
+  Refuse 'paquet-hd' { Read-IndexHd ('{"schema":"sc-hd-content-addressed-v1","files":[{"path":"state/x","kind":"local","bytes":1,"sha256":"' + 'a' * 64 + '"}]}') }
+}
+Test 'Composants : moteur depuis l''archive publiée, gardée pour le launcher' {
+  param($d)
+  $c = (New-FausseRacine $d).C; $z = "$($c.Telechargements)/m.zip"
+  New-Zip $z ([ordered]@{ 'LOD-FR/launcher/Tache.ps1' = 'non'; 'LOD-FR/moteur/2.0/lod-fr.jar' = 'neuf'; 'LOD-FR/moteur/2.0/lang/core.fr.lang' = 'fr2' })
+  Install-Composant $c 'moteur' (New-Composant $z '2.0')
+  Egal @('empreintes.json', 'lang', 'lod-fr.jar') @(Get-ChildItem -LiteralPath "$($c.Moteur)/2.0" | Sort-Object Name | ForEach-Object Name); Egal $true ([IO.File]::Exists($z)); Egal $false ([IO.File]::Exists($c.Installation))
+  Refuse 'archive' { Install-Composant $c 'moteur' (New-Composant $z '3.0') }; Egal $false ([IO.Directory]::Exists("$($c.Moteur)/3.0"))
+  Refuse 'moteur-absent' { Install-Composant $c 'moteur' @{ version = '4.0'; nom = 'x' } }; Refuse 'version' { Install-Composant $c 'java' @{ version = '../x' } }; Refuse 'composant' { Install-Composant $c 'autre' @{ version = '1' } }
+}
+Test 'État géré : nouvelle version, anciens correctifs retirés, le reste intact' {
+  param($d)
+  $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c; $z = "$($c.Telechargements)/n.zip"
+  New-PaquetHd $z @{ 'state/patches/vieux.diff' = 'vieux'; 'state/patches/change.diff' = 'vieux' }; Install-Composant $c 'hd' (New-Composant $z '0.1'); Update-EtatGere $c '0.1' '1.0'
+  Egal 'vieux' ([IO.File]::ReadAllText("$($c.Etat)/patches/vieux.diff"))
+  [IO.File]::WriteAllText("$($c.Etat)/patches/change.diff", 'à moi'); [IO.File]::WriteAllText("$($c.Etat)/config.dcnf", 'reglages'); [IO.File]::WriteAllText("$($c.Etat)/lang/vieux.fr.lang", 'x'); [IO.File]::WriteAllText("$($c.Etat)/log4j2.xml", 'abîmé')
+  New-Dossier "$($c.Etat)/videos"; [IO.File]::WriteAllText("$($c.Etat)/videos/v.mp4", 'v')
+  Install-Composant $c 'hd' $v.hd; Update-EtatGere $c '0.3-beta' '1.0'
+  Egal $false ([IO.File]::Exists("$($c.Etat)/patches/vieux.diff")); Egal $false ([IO.File]::Exists("$($c.Etat)/lang/vieux.fr.lang"))
+  foreach ($f in @('patches/change.diff', 'à moi'), @('config.dcnf', 'reglages'), @('videos/v.mp4', 'v'), @('log4j2.xml', '<x/>')) { Egal $f[1] ([IO.File]::ReadAllText("$($c.Etat)/$($f[0])")) $f[0] }
+}
+Test 'Vérifier et réparer : modèles, Java, état, moteur, disques' {
+  param($d)
+  $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  Refuse 'pas-installe' { Test-Installation $c $null }
+  foreach ($n in 'java', 'hd') { [IO.File]::Copy("$($c.Telechargements)/$n.zip", "$d/$n.zip") }
+  [void](Install-Tout $c @{ disques = @($r.Images) })
+  $x = Test-Installation $c $null; Egal @() $x.problemes; Egal @() $x.repares; Egal 'native' (Get-Arguments 'Controle')[-2]
+  $mesh = "$($c.Hd)/0.3-beta/runtime/assets/a/mesh.bin"
+  [IO.File]::WriteAllText($mesh, 'mOdele'); [IO.File]::Delete("$($c.Java)/25.0+2/release"); [IO.File]::WriteAllText("$($c.Etat)/gfx/ui/ui.png", 'xx')
+  $x = Test-Installation $c @{ reparer = $false }; Egal 2 $x.problemes.Count; Egal @() $x.repares; Egal 'mOdele' ([IO.File]::ReadAllText($mesh)); Vrai (($x.problemes -join '') -cmatch 'runtime/assets/a/mesh\.bin') 'fichier nommé'
+  foreach ($n in 'java', 'hd') { [IO.File]::Copy("$d/$n.zip", "$($c.Telechargements)/$n.zip") }
+  $x = Test-Installation $c @{ reparer = $true }; Egal 3 $x.problemes.Count; Egal 3 $x.repares.Count; Egal 'modele' ([IO.File]::ReadAllText($mesh)); Egal 'ui' ([IO.File]::ReadAllText("$($c.Etat)/gfx/ui/ui.png"))
+  Egal @() (Test-Installation $c $null).problemes; Egal @('0.3-beta') @(Get-ChildItem -LiteralPath $c.Hd | ForEach-Object Name)
+  # Le moteur livré n'a pas d'adresse : on dit quoi faire.
+  [IO.File]::WriteAllText("$($c.Moteur)/1.0/lod-fr.jar", 'abîmé'); $x = Test-Installation $c @{ reparer = $true }; Vrai (($x.problemes -join '') -cmatch "décompresse de nouveau l'archive") ($x.problemes -join '|'); Egal @() $x.repares
+  [IO.File]::WriteAllText("$($c.Moteur)/1.0/lod-fr.jar", 'moteur')
+  # Un refus du moteur sans rapport avec les disques ne les efface pas.
+  Set-Panne $d 'refus'; $x = Test-Installation $c @{ reparer = $true }; Vrai ($x.problemes[0] -cmatch 'refuse de démarrer') $x.problemes[0]; Egal $true (Test-DonneesDisques $c)
+  Set-Panne $d 'disques'; $x = Test-Installation $c @{ reparer = $false }; Egal 1 $x.problemes.Count; Egal $true (Test-DonneesDisques $c)
+  $x = Test-Installation $c @{ reparer = $true }; Egal $false ([IO.Directory]::Exists($c.Disques)); Egal $null (Read-Json $c.Installation).disques; Egal $false (Get-EtatInstallation $c).installe
+  Set-Panne $d ''; Egal $true (Install-Tout $c @{ disques = @($r.Images) }).installe
+}
