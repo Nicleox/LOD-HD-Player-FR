@@ -8,12 +8,12 @@
   <img alt="龙骑士传说高清中文版" src="assets/chinese/banner-dark-zh.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64 位</b> &nbsp;·&nbsp; 基于 <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.1 测试版</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/?lang=zh">项目主页</a></sub><br />
+<sub><b>Windows 10/11 64 位</b> &nbsp;·&nbsp; 基于 <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.2 测试版</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/?lang=zh">项目主页</a></sub><br />
 <sub>非官方、非商业的爱好者项目。不包含任何游戏数据，请使用你自己的中文汉化版光盘镜像。</sub>
 
-### [下载中文版 v0.3.1-beta（Windows）](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
+### [下载中文版 v0.3.2-beta（Windows）](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.2-beta/LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip)
 
-<sub>国内直连（Cloudflare R2，无需 VPN 或登录）：<a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip">Windows ZIP</a> &nbsp;·&nbsp; <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/SHA256SUMS.txt">SHA256SUMS.txt</a></sub>
+<sub>国内直连（Cloudflare R2，无需 VPN 或登录）：<a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.2-beta/LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip">Windows ZIP</a> &nbsp;·&nbsp; <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.2-beta/SHA256SUMS.txt">SHA256SUMS.txt</a></sub>
 
 </div>
 
@@ -21,23 +21,24 @@
 > **这是非官方的测试版，还没有人从头到尾通关测试过。** 请经常存档。有问题请在[这里反馈](https://github.com/daemon2007/LOD-HD-Player-Chinese/issues)，不要报告给 Severed Chains 或汉化组。
 
 > [!IMPORTANT]
-> **已经装了 0.3.0 或 0.2.1？** 在 `Play HD` 的提示里点一下就能更新，也可以打开 `Update`。如果是 0.1.9 或更旧的版本，请下载上面的新压缩包，全部解压到一个新文件夹，再运行里面的 `Setup` 一次。不要先卸载。更新不需要光盘镜像，存档会保留。如果更新中途停止了，请再运行一次新压缩包里的 `Setup`。
+> **已经装了 0.3.1、0.3.0 或 0.2.1？** 在 `Play HD` 的提示里点一下就能更新，也可以打开 `Update`（会自动备份存档并自动修复黑城堡升降机脚本）。如果是 0.1.9 或更旧的版本，请下载上面的新压缩包，全部解压到一个新文件夹，再运行里面的 `Setup` 一次。不要先卸载。更新不需要光盘镜像，存档会保留。如果更新中途停止了，请再运行一次新压缩包里的 `Setup`。
 
 ## 国内直连下载（Cloudflare R2）
 
-如果无法顺畅访问 GitHub Release，可以直接使用下方 Cloudflare R2 镜像下载 **v0.3.1-beta**，**无需 VPN 或登录**：
+如果无法顺畅访问 GitHub Release，可以直接使用下方 Cloudflare R2 镜像下载 **v0.3.2-beta**，**无需 VPN 或登录**：
 
-- **Windows 安装包（约 1.13 GB）：** [LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
-- **SHA-256 校验文件：** [SHA256SUMS.txt](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/SHA256SUMS.txt)
+- **Windows 安装包（约 1.15 GB）：** [LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.2-beta/LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip)
+- **SHA-256 校验文件：** [SHA256SUMS.txt](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.2-beta/SHA256SUMS.txt)
 
 下载后可核对校验值，与 GitHub Release 中的 `SHA256SUMS.txt` 完全一致。
 
-## v0.3.1-beta 更新内容
+## v0.3.2-beta 更新内容
 
-- **高清战斗特效**：默认开启，无需 4K 资源包，让战斗里的魔法、斩击和龙骑士特效看起来更平滑清晰。可以在 `HD Backgrounds` 里随时关闭。
-- **120 FPS 战斗（实验性）**：在 `HD Backgrounds` 中新增 120 FPS 选项（与 60 FPS 二选一），并降低了 60 和 120 FPS 战斗中的按键延迟。
-- `HD Backgrounds` 中的“全部关闭”现在会同时关闭所有 4K 资源包开关、60 FPS、120 FPS 和高清战斗特效（“有新版本时提示我”保持不变）。
-- 包含 v0.3.0-beta 的全部内容：七位高清龙骑士、更挺直的主角站姿、更多高清村民、贝尔地下水道机械门修复及中文用词改进。
+- **修复黑城堡升降机崩溃**：修复了中文版黑城堡垃圾处理室乘坐升降机时游戏崩溃的问题。已有的游戏解包文件也会自动修复。
+- **更流畅的高清战斗动作**：攻击时的动作衔接更流畅，武器位置也更准确。
+- **高清战斗特效升级（Phase 2）**：加入了更柔和的粒子和阴影、更流畅的轨迹，以及明亮战斗特效的泛光（默认在 `Play HD` 中开启，可在 `HD Backgrounds` 里随时关闭）。
+- **更新高清达特模型**：更新了达特在场景和战斗中的高清模型肤色及蜜金色头发。
+- 包含 v0.3.1-beta 与 v0.3.0-beta 的全部内容：120 FPS 战斗（实验性）、更低的战斗按键延迟、七位高清龙骑士、更挺直的主角站姿、33 位高清村民、贝尔地下水道机械门修复及中文用词改进。
 
 ## 有什么
 
