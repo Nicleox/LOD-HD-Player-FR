@@ -1,0 +1,278 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="Legend of Dragoon FR" Width="1180" Height="740" MinWidth="900" MinHeight="480" WindowStartupLocation="CenterScreen" Background="#0A1022" UseLayoutRounding="True" SnapsToDevicePixels="True" AllowDrop="True">
+  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
+  <!-- Fenetre.ps1 ajoute Style.xaml aux ressources de Racine, puis remplit les éléments nommés avec ce que rend Get-Vue (FenetreLogique.ps1).
+       Le Tag d'un bouton est l'action demandée : « nom » ou « nom:valeur ». -->
+  <Grid x:Name="Racine" Background="#0A1022" TextElement.FontFamily="{DynamicResource Lettres}" TextElement.Foreground="{DynamicResource Encre}" TextElement.FontSize="15">
+    <Border x:Name="Fond"/>
+    <Border x:Name="VoileAccueil"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#D9081022" Offset="0"/><GradientStop Color="#99081022" Offset="0.36"/><GradientStop Color="#00081022" Offset="0.62"/></LinearGradientBrush></Border.Background></Border>
+    <Border x:Name="VoilePage" Visibility="Collapsed"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#F50B1228" Offset="0"/><GradientStop Color="#EB101636" Offset="0.5"/><GradientStop Color="#94181233" Offset="1"/></LinearGradientBrush></Border.Background></Border>
+    <Canvas x:Name="Braises" IsHitTestVisible="False" ClipToBounds="True"/>
+
+    <Grid x:Name="Corps">
+      <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="16,0" IsHitTestVisible="False"><Image x:Name="Blason" Width="22" Height="22" VerticalAlignment="Center"/><TextBlock Style="{DynamicResource Note}" Text="Legend of Dragoon FR" Margin="10,0,0,0" VerticalAlignment="Center"/></StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal">
+          <Button Style="{DynamicResource BoutonFenetre}" Tag="reduire" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Réduire"><Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Encre}" Data="{DynamicResource IcoReduire}"/></Button>
+          <Button Style="{DynamicResource BoutonFenetre}" Tag="agrandir" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Agrandir"><Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Encre}" Data="{DynamicResource IcoAgrandir}"/></Button>
+          <Button Style="{DynamicResource BoutonFenetre}" Tag="fermer" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Fermer"><Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Encre}" Data="{DynamicResource IcoFermer}"/></Button>
+        </StackPanel>
+      </Grid>
+
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+        <ScrollViewer x:Name="Menu" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="14,6,0,14">
+          <StackPanel VerticalAlignment="Top" Margin="4,8,4,4" KeyboardNavigation.DirectionalNavigation="Cycle">
+            <RadioButton x:Name="OngletAccueil" GroupName="Pages" Style="{DynamicResource Onglet}" Tag="page:accueil" AutomationProperties.Name="Accueil"><StackPanel><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoMaison}" HorizontalAlignment="Center"/><TextBlock Text="Accueil" FontSize="13" Margin="0,5,0,0" TextAlignment="Center"/></StackPanel></RadioButton>
+            <RadioButton x:Name="OngletMaj" GroupName="Pages" Style="{DynamicResource Onglet}" Tag="page:maj" AutomationProperties.Name="Mises à jour"><RadioButton.Resources><SolidColorBrush x:Key="AccentTexte" Color="#7FEBDD"/><SolidColorBrush x:Key="AccentFond" Color="#3843C9E0"/></RadioButton.Resources><Grid><StackPanel><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoMaj}" HorizontalAlignment="Center"/><TextBlock Text="Mises à jour" FontSize="13" Margin="0,5,0,0" TextAlignment="Center"/></StackPanel><Border x:Name="PastilleMaj" Width="11" Height="11" CornerRadius="6" Background="#FFC65C" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,18,0" Visibility="Collapsed"/></Grid></RadioButton>
+            <RadioButton x:Name="Onglet4K" GroupName="Pages" Style="{DynamicResource Onglet}" Tag="page:pack4k" AutomationProperties.Name="Décors 4K"><RadioButton.Resources><SolidColorBrush x:Key="AccentTexte" Color="#B9EE8A"/><SolidColorBrush x:Key="AccentFond" Color="#386FD87F"/></RadioButton.Resources><StackPanel><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoDecor}" HorizontalAlignment="Center"/><TextBlock Text="Décors 4K" FontSize="13" Margin="0,5,0,0" TextAlignment="Center"/></StackPanel></RadioButton>
+            <RadioButton x:Name="OngletCine" GroupName="Pages" Style="{DynamicResource Onglet}" Tag="page:cine" AutomationProperties.Name="Cinématiques"><RadioButton.Resources><SolidColorBrush x:Key="AccentTexte" Color="#FFB3D9"/><SolidColorBrush x:Key="AccentFond" Color="#38D887F0"/></RadioButton.Resources><StackPanel><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoFilm}" HorizontalAlignment="Center"/><TextBlock Text="Cinématiques" FontSize="13" Margin="0,5,0,0" TextAlignment="Center"/></StackPanel></RadioButton>
+            <RadioButton x:Name="OngletOutils" GroupName="Pages" Style="{DynamicResource Onglet}" Tag="page:outils" AutomationProperties.Name="Outils"><RadioButton.Resources><SolidColorBrush x:Key="AccentTexte" Color="#B4D3FF"/><SolidColorBrush x:Key="AccentFond" Color="#387E9BFF"/></RadioButton.Resources><StackPanel><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoOutils}" HorizontalAlignment="Center"/><TextBlock Text="Outils" FontSize="13" Margin="0,5,0,0" TextAlignment="Center"/></StackPanel></RadioButton>
+          </StackPanel>
+        </ScrollViewer>
+
+        <Grid x:Name="Pages" Grid.Column="1">
+
+          <!-- Lecture de l'installation -->
+          <StackPanel x:Name="PageChargement" VerticalAlignment="Center" Margin="48,0" Visibility="Collapsed">
+            <TextBlock Style="{DynamicResource TitreGeant}" Text="Legend of Dragoon"/>
+            <TextBlock Style="{DynamicResource Texte}" Text="Un instant, le launcher regarde ce qui est installé."/>
+          </StackPanel>
+
+          <!-- Première installation : les disques -->
+          <Grid x:Name="PageDisques" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="48,14,48,14" MaxWidth="980">
+              <TextBlock Style="{DynamicResource Teinte}" Text="Étape 1 sur 3 · Tes disques"/>
+              <TextBlock Style="{DynamicResource Titre}" x:Name="DisquesTitre" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+              <TextBlock x:Name="DisquesConsigne" Style="{DynamicResource Texte}" HorizontalAlignment="Left" MaxWidth="780" Margin="0,6,0,0"/>
+              <Border x:Name="BandeauReprise" Style="{DynamicResource Carte}" Padding="18,12" Margin="0,16,0,0" Visibility="Collapsed"><Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBlock Style="{DynamicResource Texte}" Text="Une installation avait commencé. Ce qui est déjà téléchargé est gardé." VerticalAlignment="Center"/>
+                <Button x:Name="BoutonReprise" Grid.Column="1" Style="{DynamicResource Principal}" Tag="reprendre-installation" Content="Reprendre l’installation" Margin="16,0,0,0"/></Grid></Border>
+              <Border Style="{DynamicResource Carte}" Margin="0,16,0,0" Padding="22,20"><StackPanel>
+                <UniformGrid Columns="4" Rows="1">
+                  <StackPanel><ContentControl x:Name="Disque1" Style="{DynamicResource Disque}" Background="{DynamicResource Flamme}"><TextBlock Style="{DynamicResource TitreMoyen}" Text="1"/></ContentControl><TextBlock Style="{DynamicResource Tete}" Text="Disque 1" TextAlignment="Center" Margin="0,10,0,0"/><TextBlock x:Name="DisqueTexte1" Style="{DynamicResource Note}" TextAlignment="Center"/></StackPanel>
+                  <StackPanel><ContentControl x:Name="Disque2" Style="{DynamicResource Disque}" Background="{DynamicResource Lagon}"><TextBlock Style="{DynamicResource TitreMoyen}" Text="2"/></ContentControl><TextBlock Style="{DynamicResource Tete}" Text="Disque 2" TextAlignment="Center" Margin="0,10,0,0"/><TextBlock x:Name="DisqueTexte2" Style="{DynamicResource Note}" TextAlignment="Center"/></StackPanel>
+                  <StackPanel><ContentControl x:Name="Disque3" Style="{DynamicResource Disque}" Background="{DynamicResource Magie}"><TextBlock Style="{DynamicResource TitreMoyen}" Text="3"/></ContentControl><TextBlock Style="{DynamicResource Tete}" Text="Disque 3" TextAlignment="Center" Margin="0,10,0,0"/><TextBlock x:Name="DisqueTexte3" Style="{DynamicResource Note}" TextAlignment="Center"/></StackPanel>
+                  <StackPanel><ContentControl x:Name="Disque4" Style="{DynamicResource Disque}" Background="{DynamicResource Foret}"><TextBlock Style="{DynamicResource TitreMoyen}" Text="4"/></ContentControl><TextBlock Style="{DynamicResource Tete}" Text="Disque 4" TextAlignment="Center" Margin="0,10,0,0"/><TextBlock x:Name="DisqueTexte4" Style="{DynamicResource Note}" TextAlignment="Center"/></StackPanel>
+                </UniformGrid>
+                <TextBlock x:Name="DisquesResume" Style="{DynamicResource Tete}" TextAlignment="Center" Margin="0,16,0,0" AutomationProperties.LiveSetting="Polite"/>
+                <TextBlock x:Name="DisquesDossier" Style="{DynamicResource Note}" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+              </StackPanel></Border>
+              <Border x:Name="CarteProblemes" Style="{DynamicResource Carte}" BorderBrush="{DynamicResource Alerte}" Margin="0,14,0,0" Visibility="Collapsed"><StackPanel>
+                <TextBlock Style="{DynamicResource Tete}" Text="Ce qui bloque"/>
+                <ItemsControl x:Name="ListeProblemes" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+                  <Grid Margin="0,10,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Alerte}" Data="{DynamicResource IcoAlerte}" VerticalAlignment="Top"/>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0"><TextBlock Style="{DynamicResource Tete}" Text="{Binding Texte}"/><TextBlock Style="{DynamicResource Note}" Text="{Binding Chemin}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/></StackPanel></Grid>
+                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              </StackPanel></Border>
+            </StackPanel>
+          </ScrollViewer>
+          <Grid Grid.Row="1" MaxWidth="980" Margin="48,10,48,24"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Button x:Name="BoutonDossier" Tag="choisir-dossier" Style="{DynamicResource Principal}"/>
+            <Button x:Name="BoutonAutreDossier" Tag="choisir-dossier" Content="Choisir un autre dossier"/>
+            <Button x:Name="BoutonVersOptions" Grid.Column="2" Tag="page:options" Style="{DynamicResource Principal}" MinWidth="170" Content="Continuer"/></Grid>
+          </Grid>
+
+          <!-- Première installation : les options -->
+          <Grid x:Name="PageOptions" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="48,14,48,14" MaxWidth="980">
+              <TextBlock Style="{DynamicResource Teinte}" Text="Étape 2 sur 3 · Tes choix"/>
+              <TextBlock Style="{DynamicResource Titre}" Text="Qu’est-ce qu’on installe&#160;?" Margin="0,4,0,0"/>
+              <TextBlock Style="{DynamicResource Texte}" Text="Tout se télécharge et s’installe seul. Tu pourras changer d’avis plus tard." Margin="0,6,0,0"/>
+              <Border Style="{DynamicResource Carte}" Margin="0,18,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoModele}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Margin="18,0"><TextBlock Style="{DynamicResource Tete}" Text="Le jeu en français et les modèles HD"/><TextBlock Style="{DynamicResource Note}" Text="Personnages et ennemis redessinés en haute définition."/></StackPanel>
+                <TextBlock Grid.Column="2" Style="{DynamicResource Teinte}" Text="Toujours compris" VerticalAlignment="Center"/></Grid></Border>
+              <Border Style="{DynamicResource Carte}" Margin="0,12,0,0"><Border.Resources><SolidColorBrush x:Key="AccentTexte" Color="#B9EE8A"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#C6F27A" Offset="0"/><GradientStop Color="#3FCB95" Offset="1"/></LinearGradientBrush></Border.Resources><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoDecor}" VerticalAlignment="Center"/>
+                <CheckBox x:Name="Option4K" Grid.Column="1" Tag="option:pack4k" Margin="18,0,0,0" AutomationProperties.Name="Installer les décors 4K"><StackPanel><TextBlock Style="{DynamicResource Tete}" Text="Décors 4K"/><TextBlock x:Name="Option4KTexte" Style="{DynamicResource Note}"/></StackPanel></CheckBox></Grid></Border>
+              <Border Style="{DynamicResource Carte}" Margin="0,12,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoLien}" VerticalAlignment="Center"/>
+                <CheckBox x:Name="OptionRaccourci" Grid.Column="1" Tag="option:raccourci" Margin="18,0,0,0" AutomationProperties.Name="Mettre un raccourci sur le Bureau"><StackPanel><TextBlock Style="{DynamicResource Tete}" Text="Un raccourci sur le Bureau"/><TextBlock Style="{DynamicResource Note}" Text="Pour ouvrir le jeu d’un double-clic."/></StackPanel></CheckBox></Grid></Border>
+              <TextBlock x:Name="PlaceTexte" Style="{DynamicResource Texte}" Margin="0,18,0,0"/>
+              <ProgressBar x:Name="PlaceBarre" Margin="0,8,0,0" AutomationProperties.Name="Place utilisée sur le disque"/>
+              <Grid x:Name="PlaceManque" Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Rouge}" Data="{DynamicResource IcoAlerte}" VerticalAlignment="Top"/><TextBlock x:Name="PlaceAlerte" Grid.Column="1" Style="{DynamicResource Tete}" Foreground="{DynamicResource Rouge}" Margin="12,1,0,0" AutomationProperties.LiveSetting="Polite"/></Grid>
+            </StackPanel>
+          </ScrollViewer>
+          <Grid Grid.Row="1" MaxWidth="980" Margin="48,10,48,24"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Button Tag="page:disques" Content="Retour"/>
+            <Button x:Name="BoutonInstaller" Grid.Column="2" Tag="installer" Style="{DynamicResource Principal}" MinWidth="170" Content="Installer"/></Grid>
+          </Grid>
+
+          <!-- Première installation : l'installation -->
+          <ScrollViewer x:Name="PageInstallation" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+            <StackPanel Margin="48,14,48,28" MaxWidth="980">
+              <TextBlock Style="{DynamicResource Teinte}" Text="Étape 3 sur 3 · Installation"/>
+              <TextBlock x:Name="InstallationTitre" Style="{DynamicResource Titre}" Margin="0,4,0,0"/>
+              <TextBlock x:Name="InstallationSous" Style="{DynamicResource Texte}" Margin="0,6,0,0"/>
+              <Border Style="{DynamicResource Carte}" Margin="0,18,0,0" Padding="28,24"><StackPanel>
+                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center"><TextBlock x:Name="InstallationCompte" Style="{DynamicResource Teinte}"/><TextBlock x:Name="InstallationEtape" Style="{DynamicResource TitreMoyen}" Margin="0,2,16,0" AutomationProperties.LiveSetting="Polite"/></StackPanel>
+                  <TextBlock x:Name="InstallationPourcent" Grid.Column="1" Style="{DynamicResource TitreGeant}" TextWrapping="NoWrap" Foreground="{DynamicResource AccentTexte}"/></Grid>
+                <ProgressBar x:Name="InstallationBarre" Height="16" Margin="0,14,0,0" AutomationProperties.Name="Avancement de l’étape"/>
+                <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="InstallationDetail" Style="{DynamicResource Texte}"/><TextBlock x:Name="InstallationReste" Grid.Column="1" Style="{DynamicResource Texte}"/></Grid>
+                <ItemsControl x:Name="InstallationPas" Focusable="False" Margin="0,16,-6,0"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
+                  <Border Height="6" CornerRadius="3" Margin="0,0,6,0" Background="#33FFFFFF"><Border CornerRadius="3" Background="{DynamicResource Accent}" Opacity="{Binding Plein}"/></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              </StackPanel></Border>
+              <Border x:Name="InstallationErreur" Style="{DynamicResource Carte}" BorderBrush="{DynamicResource Rouge}" Margin="0,14,0,0" Visibility="Collapsed"><StackPanel><TextBlock x:Name="InstallationErreurTexte" Style="{DynamicResource Tete}"/><TextBlock x:Name="InstallationErreurAide" Style="{DynamicResource Texte}" Margin="0,6,0,0"/></StackPanel></Border>
+              <ItemsControl x:Name="InstallationNotes" Focusable="False" Margin="0,12,0,0"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Style="{DynamicResource Note}" Text="{Binding Texte}" Margin="0,3,0,0"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                <Button x:Name="BoutonAnnulerInstallation" Tag="annuler" Content="Annuler"/>
+                <Button x:Name="BoutonReprendre" Tag="installer" Style="{DynamicResource Principal}" Content="Reprendre l’installation" Margin="0,0,12,0"/>
+                <Button x:Name="BoutonRetourOptions" Tag="page:options" Content="Changer les choix" Margin="0,0,12,0"/>
+                <Button x:Name="BoutonJournalInstallation" Tag="journal" Content="Ouvrir le journal"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Accueil -->
+          <ScrollViewer x:Name="PageAccueil" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+            <Grid MinHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"><Grid Margin="34,0,34,26">
+              <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="560" Margin="0,8,0,16">
+                <TextBlock Style="{DynamicResource TitreGeant}" Text="Legend of Dragoon"/>
+                <TextBlock Style="{DynamicResource Texte}" FontSize="18" LineHeight="26" Text="En français, depuis tes propres disques." Margin="0,4,0,0"/>
+                <Button x:Name="BoutonJouer" Style="{DynamicResource Jouer}" Tag="jouer" HorizontalAlignment="Left" Margin="0,24,0,0" AutomationProperties.Name="Jouer"><StackPanel Orientation="Horizontal"><Path Data="{DynamicResource IcoJouer}" Width="24" Height="24" Fill="{DynamicResource Sombre}" VerticalAlignment="Center"/><TextBlock x:Name="JouerTexte" FontSize="30" FontWeight="Bold" Margin="14,0,4,0" VerticalAlignment="Center"/></StackPanel></Button>
+                <StackPanel Orientation="Horizontal" Margin="0,18,0,0"><Border Width="11" Height="11" CornerRadius="6" Background="{DynamicResource Bon}" x:Name="EtatPoint" VerticalAlignment="Center"/><TextBlock x:Name="EtatTexte" Style="{DynamicResource Texte}" Margin="10,0,0,0" MaxWidth="520" AutomationProperties.LiveSetting="Polite"/></StackPanel>
+              </StackPanel>
+              <Border x:Name="BandeauMaj" Grid.Row="1" Style="{DynamicResource Carte}" Padding="18,10,10,10" Margin="0,0,0,14" Visibility="Collapsed"><Border.Resources><SolidColorBrush x:Key="AccentTexte" Color="#7FEBDD"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#6CF0DC" Offset="0"/><GradientStop Color="#43AEF5" Offset="1"/></LinearGradientBrush></Border.Resources><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoMaj}" VerticalAlignment="Center"/><TextBlock x:Name="BandeauMajTexte" Grid.Column="1" Style="{DynamicResource Tete}" Margin="14,0" VerticalAlignment="Center"/><Button Grid.Column="2" Style="{DynamicResource Principal}" Tag="page:maj" Content="Voir la mise à jour"/></Grid></Border>
+              <UniformGrid Grid.Row="2" Rows="1" Columns="4" Margin="-6,0">
+                <CheckBox x:Name="ReglageModeles" Style="{DynamicResource CarteInterrupteur}" Tag="reglage:mode" Margin="6,0" MinHeight="152" AutomationProperties.Name="Modèles HD"><StackPanel><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoModele}" HorizontalAlignment="Left"/><TextBlock Style="{DynamicResource Tete}" Text="Modèles HD" Margin="0,12,0,0"/><TextBlock Style="{DynamicResource Note}" Text="Personnages et ennemis redessinés." Margin="0,3,0,0"/></StackPanel></CheckBox>
+                <CheckBox x:Name="ReglageEffets" Style="{DynamicResource CarteInterrupteur}" Tag="reglage:effetsHD" Margin="6,0" MinHeight="152" AutomationProperties.Name="Effets HD"><CheckBox.Resources><SolidColorBrush x:Key="AccentTexte" Color="#7FEBDD"/><SolidColorBrush x:Key="AccentFond" Color="#3843C9E0"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#6CF0DC" Offset="0"/><GradientStop Color="#43AEF5" Offset="1"/></LinearGradientBrush></CheckBox.Resources><StackPanel><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoEclat}" HorizontalAlignment="Left"/><TextBlock Style="{DynamicResource Tete}" Text="Effets HD" Margin="0,12,0,0"/><TextBlock Style="{DynamicResource Note}" Text="Lumières et magie plus fines." Margin="0,3,0,0"/></StackPanel></CheckBox>
+                <Grid Margin="6,0"><Grid.Resources><SolidColorBrush x:Key="AccentTexte" Color="#B9EE8A"/><SolidColorBrush x:Key="AccentFond" Color="#386FD87F"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#C6F27A" Offset="0"/><GradientStop Color="#3FCB95" Offset="1"/></LinearGradientBrush></Grid.Resources>
+                  <CheckBox x:Name="Reglage4K" Style="{DynamicResource CarteInterrupteur}" Tag="reglage:pack4k" Margin="0" MinHeight="152" AutomationProperties.Name="Décors 4K"><StackPanel Margin="0,0,0,30"><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoDecor}" HorizontalAlignment="Left"/><TextBlock Style="{DynamicResource Tete}" Text="Décors 4K" Margin="0,12,0,0"/><TextBlock x:Name="Reglage4KTexte" Style="{DynamicResource Note}" Margin="0,3,0,0"/></StackPanel></CheckBox>
+                  <Button x:Name="BoutonGroupes" Style="{DynamicResource Lien}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,8"/></Grid>
+                <Grid Margin="6,0"><Grid.Resources><SolidColorBrush x:Key="AccentTexte" Color="#FFB3D9"/><SolidColorBrush x:Key="AccentFond" Color="#38D887F0"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFA3CF" Offset="0"/><GradientStop Color="#B58BFF" Offset="1"/></LinearGradientBrush></Grid.Resources>
+                  <CheckBox x:Name="ReglageVideos" Style="{DynamicResource CarteInterrupteur}" Tag="reglage:videosHD" Margin="0" MinHeight="152" AutomationProperties.Name="Cinématiques améliorées"><StackPanel Margin="0,0,0,30"><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoFilm}" HorizontalAlignment="Left"/><TextBlock Style="{DynamicResource Tete}" Text="Cinématiques" Margin="0,12,0,0"/><TextBlock x:Name="ReglageVideosTexte" Style="{DynamicResource Note}" Margin="0,3,0,0"/></StackPanel></CheckBox>
+                  <Button Style="{DynamicResource Lien}" Tag="page:cine" Content="Voir les vidéos" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,8"/></Grid>
+              </UniformGrid>
+            </Grid></Grid>
+          </ScrollViewer>
+
+          <!-- Mises à jour -->
+          <ScrollViewer x:Name="PageMaj" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+            <ScrollViewer.Resources><SolidColorBrush x:Key="AccentTexte" Color="#7FEBDD"/><SolidColorBrush x:Key="AccentFond" Color="#3843C9E0"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#6CF0DC" Offset="0"/><GradientStop Color="#43AEF5" Offset="1"/></LinearGradientBrush></ScrollViewer.Resources>
+            <StackPanel Margin="34,14,34,28" MaxWidth="1040">
+              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock Style="{DynamicResource Titre}" Text="Mises à jour"/><TextBlock x:Name="MajResume" Style="{DynamicResource Texte}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/></StackPanel>
+                <Button x:Name="BoutonChercherMaj" Grid.Column="1" Tag="chercher-maj" Content="Vérifier maintenant" VerticalAlignment="Center" Margin="16,0,0,0"/></Grid>
+              <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoBouclier}"/><TextBlock Grid.Column="1" Style="{DynamicResource Tete}" Text="Tes parties sont copiées avant chaque mise à jour." Margin="12,0,0,0" VerticalAlignment="Center"/></Grid>
+              <ItemsControl x:Name="ListeMaj" Focusable="False" Margin="0,14,0,0"><ItemsControl.ItemTemplate><DataTemplate>
+                <Border Style="{DynamicResource Carte}" Margin="0,0,0,12"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel><WrapPanel><TextBlock Style="{DynamicResource Tete}" FontSize="18" Text="{Binding Nom}" Margin="0,0,14,0" VerticalAlignment="Center"/><Border Visibility="{Binding VoirNonTestee}" Background="#2BFFD07A" CornerRadius="8" Padding="10,3"><TextBlock Style="{DynamicResource Tete}" FontSize="13" Foreground="{DynamicResource Alerte}" Text="Pas encore testée en français"/></Border></WrapPanel><TextBlock Style="{DynamicResource Texte}" Foreground="{DynamicResource Doux}" Text="{Binding Versions}" Margin="0,3,0,0"/>
+                    <ItemsControl ItemsSource="{Binding Nouveautes}" Focusable="False" Margin="0,6,0,0"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,2,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Ellipse Width="5" Height="5" Fill="{DynamicResource AccentTexte}" VerticalAlignment="Top" Margin="2,8,10,0"/><TextBlock Grid.Column="1" Style="{DynamicResource Note}" Text="{Binding Texte}"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel>
+                  <StackPanel Grid.Column="1" Width="220" VerticalAlignment="Center" Margin="22,0,0,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Visibility="{Binding VoirAJour}"><Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Bon}" Data="{DynamicResource IcoValide}"/><TextBlock Style="{DynamicResource Tete}" Text="À jour" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                    <Button Visibility="{Binding VoirBouton}" IsEnabled="{Binding Actif}" Style="{DynamicResource Principal}" Tag="{Binding Action}" Content="{Binding Bouton}" AutomationProperties.Name="{Binding NomBouton}"/>
+                    <Button Visibility="{Binding VoirPage}" Style="{DynamicResource Lien}" Tag="{Binding ActionPage}" Content="Voir la page" HorizontalAlignment="Center" Margin="0,4,0,0" AutomationProperties.Name="{Binding NomPage}"/></StackPanel></Grid></Border>
+              </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              <Border x:Name="CartePrecedent" Style="{DynamicResource Carte}" Margin="0,0,0,12"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center"><TextBlock Style="{DynamicResource Tete}" Text="Un souci avec la nouvelle version&#160;?"/><TextBlock x:Name="PrecedentTexte" Style="{DynamicResource Note}" Margin="0,3,0,0"/></StackPanel>
+                <Button x:Name="BoutonRevenir" Grid.Column="1" Tag="revenir" Content="Revenir à la version précédente" VerticalAlignment="Center" Margin="22,0,0,0"/></Grid></Border>
+              <CheckBox x:Name="ReglageChercherMaj" Tag="reglage:chercherMaj" HorizontalAlignment="Left" Margin="0,8,0,0" Content="Chercher les mises à jour à l’ouverture"/>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Décors 4K -->
+          <ScrollViewer x:Name="Page4K" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+            <ScrollViewer.Resources><SolidColorBrush x:Key="AccentTexte" Color="#B9EE8A"/><SolidColorBrush x:Key="AccentFond" Color="#386FD87F"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#C6F27A" Offset="0"/><GradientStop Color="#3FCB95" Offset="1"/></LinearGradientBrush></ScrollViewer.Resources>
+            <StackPanel Margin="34,14,34,28" MaxWidth="1040">
+              <TextBlock Style="{DynamicResource Titre}" Text="Décors 4K"/>
+              <TextBlock Style="{DynamicResource Texte}" Text="Le pack de qmqz repeint les lieux, les arènes et la carte du monde. Il est facultatif." Margin="0,4,0,0"/>
+              <Border Style="{DynamicResource Carte}" Margin="0,18,0,0"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center"><TextBlock x:Name="Pack4KEtat" Style="{DynamicResource Tete}" FontSize="18"/><TextBlock x:Name="Pack4KTexte" Style="{DynamicResource Texte}" Foreground="{DynamicResource Doux}" Margin="0,3,0,0"/></StackPanel>
+                <Button x:Name="Bouton4KRetirer" Grid.Column="1" Tag="pack4k-retirer" Style="{DynamicResource DangerDiscret}" Content="Retirer le pack" VerticalAlignment="Center" Margin="22,0,0,0"/></Grid>
+                <WrapPanel x:Name="Actions4K" Margin="0,16,0,0"><Button x:Name="Bouton4KInstaller" Tag="pack4k-installer" Style="{DynamicResource Principal}" Margin="0,0,12,0"/><Button x:Name="Bouton4KFichier" Tag="pack4k-fichier" Content="J’ai déjà le fichier" Margin="0,0,12,0"/></WrapPanel></StackPanel></Border>
+              <Border x:Name="Carte4KGroupes" Style="{DynamicResource Carte}" Margin="0,14,0,0"><StackPanel>
+                <TextBlock Style="{DynamicResource Tete}" Text="Ce qui passe en 4K dans le jeu"/><TextBlock x:Name="Groupes4KNote" Style="{DynamicResource Note}" Margin="0,2,0,6"/>
+                <ItemsControl x:Name="ListeGroupes" Focusable="False" Margin="0,0,-34,0"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
+                  <CheckBox IsChecked="{Binding Coche, Mode=OneWay}" IsEnabled="{Binding Actif}" Tag="{Binding Action}" Margin="0,7,34,7" AutomationProperties.Name="{Binding Nom}"><StackPanel><TextBlock Style="{DynamicResource Texte}" Text="{Binding Nom}"/><TextBlock Style="{DynamicResource Note}" Text="{Binding Texte}"/></StackPanel></CheckBox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              </StackPanel></Border>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Cinématiques -->
+          <ScrollViewer x:Name="PageCine" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+            <ScrollViewer.Resources><SolidColorBrush x:Key="AccentTexte" Color="#FFB3D9"/><SolidColorBrush x:Key="AccentFond" Color="#38D887F0"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFA3CF" Offset="0"/><GradientStop Color="#B58BFF" Offset="1"/></LinearGradientBrush></ScrollViewer.Resources>
+            <StackPanel Margin="34,14,34,28" MaxWidth="1040">
+              <StackPanel Orientation="Horizontal"><TextBlock Style="{DynamicResource Titre}" Text="Cinématiques"/><Border Background="{DynamicResource AccentFond}" BorderBrush="{DynamicResource AccentTexte}" BorderThickness="1" CornerRadius="12" Padding="12,4" Margin="16,4,0,0" VerticalAlignment="Center"><TextBlock Style="{DynamicResource Teinte}" Text="Expérimental"/></Border></StackPanel>
+              <TextBlock Style="{DynamicResource Texte}" Text="Ta carte graphique redessine les vidéos du jeu, image par image. Les vidéos restent sur ton PC." Margin="0,4,0,0"/>
+              <Border Style="{DynamicResource Carte}" Margin="0,18,0,0"><StackPanel>
+                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Path x:Name="CineOui" Style="{DynamicResource Icone}" Stroke="{DynamicResource Bon}" Data="{DynamicResource IcoValide}" VerticalAlignment="Top"/><Path x:Name="CineNon" Style="{DynamicResource Icone}" Stroke="{DynamicResource Alerte}" Data="{DynamicResource IcoAlerte}" VerticalAlignment="Top"/><StackPanel Grid.Column="1" Margin="16,0,0,0"><TextBlock x:Name="CineCondition" Style="{DynamicResource Tete}"/><TextBlock Style="{DynamicResource Texte}" Text="C’est très long&#160;: compte plusieurs heures, et souvent plusieurs nuits pour toutes les vidéos. Tu peux mettre en pause quand tu veux, ça reprend où ça en était." Margin="0,4,0,0"/></StackPanel></Grid>
+                <Button x:Name="BoutonCine" Tag="cine-demarrer" Style="{DynamicResource Principal}" HorizontalAlignment="Left" Margin="40,16,0,0"/>
+              </StackPanel></Border>
+              <Border Style="{DynamicResource Carte}" Margin="0,14,0,0"><StackPanel>
+                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="CineCompte" Style="{DynamicResource Tete}" VerticalAlignment="Center"/><Button x:Name="BoutonCineTout" Grid.Column="1" Tag="cine-tout" Style="{DynamicResource Lien}"/></Grid>
+                <ItemsControl x:Name="ListeVideos" Focusable="False" Margin="0,6,-10,0"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
+                  <Grid Margin="0,5,10,5"><Border Background="{DynamicResource Creux}" CornerRadius="12"/><Border Visibility="{Binding VoirEnCours}" Background="{DynamicResource AccentFond}" BorderBrush="{DynamicResource AccentTexte}" BorderThickness="1.5" CornerRadius="12"/>
+                    <CheckBox Visibility="{Binding VoirCase}" IsChecked="{Binding Coche, Mode=OneWay}" Tag="{Binding Action}" Margin="14,8" AutomationProperties.Name="{Binding NomComplet}"><StackPanel><TextBlock Style="{DynamicResource Texte}" Text="{Binding Nom}"/><TextBlock Style="{DynamicResource Note}" Text="{Binding Texte}"/></StackPanel></CheckBox>
+                    <Grid Visibility="{Binding VoirTexte}" Margin="14,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{DynamicResource Texte}" Text="{Binding Nom}"/><TextBlock Style="{DynamicResource Note}" Text="{Binding Texte}"/></StackPanel><Path Grid.Column="1" Visibility="{Binding VoirFaite}" Style="{DynamicResource Icone}" Stroke="{DynamicResource Bon}" Data="{DynamicResource IcoValide}" Margin="14,0,8,0" VerticalAlignment="Center"/></Grid></Grid>
+                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              </StackPanel></Border>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Outils -->
+          <ScrollViewer x:Name="PageOutils" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+            <ScrollViewer.Resources><SolidColorBrush x:Key="AccentTexte" Color="#B4D3FF"/><SolidColorBrush x:Key="AccentFond" Color="#387E9BFF"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#A6D4FF" Offset="0"/><GradientStop Color="#7E9BFF" Offset="1"/></LinearGradientBrush></ScrollViewer.Resources>
+            <StackPanel Margin="34,14,34,28" MaxWidth="1040">
+              <TextBlock Style="{DynamicResource Titre}" Text="Outils"/>
+              <TextBlock x:Name="OutilsVersions" Style="{DynamicResource Texte}" Margin="0,4,0,0"/>
+              <Border Style="{DynamicResource Carte}" Margin="0,18,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoBouclier}" VerticalAlignment="Center"/><StackPanel Grid.Column="1" Margin="18,0" VerticalAlignment="Center"><TextBlock Style="{DynamicResource Tete}" Text="Le jeu ne marche plus&#160;?"/><TextBlock Style="{DynamicResource Note}" Text="Le launcher contrôle chaque fichier et remplace ceux qui sont abîmés. Tes parties ne sont pas touchées."/></StackPanel><Button x:Name="BoutonVerifier" Grid.Column="2" Tag="verifier" Style="{DynamicResource Principal}" Content="Vérifier et réparer" VerticalAlignment="Center"/></Grid></Border>
+              <UniformGrid Columns="2" Margin="0,12,-12,0">
+                <Border Style="{DynamicResource Carte}" Margin="0,0,12,12"><Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><StackPanel><StackPanel Orientation="Horizontal"><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoDossier}"/><TextBlock Style="{DynamicResource Tete}" Text="Tes parties" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel><TextBlock Style="{DynamicResource Note}" Text="Le dossier de tes sauvegardes, pour les copier ailleurs." Margin="0,8,0,0"/></StackPanel><Button Grid.Row="1" Tag="ouvrir-sauvegardes" Content="Ouvrir le dossier" HorizontalAlignment="Left" Margin="0,14,0,0"/></Grid></Border>
+                <Border Style="{DynamicResource Carte}" Margin="0,0,12,12"><Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><StackPanel><StackPanel Orientation="Horizontal"><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoJournal}"/><TextBlock Style="{DynamicResource Tete}" Text="Les journaux" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel><TextBlock Style="{DynamicResource Note}" Text="Ce que le jeu et le launcher ont noté." Margin="0,8,0,0"/></StackPanel><Button Grid.Row="1" Tag="ouvrir-journaux" Content="Ouvrir les journaux" HorizontalAlignment="Left" Margin="0,14,0,0"/></Grid></Border>
+                <Border Style="{DynamicResource Carte}" Margin="0,0,12,12"><Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><StackPanel><StackPanel Orientation="Horizontal"><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoCopie}"/><TextBlock Style="{DynamicResource Tete}" Text="Signaler un problème" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel><TextBlock Style="{DynamicResource Note}" Text="Copie les versions et la fin du journal, sans ton nom ni tes dossiers. Colle le tout dans un ticket GitHub." Margin="0,8,0,0"/></StackPanel><WrapPanel Grid.Row="1" Margin="0,14,0,0"><Button x:Name="BoutonRapport" Tag="copier-rapport" Margin="0,0,10,0"/><Button Tag="tickets" Style="{DynamicResource Lien}" MinHeight="42" Content="Ouvrir les tickets"/></WrapPanel></Grid></Border>
+                <Border Style="{DynamicResource Carte}" Margin="0,0,12,12"><Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><StackPanel><StackPanel Orientation="Horizontal"><Path Style="{DynamicResource Icone}" Data="{DynamicResource IcoLien}"/><TextBlock Style="{DynamicResource Tete}" Text="Le projet" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel><TextBlock Style="{DynamicResource Note}" Text="Le guide, les versions et le code source." Margin="0,8,0,0"/></StackPanel><Button Grid.Row="1" Tag="projet" Content="Ouvrir la page" HorizontalAlignment="Left" Margin="0,14,0,0"/></Grid></Border>
+              </UniformGrid>
+              <Border Style="{DynamicResource Carte}"><StackPanel><TextBlock Style="{DynamicResource Tete}" Text="Merci à"/>
+                <TextBlock Style="{DynamicResource Note}" Margin="0,6,0,0" Text="daemon2007 pour LOD HD Player et ses modèles HD, l’équipe de Severed Chains pour le moteur, qmqz pour les décors 4K."/>
+                <TextBlock Style="{DynamicResource Note}" Margin="0,6,0,0" Text="Logiciel libre sous licence AGPL-3.0. Projet de joueurs, sans lien avec Sony. Le jeu appartient à ses ayants droit&#160;: il faut tes propres disques."/></StackPanel></Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Grid>
+
+      <!-- Tâche en cours, visible depuis toutes les pages -->
+      <Border x:Name="BandeauTache" Grid.Row="2" Background="{DynamicResource PanneauFort}" BorderBrush="{DynamicResource AccentTexte}" BorderThickness="0,1.5,0,0" Padding="26,12" Visibility="Collapsed"><Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="TacheTitre" Style="{DynamicResource Tete}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/><TextBlock x:Name="TacheDetail" Grid.Column="1" Style="{DynamicResource Note}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid><ProgressBar x:Name="TacheBarre" Margin="0,8,0,0" AutomationProperties.Name="Avancement de la tâche"/></StackPanel>
+        <Button x:Name="BoutonAnnuler" Grid.Column="1" Tag="annuler" Margin="24,0,0,0" VerticalAlignment="Center"/></Grid></Border>
+    </Grid>
+
+    <!-- Message court après une tâche -->
+    <Border x:Name="Avis" Background="{DynamicResource PanneauFort}" BorderBrush="{DynamicResource Bon}" BorderThickness="1.5" CornerRadius="16" Padding="20,12" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,52,24,0" Visibility="Collapsed"><StackPanel Orientation="Horizontal"><Path Style="{DynamicResource Icone}" Stroke="{DynamicResource Bon}" Data="{DynamicResource IcoValide}" VerticalAlignment="Center"/><TextBlock x:Name="AvisTexte" Style="{DynamicResource Tete}" Margin="12,0,0,0" MaxWidth="680" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"/></StackPanel></Border>
+
+    <!-- Volet des groupes 4K -->
+    <Grid x:Name="Volet" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle"><Grid.Resources><SolidColorBrush x:Key="AccentTexte" Color="#B9EE8A"/><LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#C6F27A" Offset="0"/><GradientStop Color="#3FCB95" Offset="1"/></LinearGradientBrush></Grid.Resources>
+      <Border Background="#99040816"/>
+      <Border x:Name="VoletCadre" Width="430" HorizontalAlignment="Right" Background="{DynamicResource PanneauFort}" BorderBrush="{DynamicResource AccentTexte}" BorderThickness="1.5,0,0,0"><Grid Margin="26,48,14,20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel><TextBlock Style="{DynamicResource TitreMoyen}" Text="Décors 4K"/><TextBlock Style="{DynamicResource Note}" Text="Choisis ce qui passe en 4K. Tes choix sont gardés tout de suite et se voient au prochain lancement du jeu." Margin="0,4,12,10"/></StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><ItemsControl x:Name="VoletGroupes" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+          <CheckBox IsChecked="{Binding Coche, Mode=OneWay}" IsEnabled="{Binding Actif}" Tag="{Binding Action}" Margin="4,6,16,6" AutomationProperties.Name="{Binding Nom}"><StackPanel><TextBlock Style="{DynamicResource Texte}" Text="{Binding Nom}"/><TextBlock Style="{DynamicResource Note}" Text="{Binding Texte}"/></StackPanel></CheckBox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+        <Button x:Name="VoletFermer" Grid.Row="2" Tag="volet-fermer" Style="{DynamicResource Principal}" Content="C’est bon" Margin="0,14,12,0"/></Grid></Border>
+    </Grid>
+
+    <!-- Question ou erreur -->
+    <Grid x:Name="Dialogue" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Background="#B3040816"/>
+      <Border x:Name="DialogueCadre" MaxWidth="620" Margin="32" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource PanneauFort}" BorderBrush="{DynamicResource AccentTexte}" BorderThickness="1.5" CornerRadius="20" Padding="30,26"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock x:Name="DialogueTitre" Style="{DynamicResource TitreMoyen}" AutomationProperties.LiveSetting="Assertive"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" MaxHeight="300" Margin="0,10,0,0"><StackPanel>
+          <TextBlock x:Name="DialogueTexte" Style="{DynamicResource Texte}"/><TextBlock x:Name="DialogueAide" Style="{DynamicResource Texte}" Foreground="{DynamicResource Doux}" Margin="0,8,0,0"/>
+          <ItemsControl x:Name="DialogueListe" Focusable="False" Margin="0,8,0,0"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,3,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Style="{DynamicResource Teinte}" Text="{Binding Puce}" Margin="0,1,10,0"/><TextBlock Grid.Column="1" Style="{DynamicResource Texte}" Text="{Binding Texte}"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></ScrollViewer>
+        <ItemsControl x:Name="DialogueBoutons" Grid.Row="2" Focusable="False" HorizontalAlignment="Right" Margin="0,22,-12,-10"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
+          <Button Style="{DynamicResource BoutonDonnees}" Tag="{Binding Action}" Content="{Binding Texte}" Margin="0,0,12,10"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></Grid></Border>
+    </Grid>
+  </Grid>
+</Window>
