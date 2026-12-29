@@ -17,6 +17,7 @@ Test 'Arguments : règles de guillemets de Windows' {
 }
 Test 'Jouer : mode HD, options 4K, dossier courant, chemins en Base64' {
   param($d)
+  . $script:SansAutres
   $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"; $env:JAVA_TOOL_OPTIONS = '-Dx=y'
   function Get-Options4K($Chemins, $Reglages) { return @('-Dscenery.a=C:/un dossier/x', '-Dscenery.b=2') }
   try { Egal 0 (Start-Jeu $c (ConvertFrom-Json '{"mode":"hd"}')).code } finally { $env:JAVA_TOOL_OPTIONS = $null }
@@ -33,6 +34,7 @@ Test 'Jouer : mode HD, options 4K, dossier courant, chemins en Base64' {
 }
 Test 'Jouer : mode d''origine sans 4K ni effets, réglages respectés' {
   param($d)
+  . $script:SansAutres
   $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   function Get-Options4K { return @('-Dscenery.a=1') }
   [void](Set-Reglages $c @{ reglages = @{ videosHD = $false; effetsHD = $false } })
@@ -43,6 +45,7 @@ Test 'Jouer : mode d''origine sans 4K ni effets, réglages respectés' {
 }
 Test 'Jouer : pas installé, fichiers manquants, refus du moteur, plantage' {
   param($d)
+  . $script:SansAutres
   $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   Refuse 'pas-installe' { Start-Jeu (Get-Chemins "$d/rien") $null }
   Set-Panne $d 'refus'; Refuse 'jeu-refuse' { Start-Jeu $c $null }
@@ -51,11 +54,13 @@ Test 'Jouer : pas installé, fichiers manquants, refus du moteur, plantage' {
 }
 Test 'Jouer : une partie commencée n''est pas coupée par une annulation' {
   param($d)
+  . $script:SansAutres
   $c = New-FauxJeu $d; Set-Panne $d 'partie'; Initialize-Suivi "$d/s.jsonl"
   Egal 0 (Start-Jeu $c $null).code; Egal $true ([IO.File]::Exists("$env:FAUX_NOTES.fini"))
 }
 Test 'Corrections du jeu : marque absente, à jour, nouvelle version, échec' {
   param($d)
+  . $script:SansAutres
   $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"; $m = "$($c.Fichiers)/patches/moteur.txt"
   [IO.File]::Delete($m); [void](Start-Jeu $c $null); Egal @('FrenchScripts', 'ReleaseRuntime') @(Get-Appels); Egal '1.0|0.3-beta' ([IO.File]::ReadAllText($m))
   $a = Get-Arguments 'FrenchScripts'; Vrai ($a -ccontains '-Dlod.discs=french') 'french'; Egal 'legend.game.release.FrenchScripts' $a[-2]; Egal $c.Fichiers ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[-1])))
@@ -67,6 +72,7 @@ Test 'Corrections du jeu : marque absente, à jour, nouvelle version, échec' {
 }
 Test 'Journaux : les dix derniers de chaque sorte' {
   param($d)
+  . $script:SansAutres
   $c = Get-Chemins $d; New-Dossier $c.Journaux
   foreach ($n in 10..25) { [IO.File]::WriteAllText("$($c.Journaux)/jeu-$n.log", '') }; [IO.File]::WriteAllText("$($c.Journaux)/disques-1.log", '')
   [IO.File]::WriteAllText((New-Journal $c 'jeu'), ''); $f = @([IO.Directory]::GetFiles($c.Journaux) | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object)

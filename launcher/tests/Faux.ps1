@@ -1,5 +1,12 @@
 ﻿# Faux disques, faux paquets et faux Java pour les tests. Aucun contenu du jeu.
 
+# À charger avec « . $script:SansAutres » : les fonctions des autres lots, sans leurs fichiers.
+$script:SansAutres = {
+  function Get-EtatPack4K { return @{ present = $false; complet = $false; groupes = @() } }
+  function Get-Options4K { }
+  function Get-EtatCinematiques { return @{ videos = @(); possible = @{ ok = $false; raison = 'test' } } }
+}
+
 # Une image de quelques secteurs qui ne contient que la description du disque.
 function New-Image([string]$Chemin, [string]$Volume, [int]$Secteur = 2352, [int]$Decalage = 24, [string]$Systeme = 'PLAYSTATION', [int]$Secteurs = 20, [int]$Annonces = 20) {
   New-Dossier ([IO.Path]::GetDirectoryName($Chemin))

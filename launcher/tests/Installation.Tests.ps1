@@ -2,6 +2,7 @@
 
 Test 'Installer : tout, puis de nouveau sans rien refaire' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   function Get-CheminJava { return "$d/faux/java.exe" }
   $script:Lien = 0; function New-Raccourci { $script:Lien++ }
@@ -31,12 +32,14 @@ Test 'Installer : tout, puis de nouveau sans rien refaire' {
 }
 Test 'Installer : les disques sont contrôlés avant tout travail' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d
   Refuse 'disques' { Install-Tout $r.C @{ disques = @($r.Images[0..2]) } }
   Egal $false ([IO.Directory]::Exists($r.C.Java))
 }
 Test 'Installer : lecture des disques en échec, puis reprise à cette étape' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Initialize-Suivi "$d/s.jsonl"
   function Get-CheminJava { return "$d/faux/java.exe" }
   Set-Panne $d 'erreur'
@@ -49,6 +52,7 @@ Test 'Installer : lecture des disques en échec, puis reprise à cette étape' {
 }
 Test 'Installer : annuler arrête Java et nettoie' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; New-FauxJava "$d/faux/java.exe"; Initialize-Suivi "$d/s.jsonl"; Set-Panne $d 'lent'
   function Get-CheminJava { return "$d/faux/java.exe" }
   $vu = $false; $t = [Diagnostics.Stopwatch]::StartNew(); try { Install-Tout $r.C @{ disques = @($r.Images) } } catch [OperationCanceledException] { $vu = $true }
@@ -57,36 +61,43 @@ Test 'Installer : annuler arrête Java et nettoie' {
 }
 Test 'Installer : le contrôle final refusé n''inscrit rien' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; New-FauxJava "$d/faux/java.exe"; Set-Panne $d 'refus'; Initialize-Suivi "$d/s.jsonl"
   function Get-CheminJava { return "$d/faux/java.exe" }
   Refuse 'controle' { Install-Tout $r.C @{ disques = @($r.Images) } }; Egal $false ([IO.File]::Exists($r.C.Installation))
 }
 Test 'Installer : pas assez de place, chemin trop long, lien' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; $script:Demande = 0
   function Assert-Espace($Chemin, $Octets) { $script:Demande = $Octets; Stop-Tache 'espace' 'x' }
   Refuse 'espace' { Install-Tout $r.C @{ disques = @($r.Images) } }; Vrai ($script:Demande -gt 4500000000) "$script:Demande"; Egal $false ([IO.Directory]::Exists($r.C.Java))
   Refuse 'chemin-long' { Install-Tout (Get-Chemins ("$d/" + 'a' * 150)) $null }
   function Get-AttributsFichier { return 0x410 }; Refuse 'racine-lien' { Install-Tout $r.C @{ disques = @($r.Images) } }
 }
-Test 'Place : moins ce qui est déjà là, plus le pack et son archive' {
+Test 'Place : moins ce qui est déjà là, plus le pack choisi' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; $v = Get-VersionsLivrees $r.C; $tout = Get-EspaceNecessaire $r.C $v @{}
-  Egal 2000 ((Get-EspaceNecessaire $r.C $v @{ pack4k = @{ choisi = $true; archive = $null } }) - $tout); Egal 1000 ((Get-EspaceNecessaire $r.C $v @{ pack4k = @{ choisi = $true; archive = 'x.zip' } }) - $tout)
+  function Get-EspacePack4K($Chemins, $Demande) { return 1000 * @($Demande.groupes).Count }
+  Egal 2000 ((Get-EspaceNecessaire $r.C $v @{ pack4k = @{ choisi = $true; groupes = @('boss', 'titre') } }) - $tout); Egal $tout (Get-EspaceNecessaire $r.C $v @{ pack4k = @{ choisi = $false; groupes = @('boss') } })
   [IO.File]::Delete("$($r.C.Telechargements)/hd.zip"); Egal ([long]$v.hd.octets) ((Get-EspaceNecessaire $r.C $v @{}) - $tout)
   New-Dossier $r.C.Fichiers; [IO.File]::WriteAllText("$($r.C.Fichiers)/version", '5'); [IO.File]::WriteAllText("$($r.C.Fichiers)/disc-region", 'sces-03044-fr-v1')
   Vrai ((Get-EspaceNecessaire $r.C $v @{}) -lt 100000) 'disques déjà lus'
 }
 Test 'Installer : le pack 4K reçoit sa demande et règle les groupes' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   function Get-CheminJava { return "$d/faux/java.exe" }
+  function Get-EspacePack4K { return 0 }
   $script:Pack = $null; function Install-Pack4K($Chemins, $Demande) { Vrai (Read-Json $Chemins.Installation).disques 'jeu déjà jouable'; $script:Pack = $Demande }
   $e = Install-Tout $r.C @{ disques = @($r.Images); pack4k = @{ choisi = $true; archive = 'p.zip'; groupes = @('boss') } }
   Egal 'p.zip' $script:Pack.archive; Egal @('boss') $e.reglages.pack4k.groupes
 }
 Test 'Paquet HD : contenu abîmé, fichier local inconnu ou format inconnu refusés, rien de laissé' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; $c = $r.C; $z = "$($c.Telechargements)/p.zip"
   New-PaquetHd $z @{} @{ 'modele' = 'mOdele' }; Refuse 'archive' { Install-Composant $c 'hd' (New-Composant $z '9') }; [IO.File]::Delete($z)
   New-PaquetHd $z @{ 'runtime/../../x' = 'x' }; Install-Composant $c 'hd' (New-Composant $z '8')
@@ -97,6 +108,7 @@ Test 'Paquet HD : contenu abîmé, fichier local inconnu ou format inconnu refus
 }
 Test 'Composants : moteur depuis l''archive publiée, gardée pour le launcher' {
   param($d)
+  . $script:SansAutres
   $c = (New-FausseRacine $d).C; $z = "$($c.Telechargements)/m.zip"
   New-Zip $z ([ordered]@{ 'LOD-FR/launcher/Tache.ps1' = 'non'; 'LOD-FR/moteur/2.0/lod-fr.jar' = 'neuf'; 'LOD-FR/moteur/2.0/lang/core.fr.lang' = 'fr2' })
   Install-Composant $c 'moteur' (New-Composant $z '2.0')
@@ -106,6 +118,7 @@ Test 'Composants : moteur depuis l''archive publiée, gardée pour le launcher' 
 }
 Test 'État géré : nouvelle version, anciens correctifs retirés, le reste intact' {
   param($d)
+  . $script:SansAutres
   $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c; $z = "$($c.Telechargements)/n.zip"
   New-PaquetHd $z @{ 'state/patches/vieux.diff' = 'vieux'; 'state/patches/change.diff' = 'vieux' }; Install-Composant $c 'hd' (New-Composant $z '0.1'); Update-EtatGere $c '0.1' '1.0'
   Egal 'vieux' ([IO.File]::ReadAllText("$($c.Etat)/patches/vieux.diff"))
@@ -117,6 +130,7 @@ Test 'État géré : nouvelle version, anciens correctifs retirés, le reste int
 }
 Test 'Vérifier et réparer : modèles, Java, état, moteur, disques' {
   param($d)
+  . $script:SansAutres
   $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   function Get-CheminJava { return "$d/faux/java.exe" }
   Refuse 'pas-installe' { Test-Installation $c $null }

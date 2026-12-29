@@ -2,6 +2,7 @@
 
 Test 'État : rien d''installé, rien d''écrit, réponse en moins d''une seconde' {
   param($d)
+  . $script:SansAutres
   $c = Get-Chemins "$d/vide"; New-Dossier $c.Racine
   $t = [Diagnostics.Stopwatch]::StartNew(); $e = Get-EtatInstallation $c; Vrai ($t.ElapsedMilliseconds -lt 1000) "temps : $($t.ElapsedMilliseconds)"
   Egal $false $e.installe; Egal $null $e.versions.hd; Egal $null $e.precedent; Egal $false $e.disques; Egal $false $e.pack4k.present
@@ -10,6 +11,7 @@ Test 'État : rien d''installé, rien d''écrit, réponse en moins d''une second
 }
 Test 'État : fichiers JSON abîmés signalés, sans plantage' {
   param($d)
+  . $script:SansAutres
   $c = Get-Chemins $d; [IO.File]::WriteAllText($c.Installation, '{'); [IO.File]::WriteAllText($c.Reglages, 'x')
   $e = Get-EtatInstallation $c
   Egal $false $e.installe; Egal 'hd' $e.reglages.mode; $t = $e.avertissements -join '|'
@@ -17,6 +19,7 @@ Test 'État : fichiers JSON abîmés signalés, sans plantage' {
 }
 Test 'État : une fonction d''un autre lot en échec donne un avertissement' {
   param($d)
+  . $script:SansAutres
   function Get-EtatPack4K($Chemins) { throw 'pack illisible' }
   function Get-EtatCinematiques($Chemins) { return @{ videos = @('OPENH'); possible = @{ ok = $true; raison = '' } } }
   $e = Get-EtatInstallation (Get-Chemins $d)
@@ -24,6 +27,7 @@ Test 'État : une fonction d''un autre lot en échec donne un avertissement' {
 }
 Test 'Avertissements : OneDrive, Téléchargements, temporaire, chemin trop long' {
   param($d)
+  . $script:SansAutres
   $s = [IO.Path]::DirectorySeparatorChar; $base = if ($s -eq '/') { '/x' } else { 'C:\x' }
   $env:OneDriveConsumer = "$base${s}Nuage"
   try {
@@ -37,6 +41,7 @@ Test 'Avertissements : OneDrive, Téléchargements, temporaire, chemin trop long
 }
 Test 'Réglages : valeurs de départ, changement partiel, groupes en ordre' {
   param($d)
+  . $script:SansAutres
   $c = Get-Chemins $d
   $r = Get-Reglages $c; Egal 9 @($r.pack4k.groupes).Count; Egal $true $r.chercherMaj
   $r = Set-Reglages $c (ConvertFrom-Json '{"reglages":{"mode":"origine","videosHD":false,"pack4k":{"groupes":["titre","decors"]}}}')
@@ -45,6 +50,7 @@ Test 'Réglages : valeurs de départ, changement partiel, groupes en ordre' {
 }
 Test 'Réglages : une valeur refusée n''écrit rien' {
   param($d)
+  . $script:SansAutres
   $c = Get-Chemins $d
   foreach ($j in '{"reglages":{"mode":"HD"}}', '{"reglages":{"effetsHD":"oui"}}', '{"reglages":{"pack4k":{"actif":1}}}', '{"reglages":{"pack4k":{"groupes":["menus"]}}}', '{}') { Refuse 'reglages' { Set-Reglages $c (ConvertFrom-Json $j) } }
   Egal $false ([IO.File]::Exists($c.Reglages))

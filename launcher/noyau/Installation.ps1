@@ -298,14 +298,7 @@ function Get-EspaceNecessaire($Chemins, $Composants, $Demande) {
   }
   if (!(Test-DonneesDisques $Chemins)) { $total += $script:OctetsDisques }
   $pack = Get-Champ $Demande 'pack4k'
-  if (Get-Champ $pack 'choisi' $false) {
-    if (Get-Command 'Get-EspacePack4K' -CommandType Function -ErrorAction SilentlyContinue) { $total += Get-EspacePack4K $Chemins $pack }
-    else {
-      # Les images du pack ne se compriment pas : déplié, il pèse autant que son archive.
-      $total += [long](Get-Champ $Composants.pack4k 'octetsInstalles' $Composants.pack4k.octets)
-      if (!(Get-Champ $pack 'archive')) { $total += [long]$Composants.pack4k.octets }
-    }
-  }
+  if ((Get-Champ $pack 'choisi' $false) -and (Get-Command 'Get-EspacePack4K' -CommandType Function -ErrorAction SilentlyContinue)) { $total += [long](Get-EspacePack4K $Chemins $pack) }
   return $total
 }
 
