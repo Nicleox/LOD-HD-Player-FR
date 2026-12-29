@@ -462,9 +462,9 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
               final float hw = Math.max(1.8f, scale * 0.65f);
               capsule.capsuleSegment(
                 centerLineOriginX, centerLineOriginY, boltZ,
-                (currentSegment.outerColour_16.x >>> 8) / 255.0f, (currentSegment.outerColour_16.y >>> 8) / 255.0f, (currentSegment.outerColour_16.z >>> 8) / 255.0f,
+                HdEffects.clampedBoltChannel(currentSegment.outerColour_16.x), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.y), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.z),
                 centerLineEndpointX, centerLineEndpointY, boltZ,
-                (nextSegment.outerColour_16.x >>> 8) / 255.0f, (nextSegment.outerColour_16.y >>> 8) / 255.0f, (nextSegment.outerColour_16.z >>> 8) / 255.0f,
+                HdEffects.clampedBoltChannel(nextSegment.outerColour_16.x), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.y), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.z),
                 hw
               );
             }
@@ -665,9 +665,9 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
                   final float hw = Math.max(1.8f, currentSegmentScale * 0.65f);
                   capsule.capsuleSegment(
                     currentSegmentOrigin.x_00, currentSegmentOrigin.y_04, boltZ,
-                    (currentSegment.outerColour_16.x >>> 8) / 255.0f, (currentSegment.outerColour_16.y >>> 8) / 255.0f, (currentSegment.outerColour_16.z >>> 8) / 255.0f,
+                    HdEffects.clampedBoltChannel(currentSegment.outerColour_16.x), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.y), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.z),
                     nextSegmentOrigin.x_00, nextSegmentOrigin.y_04, boltZ,
-                    (nextSegment.outerColour_16.x >>> 8) / 255.0f, (nextSegment.outerColour_16.y >>> 8) / 255.0f, (nextSegment.outerColour_16.z >>> 8) / 255.0f,
+                    HdEffects.clampedBoltChannel(nextSegment.outerColour_16.x), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.y), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.z),
                     hw
                   );
                 }
@@ -720,9 +720,9 @@ public class ElectricityEffect38 implements Effect<EffectManagerParams.Electrici
                     final float hw = Math.max(1.8f, (currentSegmentScale + nextSegmentScale) * 0.35f);
                     capsule.capsuleSegment(
                       centerLineOriginX, centerLineOriginY, boltZ,
-                      (currentSegment.outerColour_16.x >>> 8) / 255.0f, (currentSegment.outerColour_16.y >>> 8) / 255.0f, (currentSegment.outerColour_16.z >>> 8) / 255.0f,
+                      HdEffects.clampedBoltChannel(currentSegment.outerColour_16.x), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.y), HdEffects.clampedBoltChannel(currentSegment.outerColour_16.z),
                       centerLineEndpointX, centerLineEndpointY, boltZ,
-                      (nextSegment.outerColour_16.x >>> 8) / 255.0f, (nextSegment.outerColour_16.y >>> 8) / 255.0f, (nextSegment.outerColour_16.z >>> 8) / 255.0f,
+                      HdEffects.clampedBoltChannel(nextSegment.outerColour_16.x), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.y), HdEffects.clampedBoltChannel(nextSegment.outerColour_16.z),
                       hw
                     );
                   }

@@ -166,27 +166,29 @@ float evalProceduralMask(int mode, vec2 uv) {
 }
 
 vec3 applyProceduralTint(int mode, vec2 uv, vec3 baseRgb, float mask) {
+  vec3 safeRgb = clamp(baseRgb, vec3(0.0), vec3(1.0));
   if(mode == -4) {
     // Subtle chromatic dispersion across the outer lens-flare ring.
     float r = length(uv - 0.5) * 2.0;
-    float edge = 1.0 - smoothstep(0.88, 1.0, r);
+    float aa = max(fwidth(r), 0.03);
+    float edge = 1.0 - smoothstep(0.88 - aa, 1.0, r);
     vec3 chroma = vec3(
       exp(-48.0 * (r - 0.63) * (r - 0.63)),
       exp(-48.0 * (r - 0.68) * (r - 0.68)),
       exp(-48.0 * (r - 0.73) * (r - 0.73))
     );
-    float peak = max(baseRgb.r, max(baseRgb.g, baseRgb.b));
-    return baseRgb * mask + chroma * (0.20 * peak * edge);
+    float peak = max(safeRgb.r, max(safeRgb.g, safeRgb.b));
+    return safeRgb * mask + chroma * (0.20 * peak * edge);
   }
   if(mode == -5) {
     // Hot white-tinted core inside a saturated electric plasma halo.
     float across = abs(uv.x - 0.5) * 2.0;
     float core = exp(-14.0 * across * across);
-    float peak = max(baseRgb.r, max(baseRgb.g, baseRgb.b));
-    vec3 hotRgb = mix(baseRgb, vec3(peak), core * 0.75);
+    float peak = max(safeRgb.r, max(safeRgb.g, safeRgb.b));
+    vec3 hotRgb = mix(safeRgb, vec3(peak), core * 0.75);
     return hotRgb * mask;
   }
-  return baseRgb * mask;
+  return safeRgb * mask;
 }
 
 float flareRay(vec2 p, float angleRad, float len, float baseW, float pxSize, float taperPow, float acrossPow) {

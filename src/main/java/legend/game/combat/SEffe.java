@@ -1103,14 +1103,20 @@ public final class SEffe {
     //LAB_8010575c
     final Translucency translucency = Translucency.of(data._10 >>> 28 & 0x3);
 
-    final PolyBuilder builder = new PolyBuilder("Thunder arrow effect", VertexOrder.TRIANGLES)
-      .bufferUsage(BufferUsage.STREAMING)
-      .translucency(translucency);
     final boolean buildNative = !HdEffects.isMath() || HdEffects.FOUR_WAY;
-    final legend.core.renderer.StreamingPolyBuffer capsule = HdEffects.isMath()
-      ? new legend.core.renderer.StreamingPolyBuffer("Thunder arrow bolt", VertexOrder.TRIANGLES, translucency)
+    final PolyBuilder builder = buildNative
+      ? new PolyBuilder("Thunder arrow effect", VertexOrder.TRIANGLES)
+        .bufferUsage(BufferUsage.STREAMING)
+        .translucency(translucency)
       : null;
-    if(capsule != null) {
+    legend.core.renderer.StreamingPolyBuffer capsule = null;
+    if(HdEffects.isMath()) {
+      if(data.boltBuffer == null || data.boltTranslucency != translucency) {
+        data.deleteBoltBuffer();
+        data.boltBuffer = new legend.core.renderer.StreamingPolyBuffer("Thunder arrow bolt", VertexOrder.TRIANGLES, translucency);
+        data.boltTranslucency = translucency;
+      }
+      capsule = data.boltBuffer;
       capsule.begin();
     }
 
@@ -1147,9 +1153,9 @@ public final class SEffe {
           final float hw = Math.max(1.8f, (s4_1.size_1c + s4_2.size_1c) * 0.45f);
           capsule.capsuleSegment(
             s4_1.x_00, s4_1.y_02, z,
-            (s4_1.colour_0a.x >>> 8) / 255.0f, (s4_1.colour_0a.y >>> 8) / 255.0f, (s4_1.colour_0a.z >>> 8) / 255.0f,
+            HdEffects.clampedBoltChannel(s4_1.colour_0a.x), HdEffects.clampedBoltChannel(s4_1.colour_0a.y), HdEffects.clampedBoltChannel(s4_1.colour_0a.z),
             s4_2.x_00, s4_2.y_02, z,
-            (s4_2.colour_0a.x >>> 8) / 255.0f, (s4_2.colour_0a.y >>> 8) / 255.0f, (s4_2.colour_0a.z >>> 8) / 255.0f,
+            HdEffects.clampedBoltChannel(s4_2.colour_0a.x), HdEffects.clampedBoltChannel(s4_2.colour_0a.y), HdEffects.clampedBoltChannel(s4_2.colour_0a.z),
             hw
           );
         }
@@ -1176,7 +1182,6 @@ public final class SEffe {
         if(HdEffects.FOUR_WAY) {
           queued.proceduralVariant(true);
         }
-        boltObj.delete();
       }
     }
 
@@ -1217,6 +1222,7 @@ public final class SEffe {
     state.loadScriptFile(doNothingScript_8004f650);
     state.setTicker(SEffe::tickThunderArrowEffect);
     state.setRenderer(SEffe::renderThunderArrowEffect);
+    state.setDestructor((s, d) -> d.deleteBoltBuffer());
     final ThunderArrowEffect1c effect = state.innerStruct_00;
     effect.count_00 = electricityEffect.boltCount_00;
     effect._04 = s3;

@@ -27,6 +27,7 @@ public class StarChildrenMeteorEffect10 implements Effect<EffectManagerParams.Vo
   private Obj obj;
   private final MV transforms = new MV();
   private int mathShape;
+  private int mathUsedClutMask;
   private int mathVramGeneration = -1;
 
   public StarChildrenMeteorEffect10(final int count) {
@@ -86,15 +87,19 @@ public class StarChildrenMeteorEffect10 implements Effect<EffectManagerParams.Vo
             final int gen = GPU.vramGeneration();
             if(gen != this.mathVramGeneration) {
               this.mathShape = HdEffects.resolveSpriteShape(GPU, leftU, bottomV, sw, sh, vramX, vramY, clutX, clutY);
+              this.mathUsedClutMask = this.mathShape >= EffectShapeCatalog.BASE_SHAPE_ID
+                ? HdEffects.resolveSpriteUsedClutMask(GPU, leftU, bottomV, sw, sh, vramX, vramY, clutX, clutY)
+                : 0;
               this.mathVramGeneration = gen;
             }
           } else {
             this.mathShape = 0;
+            this.mathUsedClutMask = 0;
           }
           if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
             model.mathSprite(this.mathShape, rect[0], rect[1], rect[2], rect[3], clutX, clutY);
             if(this.mathShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
-              model.spriteUsedClutMask(HdEffects.resolveSpriteUsedClutMask(GPU, leftU, bottomV, sw, sh, vramX, vramY, clutX, clutY));
+              model.spriteUsedClutMask(this.mathUsedClutMask);
             }
           } else {
             model.smoothSprite(rect[0], rect[1], rect[2], rect[3]);

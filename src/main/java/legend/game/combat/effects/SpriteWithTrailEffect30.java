@@ -183,7 +183,7 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
 
             //LAB_80119324
             if(smoothTrail) {
-              // Centripetal-style Catmull-Rom cubic interpolation for smooth curved sprite trails.
+              // Uniform Catmull-Rom cubic interpolation for smooth curved sprite trails.
               x = catmullRom(p0.x, p1.x, p2.x, p3.x, subT);
               y = catmullRom(p0.y, p1.y, p2.y, p3.y, subT);
               z = catmullRom(p0.z, p1.z, p2.z, p3.z, subT);
@@ -240,7 +240,7 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
     }
   }
 
-  private static float catmullRom(final float p0, final float p1, final float p2, final float p3, final float t) {
+  public static float catmullRom(final float p0, final float p1, final float p2, final float p3, final float t) {
     final float t2 = t * t;
     final float t3 = t2 * t;
     return 0.5f * (

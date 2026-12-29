@@ -221,6 +221,17 @@ public final class HdEffects {
     return MODE == Mode.COMPARE ? compareStep == (FOUR_WAY ? 3 : 2) : MODE == Mode.MATH;
   }
 
+  /**
+   * Normalizes an 8.8 fixed-point bolt colour channel to {@code [0, 1]}, clamping negative fade values
+   * to {@code 0} before shifting so they cannot wrap via {@code >>> 8} into bright white / HDR spikes.
+   */
+  public static float clampedBoltChannel(final int value) {
+    if(value <= 0) {
+      return 0.0f;
+    }
+    return Math.min(1.0f, (value >>> 8) / 255.0f);
+  }
+
   private HdEffects() { }
 
   public static Mode parseMode(@Nullable final String value) {
