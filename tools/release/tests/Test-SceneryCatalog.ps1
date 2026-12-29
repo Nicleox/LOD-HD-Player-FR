@@ -194,8 +194,10 @@ if ($narrowSource -ceq $source) { throw 'Narrow catalog substitution failed' }
     Assert-Case ($summary.Text -match '6 of 8 interface extras') 'summary counts extras separately'
     Invoke-Click $general
     Assert-Case (@($extraBoxes | Where-Object Checked).Count -eq 6) 'General backgrounds only leaves extras alone'
+    Assert-Case ($hdEffects.Text -ceq 'HD Effects' -and $hdEffects.Checked) 'HD Effects box is on by default in the narrow window'
     Invoke-Click $off
-    Assert-Case (@($boxes | Where-Object Checked).Count -eq 0 -and $summary.Text -match '0 selected') 'Off clears backgrounds and extras'
+    Assert-Case (@($boxes | Where-Object Checked).Count -eq 0 -and !$hdEffects.Checked -and $summary.Text -match '0 selected') 'Off clears backgrounds, extras and HD Effects'
+    $hdEffects.Checked = $true
     # 60 FPS (Experimental) beside the pack boxes: off by default, independent in both directions, saved with or without a pack module.
     $script:cards = 0; $script:messages = 0
     function Show-ThanksCard([bool]$AfterSave) { $script:cards++ }
@@ -210,28 +212,55 @@ if ($narrowSource -ceq $source) { throw 'Narrow catalog substitution failed' }
     Assert-Case ($stacked -and $extras.Bottom -le ($extraBoxes | Measure-Object -Property Top -Minimum).Minimum -and $fps.Top -ge ($extraBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $note.Top -ge $fps.Bottom -and $note.Bottom -lt $summary.Top) 'extras, 60 FPS and its note stack without overlap, the button on the header row'
     $cut = @($form.Controls | Where-Object { $_.Bottom -gt $form.ClientSize.Height -or $_.Right -gt $form.ClientSize.Width })
     Assert-Case ($cut.Count -eq 0 -and $form.ClientSize.Height -eq 680 -and $form.Height -lt 720 -and $save.Bottom -lt $form.ClientSize.Height) 'every control sits inside the window and the window stays under 720 px high'
+    Assert-Case ($fps120.Text -ceq '120 FPS (Experimental)' -and !$fps120.Checked) '120 FPS box is off by default'
+    Assert-Case ($fps120.Top -eq $fps.Top -and $fps120.Left -ge $fps.Right -and !$fps.Bounds.IntersectsWith($fps120.Bounds) -and $fps120.Right -le $form.ClientSize.Width -and $fps120.Top -ge ($extraBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $fps120.Bottom -lt $summary.Top -and $note.Top -ge $fps120.Bottom -and !$fps120.Bounds.IntersectsWith($note.Bounds)) '120 FPS box sits beside 60 FPS without overlap, under the extras and above the note and summary'
+    $bgBoxes = @($boxes | Where-Object { $kind[$_.Name] -ceq 'background' })
+    Assert-Case ($hdEffects.Top -ge ($bgBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $hdEffects.Bottom -lt $summary.Top -and $hdEffects.Right -le $fps.Left -and !$hdEffects.Bounds.IntersectsWith($note.Bounds) -and $hdEffects.Right -le $form.ClientSize.Width) 'HD Effects box sits under backgrounds without overlap in the narrow window'
+    $fps.Checked = $true
+    Assert-Case ($fps.Checked -and !$fps120.Checked -and $hdEffects.Checked) '60 FPS on leaves 120 FPS off and HD Effects on'
+    $fps120.Checked = $true
+    Assert-Case ($fps120.Checked -and !$fps.Checked -and $hdEffects.Checked) 'ticking 120 FPS turns 60 FPS off and leaves HD Effects on'
+    $fps.Checked = $true
+    Assert-Case ($fps.Checked -and !$fps120.Checked -and $hdEffects.Checked) 'ticking 60 FPS turns 120 FPS off and leaves HD Effects on'
+    $fps.Checked = $false
+    Assert-Case (!$fps.Checked -and !$fps120.Checked -and $hdEffects.Checked) 'clearing 60 FPS leaves 120 FPS off and HD Effects on'
     $fps.Checked = $true
     Invoke-Click $off
-    Assert-Case ($fps.Checked) 'turning every pack box off leaves 60 FPS on'
+    Assert-Case (!$fps.Checked -and !$fps120.Checked -and !$hdEffects.Checked) 'Off turns off 60 FPS, 120 FPS and HD Effects too'
+    $hdEffects.Checked = $true
     $marker.Checked = $true
     $fps.Checked = $false
     Assert-Case ($marker.Checked) 'turning 60 FPS off leaves the pack boxes alone'
     $fps.Checked = $true
     Invoke-Click $save
     $withPack = Read-SceneryJson (Join-Path $state 'scenery.json')
-    Assert-Case ($withPack.smoothBattles -eq $true -and $withPack.enabled -and @($withPack.modules).Count -eq 1 -and $script:cards -eq 1 -and $script:messages -eq 0) 'save with a pack module and 60 FPS shows the card'
+    Assert-Case ($withPack.smoothBattles -eq $true -and $withPack.hdEffects -eq $true -and $withPack.enabled -and @($withPack.modules).Count -eq 1 -and $script:cards -eq 1 -and $script:messages -eq 0) 'save with a pack module and 60 FPS shows the card and keeps HD Effects on'
     $marker.Checked = $false
     Invoke-Click $save
     $noModule = Read-SceneryJson (Join-Path $state 'scenery.json')
-    Assert-Case ($noModule.smoothBattles -eq $true -and !$noModule.enabled -and @($noModule.modules).Count -eq 0 -and $script:cards -eq 1 -and $script:messages -eq 1) 'save without a pack module shows the plain message and keeps 60 FPS'
+    Assert-Case ($noModule.smoothBattles -eq $true -and $noModule.hdEffects -eq $true -and !$noModule.enabled -and @($noModule.modules).Count -eq 0 -and $script:cards -eq 1 -and $script:messages -eq 1) 'save without a pack module shows the plain message and keeps 60 FPS and HD Effects'
     Assert-Case ($updateCheck.Checked -and $updateCheck.Text -ceq 'Tell me about new versions' -and $noModule.updateCheck -eq $true -and $updateCheck.Bottom -lt $form.ClientSize.Height -and $updateCheck.Right -lt $cancel.Left) 'the new-version box is on by default, saved as updateCheck, and fits the bottom row'
     $updateCheck.Checked = $false
     $cardsBefore = $script:cards; $messagesBefore = $script:messages
     Invoke-Click $save
     $script:cards = $cardsBefore; $script:messages = $messagesBefore
     $notTold = Read-SceneryJson (Join-Path $state 'scenery.json')
-    Assert-Case ($notTold.updateCheck -eq $false -and $notTold.smoothBattles -eq $true -and !(Get-UpdateCheck $notTold) -and (Get-UpdateCheck $withPack) -and (Get-UpdateCheck ('{"schemaVersion":2}' | ConvertFrom-Json))) 'unticking the new-version box saves updateCheck false and nothing else changes; older settings count as on'
+    Assert-Case ($notTold.updateCheck -eq $false -and $notTold.smoothBattles -eq $true -and $notTold.hdEffects -eq $true -and !(Get-UpdateCheck $notTold) -and (Get-UpdateCheck $withPack) -and (Get-UpdateCheck ('{"schemaVersion":2}' | ConvertFrom-Json))) 'unticking the new-version box saves updateCheck false and nothing else changes; older settings count as on'
     $updateCheck.Checked = $true
+    $hdEffects.Checked = $false
+    Invoke-Click $save
+    $script:cards = $cardsBefore; $script:messages = $messagesBefore
+    $fxOff = Read-SceneryJson (Join-Path $state 'scenery.json')
+    Assert-Case ($fxOff.PSObject.Properties['hdEffects'] -and $fxOff.hdEffects -is [bool] -and $fxOff.hdEffects -eq $false -and !(Get-HdEffects $fxOff) -and $fxOff.smoothBattles -eq $true) 'unticking HD Effects saves hdEffects false and leaves 60 FPS alone'
+    $fps120.Checked = $true
+    $hdEffects.Checked = $true
+    Invoke-Click $off
+    Assert-Case (!$fps.Checked -and !$fps120.Checked -and !$hdEffects.Checked) 'Off turns off 120 FPS and HD Effects too'
+    $hdEffects.Checked = $true
+    Invoke-Click $save
+    $script:cards = $cardsBefore; $script:messages = $messagesBefore
+    $fxOn = Read-SceneryJson (Join-Path $state 'scenery.json')
+    Assert-Case ($fxOn.PSObject.Properties['hdEffects'] -and $fxOn.hdEffects -is [bool] -and $fxOn.hdEffects -eq $true -and (Get-HdEffects $fxOn)) 'ticking HD Effects saves hdEffects true'
     $marker.Checked = $true
     $beforePending = (Get-FileHash -LiteralPath (Join-Path $state 'scenery.json') -Algorithm SHA256).Hash
     $folder.Text = "$pack\.."
@@ -292,6 +321,11 @@ $realState = Join-Path $Scratch 'real-window-state'
     Assert-Case ($cut.Count -eq 0 -and $updateCheck.Bottom -lt $form.ClientSize.Height -and $updateCheck.Right -lt $cancel.Left) 'with the third column every control, the new-version box included, stays inside the window'
     $overlap = @($form.Controls | Where-Object { $_ -ne $updateCheck -and $_.Bounds.IntersectsWith($updateCheck.Bounds) })
     Assert-Case ($overlap.Count -eq 0) 'the new-version box overlaps no other control'
+    Assert-Case (!$fps120.Checked -and $fps120.Top -eq $fps.Top -and $fps120.Left -ge $fps.Right -and !$fps.Bounds.IntersectsWith($fps120.Bounds) -and $fps120.Right -le 726) '120 FPS sits beside 60 FPS without overlap and stays left of column 3'
+    Assert-Case ($hdEffects.Text -ceq 'HD Effects' -and $hdEffects.Checked -and $hdEffects.Left -ge 726 -and $hdEffects.Right -le $form.ClientSize.Width -and $hdEffects.Top -ge $fpsTop -and $hdEffects.Bottom -lt $summary.Top) 'HD Effects starts on in column 3 of the shipping window'
+    Assert-Case ($hdEffectsNote -and $hdEffectsNote.Left -eq $hdEffects.Left -and $hdEffectsNote.Top -ge $hdEffects.Bottom -and $hdEffectsNote.Bottom -lt $summary.Top -and !$hdEffects.Bounds.IntersectsWith($hdEffectsNote.Bounds)) 'HD Effects note sits directly below HD Effects above the summary'
+    $fxOverlap = @($form.Controls | Where-Object { $_ -ne $hdEffects -and $_ -ne $hdEffectsNote -and ($_.Bounds.IntersectsWith($hdEffects.Bounds) -or $_.Bounds.IntersectsWith($hdEffectsNote.Bounds)) })
+    Assert-Case ($fxOverlap.Count -eq 0) 'HD Effects and its note overlap no other control in the shipping window'
     Assert-Case ($effects -and $effects.Right -le $form.ClientSize.Width -and $summary.Text -match 'field and battle effects') 'the battle entry brings its header button and the summary counts it'
   } finally { $form.Dispose() }
 }
@@ -329,16 +363,23 @@ $wideState = Join-Path $Scratch 'wide-state'
     function Test-Stacked($Items) { $sorted = @($Items | Sort-Object Top); for ($i = 1; $i -lt $sorted.Count; $i++) { if ($sorted[$i].Top -lt $sorted[$i-1].Bottom) { return $false } }; return $true }
     $columnTwo = @($extraBoxes + $extras + $fps + $wideNote)
     Assert-Case ($wideNote -and (Test-Stacked $columnTwo) -and $extras.Top -lt 232 -and $fps.Top -ge ($extraBoxes | Measure-Object -Property Bottom -Maximum).Maximum -and $wideNote.Top -ge $fps.Bottom -and $wideNote.Bottom -lt $summary.Top) 'column 2 stacks extras, 60 FPS and its note without overlap in the wide window too'
+    Assert-Case ((Test-Stacked @($extraBoxes + $extras + $fps120 + $wideNote)) -and !$fps120.Checked -and $fps120.Top -eq $fps.Top -and $fps120.Left -ge $fps.Right -and !$fps.Bounds.IntersectsWith($fps120.Bounds) -and $fps120.Right -le 726) '120 FPS sits beside 60 FPS in column 2 of the wide window without overlapping column 3'
+    Assert-Case ($hdEffects.Checked -and $hdEffectsNote -and (Test-Stacked @($effectBoxes + $effects + $hdEffects + $hdEffectsNote)) -and $hdEffects.Top -ge $stack[-1].Bottom -and $hdEffectsNote.Bottom -lt $summary.Top -and $hdEffects.Left -ge 726) 'HD Effects and its note stack in column 3 of the wide window without overlap'
+    $wideFxOverlap = @($form.Controls | Where-Object { $_ -ne $hdEffects -and $_ -ne $hdEffectsNote -and ($_.Bounds.IntersectsWith($hdEffects.Bounds) -or $_.Bounds.IntersectsWith($hdEffectsNote.Bounds)) })
+    Assert-Case ($wideFxOverlap.Count -eq 0) 'HD Effects and its note overlap no other control in the wide window'
     $probe = New-Object Windows.Forms.CheckBox; $probe.SetBounds($fps.Left, $fps.Top, $fps.Width, $fps.Height)
     Assert-Case (!(Test-Stacked @($columnTwo + $probe))) 'the overlap check fails when a control overlaps another (self-test)'
     $probe.Dispose()
     function Invoke-WideClick($Button) { $Button.GetType().GetMethod('OnClick',[Reflection.BindingFlags]'NonPublic,Instance').Invoke($Button,@([EventArgs]::Empty)) | Out-Null }
     foreach ($box in $boxes) { $box.Tag = [pscustomobject]@{status='Verified';group='Fixture'}; $box.Enabled = $true }
+    $hdEffects.Checked = $false
     Invoke-WideClick $effects
-    Assert-Case (@($effectBoxes | Where-Object Checked).Count -eq 8 -and @($extraBoxes | Where-Object Checked).Count -eq 0 -and @($boxes | Where-Object { $kind[$_.Name] -ceq 'background' -and $_.Checked }).Count -eq 0) 'All verified effects selects only column 3'
+    Assert-Case (@($effectBoxes | Where-Object Checked).Count -eq 8 -and !$hdEffects.Checked -and @($extraBoxes | Where-Object Checked).Count -eq 0 -and @($boxes | Where-Object { $kind[$_.Name] -ceq 'background' -and $_.Checked }).Count -eq 0) 'All verified effects selects only column 3 and leaves HD Effects alone'
     Assert-Case ($summary.Text -match '0 of 10 backgrounds, 0 of 8 interface extras and 8 of 8 field and battle effects') 'wide summary counts the three kinds apart'
+    $fps.Checked = $true
+    $hdEffects.Checked = $true
     Invoke-WideClick $off
-    Assert-Case (@($boxes | Where-Object Checked).Count -eq 0) 'Off clears the third column too'
+    Assert-Case (@($boxes | Where-Object Checked).Count -eq 0 -and !$fps.Checked -and !$fps120.Checked -and !$hdEffects.Checked) 'Off clears the third column, FPS and HD Effects too'
   } finally { $form.Dispose() }
 }
 $locks = [Collections.Generic.List[IO.FileStream]]::new()

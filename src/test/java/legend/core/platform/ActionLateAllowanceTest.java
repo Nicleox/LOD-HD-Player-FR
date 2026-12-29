@@ -212,4 +212,30 @@ class ActionLateAllowanceTest {
     assertEquals(GOLDEN_60, timeline(60, 1));
     assertEquals(GOLDEN_60, timeline(60, 0));
   }
+
+  @Test
+  void twoStepsAreTheSameRealTimeAtOneHundredTwentyFramesPerSecond() {
+    // 20 steps a second drawn six times at 120 frames a second
+    for(final long late : new long[] {40, 80, 99}) {
+      assertFalse(givesUp(lateBy(new Clock(), 120, 6, late), 1_000_000_000L / 120), "120 FPS, " + late + " ms late");
+    }
+
+    for(final long late : new long[] {101, 150, 400}) {
+      assertTrue(givesUp(lateBy(new Clock(), 120, 6, late), 1_000_000_000L / 120), "120 FPS, " + late + " ms late");
+    }
+  }
+
+  @Test
+  void aStepThatFitsCostsExactlyItsTimeAtOneHundredTwenty() {
+    assertEquals(50.0, msPerStep(120, 6, 6, 40, 200), 0.5);
+  }
+
+  @Test
+  void aSlowStepCostsLessTimeAtOneHundredTwentyThanWithoutFramesPerStep() {
+    for(final long work : new long[] {55, 66, 80}) {
+      final double said = msPerStep(120, 6, 6, work, 200);
+      final double before = msPerStep(120, 6, 1, work, 200);
+      assertTrue(said < before - 5.0, "120 FPS work " + work + " ms: " + said + " ms per step against " + before + " before");
+    }
+  }
 }

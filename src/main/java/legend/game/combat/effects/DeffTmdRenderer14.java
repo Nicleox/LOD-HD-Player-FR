@@ -7,11 +7,13 @@ import legend.core.gte.ModelPart10;
 import legend.core.memory.Method;
 import legend.game.combat.Battle;
 import legend.game.combat.deff.DeffPart;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.game.tmd.Renderer;
 import legend.game.tmd.TmdObjTable1c;
 import org.joml.Matrix4f;
 
+import static legend.core.GameEngine.GPU;
 import static legend.core.GameEngine.GTE;
 import static legend.core.GameEngine.RENDERER;
 import static legend.game.EngineStates.currentEngineState_8004dd04;
@@ -36,6 +38,8 @@ public class DeffTmdRenderer14 implements Effect<EffectManagerParams.AnimType> {
   public int _00;
   public DeffPart.TmdType tmdType_04;
   public TmdObjTable1c tmd_08;
+  /** True only when {@link #tmd_08} came directly from a DEFF/HUD package rather than stage/actor/Dragoon bodies. */
+  public boolean effectPackageEligible;
 
   /** ushort */
   public int tpage_10;
@@ -102,7 +106,7 @@ public class DeffTmdRenderer14 implements Effect<EffectManagerParams.AnimType> {
         zMax_1f8003cc = oldZMax;
         zMin = oldZMin;
 
-        RENDERER.queueModel(this.tmd_08.getObj(), this.glTransforms, QueuedModelBattleTmd.class)
+        final QueuedModelBattleTmd queued = RENDERER.queueModel(this.tmd_08.getObj(), this.glTransforms, QueuedModelBattleTmd.class)
           .depthOffset(manager.params_10.z_22 * 4)
           .lightDirection(lightDirectionMatrix_800c34e8)
           .lightColour(lightColourMatrix_800c3508)
@@ -110,6 +114,9 @@ public class DeffTmdRenderer14 implements Effect<EffectManagerParams.AnimType> {
           .ctmdFlags(0x20 | ((dobj2.attribute_00 & 0x4000_0000) != 0 ? 0x12 : 0x0))
           .tmdTranslucency(tmdGp0Tpage_1f8003ec >>> 5 & 0b11)
           .battleColour(((Battle)currentEngineState_8004dd04)._800c6930.colour_00);
+        if(this.effectPackageEligible) {
+          HdEffects.applyTmdEffect(queued, GPU, this.tmd_08);
+        }
       } else {
         //LAB_80118370
         renderTmdSpriteEffect(this.tmd_08, this.tmd_08.getObj(), manager.params_10, this.transforms);

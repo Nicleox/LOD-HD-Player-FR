@@ -102,4 +102,41 @@ class VsyncClockTest {
     assertEquals(3, fraction.value());
     assertEquals(3.5, fraction.exact(), 0.0);
   }
+
+  @Test
+  void aStepIsWorthThreeSyncsWhenEveryFrameIsDrawnAt120() {
+    // 10 steps of 6 frames, then the first frame of the 11th step (half a sync)
+    this.play(6, 120, 61, () -> false, 0.5);
+    assertEquals(30, this.clock.value());
+    assertEquals(30.5, this.clock.exact(), 0.0);
+    this.draw(6, 120, () -> false, 0.5);
+    assertEquals(31, this.clock.value());
+    assertEquals(31.0, this.clock.exact(), 0.0);
+  }
+
+  @Test
+  void droppedFramesStillCountAt120() {
+    // Every in-between frame is late and dropped: each draw starts a new step and counts all six frames (3 syncs)
+    this.play(6, 120, 11, () -> true, 0.5);
+    assertEquals(30, this.clock.value());
+    assertEquals(30.5, this.clock.exact(), 0.0);
+  }
+
+  @Test
+  void aMixOfDroppedAndDrawnFramesCountsEveryFrameOfTheTickAt120() {
+    final int[] checks = {0};
+    final int[] steps = {0};
+    final BooleanSupplier late = () -> checks[0]++ % 3 != 1;
+    while(steps[0] < 40) {
+      final long before = this.interpolator.tick();
+      this.draw(6, 120, late, 0.5);
+      if(this.interpolator.tick() != before) {
+        steps[0]++;
+      }
+    }
+
+    assertEquals(3 * 39 + 0.5, this.clock.exact(), 0.0);
+    assertEquals(117, this.clock.value());
+    assertEquals(40, steps[0]);
+  }
 }

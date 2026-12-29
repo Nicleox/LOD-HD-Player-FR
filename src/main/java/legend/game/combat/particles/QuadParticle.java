@@ -10,6 +10,9 @@ import legend.game.combat.deff.DeffPart;
 import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.EffectManagerParams;
 import legend.game.combat.effects.SpriteMetrics08;
+import legend.game.combat.hd.EffectShapeCatalog;
+import legend.game.combat.hd.HdEffectSpriteLogger;
+import legend.game.combat.hd.HdEffects;
 import legend.game.combat.types.BattleObject;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
@@ -38,6 +41,8 @@ public class QuadParticle extends ParticleEffectData98 {
   private int v_5a;
   /** ushort */
   private int clut_5c;
+  private int mathShape;
+  private int mathVramGeneration = -1;
 
   public QuadParticle(final ParticleManager manager, @Nullable final BattleObject parentBobj, final ParticleEffectData98Inner24 effectInner, final int type, final int count) {
     super(manager, parentBobj, effectInner, type, count);
@@ -94,21 +99,41 @@ public class QuadParticle extends ParticleEffectData98 {
 
     this.countFramesRendered_52++;
 
+    final int spriteU = (this.u_58 & 0x3f) * 4;
+    final int spriteV = this.v_5a;
+    final int vramX = this.u_58 & 0x3c0;
+    final int vramY = this.v_5a < 256 ? 0 : 256;
+    final int clutX = (this.clut_5c & 0b111111) * 16;
+    final int clutY = this.clut_5c >>> 6;
+    final int translucency = (manager.params_10.flags_00 & 0x1 << 30) != 0 ? manager.params_10.flags_00 >>> 28 & 0b11 : -1;
+    final float[] smoothRect = HdEffects.isSmooth() && translucency >= 0 ? HdEffects.normalizeSpriteRect(spriteU, spriteV, this.w_5e, this.h_5f) : null;
+
     if(this.obj == null) {
       final QuadBuilder builder = new QuadBuilder("Particle")
         .bpp(Bpp.BITS_4)
-        .clut((this.clut_5c & 0b111111) * 16, this.clut_5c >>> 6)
-        .vramPos(this.u_58 & 0x3c0, this.v_5a < 256 ? 0 : 256)
-        .uv((this.u_58 & 0x3f) * 4, this.v_5a)
+        .clut(clutX, clutY)
+        .vramPos(vramX, vramY)
+        .uv(spriteU, spriteV)
         .uvSize(this.w_5e, this.h_5f)
         .pos(-0.5f, -0.5f, 0.0f)
         .posSize(1.0f, 1.0f);
 
-      if((manager.params_10.flags_00 & 0x1 << 30) != 0) {
-        builder.translucency(Translucency.of(manager.params_10.flags_00 >>> 28 & 0b11));
+      if(translucency >= 0) {
+        builder.translucency(Translucency.of(translucency));
       }
 
       this.obj = builder.build();
+      this.mathVramGeneration = -1;
+    }
+
+    if(HdEffects.isMath() && translucency >= 0 && GPU != null) {
+      final int gen = GPU.vramGeneration();
+      if(gen != this.mathVramGeneration) {
+        this.mathShape = HdEffects.resolveSpriteShape(GPU, spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY);
+        this.mathVramGeneration = gen;
+      }
+    } else {
+      this.mathShape = 0;
     }
 
     final Vector3f colour = new Vector3f();
@@ -160,9 +185,24 @@ public class QuadParticle extends ParticleEffectData98 {
 
           //LAB_800fe548
           this.transforms.transfer.z = (instZ + effectZ) * 4.0f;
-          RENDERER.queueOrthoModel(this.obj, this.transforms, QueuedModelStandard.class)
+          final QueuedModelStandard model = RENDERER.queueOrthoModel(this.obj, this.transforms, QueuedModelStandard.class)
             .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY())
             .colour(colour);
+          if(smoothRect != null) {
+            if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
+              model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3], clutX, clutY);
+              if(this.mathShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
+                model.spriteUsedClutMask(HdEffects.resolveSpriteUsedClutMask(GPU, spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY));
+              }
+            } else {
+              model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
+            }
+          }
+          if(HdEffectSpriteLogger.ENABLED) {
+            final float drawW = (float)java.lang.Math.hypot(this.transforms.m00, this.transforms.m01);
+            final float drawH = (float)java.lang.Math.hypot(this.transforms.m10, this.transforms.m11);
+            HdEffectSpriteLogger.log("QuadParticle", spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY, translucency, drawW, drawH, colour.x, colour.y, colour.z);
+          }
         }
 
         //LAB_800fe564
@@ -191,8 +231,27 @@ public class QuadParticle extends ParticleEffectData98 {
                 .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY())
                 .colour(colour);
 
-              if(CONFIG.getConfig(REDUCE_MOTION_FLASHING_CONFIG.get())) {
+              final boolean reduceFlashing = CONFIG.getConfig(REDUCE_MOTION_FLASHING_CONFIG.get());
+              if(reduceFlashing) {
                 model.colour(colour.x / 2.0f, colour.y / 2.0f, colour.z / 2.0f);
+              }
+              if(smoothRect != null) {
+                if(HdEffects.allowsMathTranslucency(this.mathShape, translucency)) {
+                  model.mathSprite(this.mathShape, smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3], clutX, clutY);
+                  if(this.mathShape >= EffectShapeCatalog.BASE_SHAPE_ID) {
+                    model.spriteUsedClutMask(HdEffects.resolveSpriteUsedClutMask(GPU, spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY));
+                  }
+                } else {
+                  model.smoothSprite(smoothRect[0], smoothRect[1], smoothRect[2], smoothRect[3]);
+                }
+              }
+              if(HdEffectSpriteLogger.ENABLED) {
+                final float drawW = (float)java.lang.Math.hypot(particleSub.transforms.m00, particleSub.transforms.m01);
+                final float drawH = (float)java.lang.Math.hypot(particleSub.transforms.m10, particleSub.transforms.m11);
+                final float cr = reduceFlashing ? colour.x / 2.0f : colour.x;
+                final float cg = reduceFlashing ? colour.y / 2.0f : colour.y;
+                final float cb = reduceFlashing ? colour.z / 2.0f : colour.z;
+                HdEffectSpriteLogger.log("QuadParticle", spriteU, spriteV, this.w_5e, this.h_5f, vramX, vramY, clutX, clutY, translucency, drawW, drawH, cr, cg, cb);
               }
             }
 

@@ -18,7 +18,7 @@ class SceneryLauncherTest {
     "profile-enabled", "profile-override", "profile-disabled", "profile-version", "profile-flag", "profile-relative", "profile-native", "profile-verify", "profile-bad", "profile-missing",
     "v2-verified", "v2-changed", "v2-consent", "v2-native", "v2-interactive-play", "v2-interactive-open", "v2-missing-unattended",
     "v2-interactive-cancel", "v2-interactive-moved", "v2-interactive-changed", "v2-interactive-long", "v2-no-psmodulepath",
-    "v2-old-ten", "v2-extras-only", "v2-all-eighteen", "v2-extra-changed", "v2-extras-native", "v2-excluded-catalog", "v2-fps-with-pack", "v2-fps-native", "v2-hd-menus-only", "v2-hd-menus-native", "v2-battle-text-only", "v2-battle-text-native", "v2-dialogue-only", "v2-dialogue-native",
+    "v2-old-ten", "v2-extras-only", "v2-all-eighteen", "v2-extra-changed", "v2-extras-native", "v2-excluded-catalog", "v2-fps-with-pack", "v2-fps-native", "v2-fps120-with-pack", "v2-fps120-native", "v2-fps-both-on", "v2-hdeffects-on", "v2-hdeffects-off", "v2-hdeffects-with-120", "v2-hdeffects-off-with-120", "v2-hdeffects-native", "v2-hd-menus-only", "v2-hd-menus-native", "v2-battle-text-only", "v2-battle-text-native", "v2-dialogue-only", "v2-dialogue-native",
     "v2-all-nineteen", "v2-arena-only", "v2-arena-native", "v2-arena-no-module", "v2-arena-bad-leaf", "v2-arena-no-key", "v2-arena-extra-file", "v2-arena-missing-file",
     "v2-arena-size", "v2-arena-link", "v2-arena-swap", "v2-arena-locked", "v2-arena-no-folder"})
   void launchArguments(final String scenario, @TempDir final Path fixture) throws Exception {
@@ -106,15 +106,21 @@ class SceneryLauncherTest {
     }
   }
 
-  /** 60 FPS (Experimental) with and without a pack, Native, old profiles, and the thank-you card (Windows PowerShell 5.1). */
+  /** 60/120 FPS (Experimental), HD Effects with and without a pack, Native, old profiles, and the thank-you card (Windows PowerShell 5.1). */
   @org.junit.jupiter.api.Test
   void playerExtras(@TempDir final Path fixture) throws Exception {
+    final Path log = fixture.resolve("extras-test.log");
     final Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
       "-File", "tools/release/tests/Test-PlayerExtras.ps1", fixture.resolve("extras").toString())
-      .redirectErrorStream(true).start();
+      .redirectErrorStream(true).redirectOutput(log.toFile()).start();
     try {
-      assertTrue(process.waitFor(60, TimeUnit.SECONDS));
-      assertEquals(0, process.exitValue(), () -> String.join("\n", process.inputReader().lines().toList()));
+      final boolean finished = process.waitFor(60, TimeUnit.SECONDS);
+      if (!finished) {
+        process.destroyForcibly().waitFor();
+      }
+      final String output = java.nio.file.Files.readString(log);
+      assertTrue(finished, () -> "The extras test did not finish in 60 seconds. Output so far:\n" + output);
+      assertEquals(0, process.exitValue(), () -> output);
     } finally {
       process.destroyForcibly();
     }

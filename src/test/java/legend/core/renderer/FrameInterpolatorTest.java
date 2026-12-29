@@ -386,14 +386,18 @@ class FrameInterpolatorTest {
 
   @Test
   void theSettingIsOffByDefaultAndOffMeansOneFramePerTick() {
-    // The only switch is the launcher's -Dhdbattle.fps=60. Missing, empty or anything but 60 is the original rate.
+    // The only switch is the launcher's -Dhdbattle.fps=60 or -Dhdbattle.fps=120. Missing, empty or anything else is the original rate.
     assertEquals(BattleFrameRate.FPS_20, BattleFrameRate.fromProperty(null));
     assertEquals(BattleFrameRate.FPS_20, BattleFrameRate.fromProperty(""));
     assertEquals(BattleFrameRate.FPS_20, BattleFrameRate.fromProperty("20"));
-    assertEquals(BattleFrameRate.FPS_20, BattleFrameRate.fromProperty("120"));
+    assertEquals(BattleFrameRate.FPS_20, BattleFrameRate.fromProperty("90"));
+    assertEquals(BattleFrameRate.FPS_20, BattleFrameRate.fromProperty("121"));
+    assertEquals(BattleFrameRate.FPS_20, BattleFrameRate.fromProperty("240"));
     assertEquals(BattleFrameRate.FPS_20, BattleFrameRate.fromProperty("true"));
     assertEquals(BattleFrameRate.FPS_60, BattleFrameRate.fromProperty("60"));
     assertEquals(BattleFrameRate.FPS_60, BattleFrameRate.fromProperty(" 60 "));
+    assertEquals(BattleFrameRate.FPS_120, BattleFrameRate.fromProperty("120"));
+    assertEquals(BattleFrameRate.FPS_120, BattleFrameRate.fromProperty(" 120 "));
 
     // A battle that ticks 20 times a second and has the setting at 20 never asks for in-between frames, however many ticks go by
     final Obj obj = this.obj("body");
@@ -416,6 +420,66 @@ class FrameInterpolatorTest {
     assertEquals(1, BattleFrameRate.FPS_60.framesPerTick(60));
     assertEquals(1, BattleFrameRate.FPS_60.framesPerTick(0 + 120));
     assertEquals(20, BattleFrameRate.FPS_20.fps);
+    assertEquals(6, BattleFrameRate.FPS_120.framesPerTick(20));
+    assertEquals(4, BattleFrameRate.FPS_120.framesPerTick(30));
+    assertEquals(2, BattleFrameRate.FPS_120.framesPerTick(60));
+    assertEquals(1, BattleFrameRate.FPS_120.framesPerTick(120));
+    assertEquals(1, BattleFrameRate.FPS_120.framesPerTick(240));
     assertEquals(60, BattleFrameRate.FPS_60.fps);
+    assertEquals(120, BattleFrameRate.FPS_120.fps);
+  }
+
+  @Test
+  void sixFramesPerTickBlendBetweenTicksAndEndExactlyOnTheQueuedTransform() {
+    final Obj obj = this.obj("body");
+    this.batch.reset();
+    this.interpolator.request(6, 120);
+    this.queue(obj, 0.0f, 0.0f, 0.0f);
+    this.interpolator.capture(this.batch, List.of(), this.camera, 120);
+    for(int frame = 0; frame < 6; frame++) {
+      if(frame > 0) {
+        assertTrue(this.interpolator.hasPendingFrame());
+        this.interpolator.nextFrame();
+      }
+      this.interpolator.apply(this.batch, this.camera);
+      this.interpolator.restoreCamera(this.batch, this.camera);
+    }
+    assertFalse(this.interpolator.hasPendingFrame());
+
+    this.batch.reset();
+    this.interpolator.request(6, 120);
+    final Model model = this.queue(obj, 120.0f, 60.0f, -30.0f);
+    this.interpolator.capture(this.batch, List.of(), this.camera, 120);
+    final List<Vector3f> positions = this.draw(model, 6);
+    for(int frame = 0; frame < 5; frame++) {
+      final float ratio = (frame + 1.0f) / 6.0f;
+      assertEquals(120.0f * ratio, positions.get(frame).x, EPS);
+      assertEquals(60.0f * ratio, positions.get(frame).y, EPS);
+      assertEquals(-30.0f * ratio, positions.get(frame).z, EPS);
+    }
+    assertEquals(120.0f, positions.get(5).x, 0.0f);
+    assertEquals(60.0f, positions.get(5).y, 0.0f);
+    assertEquals(-30.0f, positions.get(5).z, 0.0f);
+  }
+
+  @Test
+  void sixFramesPerTickCallPoseBlendersWithAllSixRatios() {
+    final List<Float> ratios = new ArrayList<>();
+    this.batch.reset();
+    this.interpolator.request(6, 120);
+    this.interpolator.addBlender(ratios::add);
+    this.interpolator.capture(this.batch, List.of(), this.camera, 120);
+    for(int frame = 0; frame < 6; frame++) {
+      if(frame > 0) {
+        this.interpolator.nextFrame();
+      }
+      this.interpolator.apply(this.batch, this.camera);
+    }
+
+    assertEquals(6, ratios.size());
+    for(int frame = 0; frame < 5; frame++) {
+      assertEquals((frame + 1.0f) / 6.0f, ratios.get(frame), EPS);
+    }
+    assertEquals(1.0f, ratios.get(5), 0.0f);
   }
 }
