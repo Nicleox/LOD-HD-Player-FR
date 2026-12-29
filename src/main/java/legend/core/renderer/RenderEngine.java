@@ -334,7 +334,10 @@ public class RenderEngine {
       final ShaderUniformInt effectTmdMode = shader.uniformInt("effectTmdMode");
       final ShaderUniformInt effectBlockCount = shader.uniformInt("effectBlockCount");
       final ShaderUniformVec4 effectBlocks = shader.uniformVec4("effectBlocks");
-      return () -> new ShaderOptionsBattleTmdEffect(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, tmdTranslucency, usePs1Depth, ctmdFlags, battleColour, effectTmdMode, effectBlockCount, effectBlocks);
+      shader.uniformInt("opaqueDepthCopy").set(2);
+      final ShaderUniformFloat effectTimeSeconds = shader.uniformFloat("effectTimeSeconds");
+      final ShaderUniformInt depthAvailable = shader.uniformInt("depthAvailable");
+      return () -> new ShaderOptionsBattleTmdEffect(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, tmdTranslucency, usePs1Depth, ctmdFlags, battleColour, effectTmdMode, effectBlockCount, effectBlocks, effectTimeSeconds, depthAvailable);
     }
   );
 
@@ -388,6 +391,11 @@ public class RenderEngine {
   private final FrameBuffer[] renderBuffers = new FrameBuffer[RENDER_BUFFER_COUNT];
   private final Texture[] renderTextures = new Texture[RENDER_BUFFER_COUNT];
   private Texture depthTexture;
+  private OpaqueDepthCopy opaqueDepthCopy;
+  private final HdrPipeline hdrPipeline = new HdrPipeline();
+  private boolean hdrActive;
+  private boolean depthRequested;
+  private boolean depthAvailable;
   private int renderBufferIndex;
   /** Set when resizing the window so that the render buffers will be resized on the next frame */
   private boolean resizeRenderBuffers;
@@ -581,6 +589,11 @@ public class RenderEngine {
   /** The number of the tick being drawn. It changes each time the game ticks while interpolating. */
   public long interpolationTick() {
     return this.interpolator.tick();
+  }
+
+  /** True when the current tick triggered a camera cut (suppresses camera and 2D ortho particle blending). */
+  public boolean isCameraCut() {
+    return this.interpolator.isCameraCut();
   }
 
   /** True while the current tick is being drawn several times */
@@ -849,6 +862,8 @@ public class RenderEngine {
   }
 
   public void delete() {
+    this.hdrPipeline.delete();
+    this.releaseOpaqueDepth();
     ShaderManager.delete();
     Obj.setShouldLog(false);
     Obj.clearObjList(true);
@@ -1131,13 +1146,20 @@ public class RenderEngine {
           this.battleTmdShaderOptions.battleColour(battle._800c6930.colour_00);
         }
 
-        this.renderBuffers[this.renderBufferIndex].bind();
-
         if(this.frameSkipIndex == 0) {
-          this.api.clear(true, false, false);
-
           // Adapted from qmqz/Limitless-Dragoon, tag release-1.0 (tip commit a0ce1c3d), AGPL-3.0 (see above)
           HdEffects.setCompareStep(this.interpolator.frameIndex());
+          final boolean hdrWanted = HdEffects.proceduralPass()
+            && currentEngineState_8004dd04 instanceof Battle
+            && this.api instanceof legend.core.renderer.opengl.GlApi;
+          this.hdrActive = hdrWanted && this.hdrPipeline.ensureReady(this.api, this.renderWidth, this.renderHeight, this.depthTexture);
+          if(this.hdrActive) {
+            this.hdrPipeline.bindScene();
+          } else {
+            this.renderBuffers[this.renderBufferIndex].bind();
+          }
+
+          this.api.clear(true, false, false);
           this.interpolator.apply(this.mainBatch, this.camera3d);
           this.flushDeferredUploads();
 
@@ -1150,6 +1172,10 @@ public class RenderEngine {
           }
 
           this.renderBatch(this.mainBatch);
+          if(this.hdrActive) {
+            this.hdrPipeline.resolve(this.api, postQuad, this.renderBuffers[this.renderBufferIndex], this.renderWidth, this.renderHeight);
+            this.hdrActive = false;
+          }
           BattleProfile.gpuEnd();
           BattleProfile.add(BattleProfile.RENDER, profileRender);
 
@@ -1161,6 +1187,9 @@ public class RenderEngine {
 
           // The game reads the camera while ticking, so it must never see a blended one
           this.interpolator.restoreCamera(this.mainBatch, this.camera3d);
+        } else {
+          this.hdrActive = false;
+          this.renderBuffers[this.renderBufferIndex].bind();
         }
 
         this.api.wireframe(false);
@@ -1321,6 +1350,7 @@ public class RenderEngine {
 
         try {
           ShaderManager.reload();
+          this.hdrPipeline.onShadersReloaded();
         } catch(final IOException e) {
           LOGGER.error("Failed to reload shaders", e);
         }
@@ -1379,6 +1409,54 @@ public class RenderEngine {
     this.clutAnimationUniform.set(this.clutAnimationBuffer);
   }
 
+  static record OpaqueDepthCopy(Texture texture, FrameBuffer target) {
+    static OpaqueDepthCopy create(final RenderApi api, final Texture depth) {
+      final Texture texture = api.makeTexture(null, "Opaque battle depth", depth.width, depth.height,
+        depth.internalFormat(), depth.dataFormat(), depth.dataType(), false, false, false, false);
+      texture.persistent = true;
+      try {
+        return new OpaqueDepthCopy(texture, api.makeFrameBuffer("Opaque battle depth", new FrameBufferAttachment[] {
+          new FrameBufferAttachment(FrameBufferAttachmentType.DEPTH, texture)
+        }));
+      } catch(final RuntimeException e) {
+        texture.delete();
+        throw e;
+      }
+    }
+
+    void capture(final FrameBuffer source) {
+      source.copyDepthTo(this.target, this.texture.width, this.texture.height);
+    }
+
+    void delete() {
+      this.target.delete();
+      this.texture.delete();
+    }
+  }
+
+  private void releaseOpaqueDepth() {
+    if(this.opaqueDepthCopy != null) {
+      this.opaqueDepthCopy.delete();
+      this.opaqueDepthCopy = null;
+    }
+    this.depthAvailable = false;
+  }
+
+  void requestOpaqueDepth() {
+    this.depthRequested = true;
+  }
+
+  boolean bindOpaqueDepth() {
+    if(this.depthAvailable) {
+      this.opaqueDepthCopy.texture.use(2);
+    }
+    return this.depthAvailable;
+  }
+
+  float effectTimeSeconds() {
+    return (float)(this.vsync.exact() / 60.0);
+  }
+
   private void renderBatch(final RenderBatch batch) {
     if(batch.needsSorting) {
       this.sortPerspectivePool(batch.modelPool);
@@ -1391,7 +1469,17 @@ public class RenderEngine {
 
     this.api.wireframe(this.wireframeMode);
     this.setProjectionMode(batch, ProjectionMode._3D);
+    this.depthRequested = false;
     this.renderPool(batch.modelPool, true);
+    final boolean copyDepth = this.depthRequested;
+
+    if(copyDepth) {
+      if(this.opaqueDepthCopy == null) {
+        this.opaqueDepthCopy = OpaqueDepthCopy.create(this.api, this.depthTexture);
+      }
+      this.opaqueDepthCopy.capture(this.hdrActive ? this.hdrPipeline.sceneFbo() : this.renderBuffers[this.renderBufferIndex]);
+      this.depthAvailable = true;
+    }
 
     this.api.wireframe(false);
     this.setProjectionMode(batch, ProjectionMode._2D);
@@ -1400,6 +1488,7 @@ public class RenderEngine {
     this.api.wireframe(this.wireframeMode);
     this.setProjectionMode(batch, ProjectionMode._3D);
     this.renderPoolTranslucent(batch.modelPool);
+    this.depthAvailable = false;
 
     this.api.wireframe(false);
     this.setProjectionMode(batch, ProjectionMode._2D);
@@ -1493,7 +1582,7 @@ public class RenderEngine {
           }
 
           if(entry.shouldRender(Translucency.B_PLUS_F, layer)) {
-            this.api.translucency(Translucency.B_PLUS_F);
+            this.api.additiveBlend(this.hdrActive ? RenderApi.AdditiveBlend.ADD : entry.additiveBlend());
             entry.render(Translucency.B_PLUS_F, layer);
           }
 
@@ -1619,6 +1708,13 @@ public class RenderEngine {
    * @param transforms Matrix used for transforms, contents will be overwritten
    */
   public QueuedModelStandard queueLine(final Obj obj, final Matrix4f transforms, final float z, final Vector2f p0, final Vector2f p1) {
+    return this.queueLine(obj, transforms, z, p0, p1, 1.0f);
+  }
+
+  /**
+   * @param transforms Matrix used for transforms, contents will be overwritten
+   */
+  public QueuedModelStandard queueLine(final Obj obj, final Matrix4f transforms, final float z, final Vector2f p0, final Vector2f p1, final float width) {
     final float dx = p0.x - p1.x;
     final float dy = p0.y - p1.y;
     final float angle = MathHelper.HALF_PI + MathHelper.atan2(dy, dx);
@@ -1626,7 +1722,7 @@ public class RenderEngine {
 
     transforms.translation(p0.x + this.mainBatch.widescreenOrthoOffsetX, p0.y, z);
     transforms.rotateZ(angle);
-    transforms.scale(1.0f, length, 1.0f);
+    transforms.scale(width, length, 1.0f);
     return this.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
   }
 
@@ -1835,6 +1931,8 @@ public class RenderEngine {
       this.renderTextures[i].persistent = true;
     }
 
+    this.hdrPipeline.releaseTargets();
+    this.releaseOpaqueDepth();
     if(this.depthTexture != null) {
       this.depthTexture.delete();
     }

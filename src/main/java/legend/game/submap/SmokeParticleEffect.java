@@ -9,6 +9,7 @@ import legend.core.renderer.QuadBuilder;
 import legend.game.scripting.Param;
 import legend.game.scripting.RunningScript;
 import legend.core.renderer.Translucency;
+import legend.game.combat.hd.HdEffects;
 import org.joml.Math;
 
 import java.util.ArrayList;
@@ -48,6 +49,8 @@ public class SmokeParticleEffect {
   private int firstEmptyIndex;
 
   private MeshObj particle;
+  private Bpp spriteBpp = Bpp.BITS_4;
+  private int spriteV = 32;
   private final MV transforms = new MV();
 
   public void allocateSmokePlumeEffect(final RunningScript<?> script, final float screenOffsetX, final float screenOffsetY, final int tpage, final int clut) {
@@ -101,8 +104,10 @@ public class SmokeParticleEffect {
       this.particles = new SmokeParticleInstance3c[24];
       Arrays.setAll(this.particles, val -> new SmokeParticleInstance3c());
 
+      this.spriteBpp = Bpp.of(tpage >>> 7 & 0b11);
+      this.spriteV = 32;
       this.particle = new QuadBuilder("SmokePlumeParticle")
-        .bpp(Bpp.of(tpage >>> 7 & 0b11))
+        .bpp(this.spriteBpp)
         .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
         .clut((clut & 0b111111) * 16, clut >>> 6)
         .translucency(Translucency.of(tpage >>> 5 & 0b11))
@@ -140,8 +145,10 @@ public class SmokeParticleEffect {
       this.particles = new SmokeParticleInstance3c[inst.countTicksParticleLifecycle_06 / inst.countTicksParticleInstantiationInterval_04 + 1];
       Arrays.setAll(this.particles, val -> new SmokeParticleInstance3c());
 
+      this.spriteBpp = Bpp.of(tpage >>> 7 & 0b11);
+      this.spriteV = 64;
       this.particle = new QuadBuilder("SmokeCloudParticle")
-        .bpp(Bpp.of(tpage >>> 7 & 0b11))
+        .bpp(this.spriteBpp)
         .clut((clut & 0b111111) * 16, clut >>> 6)
         .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
         .translucency(Translucency.of(tpage >>> 5 & 0b11))
@@ -200,8 +207,10 @@ public class SmokeParticleEffect {
     this.particles = new SmokeParticleInstance3c[(inst.countTicksParticleLifecycle_06 / inst.countTicksParticleInstantiationInterval_04 + 1) * 4];
     Arrays.setAll(this.particles, val -> new SmokeParticleInstance3c());
 
+    this.spriteBpp = Bpp.of(tpage >>> 7 & 0b11);
+    this.spriteV = 64;
     this.particle = new QuadBuilder("UnusedSmokeParticle")
-      .bpp(Bpp.of(tpage >>> 7 & 0b11))
+      .bpp(this.spriteBpp)
       .clut((clut & 0b111111) * 16, clut >>> 6)
       .vramPos((tpage & 0b1111) * 64, (tpage & 0b10000) != 0 ? 256 : 0)
       .translucency(Translucency.of(tpage >>> 5 & 0b11))
@@ -334,8 +343,11 @@ public class SmokeParticleEffect {
         //LAB_800f4084
         this.transforms.scaling(inst.size_28, inst.size_28, 1.0f);
         this.transforms.transfer.set(GPU.getOffsetX() + x, GPU.getOffsetY() + y, inst.z_34 * 4);
-        RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
+        final QueuedModelStandard model = RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
           .monochrome(brightness);
+        if(HdEffects.isSmooth() && this.spriteBpp == Bpp.BITS_4) {
+          model.smoothSprite(64.0f, this.spriteV, 32.0f, 32.0f);
+        }
 
         inst.tick_02++;
       }
@@ -427,8 +439,11 @@ public class SmokeParticleEffect {
         //LAB_800eff7c
         this.transforms.scaling(inst.size_28, inst.size_28, 1.0f);
         this.transforms.transfer.set(GPU.getOffsetX() + x, GPU.getOffsetY() + y, 160.0f);
-        RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
+        final QueuedModelStandard model = RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
           .monochrome(inst.brightness_30);
+        if(HdEffects.isSmooth() && this.spriteBpp == Bpp.BITS_4) {
+          model.smoothSprite(64.0f, this.spriteV, 32.0f, 32.0f);
+        }
 
         inst.tick_02++;
       }

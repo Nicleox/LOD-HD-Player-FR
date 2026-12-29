@@ -1,6 +1,8 @@
 package legend.game.combat.effects;
 
 import legend.core.gte.MV;
+import legend.core.renderer.StreamingPolyBuffer;
+import legend.core.renderer.Translucency;
 import legend.game.scripting.ScriptState;
 import legend.game.scripting.ScriptedObject;
 import org.joml.Vector2f;
@@ -18,6 +20,16 @@ public class ThunderArrowEffect1c implements ScriptedObject {
   public ThunderArrowEffectBolt1e[][] _18;
 
   public final MV transforms = new MV();
+  public StreamingPolyBuffer boltBuffer;
+  public Translucency boltTranslucency;
+
+  public void deleteBoltBuffer() {
+    if(this.boltBuffer != null) {
+      this.boltBuffer.delete();
+      this.boltBuffer = null;
+      this.boltTranslucency = null;
+    }
+  }
 
   @Override
   public Vector3f getPosition() {

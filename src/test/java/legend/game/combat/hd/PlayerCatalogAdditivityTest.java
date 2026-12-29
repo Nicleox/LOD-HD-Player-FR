@@ -38,9 +38,9 @@ class PlayerCatalogAdditivityTest {
     "dartfield.axAssetDir"
   );
 
-  // Present in public 621d9c60: the v0.1.6 built-ins moved to the nine Studio-recalibrated battle rigs. Albert has since moved to v3 (cape sway).
+  // Present in public 621d9c60: the v0.1.6 built-ins moved to the nine Studio-recalibrated battle rigs. Albert (cape sway) and Dart (skin & hair v2) have since moved to v3.
   private static final Map<String, String> RECALIBRATED_BATTLE_RIGS = Map.of(
-    "dart.battle.hdAssets", "assets/p219/battle-rig-v2",
+    "dart.battle.hdAssets", "assets/p219/battle-rig-v3",
     "lavitz.battle.hdAssets", "assets/p196/battle-rig-v2",
     "shana.battle.hdAssets", "assets/p198/battle-rig-v2",
     "rose.battle.hdAssets", "assets/p200/battle-rig-v2",
@@ -52,10 +52,10 @@ class PlayerCatalogAdditivityTest {
   );
 
   // ec255472 repinned the three packaged lit vertex shaders after the fix to write alpha as 1;
-  // v0.3.1 repinned standard.fsh for HD battle effects.
+  // Phase 2 repinned battle_tmd.vsh and standard.fsh for HD battle effects.
   private static final Map<String, String> CORRECTED_SHADER_HASHES = Map.of(
-    "gfx/shaders/battle_tmd.vsh", "ea2ebb4dffc096e4b5eba3354564296fbddbbb522c216a30666a5f292b5982cf",
-    "gfx/shaders/standard.fsh", "138d060a0e0a4ae87f04669490d190a3592059a1570cd7e8a8a28cae211dafbf",
+    "gfx/shaders/battle_tmd.vsh", "9418e60b251a785744375866cf7b8c9f241ec68c5d7f55b167e8d04c52792231",
+    "gfx/shaders/standard.fsh", "a15ca6a6967a5941d454fe3cf82f1bf1458b87837b3f534d88d95662b426b516",
     "gfx/shaders/standard.vsh", "50300e2c14b88eb304e02ab7b1187cccb36a7add497e70bb864f10fcb328e334",
     "gfx/shaders/tmd.vsh", "ec616ac1d31f6756fd9de5e0f4618ff389179750877bc889281ba5ba2a380677"
   );
@@ -122,7 +122,8 @@ class PlayerCatalogAdditivityTest {
       - UPDATED_TRANSLATION_HASHES.size(), kept);
 
     final JsonObject properties = current.getAsJsonObject("properties");
-    assertEquals(pathProperty("assets/p218/runtime-rig-v5"), properties.get("dartfield.v3AssetDir"));
+    assertEquals(pathProperty("assets/p218/runtime-rig-v6"), properties.get("dartfield.v3AssetDir"));
+    assertEquals(pathProperty("assets/p218/runtime-rig-v6-weapon"), properties.get("dartfield.v3WeaponAssetDir"));
     assertEquals(pathProperty("assets/p217/urobolus-battle-v1"), properties.get("urobolus.battle.hdAssets"));
     assertEquals(pathProperty("assets/p217/urobolus-battle-v1"), properties.get("urobolus.field.hdAssets"));
     assertTrue(netAdded > 0);
@@ -136,7 +137,6 @@ class PlayerCatalogAdditivityTest {
     final JsonObject properties = current.getAsJsonObject("properties");
     final JsonObject assets = current.getAsJsonObject("assets");
     final Map<String, String> v5 = Map.of(
-      "dartfield.v3AssetDir", "assets/p218/runtime-rig-v5",
       "builtinfield.shana.assets", "assets/p022/runtime-rig-v5",
       "builtinfield.rose.assets", "assets/p030/runtime-rig-v5",
       "builtinfield.albert.assets", "assets/p042/runtime-rig-v5",
@@ -149,6 +149,19 @@ class PlayerCatalogAdditivityTest {
       "builtinfield.miranda.assets", "assets/p086/runtime-rig-v4"
     );
     final String[] files = {"basecolor.png", "bind.json", "manifest.json", "mesh.trls", "native-weights.bin", "weight-derivative.json"};
+    // Dart moved to runtime-rig-v6 / runtime-rig-v6-weapon / battle-rig-v3 for the calibrated skin & honey-gold hair texture.
+    assertEquals(pathProperty("assets/p218/runtime-rig-v6"), properties.get("dartfield.v3AssetDir"));
+    assertEquals(pathProperty("assets/p218/runtime-rig-v6-weapon"), properties.get("dartfield.v3WeaponAssetDir"));
+    assertEquals(pathProperty("assets/p219/battle-rig-v3"), properties.get("dart.battle.hdAssets"));
+    for(final String file : files) {
+      assertTrue(assets.has("assets/p218/runtime-rig-v6/" + file), "missing assets/p218/runtime-rig-v6/" + file);
+      assertTrue(assets.has("assets/p218/runtime-rig-v6-weapon/" + file), "missing assets/p218/runtime-rig-v6-weapon/" + file);
+      assertTrue(assets.has("assets/p219/battle-rig-v3/" + file), "missing assets/p219/battle-rig-v3/" + file);
+      assertFalse(assets.has("assets/p218/runtime-rig-v5/" + file), "stale assets/p218/runtime-rig-v5/" + file);
+      assertFalse(assets.has("assets/p218/runtime-rig-v4/" + file), "stale assets/p218/runtime-rig-v4/" + file);
+      assertFalse(assets.has("assets/p218/runtime-rig-v3/" + file), "stale assets/p218/runtime-rig-v3/" + file);
+      assertFalse(assets.has("assets/p219/battle-rig-v2/" + file), "stale assets/p219/battle-rig-v2/" + file);
+    }
     for(final var entry : v5.entrySet()) {
       final String dir = entry.getValue();
       final String stale = dir.replace("runtime-rig-v5", "runtime-rig-v4");

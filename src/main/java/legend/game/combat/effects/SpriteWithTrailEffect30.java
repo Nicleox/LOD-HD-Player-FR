@@ -3,6 +3,7 @@ package legend.game.combat.effects;
 import legend.core.gte.MV;
 import legend.core.memory.Method;
 import legend.game.combat.hd.HdEffectSpriteLogger;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
@@ -134,20 +135,31 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
 
         //LAB_80119130
         //LAB_8011914c
+        final boolean smoothTrail = HdEffects.proceduralPass() && this.countCopies_08 >= 3 && this.translationIndexBase_14 >= 3;
+        final Vector3f headOrigin = new Vector3f(transformMatrix.transfer);
+        final Vector3f prevPoint = new Vector3f(headOrigin);
+        final int totalAvailable = Math.min(this.countCopies_08, this.translationIndexBase_14);
         for(int i = 1; i < this.countCopies_08 && i < this.translationIndexBase_14; i++) {
           final Vector3f instTranslation = this.instanceTranslations_18[(this.translationIndexBase_14 - i - 1) % this.countCopies_08];
+          final Vector3f p0 = i <= 1 ? headOrigin : this.instanceTranslations_18[(this.translationIndexBase_14 - i + 1) % this.countCopies_08];
+          final Vector3f p1 = prevPoint;
+          final Vector3f p2 = instTranslation;
+          final Vector3f p3 = (i + 1 < totalAvailable)
+            ? this.instanceTranslations_18[(this.translationIndexBase_14 - i - 2) % this.countCopies_08]
+            : p2;
 
           final int steps = this.countTransformSteps_0c + 1;
-          final float stepX = (instTranslation.x - transformMatrix.transfer.x) / steps;
-          final float stepY = (instTranslation.y - transformMatrix.transfer.y) / steps;
-          final float stepZ = (instTranslation.z - transformMatrix.transfer.z) / steps;
+          final float stepX = (instTranslation.x - prevPoint.x) / steps;
+          final float stepY = (instTranslation.y - prevPoint.y) / steps;
+          final float stepZ = (instTranslation.z - prevPoint.z) / steps;
 
-          float x = transformMatrix.transfer.x;
-          float y = transformMatrix.transfer.y;
-          float z = transformMatrix.transfer.z;
+          float x = prevPoint.x;
+          float y = prevPoint.y;
+          float z = prevPoint.z;
 
           //LAB_80119204
           for(int j = this.countTransformSteps_0c; j >= 0; j--) {
+            final float subT = (float)(this.countTransformSteps_0c - j + 1) / steps;
             if((this.colourAndScaleFlags_00 & 0x4) != 0) {
               effectParams.r_28 += colour.x;
               effectParams.g_2c += colour.y;
@@ -155,9 +167,10 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
               //LAB_80119254
               //LAB_80119270
               //LAB_8011928c
-              effectParams.colour_1c.x = effectParams.r_28 >> 12;
-              effectParams.colour_1c.y = effectParams.g_2c >> 12;
-              effectParams.colour_1c.z = effectParams.b_30 >> 12;
+              final float taper = smoothTrail ? (float)Math.pow(Math.max(1.0f - (float)(i - 1 + subT) / totalAvailable, 0.0f), 0.35) : 1.0f;
+              effectParams.colour_1c.x = Math.round((effectParams.r_28 >> 12) * taper);
+              effectParams.colour_1c.y = Math.round((effectParams.g_2c >> 12) * taper);
+              effectParams.colour_1c.z = Math.round((effectParams.b_30 >> 12) * taper);
             }
 
             //LAB_80119294
@@ -169,9 +182,16 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
             }
 
             //LAB_80119324
-            x += stepX;
-            y += stepY;
-            z += stepZ;
+            if(smoothTrail) {
+              // Uniform Catmull-Rom cubic interpolation for smooth curved sprite trails.
+              x = catmullRom(p0.x, p1.x, p2.x, p3.x, subT);
+              y = catmullRom(p0.y, p1.y, p2.y, p3.y, subT);
+              z = catmullRom(p0.z, p1.z, p2.z, p3.z, subT);
+            } else {
+              x += stepX;
+              y += stepY;
+              z += stepZ;
+            }
 
             //LAB_80119348
             //LAB_80119360
@@ -199,6 +219,7 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
             //LAB_80119400
             //LAB_80119404
           }
+          prevPoint.set(x, y, z);
           //LAB_8011940c
         }
 
@@ -217,6 +238,17 @@ public class SpriteWithTrailEffect30 implements Effect<EffectManagerParams.Colou
     if(this.subEffect_1c instanceof final TmdSpriteEffect10 effect) {
       effect.tmd_08.delete();
     }
+  }
+
+  public static float catmullRom(final float p0, final float p1, final float p2, final float p3, final float t) {
+    final float t2 = t * t;
+    final float t3 = t2 * t;
+    return 0.5f * (
+      (2.0f * p1)
+      + (-p0 + p2) * t
+      + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2
+      + (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3
+    );
   }
 
   public static class Sub {

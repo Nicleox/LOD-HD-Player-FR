@@ -29,6 +29,9 @@ out VS_OUT {
   smooth float depthOffset;
 } vs_out;
 
+// Separate from the shared VS_OUT block so the ordinary TMD program can link it out.
+out vec3 effectViewPosition;
+
 uniform vec2 clutOverride;
 uniform vec2 tpageOverride;
 uniform float modelIndex;
@@ -158,6 +161,7 @@ void main() {
   }
 
   gl_Position = camera * t.model * pos;
+  effectViewPosition = gl_Position.xyz;
   vs_out.viewspaceZ = gl_Position.z;
 
   if(projectionMode == 1) { // Low quality submap projection

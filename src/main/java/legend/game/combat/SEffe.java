@@ -319,6 +319,10 @@ public final class SEffe {
   /** used renderCtmd */
   @Method(0x800de3f4L)
   public static void renderTmdSpriteEffect(final TmdObjTable1c objTable, final Obj obj, final EffectManagerParams<?> effectParams, final MV transforms) {
+    renderTmdSpriteEffect(objTable, obj, effectParams, transforms, false);
+  }
+
+  public static void renderTmdSpriteEffect(final TmdObjTable1c objTable, final Obj obj, final EffectManagerParams<?> effectParams, final MV transforms, final boolean analyticShadow) {
     if((effectParams.flags_00 & 0x8) != 0) {
       //TODO pretty sure this isn't equivalent to MATRIX#normalize
       transforms.normal(seffeTransforms);
@@ -372,6 +376,9 @@ public final class SEffe {
       .ctmdFlags(0x20 | ((dobj2.attribute_00 & 0x4000_0000) != 0 ? 0x12 : 0x0))
       .tmdTranslucency(tmdGp0Tpage_1f8003ec >>> 5 & 0b11)
       .battleColour(((Battle)currentEngineState_8004dd04)._800c6930.colour_00);
+    if(analyticShadow) {
+      queued.analyticShadow(true);
+    }
     HdEffects.applyTmdEffect(queued, GPU, objTable);
 
     //LAB_800de528
@@ -981,6 +988,22 @@ public final class SEffe {
    * @param xy 4 vertices (note: data was originally passed in as ints so you need to change the calling code)
    */
   @Method(0x80102f7cL)
+  public static void renderSegmentGradient(final legend.core.renderer.StreamingPolyBuffer buffer, final Vector3i colour1, final Vector3i colour2, final Vector2f[] xy, final float a3, final int a4, final Translucency translucency) {
+    final float z = (a3 + a4) * 4.0f;
+    final float r1 = (colour1.x >>> 8) / 255.0f;
+    final float g1 = (colour1.y >>> 8) / 255.0f;
+    final float b1 = (colour1.z >>> 8) / 255.0f;
+    final float r2 = (colour2.x >>> 8) / 255.0f;
+    final float g2 = (colour2.y >>> 8) / 255.0f;
+    final float b2 = (colour2.z >>> 8) / 255.0f;
+    buffer.vertex(xy[0].x, xy[0].y, z, 0.0f, 0.0f, 0.0f);
+    buffer.vertex(xy[1].x, xy[1].y, z, r2, g2, b2);
+    buffer.vertex(xy[2].x, xy[2].y, z, 0.0f, 0.0f, 0.0f);
+    buffer.vertex(xy[1].x, xy[1].y, z, r2, g2, b2);
+    buffer.vertex(xy[2].x, xy[2].y, z, 0.0f, 0.0f, 0.0f);
+    buffer.vertex(xy[3].x, xy[3].y, z, r1, g1, b1);
+  }
+
   public static void renderSegmentGradient(final PolyBuilder builder, final Vector3i colour1, final Vector3i colour2, final Vector2f[] xy, final float a3, final int a4, final Translucency translucency) {
     builder
       .addVertex(xy[0].x, xy[0].y, (a3 + a4) * 4.0f)
@@ -1080,9 +1103,22 @@ public final class SEffe {
     //LAB_8010575c
     final Translucency translucency = Translucency.of(data._10 >>> 28 & 0x3);
 
-    final PolyBuilder builder = new PolyBuilder("Thunder arrow effect", VertexOrder.TRIANGLES)
-      .bufferUsage(BufferUsage.STREAMING)
-      .translucency(translucency);
+    final boolean buildNative = !HdEffects.isMath() || HdEffects.FOUR_WAY;
+    final PolyBuilder builder = buildNative
+      ? new PolyBuilder("Thunder arrow effect", VertexOrder.TRIANGLES)
+        .bufferUsage(BufferUsage.STREAMING)
+        .translucency(translucency)
+      : null;
+    legend.core.renderer.StreamingPolyBuffer capsule = null;
+    if(HdEffects.isMath()) {
+      if(data.boltBuffer == null || data.boltTranslucency != translucency) {
+        data.deleteBoltBuffer();
+        data.boltBuffer = new legend.core.renderer.StreamingPolyBuffer("Thunder arrow bolt", VertexOrder.TRIANGLES, translucency);
+        data.boltTranslucency = translucency;
+      }
+      capsule = data.boltBuffer;
+      capsule.begin();
+    }
 
     for(int s7 = 0; s7 < data.count_00; s7++) {
       //LAB_8010577c
@@ -1090,34 +1126,64 @@ public final class SEffe {
         final ThunderArrowEffectBolt1e s4_1 = data._18[s7][s6];
         final ThunderArrowEffectBolt1e s4_2 = data._18[s7][s6 + 1];
 
-        sp0x18[0].x = s4_2.x_00 - s4_2.size_1c;
-        sp0x18[0].y = s4_2.y_02;
-        sp0x18[1].x = s4_2.x_00 + 1.0f;
-        sp0x18[1].y = s4_2.y_02;
-        sp0x18[2].x = s4_1.x_00 - s4_1.size_1c;
-        sp0x18[2].y = s4_1.y_02;
-        sp0x18[3].x = s4_1.x_00 + 1.0f;
-        sp0x18[3].y = s4_1.y_02;
-        renderSegmentGradient(builder, s4_1.colour_0a, s4_2.colour_0a, sp0x18, data.z_14, data._08, translucency);
-        sp0x18[0].x = s4_2.x_00 - s4_2.size_1c / 3.0f;
-        sp0x18[2].x = s4_1.x_00 - s4_1.size_1c / 3.0f;
-        renderSegmentGradient(builder, s4_1.colour_04, s4_2.colour_04, sp0x18, data.z_14, data._08, translucency);
-        sp0x18[0].x = s4_2.x_00 + s4_2.size_1c;
-        sp0x18[1].x = s4_2.x_00;
-        sp0x18[2].x = s4_1.x_00 + s4_1.size_1c;
-        sp0x18[3].x = s4_1.x_00;
-        renderSegmentGradient(builder, s4_1.colour_0a, s4_2.colour_0a, sp0x18, data.z_14, data._08, translucency);
-        sp0x18[0].x = s4_2.x_00 + s4_2.size_1c / 3.0f;
-        sp0x18[2].x = s4_1.x_00 + s4_1.size_1c / 3.0f;
-        renderSegmentGradient(builder, s4_1.colour_04, s4_2.colour_04, sp0x18, data.z_14, data._08, translucency);
+        if(buildNative) {
+          sp0x18[0].x = s4_2.x_00 - s4_2.size_1c;
+          sp0x18[0].y = s4_2.y_02;
+          sp0x18[1].x = s4_2.x_00 + 1.0f;
+          sp0x18[1].y = s4_2.y_02;
+          sp0x18[2].x = s4_1.x_00 - s4_1.size_1c;
+          sp0x18[2].y = s4_1.y_02;
+          sp0x18[3].x = s4_1.x_00 + 1.0f;
+          sp0x18[3].y = s4_1.y_02;
+          renderSegmentGradient(builder, s4_1.colour_0a, s4_2.colour_0a, sp0x18, data.z_14, data._08, translucency);
+          sp0x18[0].x = s4_2.x_00 - s4_2.size_1c / 3.0f;
+          sp0x18[2].x = s4_1.x_00 - s4_1.size_1c / 3.0f;
+          renderSegmentGradient(builder, s4_1.colour_04, s4_2.colour_04, sp0x18, data.z_14, data._08, translucency);
+          sp0x18[0].x = s4_2.x_00 + s4_2.size_1c;
+          sp0x18[1].x = s4_2.x_00;
+          sp0x18[2].x = s4_1.x_00 + s4_1.size_1c;
+          sp0x18[3].x = s4_1.x_00;
+          renderSegmentGradient(builder, s4_1.colour_0a, s4_2.colour_0a, sp0x18, data.z_14, data._08, translucency);
+          sp0x18[0].x = s4_2.x_00 + s4_2.size_1c / 3.0f;
+          sp0x18[2].x = s4_1.x_00 + s4_1.size_1c / 3.0f;
+          renderSegmentGradient(builder, s4_1.colour_04, s4_2.colour_04, sp0x18, data.z_14, data._08, translucency);
+        }
+        if(capsule != null) {
+          final float z = (data.z_14 + data._08) * 4.0f;
+          final float hw = Math.max(1.8f, (s4_1.size_1c + s4_2.size_1c) * 0.45f);
+          capsule.capsuleSegment(
+            s4_1.x_00, s4_1.y_02, z,
+            HdEffects.clampedBoltChannel(s4_1.colour_0a.x), HdEffects.clampedBoltChannel(s4_1.colour_0a.y), HdEffects.clampedBoltChannel(s4_1.colour_0a.z),
+            s4_2.x_00, s4_2.y_02, z,
+            HdEffects.clampedBoltChannel(s4_2.colour_0a.x), HdEffects.clampedBoltChannel(s4_2.colour_0a.y), HdEffects.clampedBoltChannel(s4_2.colour_0a.z),
+            hw
+          );
+        }
       }
     }
 
-    final Obj obj = builder.build();
-    obj.delete();
+    if(buildNative && builder.count() != 0) {
+      final Obj obj = builder.build();
+      obj.delete();
 
-    data.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
-    RENDERER.queueOrthoModel(obj, data.transforms, QueuedModelStandard.class);
+      data.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
+      final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, data.transforms, QueuedModelStandard.class);
+      if(HdEffects.FOUR_WAY) {
+        queued.proceduralVariant(false);
+      }
+    }
+    if(capsule != null && !capsule.isEmpty()) {
+      final Obj boltObj = capsule.upload();
+      if(boltObj != null) {
+        data.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 0.0f);
+        final QueuedModelStandard queued = RENDERER.queueOrthoModel(boltObj, data.transforms, QueuedModelStandard.class)
+          .vertices(0, capsule.vertexCount())
+          .proceduralMode(HdEffects.PROC_ELECTRIC_BOLT);
+        if(HdEffects.FOUR_WAY) {
+          queued.proceduralVariant(true);
+        }
+      }
+    }
 
     //LAB_801059c8
   }
@@ -1156,6 +1222,7 @@ public final class SEffe {
     state.loadScriptFile(doNothingScript_8004f650);
     state.setTicker(SEffe::tickThunderArrowEffect);
     state.setRenderer(SEffe::renderThunderArrowEffect);
+    state.setDestructor((s, d) -> d.deleteBoltBuffer());
     final ThunderArrowEffect1c effect = state.innerStruct_00;
     effect.count_00 = electricityEffect.boltCount_00;
     effect._04 = s3;

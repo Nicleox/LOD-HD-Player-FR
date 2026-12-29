@@ -4,6 +4,10 @@ import legend.core.renderer.FrameBuffer;
 import legend.core.renderer.FrameBufferAttachment;
 
 import static legend.core.GameEngine.RENDERER;
+import static org.lwjgl.opengl.GL11C.GL_DEPTH_BUFFER_BIT;
+import static org.lwjgl.opengl.GL11C.GL_NEAREST;
+import static org.lwjgl.opengl.GL30C.GL_DRAW_FRAMEBUFFER;
+import static org.lwjgl.opengl.GL30C.glBlitFramebuffer;
 import static org.lwjgl.opengl.GL11C.GL_TEXTURE_2D;
 import static org.lwjgl.opengl.GL11C.glGetInteger;
 import static org.lwjgl.opengl.GL30C.GL_COLOR_ATTACHMENT0;
@@ -42,6 +46,12 @@ public class GlFrameBuffer implements FrameBuffer {
       glFramebufferTexture2D(GL_FRAMEBUFFER, attachmentType, GL_TEXTURE_2D, ((GlTexture)attachment.texture).id, 0);
     }
 
+    // GL 3.3 requires both colour selectors disabled for a depth-only target.
+    if(attachments.length == 1 && attachments[0].type == legend.core.renderer.FrameBufferAttachmentType.DEPTH) {
+      org.lwjgl.opengl.GL11C.glDrawBuffer(org.lwjgl.opengl.GL11C.GL_NONE);
+      org.lwjgl.opengl.GL11C.glReadBuffer(org.lwjgl.opengl.GL11C.GL_NONE);
+    }
+
     if(glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
       throw new RuntimeException("Render buffer is not complete!");
     }
@@ -57,6 +67,16 @@ public class GlFrameBuffer implements FrameBuffer {
   @Override
   public void bind() {
     glBindFramebuffer(GL_FRAMEBUFFER, this.id);
+  }
+
+  @Override
+  public void copyDepthTo(final FrameBuffer destination, final int width, final int height) {
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, ((GlFrameBuffer)destination).id);
+    try {
+      glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    } finally {
+      glBindFramebuffer(GL_DRAW_FRAMEBUFFER, this.id);
+    }
   }
 
 }

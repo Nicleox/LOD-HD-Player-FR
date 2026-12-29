@@ -8,12 +8,12 @@
   <img alt="LOD HD Player, Chinese edition" src="assets/chinese/banner-dark-en.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.1 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/">Project website</a></sub><br />
+<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.2 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/">Project website</a></sub><br />
 <sub>An unofficial, noncommercial fan project. No game data is included. Use your own disc images of the Chinese fan translation.</sub>
 
-### [Download the Chinese version v0.3.1-beta (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
+### [Download the Chinese version v0.3.2-beta (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.2-beta/LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip)
 
-<sub>China direct mirror (Cloudflare R2, no VPN or login): <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip">Windows ZIP</a> &nbsp;·&nbsp; <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/SHA256SUMS.txt">SHA256SUMS.txt</a></sub>
+<sub>China direct mirror (Cloudflare R2, no VPN or login): <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.2-beta/LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip">Windows ZIP</a> &nbsp;·&nbsp; <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.2-beta/SHA256SUMS.txt">SHA256SUMS.txt</a></sub>
 
 </div>
 
@@ -21,23 +21,24 @@
 > **This is an unofficial beta, and nobody has played it from start to finish.** Save often. Report problems [here](https://github.com/daemon2007/LOD-HD-Player-Chinese/issues), not to Severed Chains or the translators.
 
 > [!IMPORTANT]
-> **Already have 0.3.0 or 0.2.1?** Update with one click when `Play HD` prompts you, or open `Update`. If you have 0.1.9 or older, download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Keep your current installation in place. The update keeps your saves and needs no disc images. If the update was interrupted, run `Setup` from the new ZIP again.
+> **Already have 0.3.1, 0.3.0, or 0.2.1?** Update with one click when `Play HD` prompts you, or open `Update` (saves are backed up automatically and existing extracted files are repaired automatically for the Black Castle elevator fix). If you have 0.1.9 or older, download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Keep your current installation in place. The update keeps your saves and needs no disc images. If the update was interrupted, run `Setup` from the new ZIP again.
 
 ## China Direct Download Mirror (Cloudflare R2)
 
-Players who have trouble reaching GitHub Releases can download **v0.3.1-beta** directly from the Cloudflare R2 mirror below — **no VPN or login required**:
+Players who have trouble reaching GitHub Releases can download **v0.3.2-beta** directly from the Cloudflare R2 mirror below — **no VPN or login required**:
 
-- **Windows ZIP (~1.13 GB):** [LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
-- **SHA-256 Checksums:** [SHA256SUMS.txt](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/SHA256SUMS.txt)
+- **Windows ZIP (~1.15 GB):** [LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.2-beta/LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip)
+- **SHA-256 Checksums:** [SHA256SUMS.txt](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.2-beta/SHA256SUMS.txt)
 
 The mirrored files match the GitHub Release `SHA256SUMS.txt` byte-for-byte.
 
-## What’s new in v0.3.1-beta
+## What’s new in v0.3.2-beta
 
-- **HD battle effects:** on by default and needs no 4K pack, making spells, slashes and Dragoon effects look smoother in battle. You can turn it off in `HD Backgrounds` at any time.
-- **120 FPS battles (experimental):** new 120 FPS choice in `HD Backgrounds` (alongside 60 FPS; only one can be on at a time), plus less button delay in 60 and 120 FPS battles.
-- **Turn everything off** in `HD Backgrounds` now turns off all 4K pack switches, 60 FPS, 120 FPS and HD Effects (leaving "Tell me about new versions" unchanged).
-- Includes everything from v0.3.0-beta: seven HD Dragoons, better upright field models, more HD villagers, the Bale sewer door fix, and improved Chinese wording.
+- **Black Castle elevator crash fix:** fixed the crash when taking the Black Castle garbage room elevator; existing extracted Chinese files are repaired automatically.
+- **Smoother HD battle animations:** improved forward battle animation blending and weapon alignment during attacks.
+- **Upgraded HD Effects (Phase 2):** adds softer particles and shadows, smoother trails, and an HDR bloom pass for bright battle effects (on by default in `Play HD`; toggle in `HD Backgrounds`).
+- **Updated HD Dart:** Dart's HD field and battle models now use updated skin tones and honey-gold hair.
+- Includes everything from v0.3.1-beta and v0.3.0-beta: experimental 120 FPS battles, reduced battle input delay, seven HD Dragoons, better upright field models, 33 HD villagers, the Bale sewer door fix, and improved Chinese wording.
 
 ## What you get
 

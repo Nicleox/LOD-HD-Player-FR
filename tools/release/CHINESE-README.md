@@ -1,4 +1,4 @@
-# LOD HD Player 简体中文光盘版（v0.3.1-beta） / LOD HD Player for the Simplified Chinese discs (v0.3.1-beta)
+# LOD HD Player 简体中文光盘版（v0.3.2-beta） / LOD HD Player for the Simplified Chinese discs (v0.3.2-beta)
 
 用 LOD HD Player 玩《龙骑士传说》简体中文汉化版：高清人物、高清战斗特效、可选的 4K 背景、菜单和特效，以及中文菜单。
 
@@ -10,7 +10,14 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 - **与英文版是两个独立的程序**。即使版本号相同，也不能互相更新或共用存档。/ **It is separate from the English version.** Even with the same version number, one can't update the other, and saves aren't shared.
 - **没有从头到尾通关测试过**。请经常存档，并看看下面的“测试情况”。/ **Nobody has played it from start to finish.** Save often, and see "What has been tested" below.
 
-[下载中文版 v0.3.1-beta（Windows） / Download the Chinese v0.3.1-beta ZIP (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip) · [项目主页 / Project website](https://daemon2007.github.io/LOD-HD-Player/?lang=zh)
+[下载中文版（Windows） / Download the Chinese Windows ZIP](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/latest) · [项目主页 / Project website](https://daemon2007.github.io/LOD-HD-Player/?lang=zh)
+
+## v0.3.2-beta 更新内容 / What’s new in v0.3.2-beta
+
+- 高清战斗动作更流畅，攻击时的武器位置也更准确。 / Smoother HD battle animations with improved weapon alignment during attacks.
+- 高清特效加入了更柔和的粒子和阴影、更流畅的轨迹，以及明亮战斗特效的泛光。 / Upgraded HD Effects add softer particles and shadows, smoother trails, and bloom for bright battle effects.
+- 更新了达特在场景和战斗中的高清模型肤色及蜜金色头发。 / Dart's HD field and battle models now use updated skin tones and honey-gold hair.
+- 修复了中文版黑城堡垃圾处理室乘坐升降机时游戏崩溃的问题。已有的游戏解包文件也会自动修复。 / Fixed the Black Castle garbage room elevator crash and added automatic repair for existing extracted Chinese files.
 
 ## v0.3.1-beta 更新内容 / What’s new in v0.3.1-beta
 

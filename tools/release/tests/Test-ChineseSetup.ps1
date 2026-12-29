@@ -213,10 +213,11 @@ Case 'Update installs the next version, keeps the saves, and says everything in 
   $pc = New-Pc 'update'; $null = Add-Support; $null = Add-Discs
   $null = Setup @('','','N')
   $update = "$($pc.root)\Update.cmd"; $next = @('-LocalManifest',"$Scratch\zip-next\latest.json")
+  $nextVersion = ([IO.File]::ReadAllText($next[1],[Text.Encoding]::UTF8) | ConvertFrom-Json).version
   Put "$($pc.root)\state\saves\slot\a.dsav" 'my progress'
   $before = @(Snapshot $pc.root); $saves = @(Snapshot "$($pc.root)\state\saves")
   $text = Run $update $next @('N')
-  foreach ($part in (Words 0x65B0,0x7248,0x672C),'0.3.0-beta',(Words 0x65B0,0x4E00),'- News three',(Words 0x5DF2,0x53D6,0x6D88,0x66F4,0x65B0)) { Has $text $part }
+  foreach ($part in (Words 0x65B0,0x7248,0x672C),$nextVersion,(Words 0x65B0,0x4E00),'- News three',(Words 0x5DF2,0x53D6,0x6D88,0x66F4,0x65B0)) { Has $text $part }
   Lacks $text (Words 0x7E41,0x4E00)
   Has (Run $update $next @('N') 0 @{ LOD_HD_LANGUAGE='zh-TW' }) (Words 0x7E41,0x4E00)
   Has (Run $update @('-LocalManifest',"$Scratch\zip-new\latest.json")) 'Already up to date'
@@ -232,10 +233,10 @@ Case 'Update installs the next version, keeps the saves, and says everything in 
   Has $text (Words 0x6709,0x4E00,0x4E2A,0x94FE,0x63A5); Has $text 'put the real save files in its place'; Has $text 'state\saves\linked'; Lacks $text 'ownership'
   [IO.Directory]::Delete("$($pc.root)\state\saves\linked")
   $text = Run $update $next @('Y')
-  foreach ($part in 'Backed up your saves','LOD HD Player Chinese is now version 0.3.0-beta','- News one') { Has $text $part }
+  foreach ($part in 'Backed up your saves',"LOD HD Player Chinese is now version $nextVersion",'- News one') { Has $text $part }
   Lacks $text 'press Enter to close it'
-  Check ((Release $pc.root) -ceq 'sc-hd-player-chinese-v0.3.0-beta') 'Not updated'
-  Check ([IO.File]::ReadAllText("$($pc.root)\runtime\version.txt") -ceq '0.3.0-beta') 'Wrong files'
+  Check ((Release $pc.root) -ceq "sc-hd-player-chinese-v$nextVersion") 'Not updated'
+  Check ([IO.File]::ReadAllText("$($pc.root)\runtime\version.txt") -ceq $nextVersion) 'Wrong files'
   Check (!(Compare-Object $saves @(Snapshot "$($pc.root)\state\saves"))) 'The saves changed'
   Check (!(Compare-Object $saves @(Snapshot "$($pc.root)\.hd-control\saves-before-first-upgrade"))) 'Wrong save backup'
   Has (Run $update $next) 'Already up to date'

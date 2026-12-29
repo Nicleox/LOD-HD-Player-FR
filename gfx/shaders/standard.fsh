@@ -65,6 +65,18 @@ float texelCoverage(vec4 c) {
   return (c.r == 0.0 && c.g == 0.0 && c.b == 0.0 && c.a == 0.0) ? 0.0 : 1.0;
 }
 
+float bsplineWeight(float x) {
+  float ax = abs(x);
+  if(ax < 1.0) {
+    return (4.0 - 6.0 * ax * ax + 3.0 * ax * ax * ax) / 6.0;
+  }
+  if(ax < 2.0) {
+    float t = 2.0 - ax;
+    return (t * t * t) / 6.0;
+  }
+  return 0.0;
+}
+
 float sourceFormulaCoverage(vec2 sampleUv, ivec2 iMin, ivec2 iMax) {
   ivec2 iNearest = clamp(ivec2(floor(sampleUv)), iMin, iMax);
   if(texelCoverage(fetch4bit(iNearest)) <= 0.0) {
@@ -103,6 +115,91 @@ vec3 radialRamp5(
   c = mix(c, c3, linStep(r2, r3, r));
   c = mix(c, c4, smoothstep(r3, r4, r));
   return c;
+}
+
+// Unit peak keeps the authored flare centre. The wider tail scatters light off axis.
+float opticalGlow(float distanceFromAxis, float coreWidth, float haloWidth) {
+  float core = distanceFromAxis / coreWidth;
+  float wing = distanceFromAxis / haloWidth;
+  return 0.8 * exp(-core * core) + 0.2 / (1.0 + wing * wing);
+}
+
+// Analytic untextured SDF modes (negative smoothSprite values).
+float evalProceduralMask(int mode, vec2 uv) {
+  if(mode == -1) {
+    // Soft glowing circular bokeh dot (PixelParticle).
+    float r = length(uv - 0.5) * 2.0;
+    float aa = max(fwidth(r), 0.04);
+    float edge = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+    return clamp(opticalGlow(r, 0.34, 0.62) * edge, 0.0, 1.0);
+  }
+  if(mode == -2) {
+    // Anti-aliased symmetric capsule streak with core + dual-lobe glow (sparks, hit streaks, LineParticle).
+    float across = abs(uv.x - 0.5) * 2.0;
+    float along = clamp(uv.y, 0.0, 1.0);
+    float endDist = max(0.0, abs(along - 0.5) - 0.34) / 0.16;
+    float d = length(vec2(across, endDist));
+    float aa = max(fwidth(d), 0.04);
+    float edge = 1.0 - smoothstep(1.0 - aa, 1.0, d);
+    float core = exp(-4.8 * across * across);
+    float halo = opticalGlow(across, 0.38, 0.72);
+    return clamp(mix(halo, core, 0.55) * edge, 0.0, 1.0);
+  }
+  if(mode == -3) {
+    // Soft lateral cross-width falloff for ray fans (AdditionStarburstEffect10, GradientRaysEffect24).
+    float across = abs(uv.x - 0.5) * 2.0;
+    float aa = max(fwidth(across), 0.02);
+    float lat = pow(max(1.0 - across, 0.0), 1.35) * (1.0 - smoothstep(1.0 - aa, 1.0, across));
+    float glow = opticalGlow(across, 0.32, 0.58) * (1.0 - smoothstep(0.86, 1.0, across));
+    return clamp(mix(lat, glow, 0.45), 0.0, 1.0);
+  }
+  if(mode == -4) {
+    // Analytic dual-lobe PSF + subtle outer ring for lens flares (LensFlareEffect50).
+    float r = length(uv - 0.5) * 2.0;
+    float aa = max(fwidth(r), 0.03);
+    float edge = 1.0 - smoothstep(0.88 - aa, 1.0, r);
+    float psf = opticalGlow(r, 0.24, 0.52);
+    float ring = exp(-42.0 * (r - 0.68) * (r - 0.68)) * 0.28;
+    return clamp((psf + ring) * edge, 0.0, 1.0);
+  }
+  if(mode == -5) {
+    // Capsule-SDF electric bolt segment: hot narrow filament + wide plasma halo + rounded joints.
+    float across = abs(uv.x - 0.5) * 2.0;
+    float along = clamp(uv.y, 0.0, 1.0);
+    float endDist = max(0.0, abs(along - 0.5) - 0.34) / 0.16;
+    float d = length(vec2(across, endDist));
+    float aa = max(fwidth(d), 0.04);
+    float edge = 1.0 - smoothstep(1.0 - aa, 1.0, d);
+    float core = exp(-14.0 * across * across);
+    float halo = opticalGlow(across, 0.36, 0.72);
+    return clamp(mix(halo * 0.82, 1.0, core) * edge, 0.0, 1.0);
+  }
+  return 1.0;
+}
+
+vec3 applyProceduralTint(int mode, vec2 uv, vec3 baseRgb, float mask, float flareAa) {
+  vec3 safeRgb = clamp(baseRgb, vec3(0.0), vec3(1.0));
+  if(mode == -4) {
+    // Subtle chromatic dispersion across the outer lens-flare ring.
+    float r = length(uv - 0.5) * 2.0;
+    float edge = 1.0 - smoothstep(0.88 - flareAa, 1.0, r);
+    vec3 chroma = vec3(
+      exp(-48.0 * (r - 0.63) * (r - 0.63)),
+      exp(-48.0 * (r - 0.68) * (r - 0.68)),
+      exp(-48.0 * (r - 0.73) * (r - 0.73))
+    );
+    float peak = max(safeRgb.r, max(safeRgb.g, safeRgb.b));
+    return safeRgb * mask + chroma * (0.20 * peak * edge);
+  }
+  if(mode == -5) {
+    // Hot white-tinted core inside a saturated electric plasma halo.
+    float across = abs(uv.x - 0.5) * 2.0;
+    float core = exp(-14.0 * across * across);
+    float peak = max(safeRgb.r, max(safeRgb.g, safeRgb.b));
+    vec3 hotRgb = mix(safeRgb, vec3(peak), core * 0.75);
+    return hotRgb * mask;
+  }
+  return safeRgb * mask;
 }
 
 float flareRay(vec2 p, float angleRad, float len, float baseW, float pxSize, float taperPow, float acrossPow) {
@@ -354,7 +451,7 @@ vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxX, float pxDiagLong
                + flareRay(d, 315.0 * deg, 0.57, 0.050, pxSize, 0.22, 1.38) * 1.30;
     // Four-point white sparkle. Diffuse a fraction of the ray energy around each diagonal.
     float across = abs(abs(d.x) - abs(d.y)) * 0.70710678;
-    float halo = exp(-80.0 * across * across) * (1.0 - smoothstep(0.08, 0.56, r4));
+    float halo = opticalGlow(across, 0.105, 0.16) * (1.0 - smoothstep(0.08, 0.56, r4));
     return clamp((rgb + vec3(0.88 * rays + 0.16 * halo)) * r4m, 0.0, 1.0);
   }
   if(shape == 6) {
@@ -364,7 +461,9 @@ vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxX, float pxDiagLong
       vec3(0.650), 0.330,
       vec3(0.420), 0.405,
       vec3(0.000), 0.478);
-    return clamp(rgb * qm, 0.0, 1.0);
+    // Retain the authored radial ramp and taper the scattered light before the quad edge.
+    vec3 glow = vec3(0.965 * opticalGlow(r, 0.31, 0.37));
+    return clamp(mix(rgb, glow, 0.18) * qm, 0.0, 1.0);
   }
   if(shape == 9 || shape == 14) {
     bool isPink = shape == 9;
@@ -599,6 +698,56 @@ void main() {
 
         texColour = vec4(shapeRgb, 1.0 / 31.0);
       }
+    } else if(useSmooth && translucencyMode == 3) {
+      // Subtractive (B_MINUS_F) 4x4 cubic B-spline contour reconstruction: eliminates blocky
+      // stair-steps on small dark cutout sprites (e.g. Miranda's 32x16 transform feathers) with
+      // zero ringing, zero additive glow, and no linear-light brightening.
+      vec2 sampleUv = vertUv + uvOffset;
+      vec2 minUv = spriteRect.xy + uvOffset;
+      vec2 maxUv = minUv + max(spriteRect.zw - 1.0, 0.0);
+      vec2 coord = sampleUv - 0.5;
+      vec2 baseUv = floor(coord);
+      vec2 f = coord - baseUv;
+
+      ivec2 iMin = ivec2(floor(minUv + 0.5));
+      ivec2 iMax = ivec2(floor(maxUv + 0.5));
+      ivec2 iBase = ivec2(baseUv);
+
+      float coverage = 0.0;
+      float stpWeight = 0.0;
+      vec3 rgbSum = vec3(0.0);
+      for(int dy = -1; dy <= 2; dy++) {
+        float wy = bsplineWeight(f.y - float(dy));
+        for(int dx = -1; dx <= 2; dx++) {
+          float w = wy * bsplineWeight(f.x - float(dx));
+          vec4 c = fetch4bit(clamp(iBase + ivec2(dx, dy), iMin, iMax));
+          float cov = texelCoverage(c);
+          float wCov = w * cov;
+          coverage += wCov;
+          stpWeight += w * (c.a != 0.0 ? 1.0 : 0.0);
+          rgbSum += c.rgb * wCov;
+        }
+      }
+
+      // Hoist screen-space derivative before conditional discards for AMD/Intel/Mesa spec safety.
+      float covFw = fwidth(coverage);
+      if(coverage <= 0.001 || (useTextureAlpha != 0.0 && stpWeight <= 0.0)) {
+        discard;
+      }
+      bool sampleHasStp = stpWeight >= 0.5 * coverage;
+      if(discardTranslucency == 1.0 && translucent && sampleHasStp || discardTranslucency == 2.0 && (!translucent || !sampleHasStp)) {
+        discard;
+      }
+
+      float aa = clamp(covFw * 0.75, 0.05, 0.28);
+      float contour = smoothstep(0.42 - aa, 0.58 + aa, coverage);
+      if(contour <= 0.001) {
+        discard;
+      }
+      vec3 rgbMean = rgbSum / coverage;
+      texColour.rgb = sampleHasStp ? (rgbMean * contour) : rgbMean;
+      texColour.a = sampleHasStp ? (1.0 / 31.0) : 0.0;
+      smoothCoverage = contour;
     } else if(useSmooth) {
       vec2 sampleUv = vertUv + uvOffset;
       vec2 minUv = spriteRect.xy + uvOffset;
@@ -647,8 +796,20 @@ void main() {
         discard;
       }
 
+      // Filter emitted colour in linear light. Coverage remains a separate PS1 blend weight.
+      // Subtractive and half-blended surfaces keep their original palette response.
+      bool emitted = sampleHasStp && (translucencyMode == 2 || translucencyMode == 4);
+      if(emitted) {
+        c00.rgb = pow(max(c00.rgb, vec3(0.0)), vec3(2.2));
+        c10.rgb = pow(max(c10.rgb, vec3(0.0)), vec3(2.2));
+        c01.rgb = pow(max(c01.rgb, vec3(0.0)), vec3(2.2));
+        c11.rgb = pow(max(c11.rgb, vec3(0.0)), vec3(2.2));
+      }
       vec3 rgbSum = c00.rgb * (w00 * cov00) + c10.rgb * (w10 * cov10) + c01.rgb * (w01 * cov01) + c11.rgb * (w11 * cov11);
-      bool isAdditive = sampleHasStp && (translucencyMode == 2 || translucencyMode == 3 || translucencyMode == 4);
+      if(emitted) {
+        rgbSum = pow(max(rgbSum / coverage, vec3(0.0)), vec3(1.0 / 2.2)) * coverage;
+      }
+      bool isAdditive = sampleHasStp && (translucencyMode == 2 || translucencyMode == 4);
       texColour.rgb = isAdditive ? rgbSum : (rgbSum / coverage);
       texColour.a = sampleHasStp ? (1.0 / 31.0) : 0.0;
       smoothCoverage = coverage;
@@ -692,6 +853,22 @@ void main() {
     // Untextured translucent primitives don't have a translucency bit so we always discard during the appropriate discard modes
     if(discardTranslucency == 1 && translucent || discardTranslucency == 2 && !translucent) {
       discard;
+    }
+    int procMode = int(smoothSprite + (smoothSprite < 0.0 ? -0.5 : 0.5));
+    if(procMode < 0) {
+      // Hoist derivative before discard for non-NVIDIA GLSL portability.
+      float procR = length(vertUv - 0.5) * 2.0;
+      float procFlareAa = max(fwidth(procR), 0.03);
+      float procMask = evalProceduralMask(procMode, vertUv);
+      if(procMask <= 0.001) {
+        discard;
+      }
+      if(translucencyMode == 1) {
+        smoothCoverage = procMask;
+        useSmooth = true;
+      } else {
+        outColour.rgb = applyProceduralTint(procMode, vertUv, outColour.rgb, procMask, procFlareAa);
+      }
     }
   }
 
