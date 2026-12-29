@@ -28,7 +28,7 @@ LANGUES = tuple(f'lang/{n}.fr.lang' for n in ('core', 'lod', 'turnorder', 'unpac
 CMD = 'launcher/Legend of Dragoon FR.cmd'
 OBLIGATOIRES = (
     CMD, 'LISEZ-MOI.txt', 'LICENSE', 'CREDITS', 'THIRD_PARTY.md', *LANGUES, 'launcher/CONTRAT.md', 'launcher/versions.json', 'launcher/pack4k.json',
-    'launcher/Tache.ps1', 'launcher/Fenetre.ps1', 'launcher/Fenetre.xaml', 'launcher/Style.xaml',
+    'launcher/Tache.ps1', 'launcher/Fenetre.ps1', 'launcher/FenetreLogique.ps1', 'launcher/Fenetre.xaml', 'launcher/Style.xaml',
     *(f'launcher/noyau/{n}.ps1' for n in ('Commun', 'Disques', 'Installation', 'Etat', 'Jeu', 'MiseAJour', 'Pack4K', 'Titres', 'Cinematiques')),
 )
 # Tout autre fichier de launcher/ arrête la construction : une nouveauté s'ajoute ici après l'avoir regardée.

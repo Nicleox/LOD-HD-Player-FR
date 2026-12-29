@@ -49,4 +49,5 @@ L'archive `LOD-FR-v<version>.zip` contient le launcher et le moteur de ce dépô
 | [LOD HD Player](https://github.com/daemon2007/LOD-HD-Player), de daemon2007 : modèles HD et bibliothèques | à l'installation | AGPL-3.0, avis dans `runtime/notices` ; sources du moteur et des bibliothèques jointes à [ses versions](https://github.com/daemon2007/LOD-HD-Player/releases) |
 | [Severed Chains 3.0.0](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains/releases/tag/release-3.0.0) | à l'installation | AGPL-3.0 |
 | [Pack 4K](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl), de qmqz | si tu le choisis | droits de qmqz |
-| [SeedVR2](https://github.com/ByteDance-Seed/SeedVR) et [uv](https://github.com/astral-sh/uv) | si tu améliores les cinématiques | Apache 2.0 (uv aussi sous MIT) |
+| [SeedVR2](https://github.com/ByteDance-Seed/SeedVR), de ByteDance, avec l'[outil de numz](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler) | si tu améliores les cinématiques | Apache 2.0 |
+| [uv](https://github.com/astral-sh/uv), d'Astral, puis Python et les paquets listés dans `launcher/cinematiques/outils.json` | si tu améliores les cinématiques | uv : Apache 2.0 ou MIT ; les autres : la licence de chacun |
