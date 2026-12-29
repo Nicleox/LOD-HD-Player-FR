@@ -51,6 +51,21 @@ Test 'JSON : aller-retour atomique, absent et abîmé' {
   [IO.File]::WriteAllText($f, '{'); Refuse 'json-abime' { Read-Json $f }
   Egal 'non' (Get-Champ (ConvertFrom-Json '{"a":1}') 'b' 'non')
 }
+Test 'Écriture : un fichier retenu un instant par un autre programme n''arrête rien' {
+  param($d)
+  $f = [IO.Path]::Combine($d, 'x.json'); Write-Json $f @{ nom = 'un' }
+  $etat = [hashtable]::Synchronized(@{ Tenu = $false }); $ps = [PowerShell]::Create()
+  [void]$ps.AddScript({ param($f, $etat) $h = [IO.File]::Open($f, 'Open', 'Read', 'None'); $etat.Tenu = $true; Start-Sleep -Milliseconds 400; $h.Dispose() }).AddArgument($f).AddArgument($etat)
+  $fil = $ps.BeginInvoke(); while (!$etat.Tenu) { Start-Sleep -Milliseconds 5 }
+  Write-Json $f @{ nom = 'deux' }; [void]$ps.EndInvoke($fil); $ps.Dispose(); Egal 'deux' (Read-Json $f).nom
+  # Une panne qui dure finit par se dire, et une erreur d'une autre sorte n'attend pas.
+  $avant = $script:Patience; $script:Patience = 200; $n = @{ Essais = 0 }
+  try {
+    $vu = $false; try { Invoke-Patient { $n.Essais++; throw (New-Object IO.IOException 'tenu') } } catch { $vu = "$_" -match 'tenu' }
+    Vrai ($vu -and $n.Essais -gt 1) 'plusieurs essais, puis l''erreur'
+    foreach ($e in (New-Object IO.FileNotFoundException 'absent'), (New-Object InvalidOperationException 'autre')) { $n.Essais = 0; try { Invoke-Patient { $n.Essais++; throw $e } } catch { }; Egal 1 $n.Essais }
+  } finally { $script:Patience = $avant }
+}
 Test 'Verrou : une seule tâche à la fois' {
   param($d)
   $c = Get-Chemins $d; $v = Open-Verrou $c

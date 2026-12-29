@@ -654,7 +654,7 @@ function Get-LignesMaj($M) {
     if (!$c.Count -or ($g.Id -eq 'pack4k' -and !(Get-Pack4K $M).Present)) { continue }
     $dispo = @($c | Where-Object { (Get-Champ $_ 'etat') -eq 'disponible' }); $nouveau = @($c | Where-Object { (Get-Champ $_ 'etat') -eq 'non-testee' })
     $etat = if ($dispo.Count) { 'disponible' } elseif ($nouveau.Count) { 'non-testee' } else { 'a-jour' }
-    $montres = if ($dispo.Count) { $dispo } elseif ($nouveau.Count) { $nouveau } else { $c }
+    $montres = @(if ($dispo.Count) { $dispo } elseif ($nouveau.Count) { $nouveau } else { $c })
     $versions = @(foreach ($x in $montres) {
       $i = [string](Get-Champ $x 'installee'); $d = [string](Get-Champ $x 'disponible')
       $v = if ($etat -eq 'a-jour' -or !$d -or $d -eq $i) { "version $i" } elseif ($d -like 'version *') { "$i vers la $d" } elseif ($i) { "$i vers $d" } else { "version $d" }

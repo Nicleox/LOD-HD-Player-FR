@@ -357,7 +357,7 @@ function Receive-Entree($Chemins, $Lecteur, $Entree, $Fichier, $Progres, $Tampon
   }
   $final = Join-Sur $Chemins.Pack4k $Fichier.chemin
   New-Dossier ([IO.Path]::GetDirectoryName($final))
-  if ([IO.File]::Exists($final)) { [IO.File]::Replace($pret, $final, [NullString]::Value) } else { [IO.File]::Move($pret, $final) }
+  Invoke-Patient { if ([IO.File]::Exists($final)) { [IO.File]::Replace($pret, $final, [NullString]::Value) } else { [IO.File]::Move($pret, $final) } }
   [IO.File]::Delete($partiel)
 }
 

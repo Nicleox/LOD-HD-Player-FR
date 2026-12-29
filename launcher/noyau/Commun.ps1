@@ -88,10 +88,24 @@ function Join-Sur([string]$Racine, [string]$Relatif) {
 
 function New-Dossier([string]$Chemin) { [void][IO.Directory]::CreateDirectory($Chemin) }
 
-# Efface un dossier de la racine, jamais la racine elle-même ni autre chose. Ne suit pas les liens.
+# Windows retient parfois un fichier tout neuf quelques instants (antivirus, indexation). On insiste un peu avant d'abandonner.
+$script:Patience = 5000
+function Invoke-Patient([scriptblock]$Geste) {
+  $attente = [Diagnostics.Stopwatch]::StartNew()
+  while ($true) {
+    try { & $Geste; return }
+    catch {
+      $cause = $_.Exception.GetBaseException()
+      $passager = ($cause -is [IO.IOException] -or $cause -is [UnauthorizedAccessException]) -and $cause -isnot [IO.FileNotFoundException] -and $cause -isnot [IO.DirectoryNotFoundException]
+      if (!$passager -or $attente.ElapsedMilliseconds -ge $script:Patience) { throw }
+      Start-Sleep -Milliseconds 50
+    }
+  }
+}
+
 function Remove-DossierSur([string]$Racine, [string]$Relatif) {
   $chemin = Join-Sur $Racine $Relatif
-  if ([IO.Directory]::Exists($chemin)) { Remove-Item -LiteralPath $chemin -Recurse -Force -ErrorAction Stop }
+  Invoke-Patient { if ([IO.Directory]::Exists($chemin)) { Remove-Item -LiteralPath $chemin -Recurse -Force -ErrorAction Stop } }
 }
 
 function Assert-Espace([string]$Chemin, [long]$Octets) {
@@ -227,7 +241,7 @@ function Receive-Fichier($Chemins, $Composant, [string]$Id) {
     [IO.File]::Delete($partiel)
     Stop-Tache 'empreinte' "Le fichier $($Composant.nom) est arrivé abîmé." 'Il a été effacé. Recommence le téléchargement.'
   }
-  [IO.File]::Move($partiel, $final)
+  Invoke-Patient { [IO.File]::Move($partiel, $final) }
   return $final
 }
 

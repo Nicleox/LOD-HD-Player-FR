@@ -29,7 +29,7 @@ $racine = [IO.Path]::GetDirectoryName($PSCommandPath)
 function Ecrire($nom, $texte) { [IO.File]::WriteAllText([IO.Path]::Combine($dossier, $nom), $texte) }
 $m = [IO.Path]::Combine($racine, [IO.Path]::GetFileName($dossier) + '.mode')
 $mode = if ([IO.File]::Exists($m)) { [IO.File]::ReadAllText($m) } else { '' }
-if ($mode -eq "echec-$commande") { [Console]::Error.WriteLine('faux échec'); exit 1 }
+if ($mode -eq "echec-$commande") { [Console]::Error.WriteLine('panne simulee'); exit 1 }
 if ($commande -eq 'export') { Ecrire 'images.rgba' ('x' * 240); Ecrire 'images.rgba.json' '{"width":1,"height":1,"frames":60,"rate":"25/2"}' }
 if ($commande -eq 'plans') { Ecrire 'video.json' '{"largeur":320,"hauteur":224,"cadence":"25/2","images":60,"plans":[{"debut":0,"fin":40},{"debut":40,"fin":60}]}' }
 if ($commande -eq 'plan') {
@@ -140,7 +140,7 @@ Test 'Cinématiques : un plan raté est essayé trois fois, et la suite continue
   Egal 3 @((Appels) | Where-Object { $_ -eq 'plan UNH 0' }).Count; Vrai (!(Finie 'UNH')) 'pas de vidéo ratée dans le jeu'
   $l = Lire-Suivi $s; Egal 1 @($l | Where-Object type -eq 'attention').Count
   $p = @($l | Where-Object type -eq 'progres'); Egal $null $p[0].reste 'rien n''est mesuré au départ'; Egal $p[-1].total $p[-1].fait
-  Vrai ([IO.File]::ReadAllText([IO.Path]::Combine($ch.Journaux, 'cinematiques-UNH.log')) -match 'faux échec') 'journal'
+  Vrai ([IO.File]::ReadAllText([IO.Path]::Combine($ch.Journaux, 'cinematiques-UNH.log')) -match 'panne simulee') 'journal'
 }
 Test 'Cinématiques : une vidéo de mauvaise longueur n''entre pas dans le jeu' {
   param($d)

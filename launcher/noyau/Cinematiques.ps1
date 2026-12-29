@@ -413,8 +413,8 @@ function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
   $final = [IO.Path]::Combine($C.Videos, $Video.nom + '.mp4')
   $partiel = $final + '.partiel'
   if ([IO.File]::Exists($partiel)) { [IO.File]::Delete($partiel) }
-  [IO.File]::Move([IO.Path]::Combine($dossier, 'video.mp4'), $partiel)
-  [IO.File]::Move($partiel, $final)
+  Invoke-Patient { [IO.File]::Move([IO.Path]::Combine($dossier, 'video.mp4'), $partiel) }
+  Invoke-Patient { [IO.File]::Move($partiel, $final) }
   Remove-DossierSur $Chemins.Racine "cinematiques-outils/travail/$($Video.nom)"
 }
 
