@@ -1,14 +1,16 @@
+> Ce texte est le README d'origine de [LOD HD Player Chinese](https://github.com/daemon2007/LOD-HD-Player-Chinese), le projet de daemon2007 dont cette version française est tirée. Il décrit la version chinoise 0.3.2-beta, pas celle-ci : voir le [README français](../../README.md). Seuls les liens vers les fichiers du dépôt ont été adaptés.
+
 <div align="center">
 
 <a href="README.md">简体中文</a> &nbsp;|&nbsp; <b>English</b>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/chinese/banner-dark-en.jpg" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/chinese/banner-light-en.jpg" />
-  <img alt="LOD HD Player, Chinese edition" src="assets/chinese/banner-dark-en.jpg" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/chinese/banner-dark-en.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="../../assets/chinese/banner-light-en.jpg" />
+  <img alt="LOD HD Player, Chinese edition" src="../../assets/chinese/banner-dark-en.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.2 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/">Project website</a></sub><br />
+<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.2 beta</b> &nbsp;·&nbsp; <a href="../../LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/">Project website</a></sub><br />
 <sub>An unofficial, noncommercial fan project. No game data is included. Use your own disc images of the Chinese fan translation.</sub>
 
 ### [Download the Chinese version v0.3.2-beta (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.2-beta/LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip)
@@ -48,8 +50,8 @@ The mirrored files match the GitHub Release `SHA256SUMS.txt` byte-for-byte.
 
 Also: HD battle effects (on by default), 60 FPS and 120 FPS battles (experimental), a message in `Play HD` about new versions, and save backups before every update.
 
-<img src="assets/chinese/title.jpg" alt="Chinese title menu" width="100%" />
-<img src="assets/chinese/menus.jpg" alt="Chinese menus, shop, battle and map" width="100%" />
+<img src="../../assets/chinese/title.jpg" alt="Chinese title menu" width="100%" />
+<img src="../../assets/chinese/menus.jpg" alt="Chinese menus, shop, battle and map" width="100%" />
 
 ## What you need
 
@@ -70,7 +72,7 @@ Also: HD battle effects (on by default), 60 FPS and 120 FPS battles (experimenta
 
 The setup windows use Simplified or Traditional Chinese, following your Windows display language, with English alongside. Enter `T` to switch. In the game, choose 简体中文 or 繁體中文 at the bottom of the title screen.
 
-**Updates:** from 0.2.1 on, `Play HD` tells you about a new version, and you can open `Update` at any time. Version 0.1.9 or older needs `Setup` from the new ZIP once. Don't uninstall first; your saves are kept. For updates, repairs and other cases, see the [full instructions](tools/release/CHINESE-README.md).
+**Updates:** from 0.2.1 on, `Play HD` tells you about a new version, and you can open `Update` at any time. Version 0.1.9 or older needs `Setup` from the new ZIP once. Don't uninstall first; your saves are kept. For updates, repairs and other cases, see the [full instructions](../../tools/release/CHINESE-README.md).
 
 ## 4K pack, HD battle effects and 60/120 FPS
 
@@ -80,7 +82,7 @@ Extract the pack **outside** the game folder, then double-click `HD Backgrounds`
 
 ## Known limits
 
-- Only the start of disc 1 was played normally. On discs 2 to 4, a few places were checked with a test tool. See [what has been tested](tools/release/CHINESE-README.md).
+- Only the start of disc 1 was played normally. On discs 2 to 4, a few places were checked with a test tool. See [what has been tested](../../tools/release/CHINESE-README.md).
 - The title logo and the words in the battle display's pictures are still English, and so are short forms such as HP, MP and LV.
 - With the Chinese version, the 4K pack was only looked at in a few chosen places. 60 FPS battles were tried with it in one battle only, on one PC with an NVIDIA card.
 - Some of the menu text is our own translation and may read oddly. Corrections are welcome.
@@ -96,4 +98,4 @@ Extract the pack **outside** the game folder, then double-click `HD Backgrounds`
 
 The English version is [LOD HD Player](https://github.com/daemon2007/LOD-HD-Player).
 
-<p align="center"><sub><a href="tools/release/CHINESE-README.md">Full instructions</a> · <a href="LICENSE">License</a> · <a href="CREDITS">Asset credits</a> · <a href="THIRD_PARTY.md">Third-party notices</a></sub></p>
+<p align="center"><sub><a href="../../tools/release/CHINESE-README.md">Full instructions</a> · <a href="../../LICENSE">License</a> · <a href="../../CREDITS">Asset credits</a> · <a href="../../THIRD_PARTY.md">Third-party notices</a></sub></p>

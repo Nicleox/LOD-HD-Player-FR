@@ -1,14 +1,16 @@
+> Ce texte est le README d'origine de [LOD HD Player Chinese](https://github.com/daemon2007/LOD-HD-Player-Chinese), le projet de daemon2007 dont cette version française est tirée. Il décrit la version chinoise 0.3.2-beta, pas celle-ci : voir le [README français](../../README.md). Seuls les liens vers les fichiers du dépôt ont été adaptés.
+
 <div align="center">
 
 <b>简体中文</b> &nbsp;|&nbsp; <a href="README.en.md">English</a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/chinese/banner-dark-zh.jpg" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/chinese/banner-light-zh.jpg" />
-  <img alt="龙骑士传说高清中文版" src="assets/chinese/banner-dark-zh.jpg" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/chinese/banner-dark-zh.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="../../assets/chinese/banner-light-zh.jpg" />
+  <img alt="龙骑士传说高清中文版" src="../../assets/chinese/banner-dark-zh.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64 位</b> &nbsp;·&nbsp; 基于 <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.2 测试版</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/?lang=zh">项目主页</a></sub><br />
+<sub><b>Windows 10/11 64 位</b> &nbsp;·&nbsp; 基于 <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.2 测试版</b> &nbsp;·&nbsp; <a href="../../LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/?lang=zh">项目主页</a></sub><br />
 <sub>非官方、非商业的爱好者项目。不包含任何游戏数据，请使用你自己的中文汉化版光盘镜像。</sub>
 
 ### [下载中文版 v0.3.2-beta（Windows）](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.2-beta/LOD-HD-Player-Chinese-v0.3.2-beta-win64.zip)
@@ -48,8 +50,8 @@
 
 还有：高清战斗特效（默认开启）、60 FPS 和 120 FPS 战斗（实验性），`Play HD` 提示新版本，更新前自动备份存档。
 
-<img src="assets/chinese/title.jpg" alt="中文标题菜单" width="100%" />
-<img src="assets/chinese/menus.jpg" alt="中文菜单、商店、战斗和地图" width="100%" />
+<img src="../../assets/chinese/title.jpg" alt="中文标题菜单" width="100%" />
+<img src="../../assets/chinese/menus.jpg" alt="中文菜单、商店、战斗和地图" width="100%" />
 
 ## 需要准备
 
@@ -70,7 +72,7 @@
 
 安装窗口会按 Windows 的显示语言使用简体或繁体中文，输入 `T` 可以切换。游戏里的文字可以在标题画面最下面选择“简体中文”或“繁體中文”。
 
-**更新**：从 0.2.1 开始，有新版本时 `Play HD` 会告诉你，也可以随时打开 `Update`。0.1.9 或更旧的版本需要用新压缩包里的 `Setup` 更新一次。不要先卸载，存档会保留。更新、修复和其他情况请看[完整说明](tools/release/CHINESE-README.md)。
+**更新**：从 0.2.1 开始，有新版本时 `Play HD` 会告诉你，也可以随时打开 `Update`。0.1.9 或更旧的版本需要用新压缩包里的 `Setup` 更新一次。不要先卸载，存档会保留。更新、修复和其他情况请看[完整说明](../../tools/release/CHINESE-README.md)。
 
 ## 4K 资源包、高清战斗特效和 60/120 FPS
 
@@ -80,7 +82,7 @@
 
 ## 已知问题
 
-- 正常玩过的只有第一张光盘的开头。第二至第四张光盘只用测试工具看过少数几个地方。详情请看[测试情况](tools/release/CHINESE-README.md)。
+- 正常玩过的只有第一张光盘的开头。第二至第四张光盘只用测试工具看过少数几个地方。详情请看[测试情况](../../tools/release/CHINESE-README.md)。
 - 标题图案和战斗画面图片里的文字仍是英文，HP、MP、LV 等缩写也保留英文。
 - 4K 资源包只在少数选好的地方和中文版一起看过。60 FPS 战斗只和中文版一起试过一场，用的是一台装有 NVIDIA 显卡的电脑。
 - 部分菜单文字是我们自己翻译的，可能有不自然的地方，欢迎指正。
@@ -96,4 +98,4 @@
 
 英文版在 [LOD HD Player](https://github.com/daemon2007/LOD-HD-Player)。
 
-<p align="center"><sub><a href="tools/release/CHINESE-README.md">完整说明</a> · <a href="LICENSE">许可证</a> · <a href="CREDITS">素材来源</a> · <a href="THIRD_PARTY.md">第三方声明</a></sub></p>
+<p align="center"><sub><a href="../../tools/release/CHINESE-README.md">完整说明</a> · <a href="../../LICENSE">许可证</a> · <a href="../../CREDITS">素材来源</a> · <a href="../../THIRD_PARTY.md">第三方声明</a></sub></p>

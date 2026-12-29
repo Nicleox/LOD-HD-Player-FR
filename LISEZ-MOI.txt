@@ -1,0 +1,46 @@
+﻿Legend of Dragoon FR
+====================
+
+Joue à The Legend of Dragoon en français sur ton PC, avec tes quatre disques
+français. C'est une bêta non officielle : personne n'a encore fini le jeu avec
+cette version. Sauvegarde souvent, dans plusieurs emplacements.
+
+INSTALLER
+1. Décompresse tout le ZIP. Mets le dossier LOD-FR où tu veux, hors de
+   OneDrive. Par exemple dans C:\Jeux.
+2. Ouvre « Legend of Dragoon FR.cmd ».
+3. Choisis tes quatre disques, puis lance l'installation.
+
+Il te faut Windows 10 ou 11 (64 bits), tes disques SCES-03044, SCES-13044,
+SCES-23044 et SCES-33044 en images .bin, et environ 10 Go de place, une
+trentaine avec le pack 4K. Les disques ne sont ni fournis ni téléchargés.
+
+SI WINDOWS AFFICHE UN AVERTISSEMENT
+Les fichiers ne sont pas signés. Vérifie que le ZIP vient de l'adresse
+ci-dessous, puis choisis « Informations complémentaires » et « Exécuter quand
+même ». Ne désactive aucune protection de Windows.
+
+TES SAUVEGARDES
+Elles sont dans etat\saves. Le launcher les copie dans le dossier sauvegardes
+avant chaque mise à jour.
+
+DÉSINSTALLER
+Copie etat\saves ailleurs si tu veux garder tes parties, puis efface le
+dossier LOD-FR et le raccourci du Bureau si tu en as créé un.
+
+UN PROBLÈME ?
+https://github.com/Nicleox/LOD-HD-Player-FR/issues
+Signale-le là, pas à Severed Chains, à daemon2007 ou à qmqz. Ne joins ni
+disque, ni fichier du jeu. Ne partage pas ton dossier LOD-FR installé : il
+contient les données de tes disques.
+
+LICENCE ET CODE SOURCE
+Logiciel libre sous licence AGPL-3.0 (fichier LICENSE), sans garantie. Les
+sources complètes de cette version sont sur sa page de téléchargement, dans
+« Source code (zip) » :
+https://github.com/Nicleox/LOD-HD-Player-FR/releases
+Moteur : Severed Chains. Modèles HD et base : LOD HD Player, de daemon2007.
+Pack 4K : qmqz. Voir CREDITS et THIRD_PARTY.md.
+
+The Legend of Dragoon appartient à Sony Interactive Entertainment. Ce projet
+n'est lié ni à Sony, ni à Severed Chains, ni à daemon2007, ni à qmqz.
