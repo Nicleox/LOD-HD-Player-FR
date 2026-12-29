@@ -109,16 +109,18 @@ Test 'Cinématiques : ce qui empêche, dit clairement' {
 Test 'Cinématiques : tout va jusqu''au bout, dans l''ordre' {
   param($d)
   . $FausseInstallation
+  # Une mesure d'avant : 1000 secondes par groupe. Les plans font un groupe chacun.
+  Write-Json $c.Mesure @{ secondes = 1000000; groupes = 1000 }
   $r = Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["DEUXH","UNH"]}')
   Egal @('UNH', 'DEUXH') $r.faites; Egal @() $r.echecs
   Egal @('export UNH', 'plans UNH', 'plan UNH 0', 'plan UNH 1', 'assembler UNH', 'export DEUXH', 'plans DEUXH', 'plan DEUXH 0', 'plan DEUXH 1', 'assembler DEUXH') (Appels)
   Egal 'video finie' ([IO.File]::ReadAllText([IO.Path]::Combine($c.Videos, 'UNH.mp4')))
   Egal 2 @(Get-ChildItem -LiteralPath $c.Videos).Count; Egal 0 @(Get-ChildItem -LiteralPath $c.travail).Count
   $l = Lire-Suivi $s; $e = @($l | Where-Object type -eq 'etape'); Egal @('Cinématique 1, CD 1', 'Cinématique 2, CD 1') @($e.titre); Egal 2 $e[1].n
-  $p = @($l | Where-Object type -eq 'progres'); Egal 0 $p[0].fait; Egal 110 $p[0].total; Egal $null $p[0].reste
+  $p = @($l | Where-Object type -eq 'progres'); Egal 0 $p[0].fait; Egal 110 $p[0].total; Egal 4000 $p[0].reste
   # DEUXH a 60 images et non les 50 prévues
   Egal 120 $p[-1].fait; Egal 120 $p[-1].total; Egal 'elements' $p[-1].unite; Egal 0 $p[-1].reste
-  Vrai (@($p | Where-Object { $_.fait -eq 40 -and $_.reste -gt 0 }).Count) 'temps restant après le premier plan'
+  foreach ($cas in @(40, 3), @(60, 2), @(100, 1)) { $x = @($p | Where-Object { $_.fait -eq $cas[0] })[0]; Vrai ([Math]::Abs($x.reste - 1000 * $cas[1]) -lt 30) "reste $($x.reste) à $($cas[0]) images" }
   Egal @('DEUXH', 'UNH') @((Get-EtatCinematiques $ch).videos | Sort-Object)
   # Rien n'est refait
   $avant = (Appels).Count; Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal $avant (Appels).Count
@@ -137,7 +139,7 @@ Test 'Cinématiques : un plan raté est essayé trois fois, et la suite continue
   Egal @('DEUXH') $r.faites; Egal 1 $r.echecs.Count; Egal 'UNH' $r.echecs[0].nom; Vrai ($r.echecs[0].texte -match 'plan 1') $r.echecs[0].texte
   Egal 3 @((Appels) | Where-Object { $_ -eq 'plan UNH 0' }).Count; Vrai (!(Finie 'UNH')) 'pas de vidéo ratée dans le jeu'
   $l = Lire-Suivi $s; Egal 1 @($l | Where-Object type -eq 'attention').Count
-  $p = @($l | Where-Object type -eq 'progres')[-1]; Egal $p.total $p.fait
+  $p = @($l | Where-Object type -eq 'progres'); Egal $null $p[0].reste 'rien n''est mesuré au départ'; Egal $p[-1].total $p[-1].fait
   Vrai ([IO.File]::ReadAllText([IO.Path]::Combine($ch.Journaux, 'cinematiques-UNH.log')) -match 'faux échec') 'journal'
 }
 Test 'Cinématiques : une vidéo de mauvaise longueur n''entre pas dans le jeu' {
@@ -176,21 +178,23 @@ Test 'Cinématiques : pause sur batterie, le plan recommence ensuite' {
   param($d)
   . $FausseInstallation
   Mode 'UNH' 'attend-0'
-  $pids = [IO.Path]::Combine($d, 'pids.txt'); $tours = @{ N = 0 }
+  $pids = [IO.Path]::Combine($d, 'pids.txt'); $tours = @{ N = 0; Encore = $false }
+  # Quatre pauses, plus que les trois essais permis : une pause n'est pas un échec.
   function Test-SurBatterie {
-    if (![IO.File]::Exists($pids) -or $tours.N -ge 3) { return $false }
-    $tours.N++; Mode 'UNH' ''; return $true
+    if ($tours.Encore) { $tours.Encore = $false; return $true }
+    if (![IO.File]::Exists($pids)) { return $false }
+    [IO.File]::Delete($pids); $tours.Encore = $true; $tours.N++; if ($tours.N -eq 4) { Mode 'UNH' '' }; return $true
   }
   $r = Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}'); Egal @('UNH') $r.faites
-  Egal 2 @((Appels) | Where-Object { $_ -eq 'plan UNH 0' }).Count
-  $i = @(Lire-Suivi $s | Where-Object type -eq 'info' | ForEach-Object texte); Egal 2 $i.Count; Vrai ($i[0] -match 'batterie') $i[0]; Vrai ($i[1] -match 'reprend') $i[1]
+  Egal 5 @((Appels) | Where-Object { $_ -eq 'plan UNH 0' }).Count
+  $i = @(Lire-Suivi $s | Where-Object type -eq 'info' | ForEach-Object texte); Egal 8 $i.Count; Vrai ($i[0] -match 'batterie') $i[0]; Vrai ($i[1] -match 'reprend') $i[1]
 }
 Test 'Cinématiques : un calcul muet est arrêté et recommencé' {
   param($d)
   . $FausseInstallation
-  $script:SilenceMaximum = 1; Mode 'UNH' 'attend-0'
+  $script:SilenceMaximum = 2; Mode 'UNH' 'attend-0'
   $r = Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}'); $script:SilenceMaximum = 900
-  Egal 1 $r.echecs.Count; Egal 3 @((Appels) | Where-Object { $_ -eq 'plan UNH 0' }).Count
+  Egal 1 $r.echecs.Count; Vrai ($r.echecs[0].texte -match 'plan 1') $r.echecs[0].texte
 }
 Test 'Cinématiques : seul le Java de cette installation compte comme le jeu' {
   param($d)

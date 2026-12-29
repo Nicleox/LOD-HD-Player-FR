@@ -130,7 +130,14 @@ class Traitement(unittest.TestCase):
             for x, y in zip(obtenue, attendue):
                 self.assertLessEqual(abs(x - y), 4)
         infos = subprocess.run(['ffmpeg', '-i', self.dossier / 'video.mp4'], stdin=subprocess.DEVNULL, capture_output=True).stderr.decode()
-        self.assertRegex(infos, r'h264.*yuv420p.*1280x896.*12\.50? fps')
+        self.assertRegex(infos, r'h264.*yuv420p\(tv, (bt470bg|smpte170m).*1280x896.*12\.50? fps')
+
+    def test_une_coupe_discrete_est_vue(self):
+        with open(self.dossier / 'images.rgba', 'wb') as f:
+            for gris in [100] * 20 + [120] * 15:
+                f.write(bytes((gris, gris, gris, 255)) * 320 * 224)
+        self.lancer('plans', self.dossier)
+        self.assertEqual(json.loads((self.dossier / 'video.json').read_text())['plans'], [{'debut': 0, 'fin': 20}, {'debut': 20, 'fin': 35}])
 
     def test_les_reglages_donnes_a_seedvr2(self):
         self.images(300, 0, 32, 16)
