@@ -1,11 +1,11 @@
 """Build the experimental LOD HD Player package for the Chinese fan-translated discs.
 
-The base is an exact published Player ZIP. The engine is a clean offline build of HEAD. The installer is the normal one,
+The base is the checksum-pinned English Player v0.3.2-beta ZIP. The engine is a clean offline build of HEAD. The installer is the normal one,
 changed to take the Chinese discs, install to its own folder under its own identity, update only from its own
 releases (chinese/update-settings.json), and talk to players in Chinese and English. The texts are in chinese/player-text.json and the questions in chinese/Chinese-Player.ps1.in.
 The HD Backgrounds window is the shared one with the texts of this build, and chinese/mods.json can leave mods of the 4K pack out.
 
-    python -I build_player_chinese.py <Windows x64 Java 25 folder> <English v0.3.1 ZIP> <new output folder>
+    python -I -B build_player_chinese.py <Windows x64 Java 25 folder> <English v0.3.2 ZIP> <new output folder>
 """
 import argparse
 import json
@@ -23,11 +23,11 @@ from build_player_v021 import LAUNCHERS, check_state_files
 from build_player_v030 import MAX_INDEX_BYTES
 from stage_player_v016 import build_jar
 
-# The English v0.3.1-beta ZIP
-BASE_SHA = '5198788b6174a3564dcd57ea9438622c8394b22cd43bcd7f3ad23b88810540dd'
-BASE_RELEASE = 'sc-hd-player-v0.3.1-beta'
-VERSION = '0.3.1-beta'
-SUMMARY = "HD battle effects (on by default), 120 FPS (Experimental) battles option, and reduced battle button delay."
+# The English v0.3.2-beta release candidate supplies the shared HD payload.
+BASE_SHA = 'bd829c57e184be0e074bc66bc01b7d33ef9436a49f5ae3d294e0b5e58b81e974'
+BASE_RELEASE = 'sc-hd-player-v0.3.2-beta'
+VERSION = '0.3.2-beta'
+SUMMARY = 'Smoother battle animations, upgraded HD effects, updated HD Dart, and a fix for the Black Castle elevator crash.'
 # Setup takes these from the player's own Severed Chains 3.0.0 folder.
 HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
 # Pictures and tables made for this build, and the licences of what they were made from
