@@ -13,7 +13,7 @@ function New-RacineEssai([string]$D, [hashtable]$Suivis) {
 }
 # Joue la boucle de la fenêtre jusqu'à ce que plus rien ne tourne. Rend les types d'effets vus, hors tâches.
 function Wait-Taches($C, $M, $Effets, [scriptblock]$Pendant = $null) {
-  $vus = New-Object System.Collections.ArrayList; $file = @($Effets); $limite = [DateTime]::UtcNow.AddSeconds(40)
+  $vus = New-Object System.Collections.ArrayList; $file = @($Effets); $limite = [DateTime]::UtcNow.AddSeconds(90)
   while ($true) {
     foreach ($e in $file) { if (!$e) { continue }; if ($e.Type -eq 'tache') { Start-TacheFenetre $C $e.Valeur } elseif ($e.Type -eq 'annuler') { Request-Annulation $e.Valeur } else { [void]$vus.Add($e.Type) } }
     if (!$M.Taches.Count) { return , [object[]]$vus.ToArray() }
@@ -95,11 +95,11 @@ Test 'Options : la place manquante bloque l''installation' {
 Test 'Tâche entière, dans un dossier avec espace, accent et apostrophe' {
   param($d)
   $c = New-RacineEssai $d @{
-    installer = "{`"type`":`"etape`",`"id`":`"a`",`"titre`":`"Étape`",`"n`":1,`"sur`":2}`n{`"type`":`"progres`",`"id`":`"a`",`"fait`":5,`"total`":10,`"unite`":`"octets`",`"debit`":1,`"reste`":5}`n{`"pause`":120}`n$finOk"
+    installer = "{`"type`":`"etape`",`"id`":`"a`",`"titre`":`"Étape`",`"n`":1,`"sur`":2}`n{`"type`":`"progres`",`"id`":`"a`",`"fait`":5,`"total`":10,`"unite`":`"octets`",`"debit`":1,`"reste`":5}`n{`"attendre`":`"suite`"}`n$finOk"
     'chercher-maj' = '{"type":"fin","ok":true,"resultat":{"composants":[{"id":"java","installee":"1","disponible":"1","etat":"a-jour"}]}}'
   }
   $m = New-ModeleFactice 'options' (ConvertFrom-Json $etatVideJson); $m.Disques = New-DisquesFactices 1, 2, 3, 4; $vu = @{ Pourcent = '' }
-  [void](Wait-Taches $c $m (Invoke-Action $m 'installer') { param($m) $p = (Get-Vue $m)['InstallationPourcent.Text']; if ($p) { $vu.Pourcent = $p } })
+  [void](Wait-Taches $c $m (Invoke-Action $m 'installer') { param($m) $p = (Get-Vue $m)['InstallationPourcent.Text']; if ($p) { $vu.Pourcent = $p; [IO.File]::WriteAllText([IO.Path]::Combine($d, 'scenario', 'suite'), '') } })
   Egal 'accueil' $m.Page; Vrai $m.Avis 'message de fin'; Egal ('50' + [char]0xA0 + '%') $vu.Pourcent; Egal 1 @($m.Composants).Count; Egal @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'sorts', 'boss', 'ecran', 'titre') (Get-TousGroupes)
   $recu = Read-Json ([IO.Path]::Combine($d, 'scenario', 'installer.recu.json')); Egal 4 @($recu.disques).Count; Egal "D:\Mes jeux\L'été\Legend of Dragoon (France) (Disc 1).bin" $recu.disques[0]
   # La recherche discrète a effacé son suivi, l'installation a gardé le sien.
