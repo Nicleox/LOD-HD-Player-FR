@@ -46,7 +46,7 @@ Test 'Réglages : valeurs de départ, changement partiel, groupes en ordre' {
   $r = Get-Reglages $c; Egal 9 @($r.pack4k.groupes).Count; Egal $true $r.chercherMaj
   $r = Set-Reglages $c (ConvertFrom-Json '{"reglages":{"mode":"origine","videosHD":false,"pack4k":{"groupes":["titre","decors"]}}}')
   Egal @('decors', 'titre') $r.pack4k.groupes; Egal $true $r.effetsHD; Egal $r (Get-Reglages $c)
-  $r = Set-Reglages $c (ConvertFrom-Json '{"reglages":{"pack4k":{"actif":false,"groupes":[]}}}'); Egal @() $r.pack4k.groupes; Egal 'origine' $r.mode; Egal $false (Get-Reglages $c).pack4k.actif
+  $r = Set-Reglages $c (ConvertFrom-Json '{"reglages":{"pack4k":{"actif":false,"groupes":[]}}}'); Egal @() $r.pack4k.groupes; Egal 'origine' $r.mode; $r = Get-Reglages $c; Egal $false $r.pack4k.actif; Egal @() $r.pack4k.groupes 'tout décoché, relu'
 }
 Test 'Réglages : une valeur refusée n''écrit rien' {
   param($d)

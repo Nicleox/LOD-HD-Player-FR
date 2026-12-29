@@ -111,8 +111,9 @@ function Get-Reglages($Chemins, [System.Collections.ArrayList]$Abime) {
   foreach ($nom in 'effetsHD', 'videosHD', 'chercherMaj') { if ((Get-Champ $lu $nom) -is [bool]) { $r[$nom] = $lu.$nom } }
   $pack = Get-Champ $lu 'pack4k'
   if ((Get-Champ $pack 'actif') -is [bool]) { $r.pack4k.actif = $pack.actif }
-  $groupes = Get-Champ $pack 'groupes'
-  if ($null -ne $groupes) { $r.pack4k.groupes = @($script:GroupesPack4K | Where-Object { @($groupes) -ccontains $_ }) }
+  # Une liste vide est un choix, pas un champ absent.
+  $groupes = @(Get-Champ $pack 'groupes' $script:GroupesPack4K)
+  $r.pack4k.groupes = @($script:GroupesPack4K | Where-Object { $groupes -ccontains $_ })
   return $r
 }
 
