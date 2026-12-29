@@ -16,6 +16,7 @@ in GS_OUT {
   flat int indexMask;
 
   flat vec4 faceUvBounds;
+  smooth vec3 viewPos;
 
   smooth float depth;
   smooth float depthOffset;
@@ -41,7 +42,11 @@ uniform float discardTranslucency;
 uniform int tmdTranslucency;
 uniform int ctmdFlags;
 uniform int effectTmdMode;
+uniform float effectTimeSeconds;
 uniform int effectBlockCount;
+uniform int depthAvailable;
+uniform int usePs1Depth;
+uniform sampler2D opaqueDepthCopy;
 /** Up to 16 texture blocks x 4 vec4s: [i*4+0]=(pageX,pageY,clutX,clutY), [i*4+1]=(minU,minV,maxU,maxV), [i*4+2]=(treatment,wrapU,wrapV,0), [i*4+3]=(scrollMinU,scrollMinV,scrollMaxU,scrollMaxV). */
 uniform vec4 effectBlocks[64];
 uniform sampler2D tex24;
@@ -70,14 +75,65 @@ float texelCoverage(uint clutWord) {
 
 int wrapCoord(int c, int lo, int hi) {
   int span = hi - lo + 1;
-  int r = (c - lo) % span;
-  if(r < 0) {
-    r += span;
-  }
+  // GLSL leaves integer remainder with a negative operand undefined.
+  int delta = c - lo;
+  int r = delta < 0 ? span - 1 - ((-1 - delta) % span) : delta % span;
   return lo + r;
 }
 
+// Analytic curl of a band-limited noise potential, in texel space. Each
+// wave's velocity is perpendicular to its wave vector, so divergence is zero.
+vec2 curtainFlow(vec2 uv, float time) {
+  const vec3 kx = vec3(0.08, -0.19, 0.33);
+  const vec3 ky = vec3(0.21, 0.13, 0.39);
+  vec3 phase = uv.x * kx + uv.y * ky + time * vec3(1.17, -0.83, 1.91);
+  vec3 wave = cos(phase) * vec3(2.2, 1.1, 0.34);
+  return vec2(dot(wave, ky), -dot(wave, kx));
+}
+
+// Cubic B-spline weights for offsets -1, 0, 1, 2. Nonnegative weights keep
+// both decoded light and transparent coverage within the source range.
+vec4 cubicWeights(float t) {
+  float s = 1.0 - t;
+  return vec4(s*s*s, 4.0 - 6.0*t*t + 3.0*t*t*t,
+              4.0 - 6.0*s*s + 3.0*s*s*s, t*t*t) / 6.0;
+}
+
+vec4 cubicLight(ivec2 origin, vec2 f, ivec2 lo, ivec2 hi, bool wrapU,
+                bool wrapV, int vLo, int vHi, int xLo, int xHi) {
+  vec4 wx = cubicWeights(f.x);
+  vec4 wy = cubicWeights(f.y);
+  ivec4 rows = origin.y + ivec4(-1, 0, 1, 2);
+  for(int j = 0; j < 4; j++) {
+    rows[j] = wrapV ? wrapCoord(rows[j], vLo, vHi) : clamp(rows[j], lo.y, hi.y);
+  }
+  vec4 light = vec4(0.0);
+  for(int i = 0; i < 4; i++) {
+    int x = origin.x + i - 1;
+    x = wrapU ? wrapCoord(x, lo.x, hi.x) : clamp(x, lo.x, hi.x);
+    x = clamp(x, xLo, xHi);
+    for(int j = 0; j < 4; j++) {
+      uint word;
+      vec3 rgb = fetch4bit(ivec2(x, rows[j]), word).rgb;
+      light += vec4(pow(rgb, vec3(2.2)), 1.0) * (wx[i] * wy[j] * texelCoverage(word));
+    }
+  }
+  return light;
+}
+
 void main() {
+  // Evaluate derivatives before any non-uniform discard. Unlit DEFF rings lack
+  // normals, so use the view-space tangents of the rounded surface.
+  float silhouette = 1.0;
+  if(effectTmdMode == 6 && projectionMode != 0.0) {
+    vec3 normal = cross(dFdx(viewPos), dFdy(viewPos));
+    float lengthProduct = dot(normal, normal) * dot(viewPos, viewPos);
+    if(lengthProduct > 1e-16) {
+      float ndotv = clamp(abs(dot(normal, -viewPos)) * inversesqrt(lengthProduct), 0.0, 1.0);
+      silhouette = pow(ndotv, 0.45);
+    }
+  }
+
   if(gl_FragCoord.x < scissorX || gl_FragCoord.x >= scissorX + scissorW || gl_FragCoord.y < scissorY || gl_FragCoord.y >= scissorY + scissorH) {
     discard;
   }
@@ -165,9 +221,10 @@ void main() {
       // Distort only within the curtain, fixing the taps at atlas boundaries.
       vec2 local = (vertUv - vec2(iMin)) / max(vec2(iMax - iMin), vec2(1.0));
       vec2 side = min(local, vec2(1.0) - local);
-      if(effectTmdMode == 3) {
+      if(effectTmdMode == 3 || effectTmdMode == 4) {
         float envelope = smoothstep(0.0, 0.16, side.x) * smoothstep(0.0, 0.10, side.y);
-        sampleUv.x += envelope * (0.65 * sin(local.y * 12.56637) + 0.25 * sin(local.y * 31.41593));
+        float amplitude = effectTmdMode == 3 ? 1.0 : 0.35;
+        sampleUv += envelope * amplitude * curtainFlow(vertUv - vec2(iMin), effectTimeSeconds);
       }
       bool hasScrollRect = scrollBounds.z >= scrollBounds.x && scrollBounds.w >= scrollBounds.y;
       ivec2 sMin = iMin;
@@ -196,65 +253,78 @@ void main() {
       vec2 f = coord - baseUv;
       ivec2 iBase = ivec2(baseUv);
 
-      int x0 = blockWrapU ? wrapCoord(iBase.x, iMin.x, iMax.x) : clamp(iBase.x, iMin.x, iMax.x);
-      int x1 = blockWrapU ? wrapCoord(iBase.x + 1, iMin.x, iMax.x) : clamp(iBase.x + 1, iMin.x, iMax.x);
-      bool x0InScroll = !hasScrollRect || (x0 >= sMin.x && x0 <= sMax.x);
-      bool x1InScroll = !hasScrollRect || (x1 >= sMin.x && x1 <= sMax.x);
-      bool wrapY0 = hasScrollRect ? (inScrollY && x0InScroll) : blockWrapV;
-      bool wrapY1 = hasScrollRect ? (inScrollY && x1InScroll) : blockWrapV;
-
-      int y0Clamp = clamp(iBase.y, iMin.y, iMax.y);
-      int y1Clamp = clamp(iBase.y + 1, iMin.y, iMax.y);
-      int y00 = wrapY0 ? wrapCoord(iBase.y, vLo, vHi) : y0Clamp;
-      int y01 = wrapY0 ? wrapCoord(iBase.y + 1, vLo, vHi) : y1Clamp;
-      int y10 = wrapY1 ? wrapCoord(iBase.y, vLo, vHi) : y0Clamp;
-      int y11 = wrapY1 ? wrapCoord(iBase.y + 1, vLo, vHi) : y1Clamp;
-
-      uint w00Word, w10Word, w01Word, w11Word;
-      vec4 c00 = fetch4bit(ivec2(x0, y00), w00Word);
-      vec4 c10 = fetch4bit(ivec2(x1, y10), w10Word);
-      vec4 c01 = fetch4bit(ivec2(x0, y01), w01Word);
-      vec4 c11 = fetch4bit(ivec2(x1, y11), w11Word);
-
-      float cov00 = texelCoverage(w00Word);
-      float cov10 = texelCoverage(w10Word);
-      float cov01 = texelCoverage(w01Word);
-      float cov11 = texelCoverage(w11Word);
-
-      bool anyWrapped = y00 != y0Clamp || y01 != y1Clamp || y10 != y0Clamp || y11 != y1Clamp;
-      float wx0 = 1.0 - f.x;
-      float wx1 = f.x;
-      if(hasScrollRect && anyWrapped && x0InScroll != x1InScroll) {
-        if(x0InScroll == nxInScroll) {
-          wx0 = 1.0;
-          wx1 = 0.0;
-        } else {
-          wx0 = 0.0;
-          wx1 = 1.0;
+      float coverage;
+      vec3 rgbSum;
+      if(translucencyMode == 2 || translucencyMode == 4) {
+        // A partial-width scroll seam must never mix wrapped and stationary
+        // columns. Extend the nearest pixel's side through the outer taps too.
+        int xLo = iMin.x;
+        int xHi = iMax.x;
+        if(hasScrollRect && inScrollY && (iBase.y - 1 < vLo || iBase.y + 2 > vHi)) {
+          if(nxInScroll) {
+            xLo = sMin.x;
+            xHi = sMax.x;
+          } else if(nx < sMin.x) {
+            xHi = sMin.x - 1;
+          } else {
+            xLo = sMax.x + 1;
+          }
         }
-      }
-      float w00 = wx0 * (1.0 - f.y);
-      float w10 = wx1 * (1.0 - f.y);
-      float w01 = wx0 * f.y;
-      float w11 = wx1 * f.y;
+        vec4 light = cubicLight(iBase, f, iMin, iMax, blockWrapU, nyWrap, vLo, vHi, xLo, xHi);
+        coverage = light.a;
+        if(coverage <= 0.0) {
+          discard;
+        }
+        rgbSum = pow(light.rgb / coverage, vec3(1.0 / 2.2)) * coverage;
+      } else {
+        // Preserve subtractive darkness and half-blended palette response.
+        int x0 = blockWrapU ? wrapCoord(iBase.x, iMin.x, iMax.x) : clamp(iBase.x, iMin.x, iMax.x);
+        int x1 = blockWrapU ? wrapCoord(iBase.x + 1, iMin.x, iMax.x) : clamp(iBase.x + 1, iMin.x, iMax.x);
+        bool x0InScroll = !hasScrollRect || (x0 >= sMin.x && x0 <= sMax.x);
+        bool x1InScroll = !hasScrollRect || (x1 >= sMin.x && x1 <= sMax.x);
+        bool wrapY0 = hasScrollRect ? (inScrollY && x0InScroll) : blockWrapV;
+        bool wrapY1 = hasScrollRect ? (inScrollY && x1InScroll) : blockWrapV;
 
-      float coverage = w00 * cov00 + w10 * cov10 + w01 * cov01 + w11 * cov11;
-      if(coverage <= 0.0) {
-        discard;
-      }
+        int y0Clamp = clamp(iBase.y, iMin.y, iMax.y);
+        int y1Clamp = clamp(iBase.y + 1, iMin.y, iMax.y);
+        int y00 = wrapY0 ? wrapCoord(iBase.y, vLo, vHi) : y0Clamp;
+        int y01 = wrapY0 ? wrapCoord(iBase.y + 1, vLo, vHi) : y1Clamp;
+        int y10 = wrapY1 ? wrapCoord(iBase.y, vLo, vHi) : y0Clamp;
+        int y11 = wrapY1 ? wrapCoord(iBase.y + 1, vLo, vHi) : y1Clamp;
 
-      // Filter emitted colour in linear light. Coverage remains a separate PS1 blend weight.
-      // Subtractive and half-blended surfaces keep their original palette response.
-      bool emitted = (translucencyMode == 2 || translucencyMode == 4);
-      if(emitted) {
-        c00.rgb = pow(c00.rgb, vec3(2.2));
-        c10.rgb = pow(c10.rgb, vec3(2.2));
-        c01.rgb = pow(c01.rgb, vec3(2.2));
-        c11.rgb = pow(c11.rgb, vec3(2.2));
-      }
-      vec3 rgbSum = c00.rgb * (w00 * cov00) + c10.rgb * (w10 * cov10) + c01.rgb * (w01 * cov01) + c11.rgb * (w11 * cov11);
-      if(emitted) {
-        rgbSum = pow(rgbSum / coverage, vec3(1.0 / 2.2)) * coverage;
+        uint w00Word, w10Word, w01Word, w11Word;
+        vec4 c00 = fetch4bit(ivec2(x0, y00), w00Word);
+        vec4 c10 = fetch4bit(ivec2(x1, y10), w10Word);
+        vec4 c01 = fetch4bit(ivec2(x0, y01), w01Word);
+        vec4 c11 = fetch4bit(ivec2(x1, y11), w11Word);
+
+        float cov00 = texelCoverage(w00Word);
+        float cov10 = texelCoverage(w10Word);
+        float cov01 = texelCoverage(w01Word);
+        float cov11 = texelCoverage(w11Word);
+
+        bool anyWrapped = y00 != y0Clamp || y01 != y1Clamp || y10 != y0Clamp || y11 != y1Clamp;
+        float wx0 = 1.0 - f.x;
+        float wx1 = f.x;
+        if(hasScrollRect && anyWrapped && x0InScroll != x1InScroll) {
+          if(x0InScroll == nxInScroll) {
+            wx0 = 1.0;
+            wx1 = 0.0;
+          } else {
+            wx0 = 0.0;
+            wx1 = 1.0;
+          }
+        }
+        float w00 = wx0 * (1.0 - f.y);
+        float w10 = wx1 * (1.0 - f.y);
+        float w01 = wx0 * f.y;
+        float w11 = wx1 * f.y;
+
+        coverage = w00 * cov00 + w10 * cov10 + w01 * cov01 + w11 * cov11;
+        if(coverage <= 0.0) {
+          discard;
+        }
+        rgbSum = c00.rgb * (w00 * cov00) + c10.rgb * (w10 * cov10) + c01.rgb * (w01 * cov01) + c11.rgb * (w11 * cov11);
       }
       bool isAdditive = translucencyMode == 2 || translucencyMode == 3 || translucencyMode == 4;
       // Retain nearest-pixel ownership and the original texture. Feather the inside of
@@ -334,5 +404,26 @@ void main() {
     outColour.a = useEffectSmooth ? 0.5 * smoothCoverage : 0.5;
   } else {
     outColour.a = 1.0;
+  }
+
+  if(useEffectSmooth && effectTmdMode >= 3 && translucencyMode != 3 && projectionMode != 0.0) {
+    float fade = silhouette;
+    if(depthAvailable != 0) {
+      float scene = texelFetch(opaqueDepthCopy, ivec2(gl_FragCoord.xy), 0).r;
+      // PS1 perspective divides only XY, then uses a linear 0..1,000,000
+      // orthographic Z. Its zdiffInv is 1/H, not inverse depth range.
+      // Keep face-averaged Z for the depth test but feather per fragment.
+      bool ps1 = projectionMode == 1.0;
+      float fragment = ps1 && usePs1Depth != 0 ? depth * 0.5 + 0.5 : gl_FragDepth;
+      float depthRange = ps1 ? 1000000.0 : 1.0 / zdiffInv;
+      if(scene < 1.0) {
+        fade *= smoothstep(0.0, 36.0, (scene - fragment) * depthRange);
+      }
+    }
+    if(translucencyMode == 1) {
+      outColour.a *= fade;
+    } else {
+      outColour.rgb *= fade;
+    }
   }
 }

@@ -207,19 +207,34 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   }
 
   // Select only known translucent effect surfaces. Texture pages alone are shared across spells.
-  private static int surfaceMode(@Nullable final HdEffects.EffectPartSource source) {
+  static int surfaceMode(@Nullable final HdEffects.EffectPartSource source) {
     if(source == null || source.objIndex() != 0) {
       return 2;
     }
     final int part = source.partIndex();
     return switch(source.packageId()) {
       case 4176 -> part == 6 || part == 10 ? 3 : 2; // Demon's Gate curtains
-      case 4178 -> part == 13 || part == 14 ? 4 : 2; // Dark Mist ribbons
+      case 4178 -> part == 13 || part == 14 ? 4 : 2; // Dark Dragon ribbons
+      case 4328 -> part == 2 ? 4 : 2; // Dark Mist item, scrolling translucent mesh
       case 4274 -> part == 6 ? 5 : part >= 8 && part <= 10 ? 6 : 2; // Gates floor and beam
-      case 4172 -> part == 14 || part == 15 ? 6 : 2; // Astral Drain
+      case 4170 -> part == 14 || part == 15 ? 6 : 2; // Astral Drain, scrolling ring meshes
+      case 4172 -> part == 14 || part == 15 ? 7 : 2; // Death Dimension retains only its prior colour lift
       case 4166 -> part == 16 ? 6 : 2; // White Silver Dragon tube
       default -> 2;
     };
+  }
+
+  @Override
+  RenderApi.AdditiveBlend additiveBlend() {
+    if(this.usingEffectShader && HdEffects.geometryPass() && this.effectPlan != null) {
+      final HdEffects.EffectPartSource source = this.effectPlan.source();
+      // Only the stacked luminous rings and tube, never the dragon body or other packages.
+      if(source != null && source.packageId() == 4166 && source.objIndex() == 0
+        && (source.partIndex() == 16 || source.partIndex() >= 5 && source.partIndex() <= 9)) {
+        return RenderApi.AdditiveBlend.SCREEN;
+      }
+    }
+    return RenderApi.AdditiveBlend.ADD;
   }
 
   @Override
@@ -240,7 +255,13 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
     final boolean rangedDraw = this.startVertex != 0 || this.vertexCount != 0;
     final boolean useRoundedMesh = (!HdEffects.FOUR_WAY || HdEffects.geometryPass()) && resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
-    final boolean useEffect = mode != 0 && discardMode != 1 && shaderUsable && !(HdEffects.FOUR_WAY && HdEffects.compareStep() == 2);
+    final boolean eligible = mode != 0 && shaderUsable && !(HdEffects.FOUR_WAY && HdEffects.compareStep() == 2);
+    final boolean useEffect = eligible && discardMode != 1;
+    final int surface = eligible && HdEffects.geometryPass() ? surfaceMode(plan.source()) : mode;
+    final boolean softIntersection = surface >= 3 && surface <= 6 && this.textures[2] == null;
+    if(discardMode == 1 && softIntersection && this.hasTranslucency() && RENDERER != null) {
+      RENDERER.requestOpaqueDepth();
+    }
     this.usingEffectShader = useEffect;
 
     if(this.originalObj != null) {
@@ -274,7 +295,8 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
         RENDERER != null ? RENDERER::isClutAnimated : null
       );
       this.effectBlockBuffer.position(0).limit(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
-      opts.effectTmdMode(HdEffects.geometryPass() ? surfaceMode(plan.source()) : mode);
+      opts.effectTmdMode(surface);
+      opts.surface(RENDERER == null ? 0.0f : RENDERER.effectTimeSeconds(), softIntersection && RENDERER != null && RENDERER.bindOpaqueDepth());
       opts.effectBlockCount(blockCount);
       opts.effectBlocks(this.effectBlockBuffer);
       return;

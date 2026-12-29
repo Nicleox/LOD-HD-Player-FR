@@ -260,6 +260,11 @@ public abstract class QueuedModel<Options extends ShaderOptionsBase, T extends Q
     this.shaderOptions.uvOffset(this.uvOffset);
   }
 
+  /** Used only for full additive draws in the translucent pass. */
+  RenderApi.AdditiveBlend additiveBlend() {
+    return RenderApi.AdditiveBlend.ADD;
+  }
+
   public boolean shouldRender(@Nullable final Translucency translucency) {
     return this.obj.shouldRender(translucency);
   }

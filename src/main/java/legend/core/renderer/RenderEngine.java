@@ -334,7 +334,10 @@ public class RenderEngine {
       final ShaderUniformInt effectTmdMode = shader.uniformInt("effectTmdMode");
       final ShaderUniformInt effectBlockCount = shader.uniformInt("effectBlockCount");
       final ShaderUniformVec4 effectBlocks = shader.uniformVec4("effectBlocks");
-      return () -> new ShaderOptionsBattleTmdEffect(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, tmdTranslucency, usePs1Depth, ctmdFlags, battleColour, effectTmdMode, effectBlockCount, effectBlocks);
+      shader.uniformInt("opaqueDepthCopy").set(2);
+      final ShaderUniformFloat effectTimeSeconds = shader.uniformFloat("effectTimeSeconds");
+      final ShaderUniformInt depthAvailable = shader.uniformInt("depthAvailable");
+      return () -> new ShaderOptionsBattleTmdEffect(modelIndex, recolour, uvOffset, clutOverride, tpageOverride, discardTranslucency, tmdTranslucency, usePs1Depth, ctmdFlags, battleColour, effectTmdMode, effectBlockCount, effectBlocks, effectTimeSeconds, depthAvailable);
     }
   );
 
@@ -388,6 +391,9 @@ public class RenderEngine {
   private final FrameBuffer[] renderBuffers = new FrameBuffer[RENDER_BUFFER_COUNT];
   private final Texture[] renderTextures = new Texture[RENDER_BUFFER_COUNT];
   private Texture depthTexture;
+  private OpaqueDepthCopy opaqueDepthCopy;
+  private boolean depthRequested;
+  private boolean depthAvailable;
   private int renderBufferIndex;
   /** Set when resizing the window so that the render buffers will be resized on the next frame */
   private boolean resizeRenderBuffers;
@@ -849,6 +855,7 @@ public class RenderEngine {
   }
 
   public void delete() {
+    this.releaseOpaqueDepth();
     ShaderManager.delete();
     Obj.setShouldLog(false);
     Obj.clearObjList(true);
@@ -1379,6 +1386,54 @@ public class RenderEngine {
     this.clutAnimationUniform.set(this.clutAnimationBuffer);
   }
 
+  static record OpaqueDepthCopy(Texture texture, FrameBuffer target) {
+    static OpaqueDepthCopy create(final RenderApi api, final Texture depth) {
+      final Texture texture = api.makeTexture(null, "Opaque battle depth", depth.width, depth.height,
+        depth.internalFormat(), depth.dataFormat(), depth.dataType(), false, false, false, false);
+      texture.persistent = true;
+      try {
+        return new OpaqueDepthCopy(texture, api.makeFrameBuffer("Opaque battle depth", new FrameBufferAttachment[] {
+          new FrameBufferAttachment(FrameBufferAttachmentType.DEPTH, texture)
+        }));
+      } catch(final RuntimeException e) {
+        texture.delete();
+        throw e;
+      }
+    }
+
+    void capture(final FrameBuffer source) {
+      source.copyDepthTo(this.target, this.texture.width, this.texture.height);
+    }
+
+    void delete() {
+      this.target.delete();
+      this.texture.delete();
+    }
+  }
+
+  private void releaseOpaqueDepth() {
+    if(this.opaqueDepthCopy != null) {
+      this.opaqueDepthCopy.delete();
+      this.opaqueDepthCopy = null;
+    }
+    this.depthAvailable = false;
+  }
+
+  void requestOpaqueDepth() {
+    this.depthRequested = true;
+  }
+
+  boolean bindOpaqueDepth() {
+    if(this.depthAvailable) {
+      this.opaqueDepthCopy.texture.use(2);
+    }
+    return this.depthAvailable;
+  }
+
+  float effectTimeSeconds() {
+    return (float)(this.vsync.exact() / 60.0);
+  }
+
   private void renderBatch(final RenderBatch batch) {
     if(batch.needsSorting) {
       this.sortPerspectivePool(batch.modelPool);
@@ -1391,15 +1446,26 @@ public class RenderEngine {
 
     this.api.wireframe(this.wireframeMode);
     this.setProjectionMode(batch, ProjectionMode._3D);
+    this.depthRequested = false;
     this.renderPool(batch.modelPool, true);
+    final boolean copyDepth = this.depthRequested;
 
     this.api.wireframe(false);
     this.setProjectionMode(batch, ProjectionMode._2D);
     this.renderPool(batch.orthoPool, false);
 
+    if(copyDepth) {
+      if(this.opaqueDepthCopy == null) {
+        this.opaqueDepthCopy = OpaqueDepthCopy.create(this.api, this.depthTexture);
+      }
+      this.opaqueDepthCopy.capture(this.renderBuffers[this.renderBufferIndex]);
+      this.depthAvailable = true;
+    }
+
     this.api.wireframe(this.wireframeMode);
     this.setProjectionMode(batch, ProjectionMode._3D);
     this.renderPoolTranslucent(batch.modelPool);
+    this.depthAvailable = false;
 
     this.api.wireframe(false);
     this.setProjectionMode(batch, ProjectionMode._2D);
@@ -1493,7 +1559,7 @@ public class RenderEngine {
           }
 
           if(entry.shouldRender(Translucency.B_PLUS_F, layer)) {
-            this.api.translucency(Translucency.B_PLUS_F);
+            this.api.additiveBlend(entry.additiveBlend());
             entry.render(Translucency.B_PLUS_F, layer);
           }
 
@@ -1835,6 +1901,7 @@ public class RenderEngine {
       this.renderTextures[i].persistent = true;
     }
 
+    this.releaseOpaqueDepth();
     if(this.depthTexture != null) {
       this.depthTexture.delete();
     }

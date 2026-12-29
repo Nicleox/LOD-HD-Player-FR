@@ -4,6 +4,10 @@ import legend.core.renderer.FrameBuffer;
 import legend.core.renderer.FrameBufferAttachment;
 
 import static legend.core.GameEngine.RENDERER;
+import static org.lwjgl.opengles.GLES20.GL_DEPTH_BUFFER_BIT;
+import static org.lwjgl.opengles.GLES20.GL_NEAREST;
+import static org.lwjgl.opengles.GLES30.GL_DRAW_FRAMEBUFFER;
+import static org.lwjgl.opengles.GLES30.glBlitFramebuffer;
 import static org.lwjgl.opengles.GLES20.GL_COLOR_ATTACHMENT0;
 import static org.lwjgl.opengles.GLES20.GL_DEPTH_ATTACHMENT;
 import static org.lwjgl.opengles.GLES20.GL_FRAMEBUFFER;
@@ -57,6 +61,16 @@ public class GlesFrameBuffer implements FrameBuffer {
   @Override
   public void bind() {
     glBindFramebuffer(GL_FRAMEBUFFER, this.id);
+  }
+
+  @Override
+  public void copyDepthTo(final FrameBuffer destination, final int width, final int height) {
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, ((GlesFrameBuffer)destination).id);
+    try {
+      glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    } finally {
+      glBindFramebuffer(GL_DRAW_FRAMEBUFFER, this.id);
+    }
   }
 
 }

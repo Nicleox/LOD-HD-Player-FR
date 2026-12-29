@@ -23,6 +23,8 @@ in VS_OUT {
   smooth float depthOffset;
 } vs_out[];
 
+in vec3 effectViewPosition[];
+
 out GS_OUT {
   smooth vec2 vertUv;
   flat vec2 vertTpage;
@@ -39,6 +41,7 @@ out GS_OUT {
   flat int indexMask;
 
   flat vec4 faceUvBounds;
+  smooth vec3 viewPos;
 
   smooth float depth;
   smooth float depthOffset;
@@ -116,6 +119,7 @@ void emit(int i, float depth, vec4 uvBounds) {
   gs_out.indexShift = vs_out[i].indexShift;
   gs_out.indexMask = vs_out[i].indexMask;
   gs_out.faceUvBounds = uvBounds;
+  gs_out.viewPos = effectViewPosition[i];
   gs_out.depth = vs_out[i].depth;
   gs_out.depthOffset = vs_out[i].depthOffset;
 
