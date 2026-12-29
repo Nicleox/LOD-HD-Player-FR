@@ -693,4 +693,38 @@ class HdPoseBlendTest {
     this.blend.recordForward(7, p2, p3, new Matrix4f().translation(140.0f, 0.0f, 0.0f), weaponOf(p2, new Matrix4f().translation(140.0f, 0.0f, 0.0f)), 2, swingClip, true);
     assertEquals(HdPoseBlend.Mode.BACKWARD, this.blend.mode());
   }
+
+  @Test
+  void inPlaceRootRotationExitsForwardViaHoldExitAndBlocksForwardEntry() {
+    final Object clipA = new Object();
+    final Object clipB = new Object();
+    final Object clipC = new Object();
+    final float[] p0 = pose(0.0f);
+    final float[] p1 = pose(30.0f);
+    final float[] p2 = pose(60.0f);
+
+    final Matrix4f rot0 = new Matrix4f().translation(50.0f, 0.0f, 0.0f).rotateY(0.0f);
+    final Matrix4f rot20 = new Matrix4f().translation(50.0f, 0.0f, 0.0f).rotateY((float)Math.toRadians(20.0));
+    final Matrix4f rot40 = new Matrix4f().translation(50.0f, 0.0f, 0.0f).rotateY((float)Math.toRadians(40.0));
+
+    // Tick 1: stationary initial tick enters FORWARD
+    skinInto(p0, this.mesh);
+    this.blend.recordForward(1, p0, p1, rot0, null, -1, clipA, true);
+    assertEquals(HdPoseBlend.Mode.FORWARD, this.blend.mode());
+
+    // Tick 2: in-place 20 deg root rotation (zero translation) exits FORWARD via HOLD_EXIT
+    skinInto(p1, this.mesh);
+    this.blend.recordForward(2, p1, p2, rot20, null, -1, clipA, true);
+    assertEquals(HdPoseBlend.Mode.HOLD_EXIT, this.blend.mode(), "in-place root rotation must exit FORWARD via HOLD_EXIT");
+
+    // Tick 3: continuing in-place rotation on clip switch must stay BACKWARD (cannot re-enter FORWARD while rotating)
+    skinInto(p2, this.mesh);
+    this.blend.recordForward(3, p2, p0, rot40, null, -1, clipB, true);
+    assertEquals(HdPoseBlend.Mode.BACKWARD, this.blend.mode(), "in-place root rotation must block FORWARD entry");
+
+    // Tick 4: rotation stops (stays at 40 deg) on clip switch -> re-enters FORWARD cleanly
+    skinInto(p0, this.mesh);
+    this.blend.recordForward(4, p0, p1, rot40, null, -1, clipC, true);
+    assertEquals(HdPoseBlend.Mode.FORWARD, this.blend.mode(), "stationary clip switch after rotation stops re-enters FORWARD");
+  }
 }

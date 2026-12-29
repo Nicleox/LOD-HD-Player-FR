@@ -166,4 +166,13 @@ final class NextTickPoseTest {
     oob.currentKeyframe_94 = 99;
     assertFalse(predictor.predict(oob), "out-of-bounds keyframe must not predict");
   }
+
+  @Test
+  void forwardAnimFlagDefaultsOnAndSupportsExplicitOptOut() {
+    assertTrue(NextTickPose.ENABLED, "hdbattle.forwardAnim should default ON when unset");
+    assertTrue(NextTickPose.isEnabled(null), "null property defaults ON");
+    assertTrue(NextTickPose.isEnabled("true"), "explicit true enables forwardAnim");
+    assertFalse(NextTickPose.isEnabled("false"), "explicit false opts out");
+    assertFalse(NextTickPose.isEnabled("FALSE"), "case-insensitive false opts out");
+  }
 }

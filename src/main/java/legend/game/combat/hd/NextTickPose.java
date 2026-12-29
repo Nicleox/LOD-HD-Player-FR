@@ -15,8 +15,12 @@ import org.joml.Quaternionf;
  * world-space axes.
  */
 final class NextTickPose {
-  /** Opt-in flag for Stage 1 gated-split forward battle animation; default off until verified. */
-  static final boolean ENABLED = Boolean.getBoolean("hdbattle.forwardAnim");
+  /** Default-ON flag for Stage 1 gated-split forward battle animation; pass {@code -Dhdbattle.forwardAnim=false} to opt out. */
+  static final boolean ENABLED = isEnabled(System.getProperty("hdbattle.forwardAnim", "true"));
+
+  static boolean isEnabled(final String propertyValue) {
+    return !"false".equalsIgnoreCase(propertyValue == null ? "true" : propertyValue);
+  }
 
   private Model124 scratch;
   private ModelPart10[] lastSourceParts;

@@ -25,6 +25,8 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
   static final float JOINT_ANGLE_MAX = Math.toRadians(120.0f);
   /** Maximum root translation (world units) allowed for Stage 1 A1 strict stationary forward lookahead. */
   static final float STATIONARY_LIMIT = 1.0f;
+  /** Maximum in-place root rotation (radians) allowed for Stage 1 A1 strict stationary forward lookahead. */
+  static final float STATIONARY_ROTATION_LIMIT = Math.toRadians(1.0f);
   private static final int PALETTE_STRIDE = 21;
 
   enum Mode { BACKWARD, FORWARD, HOLD_EXIT }
@@ -284,6 +286,7 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
       && this.next != null && this.next.valid
       && !this.current.weaponUnheld
       && this.current.motion <= STATIONARY_LIMIT
+      && !this.rootRotated()
       && !this.jointsJumped(this.current, this.next);
 
     if(prevMode == Mode.FORWARD) {
@@ -304,6 +307,19 @@ final class HdPoseBlend implements FrameInterpolator.PoseBlender {
     }
 
     this.lastClip = clipIdentity;
+  }
+
+  private boolean rootRotated() {
+    if(!this.previous.valid) {
+      return false;
+    }
+    final Pose a = this.previous.root;
+    final Pose b = this.current.root;
+    if(!a.rigid || !b.rigid) {
+      return true;
+    }
+    final float angle = 2.0f * Math.safeAcos(Math.min(1.0f, Math.abs(a.rotation.dot(b.rotation))));
+    return angle > STATIONARY_ROTATION_LIMIT;
   }
 
   private void weaponAnchor(final Frame frame) {
