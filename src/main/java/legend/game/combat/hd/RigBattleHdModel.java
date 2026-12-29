@@ -678,15 +678,16 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
               this.handRelReach = this.replay.handRelativeWeight(predicted, this.holderHandJoint());
             }
             this.skin.solve(predicted);
+            this.skin.capturePalette(this.nextPalette);
+            if(weapon) {
+              predictedWeapon = this.spear.predictCarried(predicted, this.palm());
+              if(this.replay != null) {
+                this.replay.predictWeapon(predicted, this.skin, this.root, predictedWeapon, this.holderHandJoint());
+              }
+            }
           } finally {
             this.handRelReach = currentReach;
-          }
-          this.skin.capturePalette(this.nextPalette);
-          if(weapon) {
-            predictedWeapon = this.spear.predictCarried(predicted, this.palm());
-            if(this.replay != null) {
-              this.replay.predictWeapon(predicted, this.skin, this.root, predictedWeapon, this.holderHandJoint());
-            }
+            this.skin.solve(model);
           }
           lookahead = this.nextPalette;
         }

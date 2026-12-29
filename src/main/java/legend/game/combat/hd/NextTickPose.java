@@ -21,7 +21,6 @@ final class NextTickPose {
   private Model124 scratch;
   private ModelPart10[] lastSourceParts;
   private GsCOORDINATE2 lastSourceRoot;
-  private int[] parentIndex;
   private final Quaternionf tempQuat = new Quaternionf();
 
   /**
@@ -121,7 +120,6 @@ final class NextTickPose {
         copy.modelParts_00[i] = part;
       }
       this.scratch = copy;
-      this.parentIndex = new int[partCount];
       this.lastSourceParts = null;
       this.lastSourceRoot = null;
     }
@@ -141,7 +139,6 @@ final class NextTickPose {
             }
           }
         }
-        this.parentIndex[i] = mapped;
         final GsCOORDINATE2 dstC = this.scratch.modelParts_00[i].coord2_04;
         dstC.super_ = mapped == -2 ? this.scratch.coord2_14 : mapped >= 0 ? this.scratch.modelParts_00[mapped].coord2_04 : null;
       }
