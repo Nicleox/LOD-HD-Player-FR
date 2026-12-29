@@ -9,6 +9,7 @@ public interface ShaderUniformBuffer {
   int PROJECTION_INFO = 3;
   int SCISSOR = 4;
   int CLUT_ANIMATION = 5;
+  int EFFECT_SHAPES = 6;
 
   void delete();
   void set(FloatBuffer buffer);

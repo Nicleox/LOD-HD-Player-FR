@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "maxEntries": 256,
+  "curveStops": 8,
+  "notes": "Data-driven flat sprite effect formulas. 3D parts now smooth by uploaded texture block and round quad rings instead of using per-face hashes or 3D formulas. excludedParts lists DEFF package character parts (faces, armour, hands) as { packageId, partIndex, objIndex (optional), reason } that must stay original.",
+  "excludedParts": [],
+  "shapes": []
+}

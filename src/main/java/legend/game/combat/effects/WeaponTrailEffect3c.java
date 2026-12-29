@@ -9,6 +9,7 @@ import legend.core.renderer.PolyBuilder;
 import legend.core.renderer.VertexOrder;
 import legend.game.combat.bent.BattleEntity27c;
 import legend.game.combat.hd.HdBattleCorrections;
+import legend.game.combat.hd.HdEffects;
 import legend.game.combat.hd.HdBattleRenderHooks;
 import legend.game.combat.types.BattleObject;
 import legend.game.scripting.ScriptState;
@@ -119,6 +120,53 @@ public class WeaponTrailEffect3c implements Effect<EffectManagerParams.WeaponTra
   public void render(final ScriptState<EffectManagerData6c<EffectManagerParams.WeaponTrailType>> state) {
     final EffectManagerData6c<EffectManagerParams.WeaponTrailType> manager = state.innerStruct_00;
 
+    if(HdEffects.FOUR_WAY) {
+      this.drawTrail(manager, false);
+    }
+    this.drawTrail(manager, HdEffects.isMath());
+  }
+
+  // Render-only interpolation. Keep the native segment pool and its lifetime untouched.
+  private static float curve(final float a, final float b, final float c, final float d, final float t) {
+    final float span = c - b;
+    final float m0 = tangent(b - a, span);
+    final float m1 = tangent(span, d - c);
+    return b + t * (m0 + t * (3 * span - 2 * m0 - m1 + t * (m0 + m1 - 2 * span)));
+  }
+
+  private static float tangent(final float a, final float b) {
+    return a * b > 0 ? 2 * a * b / (a + b) : 0;
+  }
+
+  private static Vector2f point(final Vector2f a, final Vector2f b, final Vector2f c, final Vector2f d, final float t) {
+    return new Vector2f(curve(a.x, b.x, c.x, d.x, t), curve(a.y, b.y, c.y, d.y, t));
+  }
+
+  private static void trailVertex(final PolyBuilder builder, final Vector2f inner, final Vector2f outer,
+                                  final float width, final float intensity, final Vector3i colour) {
+    final float k = intensity / 255.0f;
+    builder.addVertex(inner.x + (outer.x - inner.x) * width, inner.y + (outer.y - inner.y) * width, 0.0f)
+      .rgb(colour.x * k, colour.y * k, colour.z * k);
+  }
+
+  private static final float[] WIDTH = {0, 0.55f, 0.91f, 1, 1.08f};
+  private static final float[] ENERGY = {0, 0.45f, 1, 0.46f, 0};
+
+  private static void ribbon(final PolyBuilder builder, final Vector2f a, final Vector2f b, final Vector2f c, final Vector2f d,
+                             final float start, final float end, final Vector3i colour) {
+    for(int j = 1; j < WIDTH.length; j++) {
+      final float u = WIDTH[j - 1], v = WIDTH[j];
+      final float low = ENERGY[j - 1], high = ENERGY[j];
+      trailVertex(builder, a, b, u, start * low, colour);
+      trailVertex(builder, c, d, u, end * low, colour);
+      trailVertex(builder, a, b, v, start * high, colour);
+      trailVertex(builder, c, d, u, end * low, colour);
+      trailVertex(builder, a, b, v, start * high, colour);
+      trailVertex(builder, c, d, v, end * high, colour);
+    }
+  }
+
+  private void drawTrail(final EffectManagerData6c<EffectManagerParams.WeaponTrailType> manager, final boolean rounded) {
     // Prevent garbage trails from rendering across the screen
     final int renderCoordThreshold = 5000;
     boolean renderCoordThresholdExceeded;
@@ -140,6 +188,8 @@ public class WeaponTrailEffect3c implements Effect<EffectManagerParams.WeaponTra
       final PolyBuilder builder = new PolyBuilder("Weapon trail", VertexOrder.TRIANGLES)
         .bufferUsage(BufferUsage.STREAMING);
 
+      final Vector2f previousInner = rounded ? new Vector2f(v0) : null;
+      final Vector2f previousOuter = rounded ? new Vector2f(v2) : null;
       segment = segment.previousSegmentRef_24;
       for(int i = 0; i < this.segmentCount_0e && segment != null; i++) {
         final Vector2f v1 = new Vector2f();
@@ -149,7 +199,32 @@ public class WeaponTrailEffect3c implements Effect<EffectManagerParams.WeaponTra
         transformWorldspaceToScreenspace(segment.endpointCoords_04[1], v3);
         renderCoordThresholdExceeded = renderCoordThresholdExceeded || Math.abs(v3.x) > renderCoordThreshold || Math.abs(v3.y) > renderCoordThreshold;
 
-        if(!renderCoordThresholdExceeded) {
+        if(rounded && !renderCoordThresholdExceeded) {
+          builder.translucency(Translucency.B_PLUS_F);
+          final Vector2f nextInner = new Vector2f(v1), nextOuter = new Vector2f(v3);
+          final boolean tail = segment.previousSegmentRef_24 == null || i + 1 == this.segmentCount_0e;
+          if(!tail) {
+            transformWorldspaceToScreenspace(segment.previousSegmentRef_24.endpointCoords_04[0], nextInner);
+            transformWorldspaceToScreenspace(segment.previousSegmentRef_24.endpointCoords_04[1], nextOuter);
+          }
+          final int steps = java.lang.Math.clamp((int)(Math.max(v0.distance(v1), v2.distance(v3)) / 6) + 2, 2, 8);
+          Vector2f inner = v0, outer = v2;
+          float energy = 1.0f - (float)i / this.segmentCount_0e;
+          for(int k = 1; k <= steps; k++) {
+            final float t = (float)k / steps;
+            final Vector2f ni = point(previousInner, v0, v1, nextInner, t);
+            final Vector2f no = point(previousOuter, v2, v3, nextOuter, t);
+            final float fade = tail ? (1 - t) * (1 - t) : 1.0f;
+            if(tail) {
+              no.lerp(ni, t * t);
+            }
+            final float next = (1.0f - (i + t) / this.segmentCount_0e) * fade;
+            ribbon(builder, inner, outer, ni, no, energy, next, manager.params_10.colour_1c);
+            inner = ni;
+            outer = no;
+            energy = next;
+          }
+        } else if(!renderCoordThresholdExceeded) {
           builder
             .translucency(Translucency.B_PLUS_F)
             .addVertex(v0.x, v0.y, 0.0f)
@@ -169,6 +244,10 @@ public class WeaponTrailEffect3c implements Effect<EffectManagerParams.WeaponTra
             .rgb((colour.x >>> 8) / 255.0f, (colour.y >>> 8) / 255.0f, (colour.z >>> 8) / 255.0f);
         }
 
+        if(rounded) {
+          previousInner.set(renderCoordThresholdExceeded ? v1 : v0);
+          previousOuter.set(renderCoordThresholdExceeded ? v3 : v2);
+        }
         //LAB_800ce14c
         v0.x = v1.x;
         v0.y = v1.y;
@@ -193,7 +272,10 @@ public class WeaponTrailEffect3c implements Effect<EffectManagerParams.WeaponTra
 
         //LAB_800ce138
         this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), zFinal * 4.0f);
-        RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+        final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+        if(HdEffects.FOUR_WAY) {
+          queued.geometryVariant(rounded);
+        }
       }
 
       //LAB_800ce1a0

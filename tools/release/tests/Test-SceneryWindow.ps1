@@ -142,7 +142,7 @@ Write-SceneryJson (Join-Path $stateDir 'scenery.json') $old
   $modulesAfter = Get-ProfileIds
   Assert-Case ((@('bg1','ui_a') -join ',') -ceq ($modulesAfter -join ',') -and $script:cards -eq 1) 'Save without a click keeps the same modules from a 0.1.9 profile and shows the thank-you card'
   $first = Read-SceneryJson (Join-Path $stateDir 'scenery.json')
-  Assert-Case ($first.smoothBattles -eq $false -and $first.updateCheck -eq $true -and $first.packRoot -ceq $pack) 'the 0.1.9 profile gets the update choice on, and 60 FPS stays off'
+  Assert-Case ($first.smoothBattles -eq $false -and $first.updateCheck -eq $true -and $first.hdEffects -eq $true -and $first.packRoot -ceq $pack) 'the 0.1.9 profile gets the update choice and HD Effects on, and 60 FPS stays off'
 }
 & {
   . $windowBlock -State $stateDir -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
@@ -164,10 +164,14 @@ Write-SceneryJson (Join-Path $stateDir 'scenery.json') $old
   Invoke-SwitchClick 'wm'
   Invoke-SwitchClick 'solo'
   Assert-Case ($ui.checked['box_a'] -and $ui.checked['box_b'] -and $ui.checked['solo']) 'a box and a single switch turn all their members on'
+  $hdEffects.IsChecked = $false
   $ctl.AllVerified.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
-  Assert-Case ($ui.checked['ui_a'] -and $ui.checked['ui_b']) 'Turn on all verified switches on the rest of the verified modules'
+  Assert-Case ($ui.checked['ui_a'] -and $ui.checked['ui_b'] -and $hdEffects.IsChecked -eq $false) 'Turn on all verified switches on the rest of the verified modules and leaves HD Effects alone'
+  $fps.IsChecked = $true
+  $hdEffects.IsChecked = $true
   $ctl.Off.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
-  Assert-Case (@($ui.checked.Values | Where-Object { $_ }).Count -eq 0 -and $ctl.Summary.Text -ceq $w.summaryNone) 'Turn everything off clears every module'
+  Assert-Case (@($ui.checked.Values | Where-Object { $_ }).Count -eq 0 -and $fps.IsChecked -eq $false -and $fps120.IsChecked -eq $false -and $hdEffects.IsChecked -eq $false -and $ctl.Summary.Text -ceq $w.summaryNone) 'Turn everything off clears every module, FPS and HD Effects'
+  $hdEffects.IsChecked = $true
   Invoke-SwitchClick 'backgrounds'; Invoke-SwitchClick 'interface'
   Invoke-SaveClick
   Assert-Case (((Get-ProfileIds) -join ',') -ceq 'bg1,bg2,ui_a,ui_b') 'Save writes the modules of the switches that are on'
@@ -203,10 +207,24 @@ $freshState = Join-Path $Scratch 'fresh'
   Assert-Case ($ctl.Banner.Visibility -ceq 'Visible' -and $ctl.SetupSteps.Visibility -ceq 'Visible' -and !$ctl.AllVerified.IsEnabled -and $ctl.Off.IsEnabled -and $ctl.Save.IsEnabled) 'not set up: the banner and the Open the setup steps button show, Turn on all verified is greyed out, Turn everything off and Save stay usable'
   Assert-Case (@($ui.items.Values | Where-Object { $_.check.IsEnabled }).Count -eq 0 -and @($ui.items.Values | Where-Object { $_.chipText.Text -cne $w.chips.notscanned }).Count -eq 0) 'not set up: every switch is dim and says Not scanned'
   Assert-Case ($fps.IsChecked -eq $false -and $fps.IsEnabled) '60 FPS is off by default and usable without a pack'
+  Assert-Case ($fps120.IsChecked -eq $false -and $fps120.IsEnabled) '120 FPS is off by default and usable without a pack'
+  Assert-Case ($hdEffects.IsChecked -eq $true -and $hdEffects.IsEnabled) 'HD Effects is on by default and usable without a pack'
   $fps.IsChecked = $true
+  $fps.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($fps.IsChecked -eq $true -and $fps120.IsChecked -eq $false -and $hdEffects.IsChecked -eq $true) 'ticking 60 FPS keeps 120 FPS off and leaves HD Effects alone'
+  $fps120.IsChecked = $true
+  $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($fps120.IsChecked -eq $true -and $fps.IsChecked -eq $false -and $hdEffects.IsChecked -eq $true) 'ticking 120 FPS clears 60 FPS and leaves HD Effects alone'
+  $ctl.Off.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($hdEffects.IsChecked -eq $false -and $fps.IsChecked -eq $false -and $fps120.IsChecked -eq $false -and $ctl.UpdateCheck.IsChecked -eq $true) 'Turn everything off clears HD Effects and FPS too (leaving update check alone)'
+  $hdEffects.IsChecked = $true
+  $hdEffects.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  $fps.IsChecked = $true
+  $fps.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($fps.IsChecked -eq $true -and $fps120.IsChecked -eq $false -and $hdEffects.IsChecked -eq $true) 'ticking 60 FPS clears 120 FPS and leaves HD Effects alone'
   Invoke-SaveClick
   $profile = Read-SceneryJson (Join-Path $freshState 'scenery.json')
-  Assert-Case ($profile.smoothBattles -eq $true -and $profile.enabled -eq $false -and $profile.updateCheck -eq $true -and @($profile.modules).Count -eq 0 -and $script:infos -eq 1) '60 FPS saves without a pack and the plain message is shown'
+  Assert-Case ($profile.smoothBattles -eq $true -and !$profile.PSObject.Properties['smoothBattles120'] -and $profile.hdEffects -eq $true -and $profile.enabled -eq $false -and $profile.updateCheck -eq $true -and @($profile.modules).Count -eq 0 -and $script:infos -eq 1) '60 FPS and HD Effects save without a pack and the plain message is shown'
   # The hover help: leaving restores the default text.
   Set-Help $w.switches.world_map
   Assert-Case ($ctl.HelpTitle.Text -ceq '4K world map' -and $ctl.HelpCost.Visibility -ceq 'Visible') 'the help panel shows the title, the text and the cost of the switch under the mouse'
@@ -265,6 +283,15 @@ $freshState = Join-Path $Scratch 'fresh'
         $ctl.Scroll.ScrollToBottom()
         $window.Content.UpdateLayout()
         if ($ctl.Scroll.VerticalOffset -le 0) { throw 'Expected a scrolled window' }
+        if ($width -eq 720) {
+          $fxRight = $hdEffects.TranslatePoint([Windows.Point]::new($hdEffects.ActualWidth,0),$window.Content).X
+          $fxHostRight = $hdEffects.TranslatePoint([Windows.Point]::new($hdEffects.ActualWidth,0),$ctl.EffectsHost).X
+          $fxTop = $hdEffects.TranslatePoint([Windows.Point]::new(0,0),$window.Content).Y
+          $fpsBottom = $fps.TranslatePoint([Windows.Point]::new(0,$fps.ActualHeight),$window.Content).Y
+          $fps120Bottom = $fps120.TranslatePoint([Windows.Point]::new(0,$fps120.ActualHeight),$window.Content).Y
+          if ($fxRight -gt 720 -or $fxHostRight -gt $ctl.EffectsHost.ActualWidth + 0.5) { throw "HD Effects exceeds 720 px width ($fxRight, host $fxHostRight / $($ctl.EffectsHost.ActualWidth))" }
+          if ($fxTop -lt [Math]::Max($fpsBottom,$fps120Bottom) - 0.5) { throw "HD Effects overlaps FPS row at 720 px ($fxTop vs $fpsBottom / $fps120Bottom)" }
+        }
       }
       $y = $fps.TranslatePoint([Windows.Point]::new(0,0),$window.Content).Y
       if ($first) {
@@ -320,6 +347,68 @@ function Read-Rule { [IO.File]::ReadAllBytes((Join-Path $ruleState 'scenery.json
   $ctl.Folder.Text = ''
   $fps.IsChecked = $true
   Assert-Case ($ctl.Save.IsEnabled) 'rule: changing only 60 FPS with an empty folder box saves without a scan'
+  $fps120.IsChecked = $true
+  $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($ctl.Save.IsEnabled -and !$fps.IsChecked -and $fps120.IsChecked) 'rule: changing only 120 FPS with an empty folder box clears 60 FPS and saves without a scan'
+  $hdEffects.IsChecked = $false
+  $hdEffects.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Assert-Case ($ctl.Save.IsEnabled -and $fps120.IsChecked -and !$hdEffects.IsChecked) 'rule: changing only HD Effects with an empty folder box saves without a scan'
+}
+# 120 FPS alone without a pack, HD Effects saved off without a pack, old settings without HD Effects, and both FPS saved on (60 wins, file unchanged until Save).
+$fps120State = Join-Path $Scratch 'fresh120'
+[void][IO.Directory]::CreateDirectory($fps120State)
+& {
+  . $windowBlock -State $fps120State -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
+  function Show-ThanksCard([bool]$AfterSave) { }
+  $script:infos = 0
+  function Show-Info([string]$Text,[string]$Title) { $script:infos++ }
+  $fps120.IsChecked = $true
+  $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Invoke-SaveClick
+  $profile = Read-SceneryJson (Join-Path $fps120State 'scenery.json')
+  Assert-Case ($profile.smoothBattles -eq $false -and $profile.smoothBattles120 -eq $true -and $profile.hdEffects -eq $true -and $profile.enabled -eq $false -and @($profile.modules).Count -eq 0 -and $script:infos -eq 1) '120 FPS saves without a pack and keeps HD Effects on'
+}
+$fxOffWinState = Join-Path $Scratch 'freshfxoff'
+[void][IO.Directory]::CreateDirectory($fxOffWinState)
+& {
+  . $windowBlock -State $fxOffWinState -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
+  function Show-ThanksCard([bool]$AfterSave) { }
+  $script:infos = 0
+  function Show-Info([string]$Text,[string]$Title) { $script:infos++ }
+  Assert-Case ($hdEffects.IsChecked -eq $true) 'no settings file: new window starts with HD Effects ticked'
+  $hdEffects.IsChecked = $false
+  $hdEffects.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+  Invoke-SaveClick
+  $profile = Read-SceneryJson (Join-Path $fxOffWinState 'scenery.json')
+  Assert-Case ($profile.PSObject.Properties['hdEffects'] -and $profile.hdEffects -is [bool] -and $profile.hdEffects -eq $false -and $profile.enabled -eq $false -and $script:infos -eq 1) 'HD Effects saves off without a pack'
+}
+& {
+  . $windowBlock -State $fxOffWinState -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-Info([string]$Text,[string]$Title) { }
+  Assert-Case ($hdEffects.IsChecked -eq $false) 'reopened with hdEffects false: new window starts unticked'
+}
+$bothWinState = Join-Path $Scratch 'bothwin'
+[void][IO.Directory]::CreateDirectory($bothWinState)
+[IO.File]::WriteAllText((Join-Path $bothWinState 'scenery.json'),'{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"smoothBattles120":true,"modules":[]}',[Text.UTF8Encoding]::new($false))
+$bothBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $bothWinState 'scenery.json')))
+& {
+  . $windowBlock -State $bothWinState -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-Info([string]$Text,[string]$Title) { }
+  Assert-Case ($fps.IsChecked -eq $true -and $fps120.IsChecked -eq $false -and $hdEffects.IsChecked -eq $true) 'both saved on: new window selects 60 FPS, clears 120 FPS and keeps HD Effects on'
+  Assert-Case (([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $bothWinState 'scenery.json')))) -ceq $bothBefore) 'both saved on: opening the window does not rewrite the file'
+}
+$old60WinState = Join-Path $Scratch 'old60win'
+[void][IO.Directory]::CreateDirectory($old60WinState)
+[IO.File]::WriteAllText((Join-Path $old60WinState 'scenery.json'),'{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"modules":[]}',[Text.UTF8Encoding]::new($false))
+$old60WinBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $old60WinState 'scenery.json')))
+& {
+  . $windowBlock -State $old60WinState -JavaHome $JavaHome -CatalogPath $seedPath -InspectorClasspath $insp
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-Info([string]$Text,[string]$Title) { }
+  Assert-Case ($fps.IsChecked -eq $true -and $fps120.IsChecked -eq $false -and $hdEffects.IsChecked -eq $true) 'old 60 FPS settings: new window keeps 60 FPS on, 120 FPS off and HD Effects on'
+  Assert-Case (([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $old60WinState 'scenery.json')))) -ceq $old60WinBefore) 'old 60 FPS settings: opening the window does not rewrite the file'
 }
 # The setup button: Start-Process has no -LiteralPath; the call must be valid for a path with spaces.
 $windowText = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\Scenery-Window.ps1') -Raw
@@ -368,7 +457,9 @@ function Invoke-Parity([string]$Kind,[string]$Case,[string[]]$Ids,[string]$Actio
         function Show-Question([string]$Title,[string]$Text,[string]$Kind) { return $true }
         Start-Scan
         if ($round -eq 1) {
-          if ($Action -ceq 'fps') { $fps.IsChecked = $true }
+          if ($Action -ceq 'fps') { $fps.IsChecked = $true; $fps.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
+          if ($Action -ceq 'fps120') { $fps120.IsChecked = $true; $fps120.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
+          if ($Action -ceq 'hdeffectsoff') { $hdEffects.IsChecked = $false; $hdEffects.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
           if ($Action -ceq 'update') { $ctl.UpdateCheck.IsChecked = $false }
         }
         Invoke-SaveClick
@@ -382,6 +473,8 @@ function Invoke-Parity([string]$Kind,[string]$Case,[string[]]$Ids,[string]$Actio
         Show-Inventory
         if ($round -eq 1) {
           if ($Action -ceq 'fps') { $fps.Checked = $true }
+          if ($Action -ceq 'fps120') { $fps120.Checked = $true }
+          if ($Action -ceq 'hdeffectsoff') { $hdEffects.Checked = $false }
           if ($Action -ceq 'update') { $updateCheck.Checked = $false }
         }
         Invoke-ClassicClick $save
@@ -391,21 +484,25 @@ function Invoke-Parity([string]$Kind,[string]$Case,[string[]]$Ids,[string]$Actio
   }
   $profile = Read-SceneryJson (Join-Path $dir 'scenery.json')
   [pscustomobject]@{ ids = (@($profile.modules | Where-Object enabled | ForEach-Object { $_.id } | Sort-Object) -join ','); smooth = [bool]$profile.smoothBattles
+    smooth120 = (Get-SmoothBattles120 $profile)
+    hdEffects = ($profile.PSObject.Properties['hdEffects'] -and $profile.hdEffects -is [bool] -and $profile.hdEffects)
     update = ($profile.PSObject.Properties['updateCheck'] -and [bool]$profile.updateCheck); stable = ([Convert]::ToBase64String($script:firstBytes) -ceq [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $dir 'scenery.json')))) }
 }
 $parityCases = @(
-  @{ name='reopen';  ids=@('bg1','ui_a'); action='none';   expect='bg1,ui_a'; smooth=$false; update=$true },
-  @{ name='fps';     ids=@('bg1','ui_a'); action='fps';    expect='bg1,ui_a'; smooth=$true;  update=$true },
-  @{ name='update';  ids=@('bg1','ui_a'); action='update'; expect='bg1,ui_a'; smooth=$false; update=$false },
-  @{ name='partly';  ids=@('bg1','bg2','ui_a'); action='none'; expect='bg1,bg2,ui_a'; smooth=$false; update=$true },
-  @{ name='missing'; ids=@('bg1','bg3','ui_a'); action='none'; expect='bg1,ui_a'; smooth=$false; update=$true }
+  @{ name='reopen';       ids=@('bg1','ui_a'); action='none';         expect='bg1,ui_a'; smooth=$false; smooth120=$false; hdEffects=$true;  update=$true },
+  @{ name='fps';          ids=@('bg1','ui_a'); action='fps';          expect='bg1,ui_a'; smooth=$true;  smooth120=$false; hdEffects=$true;  update=$true },
+  @{ name='fps120';       ids=@('bg1','ui_a'); action='fps120';       expect='bg1,ui_a'; smooth=$false; smooth120=$true;  hdEffects=$true;  update=$true },
+  @{ name='hdeffectsoff'; ids=@('bg1','ui_a'); action='hdeffectsoff'; expect='bg1,ui_a'; smooth=$false; smooth120=$false; hdEffects=$false; update=$true },
+  @{ name='update';       ids=@('bg1','ui_a'); action='update';       expect='bg1,ui_a'; smooth=$false; smooth120=$false; hdEffects=$true;  update=$false },
+  @{ name='partly';       ids=@('bg1','bg2','ui_a'); action='none';   expect='bg1,bg2,ui_a'; smooth=$false; smooth120=$false; hdEffects=$true; update=$true },
+  @{ name='missing';      ids=@('bg1','bg3','ui_a'); action='none';   expect='bg1,ui_a'; smooth=$false; smooth120=$false; hdEffects=$true;  update=$true }
 )
 foreach ($case in $parityCases) {
   $results = @{}
   foreach ($kind in 'new','classic') { $results[$kind] = Invoke-Parity $kind $case.name $case.ids $case.action }
   foreach ($kind in 'new','classic') {
     $r = $results[$kind]
-    Assert-Case ($r.ids -ceq $case.expect -and $r.smooth -eq $case.smooth -and $r.update -eq $case.update) "parity $($case.name), $kind window: saved choices that are still available stay ($($r.ids)), 60 FPS $($r.smooth), update box $($r.update)"
+    Assert-Case ($r.ids -ceq $case.expect -and $r.smooth -eq $case.smooth -and $r.smooth120 -eq $case.smooth120 -and $r.hdEffects -eq $case.hdEffects -and $r.update -eq $case.update) "parity $($case.name), $kind window: saved choices that are still available stay ($($r.ids)), 60 FPS $($r.smooth), 120 FPS $($r.smooth120), HD Effects $($r.hdEffects), update box $($r.update)"
     Assert-Case $r.stable "parity $($case.name), $kind window: saving again without a click writes the same bytes"
   }
 }
@@ -428,6 +525,39 @@ foreach ($case in $boxCases) {
     Assert-Case ($r.ids -ceq $case.expect -and $r.smooth -eq $case.smooth -and $r.update -eq $case.update) "grouped boxes $($case.name), $kind window: saved choices stay ($($r.ids)), 60 FPS $($r.smooth)"
     Assert-Case $r.stable "grouped boxes $($case.name), $kind window: saving again without a click writes the same bytes"
   }
+}
+# ---------- classic window: 120 FPS mutual exclusion, HD Effects default and both saved on ----------
+$classicFreshDir = Join-Path $Scratch 'classic-fresh'
+[void][IO.Directory]::CreateDirectory($classicFreshDir)
+& {
+  . $classicBlock -State $classicFreshDir -JavaHome $JavaHome
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-SavedMessage { }
+  Assert-Case (!$fps.Checked -and !$fps120.Checked -and $hdEffects.Checked) 'classic: no settings file starts with FPS off and HD Effects ticked'
+}
+$classicFxOffDir = Join-Path $Scratch 'classic-fxoff'
+[void][IO.Directory]::CreateDirectory($classicFxOffDir)
+[IO.File]::WriteAllText((Join-Path $classicFxOffDir 'scenery.json'),'{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","hdEffects":false,"modules":[]}',[Text.UTF8Encoding]::new($false))
+& {
+  . $classicBlock -State $classicFxOffDir -JavaHome $JavaHome
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-SavedMessage { }
+  Assert-Case (!$hdEffects.Checked) 'classic: hdEffects false starts unticked'
+}
+$classicBothDir = Join-Path $Scratch 'classic-both'
+[void][IO.Directory]::CreateDirectory($classicBothDir)
+[IO.File]::WriteAllText((Join-Path $classicBothDir 'scenery.json'),'{"schemaVersion":2,"enabled":false,"packRoot":"","preset":"off","smoothBattles":true,"smoothBattles120":true,"modules":[]}',[Text.UTF8Encoding]::new($false))
+$classicBothBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $classicBothDir 'scenery.json')))
+& {
+  . $classicBlock -State $classicBothDir -JavaHome $JavaHome
+  function Show-ThanksCard([bool]$AfterSave) { }
+  function Show-SavedMessage { }
+  Assert-Case ($fps.Checked -and !$fps120.Checked -and $hdEffects.Checked) 'classic: both saved on selects 60 FPS, clears 120 FPS and keeps HD Effects ticked'
+  Assert-Case (([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $classicBothDir 'scenery.json')))) -ceq $classicBothBefore) 'classic: opening does not rewrite the file'
+  $fps120.Checked = $true
+  Assert-Case ($fps120.Checked -and !$fps.Checked -and $hdEffects.Checked) 'classic: ticking 120 FPS clears 60 FPS and leaves HD Effects alone'
+  $fps.Checked = $true
+  Assert-Case ($fps.Checked -and !$fps120.Checked -and $hdEffects.Checked) 'classic: ticking 60 FPS clears 120 FPS and leaves HD Effects alone'
 }
 # ---------- classic window: answering No to "Discard changes?" keeps the folder and the ticks ----------
 $classicBlock = $narrowBlock
@@ -471,9 +601,12 @@ $textFile = Join-Path $tool 'scenery-window-text.json'
 $words = Get-Content -LiteralPath $textFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $flat = [IO.File]::ReadAllText($textFile)
 Assert-Case ($flat -cnotmatch '(?i)weather') 'no text in the window promises weather'
-$ids = @($switches | ForEach-Object { $_.id }) + 'smooth_battles'
+$ids = @($switches | ForEach-Object { $_.id }) + @('smooth_battles','smooth_battles_120','hd_effects')
 $missing = @($ids | Where-Object { $i = $words.window.switches.$_; !$i -or !$i.name -or !$i.desc -or !$i.title -or !$i.text -or !$i.cost })
 Assert-Case ($missing.Count -eq 0) 'every switch has a name, a description, a title, a help text and a cost line'
+Assert-Case ($words.window.switches.hd_effects.text -match 'On unless you turn it off\.$') 'HD Effects help text ends with On unless you turn it off.'
+Assert-Case ($words.window.switches.smooth_battles_120.text -notmatch 'six per game step') '120 FPS help text omits six per game step'
+Assert-Case ($words.window.help.allVerified.text -match 'HD Effects' -and $words.window.help.off.text -match 'HD Effects') 'Turn on all verified and Turn everything off help texts name HD Effects'
 $modNames = @($real.modules | ForEach-Object { $_.id }) + @($real.modules | ForEach-Object { $_.provider.Split('.')[-1] })
 $helpText = ($words.window.switches.PSObject.Properties | ForEach-Object { $_.Value.title,$_.Value.text,$_.Value.cost,$_.Value.desc }) -join ' '
 $leak = @($modNames | Where-Object { $_.Length -gt 4 -and $helpText -cmatch [regex]::Escape($_) })

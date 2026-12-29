@@ -2,15 +2,39 @@ package legend.core.renderer;
 
 import legend.core.LitModel;
 import legend.core.gte.MV;
+import legend.game.combat.hd.HdEffectSpriteLogger;
+import legend.game.combat.hd.HdEffects;
+import legend.game.tmd.TmdRingSubdivider;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.lwjgl.BufferUtils;
 
 import javax.annotation.Nullable;
 import java.nio.FloatBuffer;
 
+import static legend.core.GameEngine.RENDERER;
+
 public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, QueuedModelBattleTmd> implements LitModel {
+  @Nullable
+  private final Shader<ShaderOptionsBattleTmdEffect> effectShader;
+  @Nullable
+  private final ShaderOptionsBattleTmdEffect effectShaderOptions;
+  @Nullable
+  private FloatBuffer effectBlockBuffer;
+  private final Vector3f tempColour = new Vector3f();
+
+  /** Estimate the projected radius in pixels from the queued transform. Use broad tiers to avoid churn. */
+  public int effectSegments(final float radius) {
+    final int height = RENDERER == null ? 720 : RENDERER.getRenderHeight();
+    final Vector3f scale = this.transforms.getScale(new Vector3f());
+    final float extent = radius * Math.max(scale.x, Math.max(scale.y, scale.z));
+    final float depth = Math.abs(this.transforms.m32());
+    final float pixels = depth > extent ? height * Math.min(1.0f, 1.5f * extent / depth) : height;
+    return pixels <= 160 ? 64 : pixels <= 640 ? 96 : pixels <= 1440 ? 128 : 160;
+  }
+
   private final Matrix4f lightTransforms = new Matrix4f();
   private final FloatBuffer lightingBuffer;
 
@@ -25,9 +49,31 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
 
   private int ctmdFlags;
   private final Vector3f battleColour = new Vector3f();
+  @Nullable
+  private HdEffects.TmdEffectPlan effectPlan;
+  @Nullable
+  private Obj originalObj;
+  @Nullable
+  private Obj roundedObj;
+  @Nullable
+  private TmdRingSubdivider.Stats roundedStats;
+  private boolean usingEffectShader;
 
   public QueuedModelBattleTmd(final RenderBatch batch, final Shader<ShaderOptionsBattleTmd> shader, final ShaderOptionsBattleTmd shaderOptions, final FloatBuffer lightingBuffer) {
+    this(batch, shader, shaderOptions, null, null, lightingBuffer);
+  }
+
+  public QueuedModelBattleTmd(
+    final RenderBatch batch,
+    final Shader<ShaderOptionsBattleTmd> shader,
+    final ShaderOptionsBattleTmd shaderOptions,
+    @Nullable final Shader<ShaderOptionsBattleTmdEffect> effectShader,
+    @Nullable final ShaderOptionsBattleTmdEffect effectShaderOptions,
+    final FloatBuffer lightingBuffer
+  ) {
     super(batch, shader, shaderOptions);
+    this.effectShader = effectShader;
+    this.effectShaderOptions = effectShaderOptions;
     this.lightingBuffer = lightingBuffer;
   }
 
@@ -59,14 +105,54 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     return this;
   }
 
-  public QueuedModelBattleTmd ctmdFlags(final int ctmdFlags) {
-    this.ctmdFlags = ctmdFlags;
+  public QueuedModelBattleTmd ctmdFlags(final int flags) {
+    this.ctmdFlags = flags;
     return this;
   }
 
   public QueuedModelBattleTmd battleColour(final Vector3f colour) {
     this.battleColour.set(colour);
     return this;
+  }
+
+  /** Attaches a texture-block effect plan (and optional cached rounded mesh) to this draw. */
+  public QueuedModelBattleTmd effectTmdPlan(@Nullable final HdEffects.TmdEffectPlan plan) {
+    return this.effectTmdPlan(plan, null, null);
+  }
+
+  public QueuedModelBattleTmd effectTmdPlan(
+    final Obj originalObj,
+    @Nullable final HdEffects.TmdEffectPlan plan,
+    @Nullable final Obj roundedObj,
+    @Nullable final TmdRingSubdivider.Stats roundedStats
+  ) {
+    this.obj = originalObj;
+    return this.effectTmdPlan(plan, roundedObj, roundedStats);
+  }
+
+  public QueuedModelBattleTmd effectTmdPlan(
+    @Nullable final HdEffects.TmdEffectPlan plan,
+    @Nullable final Obj roundedObj,
+    @Nullable final TmdRingSubdivider.Stats roundedStats
+  ) {
+    this.effectPlan = plan;
+    this.roundedObj = roundedObj;
+    this.roundedStats = roundedStats;
+    this.originalObj = this.obj;
+    return this;
+  }
+
+  public Obj activeObj() {
+    return this.obj;
+  }
+
+  public boolean isUsingEffectShader() {
+    return this.usingEffectShader;
+  }
+
+  @Nullable
+  public HdEffects.TmdEffectPlan effectTmdPlan() {
+    return this.effectPlan;
   }
 
   public boolean isTranslucent() {
@@ -91,6 +177,11 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     this.usePs1Depth = false;
     this.ctmdFlags = 0;
     this.battleColour.zero();
+    this.effectPlan = null;
+    this.originalObj = null;
+    this.roundedObj = null;
+    this.roundedStats = null;
+    this.usingEffectShader = false;
   }
 
   @Override
@@ -115,6 +206,22 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     return super.hasTranslucency() || (this.ctmdFlags & 0x2) != 0;
   }
 
+  // Select only known translucent effect surfaces. Texture pages alone are shared across spells.
+  private static int surfaceMode(@Nullable final HdEffects.EffectPartSource source) {
+    if(source == null || source.objIndex() != 0) {
+      return 2;
+    }
+    final int part = source.partIndex();
+    return switch(source.packageId()) {
+      case 4176 -> part == 6 || part == 10 ? 3 : 2; // Demon's Gate curtains
+      case 4178 -> part == 13 || part == 14 ? 4 : 2; // Dark Mist ribbons
+      case 4274 -> part == 6 ? 5 : part >= 8 && part <= 10 ? 6 : 2; // Gates floor and beam
+      case 4172 -> part == 14 || part == 15 ? 6 : 2; // Astral Drain
+      case 4166 -> part == 16 ? 6 : 2; // White Silver Dragon tube
+      default -> 2;
+    };
+  }
+
   @Override
   public boolean hasTranslucency(final int index) {
     return super.hasTranslucency(index) || (this.ctmdFlags & 0x2) != 0;
@@ -122,11 +229,79 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
 
   @Override
   public void useShader(final int modelIndex, final int discardMode) {
+    this.useShaderForMode(modelIndex, discardMode, HdEffects.MODE);
+  }
+
+  public void useShaderForMode(final int modelIndex, final int discardMode, final HdEffects.Mode configuredMode) {
+    final boolean hasOverrides = hasEffectDrawOverrides(this.clutOverride.x, this.clutOverride.y, this.tpageOverride.x, this.tpageOverride.y);
+    final HdEffects.TmdEffectPlan plan = this.effectPlan;
+    final boolean hasAnimatedClut = plan != null && RENDERER != null && HdEffects.hasAnimatedClut(plan, RENDERER::isClutAnimated);
+    final int mode = HdEffects.resolveBattleTmdMode(configuredMode, plan != null && plan.hasAnyEligible() && !hasOverrides && !hasAnimatedClut, HdEffects.compareStep());
+    final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
+    final boolean rangedDraw = this.startVertex != 0 || this.vertexCount != 0;
+    final boolean useRoundedMesh = (!HdEffects.FOUR_WAY || HdEffects.geometryPass()) && resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
+    final boolean useEffect = mode != 0 && discardMode != 1 && shaderUsable && !(HdEffects.FOUR_WAY && HdEffects.compareStep() == 2);
+    this.usingEffectShader = useEffect;
+
+    if(this.originalObj != null) {
+      this.obj = useRoundedMesh ? this.roundedObj : this.originalObj;
+    }
+
+    if(plan != null && discardMode != 1 && HdEffectSpriteLogger.ENABLED) {
+      final String roundOverrideReason = rangedDraw ? "ranged_draw" : null;
+      HdEffects.logTmdPartDraw(plan, configuredMode, mode, useEffect, hasOverrides, hasAnimatedClut, shaderUsable, this.roundedStats, roundOverrideReason);
+    }
+
+    if(useEffect) {
+      this.effectShader.use();
+      final ShaderOptionsBattleTmdEffect opts = this.effectShaderOptions;
+      opts.discardMode(discardMode);
+      opts.modelIndex(modelIndex);
+      opts.clut(this.clutOverride);
+      opts.tpage(this.tpageOverride);
+      opts.uvOffset(this.uvOffset);
+      opts.tmdTranslucency(this.tmdTranslucency);
+      opts.usePs1Depth(this.usePs1Depth);
+      opts.ctmdFlags(this.ctmdFlags);
+      opts.battleColour(this.battleColour);
+      if(this.effectBlockBuffer == null) {
+        this.effectBlockBuffer = BufferUtils.createFloatBuffer(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
+      }
+      final int blockCount = HdEffects.packTmdBlockBuffer(
+        plan,
+        mode,
+        this.effectBlockBuffer,
+        RENDERER != null ? RENDERER::isClutAnimated : null
+      );
+      this.effectBlockBuffer.position(0).limit(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
+      opts.effectTmdMode(HdEffects.geometryPass() ? surfaceMode(plan.source()) : mode);
+      opts.effectBlockCount(blockCount);
+      opts.effectBlocks(this.effectBlockBuffer);
+      return;
+    }
+
     super.useShader(modelIndex, discardMode);
     this.shaderOptions.tmdTranslucency(this.tmdTranslucency);
     this.shaderOptions.usePs1Depth(this.usePs1Depth);
     this.shaderOptions.ctmdFlags(this.ctmdFlags);
     this.shaderOptions.battleColour(this.battleColour);
+  }
+
+  public static boolean resolveUseRoundedMesh(final int mode, final boolean shaderUsable, final boolean hasRoundedObj, final boolean rangedDraw) {
+    return mode != 0 && shaderUsable && hasRoundedObj && !rangedDraw;
+  }
+
+  public static boolean hasEffectDrawOverrides(final float clutX, final float clutY, final float tpageX, final float tpageY) {
+    return clutX != 0.0f || clutY != 0.0f || tpageX != 0.0f || tpageY != 0.0f;
+  }
+
+  @Override
+  protected void updateColours(@Nullable final Translucency translucency) {
+    final ShaderOptionsBattleTmd active = this.usingEffectShader && this.effectShaderOptions != null ? this.effectShaderOptions : this.shaderOptions;
+    switch(translucency) {
+      case B_PLUS_QUARTER_F -> active.colour(this.colour.mul(0.25f, this.tempColour));
+      case null, default -> active.colour(this.colour);
+    }
   }
 
   @Override

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.1-beta",
+    "en": [
+      "HD Effects in battle: sharper, smoother glows, beams, rings and weapon trails in Play HD. On by default; turn it off anytime in HD Backgrounds.",
+      "New 120 FPS (Experimental) battles option in HD Backgrounds, off by default. Needs a 120 Hz screen and a fast PC.",
+      "Battle button presses are read right before each game step, reducing input delay in battles and additions."
+    ]
+  },
+  {
     "version": "0.3.0-beta",
     "en": [
       "Seven HD Dragoons in battle and Dragoon scenes: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and Divine stay PS1 for now.",
