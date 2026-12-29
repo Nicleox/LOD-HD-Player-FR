@@ -1,0 +1,43 @@
+﻿. ([IO.Path]::Combine($PSScriptRoot, 'Faux.ps1'))
+
+Test 'Tâche : état, une ligne fin et rien d''écrit dans la racine' {
+  param($d)
+  New-Dossier "$d/r"; $x = Invoke-Tache $d "$d/r" 'etat'
+  Egal 0 $x.code; Egal 'fin' $x.derniere.type; Egal $true $x.derniere.ok; Egal $false $x.derniere.resultat.installe; Egal 0 @(Get-ChildItem -LiteralPath "$d/r" -Force).Count
+}
+Test 'Tâche : installer, jouer et régler, comme la fenêtre' {
+  param($d)
+  $r = New-FausseRacine $d; $c = $r.C; Set-Panne $d ''
+  $v = Get-VersionsLivrees $c; Install-Composant $c 'java' $v.java; New-FauxJava "$($c.Java)/25.0+2/bin/java.exe"
+  $x = Invoke-Tache $d $c.Racine 'installer' @{ disques = $r.Images; pack4k = @{ choisi = $false; archive = $null; groupes = @() }; raccourci = $false }
+  Egal 0 $x.code ($x.derniere | ConvertTo-Json -Depth 9); Egal $true $x.derniere.resultat.installe; Egal '0.3-beta' $x.derniere.resultat.versions.hd
+  $x = Invoke-Tache $d $c.Racine 'regler' @{ reglages = @{ mode = 'origine' } }; Egal 'origine' $x.derniere.resultat.mode
+  $x = Invoke-Tache $d $c.Racine 'jouer'; Egal 0 $x.code; Egal 0 $x.derniere.resultat.code; Egal 'native' (Get-Arguments 'ReleaseRuntime')[-1]
+  $x = Invoke-Tache $d $c.Racine 'chercher-disques' @{ dossier = [IO.Path]::GetDirectoryName($r.Images[0]) }; Egal 4 @($x.derniere.resultat.disques).Count; Egal @() $x.derniere.resultat.manquants
+}
+Test 'Tâche : annuler donne le code 2 et la ligne annule' {
+  param($d)
+  $r = New-FausseRacine $d; $c = $r.C; Set-Panne $d 'lent'
+  Install-Composant $c 'java' (Get-VersionsLivrees $c).java; New-FauxJava "$($c.Java)/25.0+2/bin/java.exe"
+  $x = Invoke-Tache $d $c.Racine 'installer' @{ disques = $r.Images }; Egal 2 $x.code; Egal 'annule' $x.derniere.type
+}
+Test 'Tâche : erreurs expliquées, code 1' {
+  param($d)
+  New-Dossier "$d/r"
+  foreach ($cas in @('jouer', 'pas-installe', $null), @('inconnue', 'action', $null), @('regler', 'reglages', @{ reglages = @{ mode = 'x' } })) {
+    $x = Invoke-Tache $d "$d/r" $cas[0] $cas[2]; Egal 1 $x.code; Egal 'erreur' $x.derniere.type; Egal $cas[1] $x.derniere.code
+  }
+  Vrai ((Invoke-Tache $d "$d/r" 'jouer').derniere.aide -cmatch 'installation') 'aide'
+}
+Test 'Tâche : verrou, sauf pour les actions qui ne font que lire' {
+  param($d)
+  $v = Open-Verrou (Get-Chemins "$d/r")
+  try { $x = Invoke-Tache $d "$d/r" 'regler' @{ reglages = @{} }; Egal 'occupe' $x.derniere.code; Egal 0 (Invoke-Tache $d "$d/r" 'etat').code } finally { $v.Dispose() }
+  Egal 0 (Invoke-Tache $d "$d/r" 'regler' @{ reglages = @{} }).code
+}
+Test 'Tâche : une erreur imprévue devient lisible, le détail va dans journaux' {
+  param($d)
+  $c = Get-Chemins "$d/r"; New-Dossier $c.Reglages
+  $x = Invoke-Tache $d $c.Racine 'regler' @{ reglages = @{} }; Egal 1 $x.code; Egal 'erreur' $x.derniere.type; Vrai ('imprevu', 'acces' -ccontains $x.derniere.code) $x.derniere.code; Vrai ($x.derniere.aide -cmatch 'Journal : ') 'chemin du journal'
+  $j = @([IO.Directory]::GetFiles($c.Journaux, 'erreur-*.log')); Egal 1 $j.Count; Vrai ([IO.File]::ReadAllText($j[0]) -cmatch 'Action : regler(.|\n)*Etat\.ps1') 'détail'
+}
