@@ -1,0 +1,45 @@
+name: Mirror Release to Cloudflare R2
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to mirror (e.g. v0.3.1-beta)"
+        required: true
+        type: string
+
+jobs:
+  upload-r2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows Release Zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          mkdir -p release-assets
+          gh release download "$TAG" \
+            --repo "${{ github.repository }}" \
+            --pattern '*-win64.zip' \
+            --dir release-assets
+
+      - name: Upload Latest Zip to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          WIN_ZIP=$(find ./release-assets -maxdepth 1 -name '*-win64.zip' -print -quit)
+          if [ -z "$WIN_ZIP" ]; then
+            echo "Error: No *-win64.zip asset found in this release."
+            exit 1
+          fi
+
+          aws s3 cp "$WIN_ZIP" \
+            "s3://legendofdragoonchinahd/releases/latest/LOD-HD-Player-Chinese-win64.zip" \
+            --cache-control "no-cache" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
