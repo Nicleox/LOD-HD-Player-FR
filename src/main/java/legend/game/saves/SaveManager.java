@@ -16,6 +16,7 @@ import legend.game.modding.events.gamestate.GameLoadedEvent;
 import legend.game.types.GameState52c;
 import legend.game.unpacker.ExpandableFileData;
 import legend.game.unpacker.FileData;
+import legend.game.unpacker.FrenchDiscs;
 import legend.game.unpacker.Loader;
 import legend.lodmod.LodEngineStateTypes;
 import legend.lodmod.LodMod;
@@ -93,13 +94,15 @@ public final class SaveManager {
   }
 
   public String generateCampaignName() {
-    if(!Files.exists(this.dir.resolve(IoHelper.slugName("New Campaign")))) {
-      return "New Campaign";
+    final String name = FrenchDiscs.enabled() ? "Nouvelle campagne" : "New Campaign";
+
+    if(!Files.exists(this.dir.resolve(IoHelper.slugName(name)))) {
+      return name;
     }
 
     for(int i = 2; ; i++) {
-      if(!Files.exists(this.dir.resolve(IoHelper.slugName("New Campaign " + i)))) {
-        return "New Campaign " + i;
+      if(!Files.exists(this.dir.resolve(IoHelper.slugName(name + ' ' + i)))) {
+        return name + ' ' + i;
       }
     }
   }
