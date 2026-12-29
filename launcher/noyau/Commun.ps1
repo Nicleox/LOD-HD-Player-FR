@@ -139,7 +139,7 @@ function Write-Atomique([string]$Chemin, [byte[]]$Octets) {
   $temporaire = $Chemin + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
   try {
     [IO.File]::WriteAllBytes($temporaire, $Octets)
-    if ([IO.File]::Exists($Chemin)) { [IO.File]::Replace($temporaire, $Chemin, [NullString]::Value) } else { [IO.File]::Move($temporaire, $Chemin) }
+    Invoke-Patient { if ([IO.File]::Exists($Chemin)) { [IO.File]::Replace($temporaire, $Chemin, [NullString]::Value) } else { [IO.File]::Move($temporaire, $Chemin) } }
   } finally { if ([IO.File]::Exists($temporaire)) { [IO.File]::Delete($temporaire) } }
 }
 

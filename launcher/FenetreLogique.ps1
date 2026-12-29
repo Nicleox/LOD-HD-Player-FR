@@ -550,7 +550,7 @@ function Complete-Tache($M, $T) {
         return Add-Tache $M 'chercher-maj'
       }
       if ($code -eq 'fichier-requis' -and $M.Requis) { $M.ErreurInstallation = @{ Annule = $false; Texte = 'Il manque le fichier des décors 4K.'; Aide = 'Choisis-le à la main, ou change tes choix pour installer sans eux.' }; Set-DialogueRequis $M; return }
-      $M.ErreurInstallation = @{ Annule = ($type -eq 'annule'); Texte = $texte; Aide = $aide }
+      $M.ErreurInstallation = @{ Annule = ($type -eq 'annule'); Texte = $texte; Aide = $aide; Tache = $T }
       return
     }
     'verifier' {
