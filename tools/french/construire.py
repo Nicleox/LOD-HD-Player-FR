@@ -32,14 +32,14 @@ OBLIGATOIRES = (
     *(f'launcher/noyau/{n}.ps1' for n in ('Commun', 'Disques', 'Installation', 'Etat', 'Jeu', 'MiseAJour', 'Pack4K', 'Titres', 'Cinematiques')),
 )
 # Tout autre fichier de launcher/ arrête la construction : une nouveauté s'ajoute ici après l'avoir regardée.
-FACULTATIFS = re.compile(r'launcher/(images/[\w-]+\.(png|ico|jpg)|titres/[\w-]+\.(json|tsv|png)|cinematiques/[\w-]+\.(py|json|txt|toml|lock))', re.ASCII)
+FACULTATIFS = re.compile(r'launcher/(images/[\w-]+\.(png|ico|jpg)|titres/(titres\.json|name[0-7]\.rgba\.gz)|cinematiques/[\w-]+\.(py|json|txt|toml|lock))', re.ASCII)
 ECARTES = 'launcher/tests/'
 
 # Ce que le moteur peut contenir en plus des classes : les fichiers de src/main/resources, de ces types.
 RESSOURCES = re.compile(r'[\w./-]+\.(png|json|css|fxml|lang|txt|tsv|csv|diff)', re.ASCII)
 MOTEUR_OBLIGATOIRES = ('META-INF/MANIFEST.MF', 'legend/game/Main.class', 'legend/game/release/ReleaseRuntime.class', 'french/title_menu.png', 'french/disc-text.tsv')
 
-SIGNATURES = {'.png': b'\x89PNG\r\n\x1a\n', '.jpg': b'\xff\xd8\xff', '.ico': b'\0\0\1\0', '.class': b'\xca\xfe', '.jar': b'PK\3\4'}
+SIGNATURES = {'.png': b'\x89PNG\r\n\x1a\n', '.jpg': b'\xff\xd8\xff', '.ico': b'\0\0\1\0', '.gz': b'\x1f\x8b', '.class': b'\xca\xfe', '.jar': b'PK\3\4'}
 CHEMIN = re.compile(r'(?<![\w.])/(?:home|Users)/\w|\b[A-Za-z]:[\\/]+Users[\\/]+\w', re.I)
 IP = re.compile(r'(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])', re.ASCII)
 RESEAUX = [ipaddress.ip_network(r) for r in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '169.254.0.0/16')]
