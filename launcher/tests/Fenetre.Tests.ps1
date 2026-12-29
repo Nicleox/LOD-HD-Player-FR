@@ -1,0 +1,316 @@
+﻿$dossierLauncher = [IO.Path]::GetDirectoryName($PSScriptRoot)
+. ([IO.Path]::Combine($dossierLauncher, 'FenetreLogique.ps1'))
+. ([IO.Path]::Combine($PSScriptRoot, 'Scenes.ps1'))
+
+# Une racine d'essai où Tache.ps1 est la fausse tâche. $Suivis : action -> lignes à jouer.
+function New-RacineEssai([string]$D, [hashtable]$Suivis) {
+  $c = Get-Chemins $D
+  New-Dossier ([IO.Path]::Combine($c.Launcher, 'noyau')); New-Dossier ([IO.Path]::Combine($D, 'scenario'))
+  [IO.File]::Copy([IO.Path]::Combine($PSScriptRoot, 'fausse-tache.ps1'), [IO.Path]::Combine($c.Launcher, 'Tache.ps1'))
+  [IO.File]::Copy([IO.Path]::Combine($dossierLauncher, 'noyau', 'Commun.ps1'), [IO.Path]::Combine($c.Launcher, 'noyau', 'Commun.ps1'))
+  foreach ($a in $Suivis.Keys) { [IO.File]::WriteAllText([IO.Path]::Combine($D, 'scenario', $a + '.jsonl'), $Suivis[$a]) }
+  return $c
+}
+# Joue la boucle de la fenêtre jusqu'à ce que plus rien ne tourne. Rend les types d'effets vus, hors tâches.
+function Wait-Taches($C, $M, $Effets, [scriptblock]$Pendant = $null) {
+  $vus = New-Object System.Collections.ArrayList; $file = @($Effets); $limite = [DateTime]::UtcNow.AddSeconds(40)
+  while ($true) {
+    foreach ($e in $file) { if (!$e) { continue }; if ($e.Type -eq 'tache') { Start-TacheFenetre $C $e.Valeur } elseif ($e.Type -eq 'annuler') { Request-Annulation $e.Valeur } else { [void]$vus.Add($e.Type) } }
+    if (!$M.Taches.Count) { return , [object[]]$vus.ToArray() }
+    if ([DateTime]::UtcNow -gt $limite) { throw 'la tâche ne finit pas' }
+    Start-Sleep -Milliseconds 30
+    $file = @((Update-Taches $C $M).Effets)
+    if ($Pendant) { $file += @(& $Pendant $M) }
+    [void](Get-Vue $M)
+  }
+}
+function Finir($M, $Effet, [string]$Fin) { $t = $Effet.Valeur; $t.Fin = ConvertFrom-Json $Fin; return Complete-Tache $M $t }
+function Types($Effets) { return , [object[]]@(@($Effets) | Where-Object { $_ } | ForEach-Object { if ($_.Type -eq 'tache') { 'tache ' + $_.Valeur.Action } else { $_.Type } }) }
+$etatJson = ConvertTo-Json (New-EtatFactice) -Depth 12 -Compress
+$etatVideJson = ConvertTo-Json (New-EtatFactice @{ installe = $false; versions = $null; disques = $false; pack4k = @{ present = $false; complet = $false; groupes = @() }; videos = @() }) -Depth 12 -Compress
+$finOk = '{"type":"fin","ok":true,"resultat":' + $etatJson + '}'
+$disquesJson = ConvertTo-Json (New-DisquesFactices 1, 2, 3, 4) -Depth 6 -Compress
+
+Test 'Ligne de commande : espaces, guillemets, barres finales, vide' {
+  Egal '-Racine "C:\Mes jeux\l''été" "" "a\"b" "C:\x y\\" C:\sans\' (ConvertTo-LigneCommande '-Racine', "C:\Mes jeux\l'été", '', 'a"b', 'C:\x y\', 'C:\sans\')
+  Egal '"a b\\\"c"' (ConvertTo-LigneCommande @('a b\"c'))
+}
+Test 'Suivi : ligne coupée au milieu d''un accent, ligne illisible, fichier absent' {
+  param($d)
+  $f = [IO.Path]::Combine($d, 's.jsonl'); Egal 0 (Read-Suivi $f 0).Evenements.Count
+  $un = [Text.Encoding]::UTF8.GetBytes("{`"type`":`"info`",`"texte`":`"été`"}`n"); $deux = [Text.Encoding]::UTF8.GetBytes("pas du json`n{`"type`":`"info`",`"texte`":`"é"); $coupe = $deux[0..($deux.Length - 2)]
+  [IO.File]::WriteAllBytes($f, [byte[]]($un + $coupe))
+  # Tenu ouvert en écriture, comme par la tâche.
+  $tenu = New-Object IO.FileStream($f, [IO.FileMode]::Append, [IO.FileAccess]::Write, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+  try {
+    $l = Read-Suivi $f 0; Egal 1 $l.Evenements.Count; Egal 'été' $l.Evenements[0].texte
+    $reste = [byte[]](@($deux[$deux.Length - 1]) + [Text.Encoding]::UTF8.GetBytes("`"}`n")); $tenu.Write($reste, 0, $reste.Length); $tenu.Flush()
+    $l2 = Read-Suivi $f $l.Position; Egal 1 $l2.Evenements.Count; Egal 'é' $l2.Evenements[0].texte
+    Egal 0 (Read-Suivi $f $l2.Position).Evenements.Count; Egal $tenu.Length $l2.Position
+  } finally { $tenu.Dispose() }
+}
+Test 'Nombres et durées en français' {
+  Egal '0 o' (Format-Octets 0); Egal '16 Go' (Format-Octets 17373067734); Egal '1,1 Go' (Format-Octets 1146026681); Egal '56 Mo' (Format-Octets 58599439); Egal '2 Ko' (Format-Octets 2048)
+  Egal '17,9 Mo/s' (Format-Debit 18769510); Egal '0 Ko/s' (Format-Debit -5)
+  Egal '' (Format-Duree $null); Egal 'moins d''une minute' (Format-Duree 59); Egal 'environ 1 min' (Format-Duree 60); Egal 'environ 59 min' (Format-Duree 3540); Egal 'environ 1 h 00' (Format-Duree 3541); Egal 'environ 2 h 05' (Format-Duree 7500); Egal 'environ 12 h' (Format-Duree 43200); Egal 'environ 3 jours' (Format-Duree 259200)
+  Egal '0 vidéo' (Format-Compte 0 'vidéo' 'vidéos'); Egal '1 vidéo' (Format-Compte 1 'vidéo' 'vidéos'); Egal '2 vidéos' (Format-Compte 2 'vidéo' 'vidéos')
+  Egal '1 234 567' (Format-Entier 1234567); Egal '812' (Format-Entier 812)
+}
+Test 'Typographie et chemins' {
+  $n = [string][char]0xA0; $a = [string][char]0x2019
+  Egal "Prêt${n}? Il reste 3${n}Go, l${a}été «${n}ici${n}» à 64${n}%" (Format-Typo 'Prêt ? Il reste 3 Go, l''été « ici » à 64 %')
+  Egal 'C:\jeux' (Format-Chemin 'C:\jeux')
+  $c = Format-Chemin 'C:\Utilisateurs\Exemple\Documents\Sauvegarde de mon vieil ordinateur\Copies de mes disques\Legend of Dragoon' 60
+  Vrai ($c.Length -le 60 -and $c.StartsWith('C:\') -and $c.EndsWith('\Legend of Dragoon')) $c
+}
+Test 'Réglages : un contenu inattendu donne des valeurs sûres' {
+  $r = ConvertTo-Reglages (ConvertFrom-Json '{"mode":"autre","effetsHD":"oui","videosHD":false,"pack4k":{"actif":false,"groupes":["boss","menus","decors"]}}')
+  Egal 'hd' $r.mode; Egal $true $r.effetsHD; Egal $false $r.videosHD; Egal $false $r.pack4k.actif; Egal @('decors', 'boss') $r.pack4k.groupes
+  Egal 9 (ConvertTo-Reglages $null).pack4k.groupes.Count
+}
+
+Test 'Première installation : pas d''options sans les 4 disques' {
+  $m = New-Modele; $e = Add-Tache $m 'etat'
+  Egal @() (Types (Finir $m $e "{`"type`":`"fin`",`"ok`":true,`"resultat`":$etatVideJson}")); Egal 'disques' $m.Page
+  [void](Invoke-Action $m 'page:accueil'); Egal 'disques' $m.Page
+  $e = Invoke-Action $m 'dossier-choisi' "D:\l'été"; Egal @('tache chercher-disques') (Types $e); Egal "D:\l'été" $e.Valeur.Demande.dossier
+  Egal @() (Types (Invoke-Action $m 'dossier-choisi' 'D:\autre'))
+  $trois = ConvertTo-Json (New-DisquesFactices 1, 2, 4) -Depth 6 -Compress
+  [void](Finir $m $e "{`"type`":`"fin`",`"ok`":true,`"resultat`":$trois}")
+  $v = Get-Vue $m; Egal @('allume', 'allume', '', 'allume') @(1..4 | ForEach-Object { $v["Disque$_.Tag"] }); Egal $false $v['BoutonVersOptions.IsEnabled']
+  [void](Invoke-Action $m 'page:options'); Egal 'disques' $m.Page
+  $m.Disques = New-DisquesFactices 4, 3, 2, 1
+  Egal @('place') (Types (Invoke-Action $m 'page:options')); Egal 'options' $m.Page
+  $e = Invoke-Action $m 'installer'; Egal @('tache installer') (Types $e); Egal 'installation' $m.Page
+  Egal @(1..4 | ForEach-Object { "D:\Mes jeux\L'été\Legend of Dragoon (France) (Disc $_).bin" }) $e.Valeur.Demande.disques
+  Egal $false $e.Valeur.Demande.pack4k.choisi; Egal $true $e.Valeur.Demande.raccourci
+  Egal @() (Types (Invoke-Action $m 'page:options')); Egal 'installation' $m.Page
+}
+Test 'Options : la place manquante bloque l''installation' {
+  $m = New-ModeleFactice 'options' (ConvertFrom-Json $etatVideJson); $m.Disques = New-DisquesFactices 1, 2, 3, 4
+  $m.PlaceLibre = [long]10GB; Egal $true (Get-Vue $m)['BoutonInstaller.IsEnabled']
+  $m.PlaceLibre = [long]10GB - 1; $v = Get-Vue $m; Egal $false $v['BoutonInstaller.IsEnabled']; Egal 'Visible' $v['PlaceManque.Visibility']
+  $m.PlaceLibre = [long]43GB; [void](Invoke-Action $m 'option:pack4k'); $v = Get-Vue $m; Egal $false $v['BoutonInstaller.IsEnabled']; Vrai ($v['PlaceAlerte.Text'] -like '*Sans les décors 4K*') $v['PlaceAlerte.Text']
+}
+Test 'Tâche entière, dans un dossier avec espace, accent et apostrophe' {
+  param($d)
+  $c = New-RacineEssai $d @{
+    installer = "{`"type`":`"etape`",`"id`":`"a`",`"titre`":`"Étape`",`"n`":1,`"sur`":2}`n{`"type`":`"progres`",`"id`":`"a`",`"fait`":5,`"total`":10,`"unite`":`"octets`",`"debit`":1,`"reste`":5}`n{`"pause`":120}`n$finOk"
+    'chercher-maj' = '{"type":"fin","ok":true,"resultat":{"composants":[]}}'
+  }
+  $m = New-ModeleFactice 'options' (ConvertFrom-Json $etatVideJson); $m.Disques = New-DisquesFactices 1, 2, 3, 4; $vu = @{ Pourcent = '' }
+  [void](Wait-Taches $c $m (Invoke-Action $m 'installer') { param($m) $p = (Get-Vue $m)['InstallationPourcent.Text']; if ($p) { $vu.Pourcent = $p } })
+  Egal 'accueil' $m.Page; Vrai $m.Avis 'message de fin'; Egal ('50' + [char]0xA0 + '%') $vu.Pourcent; Egal 0 @($m.Composants).Count
+  $recu = Read-Json ([IO.Path]::Combine($d, 'scenario', 'installer.recu.json')); Egal 4 @($recu.disques).Count; Egal "D:\Mes jeux\L'été\Legend of Dragoon (France) (Disc 1).bin" $recu.disques[0]
+  # La recherche discrète a effacé son suivi, l'installation a gardé le sien.
+  Egal 0 @(Get-ChildItem -LiteralPath $c.Journaux -Filter '*chercher-maj*').Count; Egal 1 @(Get-ChildItem -LiteralPath $c.Journaux -Filter '*installer.jsonl').Count
+}
+Test 'Annuler puis reprendre : même demande, page gardée' {
+  param($d)
+  $c = New-RacineEssai $d @{ installer = "{`"type`":`"etape`",`"id`":`"a`",`"titre`":`"A`",`"n`":1,`"sur`":2}`n{`"pause`":20000}`n$finOk" }
+  $m = New-ModeleFactice 'options' (ConvertFrom-Json $etatVideJson); $m.Disques = New-DisquesFactices 1, 2, 3, 4; $m.Option4K = $true
+  [void](Wait-Taches $c $m (Invoke-Action $m 'installer') { param($m) $t = Get-Travail $m; if ($t -and $t.Etape -and !$t.Annulation) { Invoke-Action $m 'annuler' } })
+  Egal 'installation' $m.Page; Egal $true $m.ErreurInstallation.Annule
+  $v = Get-Vue $m; Egal 'Visible' $v['BoutonReprendre.Visibility']; Egal 'Collapsed' $v['InstallationErreur.Visibility']; Egal 'Collapsed' $v['BoutonAnnulerInstallation.Visibility']
+  $avant = $m.DemandeInstallation; $m.Option4K = $false; $e = Invoke-Action $m 'installer'
+  Egal @('tache installer') (Types $e); Egal $true $e.Valeur.Demande.pack4k.choisi; Vrai ([object]::ReferenceEquals($avant, $e.Valeur.Demande)) 'même demande'; Egal $null $m.ErreurInstallation
+}
+Test 'Une tâche tuée devient une erreur expliquée' {
+  param($d)
+  $c = New-RacineEssai $d @{ verifier = "{`"type`":`"info`",`"texte`":`"a`"}`n{`"brusque`":`"{type`"}" }
+  $m = New-ModeleFactice 'outils'; [void](Wait-Taches $c $m (Invoke-Action $m 'verifier'))
+  Vrai ($m.Dialogue -and $m.Dialogue.Texte -like '*sans prévenir*') 'dialogue'; Egal 'journal' $m.Dialogue.Boutons[0].Action
+}
+Test 'Reprise proposée seulement si les 4 fichiers sont encore là' {
+  param($d)
+  $c = Get-Chemins $d; New-Dossier $c.Journaux; Egal $null (Read-Reprise $c)
+  $f = @(1..4 | ForEach-Object { $x = [IO.Path]::Combine($d, "d$_.bin"); [IO.File]::WriteAllText($x, ''); $x })
+  Write-Json ([IO.Path]::Combine($c.Journaux, 'installer.demande.json')) @{ disques = $f; pack4k = @{ choisi = $true; archive = $null; groupes = @('decors') }; raccourci = $false }
+  $m = New-ModeleFactice 'disques' (ConvertFrom-Json $etatVideJson); $m.Reprise = Read-Reprise $c
+  $e = Invoke-Action $m 'reprendre-installation'; Egal @('tache installer') (Types $e); Egal $f @($e.Valeur.Demande.disques)
+  [IO.File]::Delete($f[2]); Egal $null (Read-Reprise $c)
+}
+
+Test 'Réglages : un seul enregistrement à la fois, Jouer attend le dernier' {
+  $m = New-ModeleFactice 'accueil'
+  $e = Invoke-Action $m 'reglage:effetsHD'; Egal @('tache regler') (Types $e); Egal $false $e.Valeur.Demande.reglages.effetsHD
+  Egal @() (Types (Invoke-Action $m 'reglage:mode')); Egal @() (Types (Invoke-Action $m 'groupe:boss')); Egal @() (Types (Invoke-Action $m 'jouer')); Egal $false (Get-Vue $m)['BoutonJouer.IsEnabled']
+  # La première demande n'a pas bougé avec les clics suivants.
+  Egal 'hd' $e.Valeur.Demande.reglages.mode; Egal 9 $e.Valeur.Demande.reglages.pack4k.groupes.Count
+  $e2 = Finir $m $e ('{"type":"fin","ok":true,"resultat":' + (ConvertTo-Json $e.Valeur.Demande.reglages -Compress -Depth 5) + '}')
+  Egal @('tache regler') (Types $e2); Egal 'origine' $e2.Valeur.Demande.reglages.mode; Egal 8 $e2.Valeur.Demande.reglages.pack4k.groupes.Count; Egal 'origine' $m.Reglages.mode
+  $e3 = Finir $m $e2 ('{"type":"fin","ok":true,"resultat":{"reglages":' + (ConvertTo-Json $e2.Valeur.Demande.reglages -Compress -Depth 5) + '}}')
+  Egal @('tache jouer') (Types $e3); Egal 'origine' $e3.Valeur.Demande.mode
+}
+Test 'Réglage refusé : l''ancien revient et le jeu ne part pas' {
+  $m = New-ModeleFactice 'accueil'; $e = Invoke-Action $m 'reglage:effetsHD'; [void](Invoke-Action $m 'jouer')
+  Egal @() (Types (Finir $m $e '{"type":"erreur","code":"occupe","texte":"Occupé.","aide":""}')); Egal $true $m.Reglages.effetsHD; Vrai $m.Dialogue 'dialogue'; Egal $true (Get-Vue $m)['BoutonJouer.IsEnabled']
+}
+Test 'Une relecture de l''installation n''écrase pas un réglage en cours' {
+  $m = New-ModeleFactice 'accueil'; $lecture = Add-Relecture $m; [void](Invoke-Action $m 'reglage:effetsHD')
+  [void](Finir $m $lecture $finOk); Egal $false $m.Reglages.effetsHD
+}
+Test 'Jouer : la fenêtre se réduit puis revient, un arrêt anormal ouvre un message' {
+  $m = New-ModeleFactice 'accueil'; $e = Invoke-Action $m 'jouer'; Egal @('tache jouer') (Types $e); Egal @() (Types (Invoke-Action $m 'jouer'))
+  Egal @('reduire') (Types (Receive-Evenement $m $e.Valeur (ConvertFrom-Json '{"type":"jeu","pid":1}')))
+  Egal @() (Types (Invoke-Action $m 'annuler'))
+  Egal @('restaurer', 'tache etat') (Types (Finir $m $e '{"type":"fin","ok":true,"resultat":{"code":0}}')); Egal $null $m.Dialogue
+  $m = New-ModeleFactice 'accueil'; $e = Invoke-Action $m 'jouer'
+  Egal @('restaurer', 'tache etat') (Types (Finir $m $e '{"type":"fin","ok":true,"resultat":{"code":-1073741819}}')); Egal 'journal' $m.Dialogue.Boutons[0].Action
+  $m = New-ModeleFactice 'accueil'; $e = Invoke-Action $m 'jouer'; [void](Finir $m $e '{"type":"erreur","code":"x","texte":"Java manque.","aide":"Répare."}'); Egal 'Java manque.' $m.Dialogue.Texte
+}
+Test 'Fermer : question pendant une tâche, jamais pendant le jeu' {
+  $m = New-ModeleFactice 'accueil'; Egal @('fermer') (Types (Invoke-Action $m 'fermer'))
+  [void](Invoke-Action $m 'jouer'); Egal @('fermer') (Types (Invoke-Action $m 'fermer'))
+  $m = New-ModeleFactice 'pack4k'; $e = Invoke-Action $m 'verifier'; Egal @() (Types (Invoke-Action $m 'fermer')); Vrai $m.Dialogue 'question'
+  [void](Invoke-Action $m 'echap'); Egal $null $m.Dialogue; Egal $false $m.FermerApres
+  [void](Invoke-Action $m 'fermer'); Egal @('annuler') (Types (Invoke-Action $m 'fermer-annuler')); Egal @() (Types (Invoke-Action $m 'fermer'))
+  Egal 'annuler' (Get-Vue $m)['BoutonAnnuler.Tag']; $e.Valeur.AnnulationDepuis = [DateTime]::UtcNow.AddSeconds(-21); Egal 'fermer-sans-attendre' (Get-Vue $m)['BoutonAnnuler.Tag']
+  Egal @('fermer') (Types (Finir $m $e '{"type":"annule"}'))
+}
+
+Test 'Mises à jour : le moteur et les modèles sur une ligne, pas de bouton pour une version non testée' {
+  $m = New-ModeleFactice 'maj'; $m.Composants = New-ComposantsFactices @{ moteur = 'disponible'; hd = 'disponible'; severed = 'non-testee' }
+  $l = Get-LignesMaj $m; Egal 4 $l.Count; Egal 'maj:moteur,hd' $l[0].Action; Egal 'Visible' $l[0].VoirBouton
+  $s = $l[3]; Egal 'non-testee' $s.Etat; Egal 'Collapsed' $s.VoirBouton; Egal 'Visible' $s.VoirNonTestee; Egal 'maj:' $s.Action
+  Egal @() (Types (Invoke-Action $m $s.Action))
+  $v = Get-Vue $m; Egal 'Visible' $v['PastilleMaj.Visibility']; Egal '1 mise à jour disponible.' $v['MajResume.Text']
+  Egal @('ouvrir-adresse') (Types (Invoke-Action $m $s.ActionPage))
+  $e = Invoke-Action $m $l[0].Action; Egal @('moteur', 'hd') $e.Valeur.Demande.composants; Egal $false (Get-LignesMaj $m)[0].Actif
+  Egal @('relancer') (Types (Finir $m $e ($finOk.Replace('"installe":true', '"installe":true,"relancer":true'))))
+  $m.Composants = New-ComposantsFactices @{ severed = 'non-testee' }; Egal 'Collapsed' (Get-Vue $m)['PastilleMaj.Visibility']
+  Egal 3 (Get-LignesMaj (& { $x = New-ModeleFactice 'maj' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false } }); $x.Composants = $m.Composants; $x })).Count
+}
+Test 'Revenir : seulement s''il y a une version d''avant, après confirmation' {
+  $m = New-ModeleFactice 'maj'; [void](Invoke-Action $m 'revenir'); Egal $null $m.Dialogue; Egal 'Collapsed' (Get-Vue $m)['CartePrecedent.Visibility']
+  $m = New-ModeleFactice 'maj' (New-EtatFactice @{ precedent = @{ moteur = '0.0.9' } }); Egal @() (Types (Invoke-Action $m 'revenir')); Vrai $m.Dialogue 'question'
+  Egal @('tache revenir') (Types (Invoke-Action $m 'revenir-oui'))
+}
+Test 'Recherche de mises à jour : au démarrage si voulu, une panne ne dérange pas' {
+  $m = New-Modele; $e = Finir $m (Add-Tache $m 'etat') $finOk; Egal 'accueil' $m.Page; Egal @('tache chercher-maj') (Types $e)
+  [void](Finir $m $e '{"type":"erreur","code":"reseau","texte":"Pas de connexion.","aide":""}'); Egal $null $m.Dialogue; Vrai ((Get-Vue $m)['MajResume.Text'] -like '*Pas de connexion*') 'texte'
+  $m = New-Modele; Egal @() (Types (Finir $m (Add-Tache $m 'etat') $finOk.Replace('"chercherMaj":true', '"chercherMaj":false')))
+}
+
+$requis = '{"type":"fichier-requis","id":"pack4k","texte":"Refusé.","url":"https://drive.google.com/x","nom":"pack.zip","octets":100}'
+Test 'Fichier à la main : ouvrir, choisir, reprendre' {
+  param($d)
+  $c = New-RacineEssai $d @{ pack4k = "$requis`n{`"type`":`"erreur`",`"code`":`"fichier-requis`",`"texte`":`"Refusé.`",`"aide`":`"`"}" }
+  $m = New-ModeleFactice 'pack4k'; [void](Wait-Taches $c $m (Invoke-Action $m 'pack4k-installer'))
+  Egal 'fichier-ouvrir-page' @($m.Dialogue.Boutons | Where-Object { $_.Genre -eq 'principal' })[0].Action
+  $e = Invoke-Action $m 'fichier-ouvrir-page'; Egal 'https://drive.google.com/x' $e.Valeur; Egal 'fichier-choisir' @($m.Dialogue.Boutons | Where-Object { $_.Genre -eq 'principal' })[0].Action
+  Egal @() (Types (Invoke-Action $m 'fichier-choisi' @{ Chemin = 'C:\x.zip'; Octets = 99 })); Vrai ($m.Dialogue.Titre -like '*pas le bon*') 'taille refusée'
+  $e = Invoke-Action $m 'fichier-choisi' @{ Chemin = 'C:\x.zip'; Octets = 100 }; Egal @('tache pack4k') (Types $e); Egal 'C:\x.zip' $e.Valeur.Demande.archive; Egal $null $m.Dialogue
+}
+Test 'Fichier à la main pendant l''installation : elle reprend avec son chemin' {
+  $m = New-ModeleFactice 'options' (ConvertFrom-Json $etatVideJson); $m.Disques = New-DisquesFactices 1, 2, 3, 4; $m.Option4K = $true
+  $e = Invoke-Action $m 'installer'; [void](Receive-Evenement $m $e.Valeur (ConvertFrom-Json $requis))
+  Egal @() (Types (Finir $m $e '{"type":"erreur","code":"fichier-requis","texte":"Refusé.","aide":""}')); Vrai $m.Dialogue 'dialogue'
+  $e = Invoke-Action $m 'fichier-choisi' @{ Chemin = 'C:\x.zip'; Octets = 100 }; Egal @('tache installer') (Types $e); Egal 'C:\x.zip' $e.Valeur.Demande.pack4k.archive; Egal 4 $e.Valeur.Demande.disques.Count; Egal $true $e.Valeur.Demande.pack4k.choisi
+}
+Test 'Retirer le pack demande confirmation' {
+  $m = New-ModeleFactice 'pack4k'; Egal @() (Types (Invoke-Action $m 'pack4k-retirer')); Egal @('tache pack4k-retirer') (Types (Invoke-Action $m 'pack4k-retirer-oui'))
+}
+Test 'Cinématiques : préparer, améliorer ce qui est coché, mettre en pause' {
+  $m = New-ModeleFactice 'cine'; Egal 15 (Get-VideosChoisies $m).Count
+  [void](Invoke-Action $m 'cine-tout'); Egal 0 (Get-VideosChoisies $m).Count; Egal @() (Types (Invoke-Action $m 'cine-demarrer'))
+  [void](Invoke-Action $m 'video:ROZEH'); [void](Invoke-Action $m 'video:TVRH'); [void](Invoke-Action $m 'video:DEMOH'); Egal @('TVRH', 'ROZEH') (Get-VideosChoisies $m)
+  $e = Invoke-Action $m 'cine-demarrer'; Egal @('tache cinematiques-preparer') (Types $e)
+  $e = Finir $m $e '{"type":"fin","ok":true,"resultat":{"ok":true}}'; Egal @('tache cinematiques') (Types $e); Egal @('TVRH', 'ROZEH') $e.Valeur.Demande.videos
+  Egal ('Mettre en pause') (Get-Vue $m)['BoutonAnnuler.Content']; Egal @('annuler') (Types (Invoke-Action $m 'annuler'))
+  Egal @('tache etat') (Types (Finir $m $e '{"type":"annule"}')); Egal $null $m.Dialogue; Egal @('TVRH', 'ROZEH') (Get-VideosChoisies $m)
+  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'Pas de carte.' } }); Egal @() (Types (Invoke-Action $m 'cine-demarrer')); Egal 'Pas de carte.' (Get-Vue $m)['CineCondition.Text']
+}
+Test 'Contrôle : rien à dire, ou la liste de ce qui a été réparé' {
+  $m = New-ModeleFactice 'outils'; [void](Finir $m (Invoke-Action $m 'verifier') '{"type":"fin","ok":true,"resultat":{"problemes":[],"repares":[]}}'); Egal $null $m.Dialogue; Vrai $m.Avis 'avis'
+  $m = New-ModeleFactice 'outils'; [void](Finir $m (Invoke-Action $m 'verifier') '{"type":"fin","ok":true,"resultat":{"problemes":["a"],"repares":["a"]}}'); Egal @('Réparé : a') $m.Dialogue.Liste; Egal '1 réparation faite' $m.Dialogue.Titre
+}
+
+Test 'Rapport : ni nom, ni PC, ni chemin' {
+  param($d)
+  $c = Get-Chemins $d; New-Dossier $c.Journaux
+  $prive = @('Ouvre C:\Users\Jean Dupont\Jeux\LOD été\etat\saves\a.dat : refusé', 'json "D:\\Mes disques\\Jean\\LOD1.bin"', 'java file:/C:/Users/JEANDU~1/AppData/x.jar!/y', 'réseau \\SERVEUR\partage\x', 'PC-DE-JEAN dit bonjour à jean dupont', '/home/jean/x', 'https://github.com/Nicleox/x reste', 'erreur 12:30:45 INFO reste')
+  [IO.File]::WriteAllText([IO.Path]::Combine($c.Journaux, 'jeu.log'), ($prive -join "`r`n") + "`r`n" + [IO.Path]::Combine($c.Racine, 'moteur') + "`r`n" + ('```'))
+  $m = New-ModeleFactice 'outils'; $r = New-RapportTicket $c $m '10.0.26100.0' @('Jean Dupont', 'PC-DE-JEAN', 'Jean')
+  foreach ($mot in 'Jean', 'Dupont', 'JEANDU', 'SERVEUR', 'Mes disques', 'Users', $c.Racine) { Vrai ($r.IndexOf($mot, [StringComparison]::OrdinalIgnoreCase) -lt 0) "$mot dans : $r" }
+  foreach ($mot in '0.1.0-beta', '1816', '10.0.26100.0', 'https://github.com/Nicleox/x reste', '12:30:45 INFO reste', '<jeu>', 'refusé') { Vrai $r.Contains($mot) "$mot absent de : $r" }
+  Egal 2 ([regex]::Matches($r, '```').Count)
+}
+Test 'Racine Windows cachée sous toutes ses formes' {
+  $t = 'a C:\Jeux\LOD FR\x b C:\\Jeux\\LOD FR\\x c file:/C:/Jeux/LOD%20FR/x d c:/jeux/lod fr/x'
+  $r = Hide-Prive $t 'C:\Jeux\LOD FR' @(); Vrai ($r -notmatch '(?i)jeux|lod') $r; Egal 4 ([regex]::Matches($r, '<jeu>').Count)
+}
+Test 'Ménage : les suivis anciens partent, les journaux restent' {
+  param($d)
+  $c = Get-Chemins $d; New-Dossier $c.Journaux
+  foreach ($i in 10..99) { [IO.File]::WriteAllText([IO.Path]::Combine($c.Journaux, "202601$('{0:00}' -f ($i % 28 + 1))-1200$i-000-pack4k.jsonl"), '') }
+  foreach ($n in 'jeu.log', 'installer.demande.json', 'tache.verrou') { [IO.File]::WriteAllText([IO.Path]::Combine($c.Journaux, $n), '') }
+  Clear-Suivi $c; Egal 60 @(Get-ChildItem -LiteralPath $c.Journaux -Filter '*.jsonl').Count; Egal 3 @(Get-ChildItem -LiteralPath $c.Journaux | Where-Object { $_.Name -notlike '*.jsonl' }).Count
+}
+
+# ---- L'écran et le code se correspondent ----
+$texteFenetre = [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'Fenetre.xaml')); $texteStyle = [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'Style.xaml'))
+$xaml = [xml]$texteFenetre; $style = [xml]$texteStyle
+$tousXaml = @($xaml.SelectNodes('//*')); $tousStyle = @($style.SelectNodes('//*'))
+$nommes = @{}; foreach ($n in $tousXaml) { $x = $n.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml'); if ($x) { $nommes[$x] = $n.LocalName } }
+$toutesScenes = @(Get-Scenes)
+$fixes = @($tousXaml | ForEach-Object { $_.GetAttribute('Tag') } | Where-Object { $_ -and $_ -notlike '{*' })
+$connues = @([regex]::Matches([IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'FenetreLogique.ps1')), "(?m)^    '([a-z0-9-]+)' \{") | ForEach-Object { $_.Groups[1].Value })
+
+Test 'Chaque valeur affichée vise un élément nommé, avec une propriété qu''il possède' {
+  $communes = 'Visibility', 'IsEnabled', 'Tag'; $propres = @{ TextBlock = @('Text'); Button = @('Content'); CheckBox = @('IsChecked', 'Content'); RadioButton = @('IsChecked'); ItemsControl = @('ItemsSource'); ProgressBar = @('Value'); ContentControl = @('Width', 'Height') }
+  foreach ($s in $toutesScenes) {
+    foreach ($cle in (Get-Vue $s.Modele).Keys) {
+      $nom, $p = $cle.Split('.'); Vrai $nommes.ContainsKey($nom) "élément $nom"
+      Vrai ($communes -contains $p -or ($propres.ContainsKey($nommes[$nom]) -and $propres[$nommes[$nom]] -contains $p)) "$cle sur $($nommes[$nom])"
+    }
+  }
+}
+Test 'Chaque bouton demande une action connue, fixe ou venue des données' {
+  $demandees = New-Object System.Collections.ArrayList; $demandees.AddRange($fixes)
+  foreach ($s in $toutesScenes) { $v = Get-Vue $s.Modele; foreach ($cle in $v.Keys) { if ($cle -like '*.ItemsSource') { foreach ($x in $v[$cle]) { foreach ($p in $x.PSObject.Properties) { if ($p.Name -like 'Action*') { [void]$demandees.Add($p.Value) } } } } elseif ($cle -in 'BoutonGroupes.Tag', 'BoutonAnnuler.Tag') { [void]$demandees.Add($v[$cle]) } } }
+  foreach ($a in $demandees | Select-Object -Unique) { Vrai ($connues -contains $a.Split(':')[0]) "action $a" }
+  foreach ($b in $tousXaml | Where-Object { $_.LocalName -in 'Button', 'CheckBox', 'RadioButton' }) { Vrai ($b.GetAttribute('Tag') -or $b.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq 'BoutonGroupes') "bouton sans action : $($b.OuterXml)" }
+}
+Test 'Listes : valeurs brutes, et chaque champ lié existe' {
+  $lies = @([regex]::Matches($texteFenetre + $texteStyle, '\{Binding (\w+)(?:, Mode=OneWay)?\}') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+  $vus = @{}
+  foreach ($s in $toutesScenes) { $v = Get-Vue $s.Modele; foreach ($cle in $v.Keys) { if ($cle -notlike '*.ItemsSource') { continue }; Vrai ($v[$cle] -is [object[]]) $cle; foreach ($x in $v[$cle]) { foreach ($p in $x.PSObject.Properties) { $vus[$p.Name] = 1; Vrai ($p.TypeNameOfValue -in 'System.String', 'System.Boolean', 'System.Double', 'System.Object[]') "$cle $($p.Name) $($p.TypeNameOfValue)" } } } }
+  foreach ($l in $lies) { Vrai $vus.ContainsKey($l) "champ $l jamais fourni" }
+}
+Test 'Ressources : chaque clé demandée existe' {
+  $cles = @{}; foreach ($n in $tousXaml + $tousStyle) { $k = $n.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml'); if ($k) { $cles[$k] = 1 } }
+  foreach ($x in [regex]::Matches($texteFenetre + $texteStyle, '\{(?:Dynamic|Static)Resource (\w+)\}')) { Vrai $cles.ContainsKey($x.Groups[1].Value) "ressource $($x.Groups[1].Value)" }
+  # Dans Style.xaml, StaticResource se lit de haut en bas : la clé doit être définie avant.
+  foreach ($x in [regex]::Matches($texteStyle, '\{StaticResource (\w+)\}')) { $def = $texteStyle.IndexOf("x:Key=`"$($x.Groups[1].Value)`""); Vrai ($def -ge 0 -and $def -lt $x.Index) "$($x.Groups[1].Value) utilisé avant sa définition" }
+  Vrai (!$texteFenetre.Contains('{StaticResource')) 'Style.xaml est ajouté après la lecture : DynamicResource seulement'
+}
+Test 'Accessibilité : noms, styles de texte, pas de tiret long' {
+  $espace = 'http://schemas.microsoft.com/winfx/2006/xaml'
+  foreach ($n in $tousXaml) {
+    if ($n.LocalName -eq 'TextBlock' -and $n.ParentNode.LocalName -ne 'StackPanel') { Vrai $n.GetAttribute('Style') "TextBlock sans style : $($n.GetAttribute('Text'))" }
+    if ($n.LocalName -in 'CheckBox', 'RadioButton', 'ProgressBar' -and !$n.GetAttribute('Content')) { Vrai $n.GetAttribute('AutomationProperties.Name') "sans nom : $($n.GetAttribute('Name', $espace))" }
+    if ($n.LocalName -eq 'Button' -and !$n.GetAttribute('Content') -and $n.HasChildNodes) { Vrai $n.GetAttribute('AutomationProperties.Name') "bouton sans nom : $($n.GetAttribute('Tag'))" }
+    foreach ($p in 'Text', 'Content', 'AutomationProperties.Name') { $t = $n.GetAttribute($p); if ($t -and $t -notlike '{*') { Vrai ($t -notmatch "[–—]| [:;?!»]|\w'\w") "typographie : $t" } }
+  }
+  foreach ($s in $toutesScenes) { $v = Get-Vue $s.Modele; foreach ($cle in $v.Keys) { if ($cle -like '*.Text') { Vrai ($v[$cle] -notmatch '[–—]') "$cle : $($v[$cle])" } } }
+}
+Test 'Contraste des textes : 4,5 au moins sur les fonds sombres et sur les boutons' {
+  $lum = { param($h) $c = @(1, 3, 5 | ForEach-Object { $x = [Convert]::ToInt32($h.Substring($_, 2), 16) / 255; if ($x -le 0.03928) { $x / 12.92 } else { [Math]::Pow(($x + 0.055) / 1.055, 2.4) } }); 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2] }
+  $ratio = { param($a, $b) $x = & $lum $a; $y = & $lum $b; ([Math]::Max($x, $y) + 0.05) / ([Math]::Min($x, $y) + 0.05) }
+  $couleur = { param($cle) @($tousStyle | Where-Object { $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq $cle })[0].GetAttribute('Color') }
+  # Le pire fond des cartes : panneau à 86 % sur la zone la plus claire de l'image.
+  $fonds = '#151D38', '#33334B'
+  foreach ($t in @('Encre', 'Doux', 'Bon', 'Alerte', 'Rouge' | ForEach-Object { & $couleur $_ }) + @($tousXaml + $tousStyle | Where-Object { $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq 'AccentTexte' } | ForEach-Object { $_.GetAttribute('Color') })) { foreach ($f in $fonds) { $r = & $ratio $t $f; Vrai ($r -ge 4.5) "$t sur $f : $r" } }
+  foreach ($g in $tousXaml + $tousStyle | Where-Object { $_.LocalName -eq 'LinearGradientBrush' -and $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') }) { foreach ($s in $g.ChildNodes) { $r = & $ratio (& $couleur 'Sombre') $s.GetAttribute('Color'); Vrai ($r -ge 4.5) "texte de bouton sur $($s.GetAttribute('Color')) : $r" } }
+}
+Test 'Fichiers livrés : images légères, icône multi-tailles, .cmd en ASCII et CRLF' {
+  $images = [IO.Path]::Combine($dossierLauncher, 'images'); $poids = 0; foreach ($f in Get-ChildItem -LiteralPath $images -File) { $poids += $f.Length }; Vrai ($poids -gt 0 -and $poids -lt 2MB) "poids $poids"
+  $ico = [IO.File]::ReadAllBytes([IO.Path]::Combine($images, 'icone.ico')); Egal 1 ([BitConverter]::ToUInt16($ico, 2)); $tailles = @(for ($i = 0; $i -lt [BitConverter]::ToUInt16($ico, 4); $i++) { [int]$ico[6 + 16 * $i] }); foreach ($t in 0, 16, 32, 48) { Vrai ($tailles -contains $t) "icône $t" }
+  $cmd = [IO.File]::ReadAllBytes([IO.Path]::Combine($dossierLauncher, 'Legend of Dragoon FR.cmd')); Egal 0 @($cmd | Where-Object { $_ -gt 126 }).Count
+  $t = [Text.Encoding]::ASCII.GetString($cmd); Egal 0 ([regex]::Matches($t, '(?<!\r)\n').Count); Vrai $t.Contains('cd /d "%~dp0"') 'racine'
+  foreach ($f in 'Fenetre.ps1', 'FenetreLogique.ps1', 'tests/Scenes.ps1', 'tests/fausse-tache.ps1', 'tests/Fenetre.Tests.ps1') {
+    $o = [IO.File]::ReadAllBytes([IO.Path]::Combine($dossierLauncher, $f)); Egal @(239, 187, 191) @([int]$o[0], [int]$o[1], [int]$o[2]) $f
+    $erreurs = $null; [void][Management.Automation.Language.Parser]::ParseFile([IO.Path]::Combine($dossierLauncher, $f), [ref]$null, [ref]$erreurs); Egal 0 $erreurs.Count $f
+  }
+}
