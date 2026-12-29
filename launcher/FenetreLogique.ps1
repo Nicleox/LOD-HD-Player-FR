@@ -475,7 +475,7 @@ function Set-Reussite($M, $T, [string]$Titre, [object[]]$Lignes = @(), [bool]$Re
   $notes = @($T.Notes | Where-Object { !$manque -or $_ -notmatch '^Le pack 4K n' })
   $liste = @(@($Lignes) + $notes | Where-Object { $_ })
   if (!$manque -and !$liste.Count) { $M.Avis = $Titre; return $false }
-  $texte = ''; if ($manque) { $texte = 'Le reste est fait. Il manque une partie des décors 4K : Google Drive refuse le téléchargement automatique pour le moment.' }
+  $texte = ''; if ($manque) { $texte = 'Tout le reste a réussi. Il manque une partie des décors 4K : Google Drive refuse le téléchargement automatique pour le moment.' }
   if ($Relancer) {
     $M.Dialogue = New-Dialogue $Titre $texte $(if ($manque) { 'Le launcher va se rouvrir. Va ensuite sur la page Décors 4K pour les compléter.' } else { 'Le launcher va se rouvrir.' }) @(New-Bouton 'Continuer' 'relancer' 'principal') $liste 'relancer'
   } elseif ($manque) { $M.Dialogue = New-Dialogue $Titre $texte '' @((New-Bouton 'Plus tard' 'dialogue-fermer'), (New-Bouton 'Compléter les décors 4K' 'completer-4k' 'principal')) $liste }
@@ -546,7 +546,7 @@ function Complete-Tache($M, $T) {
         Set-Etat $M $resultat; Set-PageDepart $M; $M.Archive = $null
         # Garde de quoi relancer l'installation d'un clic si des fichiers disparaissent un jour.
         $M.Reprise = $M.DemandeInstallation; $M.Disques = $null
-        [void](Set-Reussite $M $T 'C''est installé. Bon voyage !')
+        [void](Set-Reussite $M $T 'Le jeu est installé. Bon voyage !')
         return Add-Tache $M 'chercher-maj'
       }
       if ($code -eq 'fichier-requis' -and $M.Requis) { $M.ErreurInstallation = @{ Annule = $false; Texte = 'Il manque le fichier des décors 4K.'; Aide = 'Choisis-le à la main, ou change tes choix pour installer sans eux.' }; Set-DialogueRequis $M; return }

@@ -257,7 +257,7 @@ Test 'Pack refusé par Drive mais le reste réussi : réussite, puis page Décor
   foreach ($action in 'maj:pack4k', 'verifier') {
     $m = New-ModeleFactice 'maj'; $e = Invoke-Action $m $action; [void](Receive-Evenement $m $e.Valeur (ConvertFrom-Json $requis))
     $fin = if ($action -eq 'verifier') { '{"type":"fin","ok":true,"resultat":{"problemes":[],"repares":[]}}' } else { $finOk }
-    [void](Finir $m $e $fin); Vrai ($m.Dialogue.Texte -like '*Le reste est fait*') "$action : réussite"; Egal $null $m.Requis
+    [void](Finir $m $e $fin); Vrai ($m.Dialogue.Texte -like '*le reste a réussi*') "$action : réussite"; Egal $null $m.Requis
     [void](Invoke-Action $m $m.Dialogue.Boutons[1].Action); Egal 'pack4k' $m.Page; Egal $null $m.Dialogue
   }
 }
