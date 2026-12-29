@@ -144,9 +144,21 @@ Test 'Mettre à jour : un échec pendant la bascule remet l''ancienne version' {
   Avec-Monde $d { param($m, $c)
     $vrai = ${function:Update-EtatGere}; $f = Join-Sur $c.Racine 'launcher.precedent'; New-Dossier $f; [IO.File]::WriteAllText([IO.Path]::Combine($f, 'encore'), '')
     function Update-EtatGere($Chemins, $VersionHd, $VersionMoteur) { if ($VersionMoteur -ceq '2.0') { throw 'disque plein' }; & $vrai $Chemins $VersionHd $VersionMoteur }
-    $texte = ''; try { [void](Update-Composants $c $tout) } catch { $texte = $_.Exception.Message }; Egal 'disque plein' $texte
+    $saves = [IO.Path]::Combine($c.Etat, 'saves'); $parties = Get-Contenu $saves
+    $texte = ''; try { [void](Update-Composants $c $tout) } catch { $texte = $_.Exception.Message }; Egal 'disque plein' $texte; Egal $parties (Get-Contenu $saves) 'parties'
     Controle-Ensemble $c '1.0' 'h1'; Vrai (![IO.File]::Exists((Join-Sur $c.Racine 'mise-a-jour.json'))) 'journal'; Vrai (![IO.Directory]::Exists((Join-Sur $c.Racine 'launcher.nouveau'))) 'restes'
     Vrai ([IO.File]::Exists([IO.Path]::Combine($f, 'encore'))) 'le launcher d''avant encore est toujours là'
+  }
+}
+Test 'Revenir : un échec pendant la bascule garde la version actuelle et les parties' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    [void](Update-Composants $c $tout); Ecrire-Partie $c 'Campagne/un.dsav' 'plus loin'; $saves = [IO.Path]::Combine($c.Etat, 'saves'); $parties = Get-Contenu $saves; $vrai = ${function:Update-EtatGere}
+    & {
+      function Update-EtatGere($Chemins, $VersionHd, $VersionMoteur) { if ($VersionMoteur -ceq '1.0') { throw 'disque plein' }; & $vrai $Chemins $VersionHd $VersionMoteur }
+      $texte = ''; try { [void](Restore-Precedent $c) } catch { $texte = $_.Exception.Message }; Egal 'disque plein' $texte
+    }
+    Controle-Ensemble $c '2.0' 'h2'; Egal $parties (Get-Contenu $saves) 'parties'; [void](Restore-Precedent $c); Controle-Ensemble $c '1.0' 'h1'; Egal $parties (Get-Contenu $saves) 'parties'
   }
 }
 Test 'Mettre à jour et revenir : finissent d''abord ce qui avait été coupé' {
