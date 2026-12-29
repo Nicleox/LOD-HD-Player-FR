@@ -57,7 +57,7 @@ git merge amont/main
 ```
 
 1. Conflits attendus : `README.md` et `.github/ISSUE_TEMPLATE/problem.yml`. Garde les nôtres avec `git checkout --ours <fichier>`, puis `git add <fichier>`.
-2. Reporte les nouveautés du README chinois dans `docs/amont/README.md`. Le README anglais y est suivi par git.
+2. Reporte les nouveautés du README chinois dans `docs/amont/README.md`. Git fait suivre celles du README anglais dans `docs/amont/README.en.md` ; en cas de conflit, garde le nouveau texte et les liens en `../../`.
 3. Dans `launcher/versions.json`, mets à jour le composant `hd` avec la version de [LOD HD Player](https://github.com/daemon2007/LOD-HD-Player/releases) que ce moteur attend : adresse, taille et empreinte.
 4. Relance tous les tests, puis fais une installation complète avec les disques. Compare le nombre de correctifs de scripts posés et passés dans le journal.
 5. Regarde les nouveaux fichiers de `.github/workflows` : ce qui publie ou envoie quelque chose se désactive, voir [publier.md](publier.md).
