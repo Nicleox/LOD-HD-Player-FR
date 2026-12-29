@@ -1,5 +1,7 @@
 package legend.game.unpacker;
 
+import legend.core.platform.input.InputAction;
+import legend.lodmod.LodMod;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -51,6 +53,11 @@ public final class FrenchDiscs {
     "\u00e8\u00e9\u00ea\u00eb" +
     "\u00ee\u00ef\ufffd" +
     "\u00f4\u00f9\u00fb";
+
+  private static final int CIRCLE = 0x65;
+  private static final int CROSS = 0x66;
+  /** The square in the middle of the addition sight */
+  private static final int SIGHT = 0x68;
 
   /** Codes from here up are button icons, control codes and textbox input */
   private static final int FIRST_CONTROL_CODE = 0xa000;
@@ -122,7 +129,24 @@ public final class FrenchDiscs {
     return ENABLED && code < ChineseDiscs.ENGINE_TEXT;
   }
 
+  /** Whether the code is the circle or cross button. Text shows the player's own button instead, like the US script patches do. */
+  public static boolean isButton(final int code) {
+    return ENABLED && (code == CIRCLE || code == CROSS);
+  }
+
+  public static InputAction buttonAction(final int code, final boolean battle) {
+    if(code == CIRCLE) {
+      return LodMod.INPUT_ACTION_BTTL_COUNTER.get();
+    }
+
+    return battle ? LodMod.INPUT_ACTION_BTTL_ATTACK.get() : LodMod.INPUT_ACTION_SMAP_INTERACT.get();
+  }
+
   public static char toChar(final int code) {
+    if(code == SIGHT) {
+      return '\u25a1';
+    }
+
     if(code < CHARACTERS.length() && CHARACTERS.charAt(code) != ChineseDiscs.NO_CHARACTER) {
       return CHARACTERS.charAt(code);
     }

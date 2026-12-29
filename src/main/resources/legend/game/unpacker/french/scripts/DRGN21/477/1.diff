@@ -1,0 +1,9 @@
+Widen the box for the number so that the selection is easier to see. Same as the US patch, without its change to the text.
+--- original
++++ modified
+@@ -1201,4 +1201,4 @@
+ PTR_295c_0:
+-data 0x1
++data 0x6
+ data 0x8
+ PTR_2920_1:

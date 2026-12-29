@@ -4,6 +4,7 @@ import com.opencsv.exceptions.CsvException;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import legend.core.QueuePool;
+import legend.game.unpacker.FrenchDiscs;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.Marker;
@@ -472,6 +473,11 @@ public class ScriptManager {
   public byte[] assemble(final String name, final String source) {
     this.meta();
     final Script tokenized = this.tokenizer.tokenize(name, this.includePaths, source);
+
+    if(FrenchDiscs.enabled()) {
+      ReplacedEntries.restore(tokenized, source);
+    }
+
     return this.assemble(tokenized);
   }
 

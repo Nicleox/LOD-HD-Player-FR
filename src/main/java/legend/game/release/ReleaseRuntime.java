@@ -7,6 +7,7 @@ import legend.game.combat.hd.ImportedBattlePackageIntegrity;
 import legend.game.combat.hd.UserBattleReplacement;
 import legend.game.combat.hd.UserFieldReplacement;
 import legend.game.unpacker.ChineseDiscs;
+import legend.game.unpacker.FrenchDiscs;
 
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -147,7 +148,7 @@ public final class ReleaseRuntime {
       require(System.getProperty(master.getAsString()) == null, "Remove the development master setting: " + master.getAsString());
     }
     System.out.println("Verifying original game resources... This can take several minutes.");
-    final RetailNativeProfile.Result result = ChineseDiscs.enabled()
+    final RetailNativeProfile.Result result = FrenchDiscs.enabled() ? FrenchNativeData.verify(nativeRoot) : ChineseDiscs.enabled()
         ? ChineseNativeData.verify(nativeRoot, verifyOnly)
         : new RetailNativeProfile(resource(PROFILE)).verify(nativeRoot, System.out::println);
     if(hd) {
@@ -488,7 +489,9 @@ public final class ReleaseRuntime {
   }
 
   public static void validateNativeEntry() throws IOException {
-    if(ChineseDiscs.enabled()) {
+    if(FrenchDiscs.enabled()) {
+      FrenchNativeData.sentinels(ReleaseFiles.directory(nativeRoot()));
+    } else if(ChineseDiscs.enabled()) {
       ChineseNativeData.sentinels(ReleaseFiles.directory(nativeRoot()));
     } else {
       RetailNativeProfile.sentinels(ReleaseFiles.directory(nativeRoot()));

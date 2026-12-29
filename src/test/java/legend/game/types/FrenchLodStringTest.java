@@ -1,10 +1,13 @@
 package legend.game.types;
 
+import legend.game.unpacker.FrenchDiscs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Runs with -Dlod.discs=french */
 class FrenchLodStringTest {
@@ -23,6 +26,14 @@ class FrenchLodStringTest {
   void readsPunctuationInTheOrderOfTheDiscs() {
     assertEquals("50%", new LodString(new int[] {0x13, 0x0e, 0x03, 0xa0ff}).get());
     assertEquals("Sandor & Serdio", new LodString(new int[] {0x2d, 0x38, 0x45, 0x3b, 0x46, 0x49, 0x00, 0x04, 0x00, 0x2d, 0x3c, 0x49, 0x3b, 0x40, 0x46, 0xa0ff}).get());
+  }
+
+  @Test
+  void readsTheSightAndButtons() {
+    assertEquals("\u25a1", new LodString(new int[] {0x68, 0xa0ff}).get());
+    assertTrue(FrenchDiscs.isButton(0x65));
+    assertTrue(FrenchDiscs.isButton(0x66));
+    assertFalse(FrenchDiscs.isButton(0x46));
   }
 
   @ParameterizedTest

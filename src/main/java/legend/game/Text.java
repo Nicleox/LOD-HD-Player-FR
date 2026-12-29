@@ -10,6 +10,7 @@ import legend.core.renderer.Obj;
 import legend.core.renderer.QuadBuilder;
 import legend.core.platform.input.InputAction;
 import legend.core.platform.input.InputCodepoints;
+import legend.game.combat.Battle;
 import legend.game.inventory.screens.FontOptions;
 import legend.game.inventory.screens.TextColour;
 import legend.game.modding.coremod.CoreMod;
@@ -29,6 +30,7 @@ import legend.game.types.TextboxText84;
 import legend.game.types.TextboxTextState;
 import legend.game.types.TextboxType;
 import legend.game.unpacker.ChineseDiscs;
+import legend.game.unpacker.FrenchDiscs;
 import legend.core.renderer.Translucency;
 import legend.lodmod.LodConfig;
 import legend.lodmod.LodEngineStateTypes;
@@ -1645,6 +1647,8 @@ public final class Text {
 
       if((str.charAt(0) & 0xff00) == InputCodepoints.TEXTBOX_INPUT_ACTION) {
         str = InputCodepoints.getActionName(textboxText.inputActions.get(str.charAt(0) & 0xff));
+      } else if(FrenchDiscs.isButton(chr.char_06)) {
+        str = InputCodepoints.getActionName(FrenchDiscs.buttonAction(chr.char_06, currentEngineState_8004dd04 instanceof Battle));
       }
 
       //LAB_8002835c
