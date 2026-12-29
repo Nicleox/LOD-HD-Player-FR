@@ -7,11 +7,11 @@
     },
     "dartfield.v3AssetDir": {
       "kind": "path",
-      "value": "assets/p218/runtime-rig-v5"
+      "value": "assets/p218/runtime-rig-v6"
     },
     "dartfield.v3WeaponAssetDir": {
       "kind": "path",
-      "value": "assets/p218/runtime-rig-v3"
+      "value": "assets/p218/runtime-rig-v6-weapon"
     },
     "dartfield.swordProp": {
       "kind": "path",
@@ -575,7 +575,7 @@
     },
     "dart.battle.hdAssets": {
       "kind": "path",
-      "value": "assets/p219/battle-rig-v2"
+      "value": "assets/p219/battle-rig-v3"
     },
     "dart.battle.hdSword": {
       "kind": "path",
@@ -1841,30 +1841,30 @@
     "assets/p217/urobolus-battle-v1/mesh.trls": "79fc1474b0aba4059da680f1817dff74395d8152b7e9ab595534bea73206a920",
     "assets/p217/urobolus-battle-v1/rig.json": "39ebde23b2f1f76bce9aa47d438abd5a88cd8ca62a9ac498445b4faff9413b27",
     "assets/p217/urobolus-battle-v1/weights.bin": "d52d692a55ffb7f0f91d5bede0aa41f542cd719a9a457c1a56031dae2fb6e022",
-    "assets/p218/runtime-rig-v3/basecolor.png": "0aa35b2cb2132ab9b5c9116249630d365b2b117160d654d52e328b8f0c203ec7",
-    "assets/p218/runtime-rig-v3/bind.json": "6c2289af8776cfe52d3eedb48ea816be041de0d356fad48b4bc3a0b92cfb6d85",
-    "assets/p218/runtime-rig-v3/manifest.json": "2792eefa5d7ecdfc348bf613a30281b18ddb9befde70ab639c1ea5af922a156f",
-    "assets/p218/runtime-rig-v3/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
-    "assets/p218/runtime-rig-v3/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
-    "assets/p218/runtime-rig-v3/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
-    "assets/p218/runtime-rig-v5/basecolor.png": "0aa35b2cb2132ab9b5c9116249630d365b2b117160d654d52e328b8f0c203ec7",
-    "assets/p218/runtime-rig-v5/bind.json": "daf26c0363e3b5a372e0e6aecb406043b27c1ba531b84e120d1c0bb38a73f41b",
-    "assets/p218/runtime-rig-v5/manifest.json": "a5d6ed90697bae3c5e136759f1ca30e6a32fa8de536e4ffcef6e9b0a3dbb2b3d",
-    "assets/p218/runtime-rig-v5/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
-    "assets/p218/runtime-rig-v5/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
-    "assets/p218/runtime-rig-v5/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
+    "assets/p218/runtime-rig-v6-weapon/basecolor.png": "bd207315dc485a46910981c1217e772f68e8aed2eaf2774ca4704c08ad2690d7",
+    "assets/p218/runtime-rig-v6-weapon/bind.json": "6c2289af8776cfe52d3eedb48ea816be041de0d356fad48b4bc3a0b92cfb6d85",
+    "assets/p218/runtime-rig-v6-weapon/manifest.json": "1b43136802638e36eb743370372fad8a67347c2aeb080e69829cbede5fe85e49",
+    "assets/p218/runtime-rig-v6-weapon/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
+    "assets/p218/runtime-rig-v6-weapon/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
+    "assets/p218/runtime-rig-v6-weapon/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
+    "assets/p218/runtime-rig-v6/basecolor.png": "bd207315dc485a46910981c1217e772f68e8aed2eaf2774ca4704c08ad2690d7",
+    "assets/p218/runtime-rig-v6/bind.json": "daf26c0363e3b5a372e0e6aecb406043b27c1ba531b84e120d1c0bb38a73f41b",
+    "assets/p218/runtime-rig-v6/manifest.json": "12b4ce9884e83ab0bdfe986ffbac773c07d7251a81e9742175662496052aec09",
+    "assets/p218/runtime-rig-v6/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
+    "assets/p218/runtime-rig-v6/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
+    "assets/p218/runtime-rig-v6/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
     "assets/p219/battle-rig-v1/basecolor.png": "0aa35b2cb2132ab9b5c9116249630d365b2b117160d654d52e328b8f0c203ec7",
     "assets/p219/battle-rig-v1/bind.json": "5bbfbbe0974ecffeccaa1e20c13eb8bd5af916450b1eb10e1bb753ed0582e82f",
     "assets/p219/battle-rig-v1/manifest.json": "a258930427fce311b56ab0d626414ff33ce6a42354c009f8034787afa9742e4e",
     "assets/p219/battle-rig-v1/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
     "assets/p219/battle-rig-v1/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
     "assets/p219/battle-rig-v1/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
-    "assets/p219/battle-rig-v2/basecolor.png": "0aa35b2cb2132ab9b5c9116249630d365b2b117160d654d52e328b8f0c203ec7",
-    "assets/p219/battle-rig-v2/bind.json": "d6c6949473d574730fcfd1fbe21de1c1a64ade88332487d2bc822b15fe184e46",
-    "assets/p219/battle-rig-v2/manifest.json": "667fa47ac11db872d4b533491fb1ce52b8e95bbb3c872dca0612a2cbe7019439",
-    "assets/p219/battle-rig-v2/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
-    "assets/p219/battle-rig-v2/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
-    "assets/p219/battle-rig-v2/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
+    "assets/p219/battle-rig-v3/basecolor.png": "bd207315dc485a46910981c1217e772f68e8aed2eaf2774ca4704c08ad2690d7",
+    "assets/p219/battle-rig-v3/bind.json": "d6c6949473d574730fcfd1fbe21de1c1a64ade88332487d2bc822b15fe184e46",
+    "assets/p219/battle-rig-v3/manifest.json": "701dd1ac50aede0b9aac20ae03f8532c8d74c2dad52a35ed8d1ddb550bd280fc",
+    "assets/p219/battle-rig-v3/mesh.trls": "46a34be399e1b6f6f271c8fae2da68abf22e7e2ab432a6e745a5c426de2a4057",
+    "assets/p219/battle-rig-v3/native-weights.bin": "4899012482aeaa5486b6188b54d24f254dccd8be42ae6aaa143df4fe02bd7b7c",
+    "assets/p219/battle-rig-v3/weight-derivative.json": "1153b0715b650b89e6be1bf60eee8757c517ff9d77d585b6dc54463f69b9cd6a",
     "assets/p220/native-field-runtime-v2/fruegelFieldArmed/basecolor.png": "71bb651fd50b431400b9671f5b0de38daea8e334ef6e79211f9924fab758165d",
     "assets/p220/native-field-runtime-v2/fruegelFieldArmed/bind.json": "9e8932cb9f52c839f79ab193b59e416017a01c2cb070554f4ed74bbd1dde5ba9",
     "assets/p220/native-field-runtime-v2/fruegelFieldArmed/club/attach.json": "57051ec87290316192e7682686c758716272d6f62413636e95dddbe875cbb7f9",
