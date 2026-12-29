@@ -2,6 +2,7 @@ package legend.game.combat.effects;
 
 import legend.core.MathHelper;
 import legend.core.memory.Method;
+import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.scripting.ScriptState;
 import org.joml.Vector3f;
 
@@ -20,6 +21,8 @@ public class WsDragoonTransformationFeathersEffect14 implements Effect<EffectMan
   public short height_0c;
   public short clut_0e;
   public WsDragoonTransformationFeatherInstance70[] featherArray_10;
+  private GenericSpriteEffect24 cachedSprite;
+  private int cachedSpriteFlags;
 
   public WsDragoonTransformationFeathersEffect14(final int count) {
     this.count_00 = count;
@@ -45,40 +48,58 @@ public class WsDragoonTransformationFeathersEffect14 implements Effect<EffectMan
   @Method(0x8010d5b4L)
   public void render(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
     final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
-    final GenericSpriteEffect24 spriteEffect = new GenericSpriteEffect24(manager.params_10.flags_00, -this.width_0a / 2, -this.height_0c / 2, this.width_0a, this.height_0c, (this.v_08 & 0x100) >>> 4 | (this.u_06 & 0x3ff) >>> 6, this.clut_0e << 4 & 0x3ff, this.clut_0e >>> 6 & 0x1ff, (this.u_06 & 0x3f) * 4, this.v_08);
+    if(this.cachedSprite == null || this.cachedSpriteFlags != manager.params_10.flags_00) {
+      if(this.cachedSprite != null) {
+        this.cachedSprite.delete();
+      }
+      this.cachedSprite = new GenericSpriteEffect24(manager.params_10.flags_00, -this.width_0a / 2, -this.height_0c / 2, this.width_0a, this.height_0c, (this.v_08 & 0x100) >>> 4 | (this.u_06 & 0x3ff) >>> 6, this.clut_0e << 4 & 0x3ff, this.clut_0e >>> 6 & 0x1ff, (this.u_06 & 0x3f) * 4, this.v_08);
+      this.cachedSpriteFlags = manager.params_10.flags_00;
+    }
+    final GenericSpriteEffect24 spriteEffect = this.cachedSprite;
 
     final Vector3f translation = new Vector3f();
 
-    //LAB_8010d6c8
-    for(int i = 0; i < this.count_00; i++) {
-      final WsDragoonTransformationFeatherInstance70 feather = this.featherArray_10[i];
+    if(HdEffectSpriteLogger.ENABLED) {
+      HdEffectSpriteLogger.setSource("WsDragoonTransformationFeathersEffect14");
+    }
+    try {
+      //LAB_8010d6c8
+      for(int i = 0; i < this.count_00; i++) {
+        final WsDragoonTransformationFeatherInstance70 feather = this.featherArray_10[i];
 
-      if(feather.renderFeather_00) {
-        if(feather.r_38 == 0x7f && feather.g_39 == 0x7f && feather.b_3a == 0x7f) {
-          spriteEffect.r_14 = manager.params_10.colour_1c.x;
-          spriteEffect.g_15 = manager.params_10.colour_1c.y;
-          spriteEffect.b_16 = manager.params_10.colour_1c.z;
-        } else {
-          //LAB_8010d718
-          spriteEffect.r_14 = feather.r_38;
-          spriteEffect.g_15 = feather.g_39;
-          spriteEffect.b_16 = feather.b_3a;
+        if(feather.renderFeather_00) {
+          if(feather.r_38 == 0x7f && feather.g_39 == 0x7f && feather.b_3a == 0x7f) {
+            spriteEffect.r_14 = manager.params_10.colour_1c.x;
+            spriteEffect.g_15 = manager.params_10.colour_1c.y;
+            spriteEffect.b_16 = manager.params_10.colour_1c.z;
+          } else {
+            //LAB_8010d718
+            spriteEffect.r_14 = feather.r_38;
+            spriteEffect.g_15 = feather.g_39;
+            spriteEffect.b_16 = feather.b_3a;
+          }
+
+          //LAB_8010d73c
+          spriteEffect.scaleX_1c = manager.params_10.scale_16.x;
+          spriteEffect.scaleY_1e = manager.params_10.scale_16.y;
+          spriteEffect.angle_20 = feather.spriteAngle_6e;
+          translation.set(feather.translation_08).add(manager.params_10.trans_04);
+          spriteEffect.render(translation);
         }
-
-        //LAB_8010d73c
-        spriteEffect.scaleX_1c = manager.params_10.scale_16.x;
-        spriteEffect.scaleY_1e = manager.params_10.scale_16.y;
-        spriteEffect.angle_20 = feather.spriteAngle_6e;
-        translation.set(feather.translation_08).add(manager.params_10.trans_04);
-        spriteEffect.render(translation);
-        spriteEffect.delete();
+      }
+    } finally {
+      if(HdEffectSpriteLogger.ENABLED) {
+        HdEffectSpriteLogger.setSource(null);
       }
     }
   }
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
-
+    if(this.cachedSprite != null) {
+      this.cachedSprite.delete();
+      this.cachedSprite = null;
+    }
   }
 
   @Method(0x8010fa4cL)

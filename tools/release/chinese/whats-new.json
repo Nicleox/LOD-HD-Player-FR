@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.3.2-beta",
+    "zh": [
+      "高清战斗动作更流畅，攻击时的武器位置也更准确。",
+      "高清特效加入了更柔和的粒子和阴影、更流畅的轨迹，以及明亮战斗特效的泛光。",
+      "更新了达特在场景和战斗中的高清模型肤色及蜜金色头发。",
+      "修复了中文版黑城堡垃圾处理室乘坐升降机时游戏崩溃的问题。已有的游戏解包文件也会自动修复。"
+    ],
+    "tw": [
+      "高畫質戰鬥動作更流暢，攻擊時的武器位置也更準確。",
+      "高畫質特效加入了更柔和的粒子和陰影、更流暢的軌跡，以及明亮戰鬥特效的泛光。",
+      "更新了達特在場景和戰鬥中的高畫質模型膚色及蜜金色頭髮。",
+      "修正了中文版黑城堡垃圾處理室搭乘升降機時遊戲當掉的問題。既有的遊戲解包檔案也會自動修復。"
+    ],
+    "en": [
+      "Smoother HD battle animations, with improved weapon alignment during attacks.",
+      "Upgraded HD Effects add softer particles and shadows, smoother trails, and a bloom pass for bright battle effects.",
+      "Dart's HD field and battle models now use updated skin tones and honey-gold hair.",
+      "Fixed the crash when taking the Black Castle garbage room elevator. Existing extracted Chinese files are repaired automatically."
+    ]
+  },
+  {
     "version": "0.3.1-beta",
     "zh": [
       "高清战斗特效（默认开启）：Play HD 中的光晕、光束、光环和武器轨迹更清晰平滑，随时可在 HD Backgrounds 里关闭。",

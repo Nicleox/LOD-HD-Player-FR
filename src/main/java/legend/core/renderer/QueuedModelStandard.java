@@ -19,6 +19,7 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
   private float alpha;
   private boolean useTextureAlpha;
   private int spriteMode;
+  private int resolvedSpriteMode;
   private int spriteClutX;
   private int spriteClutY;
   private int spriteUsedClutMask;
@@ -76,6 +77,12 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     return this;
   }
 
+  /** Enables analytic untextured SDF rendering (negative {@link HdEffects} procedural mode). */
+  public QueuedModelStandard proceduralMode(final int mode) {
+    this.spriteMode = mode;
+    return this;
+  }
+
   /** Sets the 16-bit mask of CLUT indices referenced by visible pixels of a data-driven sprite shape. */
   public QueuedModelStandard spriteUsedClutMask(final int mask) {
     this.spriteUsedClutMask = mask;
@@ -90,6 +97,7 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     this.alpha = -1.0f;
     this.useTextureAlpha = false;
     this.spriteMode = 0;
+    this.resolvedSpriteMode = 0;
     this.spriteClutX = 0;
     this.spriteClutY = 0;
     this.spriteUsedClutMask = 0;
@@ -195,10 +203,46 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     this.geometryVariant = rounded ? 1 : -1;
   }
 
+  /** Restricts this queued draw to {@link HdEffects#proceduralPass()} ({@code true}) or its complement ({@code false}). */
+  public void proceduralVariant(final boolean procedural) {
+    this.geometryVariant = procedural ? 2 : -2;
+  }
+
+  @Override
+  public void useShader(final int modelIndex, final int discardMode) {
+    super.useShader(modelIndex, discardMode);
+    // Resolve once per pass so the blend state and shader share animated-palette and comparison fallbacks.
+    int spriteMode = this.spriteMode;
+    if(HdEffects.isMath() && spriteMode >= 2 && RENDERER != null) {
+      final int effClutX = this.clutOverride.x != 0.0f ? (int)this.clutOverride.x : (this.spriteClutX & 0x3f0);
+      final int effClutY = this.clutOverride.x != 0.0f ? (int)this.clutOverride.y : this.spriteClutY;
+      if(RENDERER.isClutAnimated(effClutX, effClutY)) {
+        spriteMode = 1;
+      }
+    }
+    this.resolvedSpriteMode = HdEffects.resolveSpriteMode(HdEffects.MODE, spriteMode, HdEffects.compareStep());
+  }
+
+  @Override
+  RenderApi.AdditiveBlend additiveBlend() {
+    return additiveBlend(this.resolvedSpriteMode);
+  }
+
+  static RenderApi.AdditiveBlend additiveBlend(final int resolvedMode) {
+    return switch(resolvedMode) {
+      // White Silver Dragon sparkle and glow, Star Children arrow stars.
+      case 4, 6, HdEffects.SHAPE_STAR -> RenderApi.AdditiveBlend.SCREEN;
+      default -> RenderApi.AdditiveBlend.ADD;
+    };
+  }
+
   @Override
   void render(@Nullable final Translucency translucency, final int layer) {
-    if(this.geometryVariant != 0 && (this.geometryVariant > 0) != HdEffects.geometryPass()) {
-      return;
+    if(this.geometryVariant != 0) {
+      final boolean active = Math.abs(this.geometryVariant) == 2 ? HdEffects.proceduralPass() : HdEffects.geometryPass();
+      if((this.geometryVariant > 0) != active) {
+        return;
+      }
     }
     if(translucency != null) {
       this.shaderOptions.translucency(translucency);
@@ -208,18 +252,9 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
 
     this.shaderOptions.alpha(this.alpha);
     this.shaderOptions.useTextureAlpha(this.useTextureAlpha);
-    int spriteMode = this.spriteMode;
-    if(HdEffects.isMath() && spriteMode >= 2 && RENDERER != null) {
-      final int effClutX = this.clutOverride.x != 0.0f ? (int)this.clutOverride.x : (this.spriteClutX & 0x3f0);
-      final int effClutY = this.clutOverride.x != 0.0f ? (int)this.clutOverride.y : this.spriteClutY;
-      if(RENDERER.isClutAnimated(effClutX, effClutY)) {
-        spriteMode = 1;
-      }
-    }
-    final int resolvedMode = HdEffects.resolveSpriteMode(HdEffects.MODE, spriteMode, HdEffects.compareStep());
-    this.shaderOptions.smoothSpriteMode(resolvedMode);
+    this.shaderOptions.smoothSpriteMode(this.resolvedSpriteMode);
     this.shaderOptions.spriteRect(this.spriteRect);
-    if(resolvedMode >= 100) {
+    if(this.resolvedSpriteMode >= 100) {
       this.shaderOptions.spriteUsedClutMask(this.spriteUsedClutMask);
     }
 

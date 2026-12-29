@@ -4,6 +4,7 @@ import legend.core.renderer.QueuedModelStandard;
 import legend.core.gte.MV;
 import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.EffectManagerParams;
+import legend.game.combat.hd.HdEffects;
 import legend.game.combat.types.BattleObject;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
@@ -58,10 +59,33 @@ public class PixelParticle extends ParticleEffectData98 {
           }
 
           //LAB_800fdf44
-          this.mv.transfer.set(ref.x + GPU.getOffsetX(), ref.y + GPU.getOffsetY(), (z + manager.params_10.z_22) * 4.0f);
-          RENDERER.queueOrthoModel(RENDERER.opaqueQuad, this.mv, QueuedModelStandard.class)
-            .translucency(Translucency.B_PLUS_F)
-            .colour(colour);
+          final float px = ref.x + GPU.getOffsetX();
+          final float py = ref.y + GPU.getOffsetY();
+          final float pz = (z + manager.params_10.z_22) * 4.0f;
+          if(!HdEffects.isMath() || HdEffects.FOUR_WAY) {
+            this.mv.identity();
+            this.mv.transfer.set(px, py, pz);
+            final QueuedModelStandard nativeDot = RENDERER.queueOrthoModel(RENDERER.opaqueQuad, this.mv, QueuedModelStandard.class)
+              .translucency(Translucency.B_PLUS_F)
+              .colour(colour);
+            if(HdEffects.FOUR_WAY) {
+              nativeDot.proceduralVariant(false);
+            }
+          }
+          if(HdEffects.isMath()) {
+            this.mv.identity();
+            this.mv.m00 = 3.2f;
+            this.mv.m11 = 3.2f;
+            this.mv.transfer.set(px + 0.5f, py + 0.5f, pz);
+            final QueuedModelStandard hdDot = RENDERER.queueOrthoModel(RENDERER.centredQuadOpaque, this.mv, QueuedModelStandard.class)
+              .translucency(Translucency.B_PLUS_F)
+              .colour(colour)
+              .proceduralMode(HdEffects.PROC_BOKEH_DOT)
+              .interpolateOrtho(this, inst);
+            if(HdEffects.FOUR_WAY) {
+              hdDot.proceduralVariant(true);
+            }
+          }
         }
       }
     }

@@ -29,7 +29,7 @@ final class ChineseNativeData {
 
   private static final int FILES = 113_406;
   private static final String NAMES_AND_SIZES_SHA = "6c9fd6c1a9006f51f7a0cf5ac3c0be7c574a5ec37251dce8d28d8ab563cdc8da";
-  private static final String CONTENTS_SHA = "238fa470405f715a6cd25a48d5107a01d8ae6186d046dbad451766e414b0ef55";
+  private static final String CONTENTS_SHA = "92a8c2018beb00c4f63d20f5b3578e3964ac6e0a8007939baf46f6dccaff6c77";
   private static final String EXECUTABLE_SHA = "b6873cd146d1385d36af67374468572205f535ac97bf9325f3f369a9f46defd6";
   private static final String COMBAT_SCRIPT_SHA = "0f24cd26638b67e658c206ed49bc9f8cc52f87197b021f427fcd9fb0c6fb836b";
   private static final String AGAIN = " To fix this, run Uninstall (your saves are kept), delete the extracted data folder, then run Setup with your four v1.0 Chinese discs.";
@@ -43,15 +43,32 @@ final class ChineseNativeData {
   private static final String SEWER_DOOR_FIXED_SHA = "b1f8f10a33372f9a370faa64712fcf2f2e82ed2c5b810dc883363e49fe655e6a";
   private static final int SEWER_DOOR_POINTER = 0x1a24;
 
-  /** Restores the size pointer of a script that is exactly the broken one. Anything else is left alone. */
+  static final List<String> GARBAGE_ROOM = List.of("SECT/DRGN21.BIN/597/1", "SECT/DRGN22.BIN/597/1");
+  private static final String GARBAGE_BROKEN_SHA = "6800e28101788489c363bf1c24f17e76f3b7946a0152da263b79436cd9ad6800";
+  private static final String GARBAGE_FIXED_SHA = "24f65427ea9506c96d25592157fd30c715306e27767cd5230c126ab34fee5d5c";
+
   static void repair(final Path root, final String name, final String brokenSha, final String fixedSha) throws IOException {
+    repair(root, name, brokenSha, fixedSha, data -> data[SEWER_DOOR_POINTER] = 7);
+  }
+
+  static void repairGarbageRoom(final Path root, final String name, final String brokenSha, final String fixedSha) throws IOException {
+    repair(root, name, brokenSha, fixedSha, data -> {
+      // The final four entries of the rebuilt table at 0x1840 must point to 0x998.
+      final var script = java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+      for(int entry = 12; entry < 16; entry++) {
+        script.putInt(0x1840 + entry * 4, (0x998 - 0x1840) / 4);
+      }
+    });
+  }
+
+  private static void repair(final Path root, final String name, final String brokenSha, final String fixedSha, final java.util.function.Consumer<byte[]> correction) throws IOException {
     final Path file = ReleaseFiles.member(root, name);
     if(!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || !ReleaseFiles.sha256(file).equals(brokenSha)) {
       return;
     }
 
     final byte[] data = Files.readAllBytes(file);
-    data[SEWER_DOOR_POINTER] = 7;
+    correction.accept(data);
     require(ReleaseFiles.sha256(data).equals(fixedSha), "Could not repair " + name);
 
     // Not next to the script, where a leftover would count as an extra file
@@ -73,6 +90,9 @@ final class ChineseNativeData {
     require(Files.isRegularFile(version, LinkOption.NOFOLLOW_LINKS) && Files.readString(version).strip().equals("5"), "The extracted files in " + root + " are out of date." + AGAIN);
     for(final String name : SEWER_DOOR) {
       repair(root, name, SEWER_DOOR_BROKEN_SHA, SEWER_DOOR_FIXED_SHA);
+    }
+    for(final String name : GARBAGE_ROOM) {
+      repairGarbageRoom(root, name, GARBAGE_BROKEN_SHA, GARBAGE_FIXED_SHA);
     }
     ReleaseFiles.verifiedMember(root, RetailNativeProfile.DART, RetailNativeProfile.DART_SHA);
     ReleaseFiles.verifiedMember(root, "player_combat_script", COMBAT_SCRIPT_SHA);

@@ -6,6 +6,7 @@ import legend.core.gte.MV;
 import legend.core.gte.ModelPart10;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.game.tmd.Renderer;
 import legend.game.tmd.TmdObjLoader;
@@ -14,6 +15,7 @@ import org.joml.Vector3f;
 
 import java.util.Arrays;
 
+import static legend.core.GameEngine.GPU;
 import static legend.core.GameEngine.GTE;
 import static legend.core.GameEngine.RENDERER;
 import static legend.game.Graphics.GsSetLightMatrix;
@@ -168,7 +170,7 @@ public class StarChildrenImpactEffect20 implements Effect<EffectManagerParams.Vo
             if(this.shockwaveObj == null) {
               this.shockwaveObj = TmdObjLoader.fromObjTable("Star Children shockwave" + i + ')', dobj.tmd_08);
             }
-            RENDERER.queueModel(this.shockwaveObj, this.modelTransforms, QueuedModelBattleTmd.class);
+            HdEffects.applyTmdEffect(RENDERER.queueModel(this.shockwaveObj, this.modelTransforms, QueuedModelBattleTmd.class), GPU, dobj.tmd_08);
           }
 
           //LAB_8010f5d0
@@ -179,7 +181,7 @@ public class StarChildrenImpactEffect20 implements Effect<EffectManagerParams.Vo
             if(this.explosionObj == null) {
               this.explosionObj = TmdObjLoader.fromObjTable("Star Children explosion" + i + ')', dobj.tmd_08);
             }
-            RENDERER.queueModel(this.explosionObj, this.modelTransforms, QueuedModelBattleTmd.class);
+            HdEffects.applyTmdEffect(RENDERER.queueModel(this.explosionObj, this.modelTransforms, QueuedModelBattleTmd.class), GPU, dobj.tmd_08);
           } else if(impact.animationFrame_a2 >= 11) {
             dobj.tmd_08 = impact.plumeObjTable_9c;
             Renderer.renderDobj2(dobj, false, 0x20);
@@ -187,7 +189,7 @@ public class StarChildrenImpactEffect20 implements Effect<EffectManagerParams.Vo
             if(this.plumeObj == null) {
               this.plumeObj = TmdObjLoader.fromObjTable("Star Children plume" + i + ')', dobj.tmd_08);
             }
-            RENDERER.queueModel(this.plumeObj, this.modelTransforms, QueuedModelBattleTmd.class);
+            HdEffects.applyTmdEffect(RENDERER.queueModel(this.plumeObj, this.modelTransforms, QueuedModelBattleTmd.class), GPU, dobj.tmd_08);
           }
 
           zShift_1f8003c4 = oldZShift;

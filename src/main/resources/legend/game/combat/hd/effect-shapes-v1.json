@@ -2,7 +2,36 @@
   "version": 1,
   "maxEntries": 256,
   "curveStops": 8,
-  "notes": "Data-driven flat sprite effect formulas. 3D parts now smooth by uploaded texture block and round quad rings instead of using per-face hashes or 3D formulas. excludedParts lists DEFF package character parts (faces, armour, hands) as { packageId, partIndex, objIndex (optional), reason } that must stay original.",
+  "notes": "Data-driven flat sprite effect formulas. 3D parts smooth by uploaded texture block and round quad rings instead of per-face hashes or 3D formulas. Only true verified radial/stripe shapes belong here (rejected a 16x16 stripe_v misfit that flattened round bokeh orbs). excludedParts lists DEFF package character parts (faces, armour, hands) as { packageId, partIndex, objIndex (optional), reason } that must stay original.",
   "excludedParts": [],
-  "shapes": []
+  "shapes": [
+    {
+      "name": "addition-radial-glow-48",
+      "ref": "Additions 48x48 radial glow (fit 0.954, worst 0.36)",
+      "width": 48,
+      "height": 48,
+      "hash": "0x1e6223dd93ea5d00",
+      "kind": "radial",
+      "center": [0.498, 0.507],
+      "maxRadius": 0.5,
+      "curve": [0.6796, 0.7156, 0.75, 0.6261, 0.3828, 0.1992, 0.0085, 0.0]
+    },
+    {
+      "name": "addition-death-radial-spikes-48",
+      "ref": "Additions and Monster Death 48x48 3-lobe starburst glow (fit 0.930, worst 0.46)",
+      "width": 48,
+      "height": 48,
+      "hash": "0x0eb15d35d2506bcf",
+      "kind": "radial_spikes",
+      "center": [0.496, 0.505],
+      "maxRadius": 0.5,
+      "spikes": {
+        "count": 3,
+        "amplitude": 0.1374,
+        "sharpness": 2,
+        "phaseDeg": -9.754
+      },
+      "curve": [0.455, 0.4096, 0.4905, 0.3834, 0.199, 0.1126, 0.0001, 0.0]
+    }
+  ]
 }

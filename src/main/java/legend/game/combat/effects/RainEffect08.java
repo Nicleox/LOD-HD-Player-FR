@@ -4,7 +4,10 @@ import legend.core.MathHelper;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
 import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.QuadBuilder;
+import legend.core.renderer.QueuedModelStandard;
 import legend.core.renderer.VertexOrder;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Math;
@@ -22,6 +25,7 @@ public class RainEffect08 implements Effect<EffectManagerParams.VoidType> {
   private final float displayWidthModifier;
 
   public Obj obj;
+  private Obj capsuleObj;
   public final Matrix4f transforms = new Matrix4f();
 
   public RainEffect08(final int count, final float displayWidthModifier) {
@@ -55,7 +59,7 @@ public class RainEffect08 implements Effect<EffectManagerParams.VoidType> {
     final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
     final RaindropEffect0c[] rainArray = this.raindropArray_04;
 
-    if(this.obj == null) {
+    if(this.obj == null && (!HdEffects.isMath() || HdEffects.FOUR_WAY)) {
       this.obj = new PolyBuilder("Rain effect", VertexOrder.TRIANGLE_STRIP)
         .addVertex(0.0f, 0.0f, 0.0f)
         .monochrome(0.0f)
@@ -65,6 +69,21 @@ public class RainEffect08 implements Effect<EffectManagerParams.VoidType> {
         .addVertex(1.0f, 1.0f, 0.0f)
         .build();
     }
+    if(this.capsuleObj == null && HdEffects.isMath()) {
+      this.capsuleObj = new QuadBuilder("Rain effect capsule")
+        .pos(-0.5f, 0.0f, 0.0f)
+        .size(1.0f, 1.0f)
+        .monochrome(0, 0.0f)
+        .monochrome(2, 0.0f)
+        .monochrome(1, 1.0f)
+        .monochrome(3, 1.0f)
+        .build();
+    }
+
+    final Translucency translucency = Translucency.of(manager.params_10.flags_00 >>> 28 & 0x3);
+    final float cr = manager.params_10.colour_1c.x / 255.0f;
+    final float cg = manager.params_10.colour_1c.y / 255.0f;
+    final float cb = manager.params_10.colour_1c.z / 255.0f;
 
     //LAB_80108e84
     for(int i = 0; i < this.count_00; i++) {
@@ -73,9 +92,23 @@ public class RainEffect08 implements Effect<EffectManagerParams.VoidType> {
         final float offsetY = GPU.getOffsetY() - 128;
         rainArray[i].pos0_02.add(offsetX, offsetY);
         rainArray[i].pos1_06.add(offsetX, offsetY);
-        RENDERER.queueLine(this.obj, this.transforms, 120.0f, rainArray[i].pos1_06, rainArray[i].pos0_02)
-          .translucency(Translucency.of(manager.params_10.flags_00 >>> 28 & 0x3))
-          .colour(manager.params_10.colour_1c.x / 255.0f, manager.params_10.colour_1c.y / 255.0f, manager.params_10.colour_1c.z / 255.0f);
+        if(this.obj != null) {
+          final QueuedModelStandard nativeDrop = RENDERER.queueLine(this.obj, this.transforms, 120.0f, rainArray[i].pos1_06, rainArray[i].pos0_02)
+            .translucency(translucency)
+            .colour(cr, cg, cb);
+          if(HdEffects.FOUR_WAY) {
+            nativeDrop.proceduralVariant(false);
+          }
+        }
+        if(this.capsuleObj != null) {
+          final QueuedModelStandard hdDrop = RENDERER.queueLine(this.capsuleObj, this.transforms, 120.0f, rainArray[i].pos1_06, rainArray[i].pos0_02, 2.2f)
+            .translucency(translucency)
+            .colour(cr, cg, cb)
+            .proceduralMode(HdEffects.PROC_CAPSULE_STREAK);
+          if(HdEffects.FOUR_WAY) {
+            hdDrop.proceduralVariant(true);
+          }
+        }
         rainArray[i].pos0_02.sub(offsetX, offsetY);
         rainArray[i].pos1_06.sub(offsetX, offsetY);
       }
@@ -89,6 +122,10 @@ public class RainEffect08 implements Effect<EffectManagerParams.VoidType> {
     if(this.obj != null) {
       this.obj.delete();
       this.obj = null;
+    }
+    if(this.capsuleObj != null) {
+      this.capsuleObj.delete();
+      this.capsuleObj = null;
     }
   }
 }

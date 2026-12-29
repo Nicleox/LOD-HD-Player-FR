@@ -47,6 +47,8 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
   /** Smooth battles trial: blends the body, the bow and the string between ticks. Created on the first tick that is drawn more than once. */
   private HdPoseBlend poseBlend;
   private float[] palette;
+  private NextTickPose nextPose;
+  private float[] nextPalette;
   private legend.core.renderer.QueuedModelStandard bodyQueued;
   private final MV blendRoot = new MV();
   private final Matrix4f blendedBodyWorld = new Matrix4f();
@@ -287,7 +289,7 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
       }
     }
     if(tint == null) {
-      this.recordPoseBlend(queued, bowQueued);
+      this.recordPoseBlend(queued, bowQueued, model);
     } else if(this.poseBlend != null) {
       this.poseBlend.forget();
     }
@@ -332,7 +334,7 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
   }
 
   /** Smooth battles trial: hands this tick's pose to the blender, which draws the in-between frames. The bow follows the holding hand and its string is rebuilt for each frame. */
-  private void recordPoseBlend(final legend.core.renderer.QueuedModelStandard queued, final boolean bowDrawn) {
+  private void recordPoseBlend(final legend.core.renderer.QueuedModelStandard queued, final boolean bowDrawn, final Model124 model) {
     if(!RENDERER.isInterpolating() || !this.blendsPose()) {
       if(this.poseBlend != null) {
         this.poseBlend.forget();
@@ -430,7 +432,32 @@ final class RigBowBattleHdModel implements HdBattleBody.SceneBody {
       }
     }
 
-    this.poseBlend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, bowDrawn ? this.bow.drawnWorld() : null, bowDrawn && this.holding ? this.holdJoints[1] : -1);
+    if(NextTickPose.ENABLED) {
+      final boolean canForward = this.live == null && this.skin.canSolveOnly();
+      float[] lookahead = null;
+      Matrix4f predictedBow = null;
+      if(canForward) {
+        if(this.nextPose == null) {
+          this.nextPose = new NextTickPose();
+        }
+        if(this.nextPose.predict(model)) {
+          if(this.nextPalette == null) {
+            this.nextPalette = new float[this.skin.joints() * 21];
+          }
+          this.skin.solve(this.nextPose.scratch());
+          this.skin.capturePalette(this.nextPalette);
+          if(bowDrawn && this.holding) {
+            predictedBow = this.bow.predictBow(this.nextPose.scratch(), this.palm());
+          }
+          if(!bowDrawn || predictedBow != null) lookahead = this.nextPalette;
+        }
+      }
+      this.poseBlend.recordForward(RENDERER.interpolationTick() + 1, this.palette, lookahead, this.world,
+        bowDrawn ? this.bow.drawnWorld() : null, bowDrawn && this.holding ? this.holdJoints[1] : -1, model.keyframes_90, canForward,
+        predictedBow, this.palmPoint);
+    } else {
+      this.poseBlend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, bowDrawn ? this.bow.drawnWorld() : null, bowDrawn && this.holding ? this.holdJoints[1] : -1);
+    }
     RENDERER.addPoseBlender(this.poseBlend);
   }
 

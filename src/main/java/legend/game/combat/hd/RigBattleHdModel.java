@@ -103,6 +103,8 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
   /** Smooth battles trial (see {@link HdPoseBlend}); created on the first tick that is drawn more than once */
   private HdPoseBlend poseBlend;
   private float[] palette;
+  private NextTickPose nextPose;
+  private float[] nextPalette;
   private legend.core.renderer.QueuedModelStandard bodyQueued;
   private final MV blendRoot = new MV();
   private final Matrix4f blendedBodyWorld = new Matrix4f();
@@ -366,7 +368,9 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
   }
 
   private void victoryHand(final FieldPartyRigSkin rig, final Matrix3f[] mappings, final Model124 model) {
-    if(this.victoryOwner == null || this.victoryOwner.model_148 != model || this.holding && this.holder == 1) {
+    final boolean matchesOwner = this.victoryOwner != null
+      && (this.victoryOwner.model_148 == model || this.nextPose != null && this.nextPose.scratch() == model);
+    if(!matchesOwner || this.holding && this.holder == 1) {
       return;
     }
     final float weight = victoryWeight(this.charId, this.victoryOwner.loadingAnimIndex_26e,
@@ -520,7 +524,7 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
       if(tint != null) HdBattleBody.sceneColour(weapon, flags, tint, false);
     }
     final long profileRecord = legend.core.renderer.BattleProfile.start();
-    if(tint == null) this.recordPoseBlend(queued, this.spear != null && propVisible);
+    if(tint == null) this.recordPoseBlend(queued, this.spear != null && propVisible, model, capture);
     else if(this.poseBlend != null) this.poseBlend.forget();
     if(deferUpload) {
       this.poseBlend.deferUpload();
@@ -572,7 +576,7 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
   }
 
   /** Smooth battles trial: hands this tick's final pose to the blender, which draws the in-between frames of the tick */
-  private void recordPoseBlend(final legend.core.renderer.QueuedModelStandard queued, final boolean weaponDrawn) {
+  private void recordPoseBlend(final legend.core.renderer.QueuedModelStandard queued, final boolean weaponDrawn, final Model124 model, final boolean capture) {
     if(!RENDERER.isInterpolating() || !this.blendsPose() || this.spear != null && weaponDrawn && !this.spear.canBlend()) {
       if(this.poseBlend != null) {
         this.poseBlend.forget();
@@ -654,7 +658,46 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
     this.bodyQueued = queued;
     this.skin.capturePalette(this.palette);
     final boolean weapon = this.spear != null && weaponDrawn;
-    this.poseBlend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, weapon ? this.spear.drawnWorld() : null, weapon ? this.holderHandJoint() : -1);
+    if(NextTickPose.ENABLED) {
+      final boolean canForward = this.live == null && !capture && !TELEMETRY && this.skin.canSolveOnly()
+        && (this.replay == null || !this.replay.hasWorldWeaponOrRootShift(model));
+      float[] lookahead = null;
+      Matrix4f predictedWeapon = null;
+      if(canForward) {
+        if(this.nextPose == null) {
+          this.nextPose = new NextTickPose();
+        }
+        if(this.nextPose.predict(model) && (!weapon || this.holding && this.closestHolder(this.nextPose.scratch()) == this.holder)) {
+          if(this.nextPalette == null) {
+            this.nextPalette = new float[this.skin.joints() * 21];
+          }
+          final Model124 predicted = this.nextPose.scratch();
+          final float currentReach = this.handRelReach;
+          try {
+            if(this.replay != null) {
+              this.handRelReach = this.replay.handRelativeWeight(predicted, this.holderHandJoint());
+            }
+            this.skin.solve(predicted);
+            this.skin.capturePalette(this.nextPalette);
+            if(weapon) {
+              predictedWeapon = this.spear.predictCarried(predicted, this.palm());
+              if(this.replay != null) {
+                this.replay.predictWeapon(predicted, this.skin, this.root, predictedWeapon, this.holderHandJoint());
+              }
+            }
+          } finally {
+            this.handRelReach = currentReach;
+            this.skin.solve(model);
+          }
+          lookahead = this.nextPalette;
+        }
+      }
+      this.poseBlend.recordForward(RENDERER.interpolationTick() + 1, this.palette, lookahead, this.world,
+        weapon ? this.spear.drawnWorld() : null, weapon ? this.holderHandJoint() : -1, model.keyframes_90, canForward,
+        predictedWeapon, weapon && this.holding ? this.palmPoint[this.holder] : null);
+    } else {
+      this.poseBlend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, weapon ? this.spear.drawnWorld() : null, weapon ? this.holderHandJoint() : -1);
+    }
     RENDERER.addPoseBlender(this.poseBlend);
   }
 
@@ -693,6 +736,11 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
 
   /** Per frame: the hand whose native part is closer to the native shaft holds the spear (with hysteresis). Hand centroids come from the native hand parts' own vertices (the part origins are not the palms). */
   private void chooseHolder(final Model124 model) {
+    this.holder = this.closestHolder(model);
+    HdBattleProp.noteHolder(this.holder);
+  }
+
+  private int closestHolder(final Model124 model) {
     final Matrix4f part = this.spear.partWorld(model);
     final Vector3f axis = this.spear.shaftAxisWorld(model);
     final Vector3f onShaft = this.spear.shaftPointWorld(part);
@@ -712,10 +760,7 @@ final class RigBattleHdModel implements HdBattleBody.SceneBody {
       distance[side] = d.fma(-d.dot(axis), axis).length();
     }
     final int other = 1 - this.holder;
-    if(distance[other] + SWITCH_MARGIN < distance[this.holder]) {
-      this.holder = other;
-    }
-    HdBattleProp.noteHolder(this.holder);
+    return distance[other] + SWITCH_MARGIN < distance[this.holder] ? other : this.holder;
   }
 
   private Vector3f jointPoint(final int slot) {

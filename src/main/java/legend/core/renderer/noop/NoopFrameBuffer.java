@@ -16,4 +16,8 @@ public class NoopFrameBuffer implements FrameBuffer {
   public void bind() {
 
   }
+
+  @Override
+  public void copyDepthTo(final FrameBuffer destination, final int width, final int height) {
+  }
 }
