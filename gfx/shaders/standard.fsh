@@ -105,6 +105,13 @@ vec3 radialRamp5(
   return c;
 }
 
+// Unit peak keeps the authored flare centre. The wider tail scatters light off axis.
+float opticalGlow(float distanceFromAxis, float coreWidth, float haloWidth) {
+  float core = distanceFromAxis / coreWidth;
+  float wing = distanceFromAxis / haloWidth;
+  return 0.8 * exp(-core * core) + 0.2 / (1.0 + wing * wing);
+}
+
 float flareRay(vec2 p, float angleRad, float len, float baseW, float pxSize, float taperPow, float acrossPow) {
   float ca = cos(angleRad);
   float sa = sin(angleRad);
@@ -354,7 +361,7 @@ vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxX, float pxDiagLong
                + flareRay(d, 315.0 * deg, 0.57, 0.050, pxSize, 0.22, 1.38) * 1.30;
     // Four-point white sparkle. Diffuse a fraction of the ray energy around each diagonal.
     float across = abs(abs(d.x) - abs(d.y)) * 0.70710678;
-    float halo = exp(-80.0 * across * across) * (1.0 - smoothstep(0.08, 0.56, r4));
+    float halo = opticalGlow(across, 0.105, 0.16) * (1.0 - smoothstep(0.08, 0.56, r4));
     return clamp((rgb + vec3(0.88 * rays + 0.16 * halo)) * r4m, 0.0, 1.0);
   }
   if(shape == 6) {
@@ -364,7 +371,9 @@ vec3 evalMathShape(int shape, vec2 uv, float pxSize, float pxX, float pxDiagLong
       vec3(0.650), 0.330,
       vec3(0.420), 0.405,
       vec3(0.000), 0.478);
-    return clamp(rgb * qm, 0.0, 1.0);
+    // Retain the authored radial ramp and taper the scattered light before the quad edge.
+    vec3 glow = vec3(0.965 * opticalGlow(r, 0.31, 0.37));
+    return clamp(mix(rgb, glow, 0.18) * qm, 0.0, 1.0);
   }
   if(shape == 9 || shape == 14) {
     bool isPink = shape == 9;
@@ -647,7 +656,19 @@ void main() {
         discard;
       }
 
+      // Filter emitted colour in linear light. Coverage remains a separate PS1 blend weight.
+      // Subtractive and half-blended surfaces keep their original palette response.
+      bool emitted = sampleHasStp && (translucencyMode == 2 || translucencyMode == 4);
+      if(emitted) {
+        c00.rgb = pow(c00.rgb, vec3(2.2));
+        c10.rgb = pow(c10.rgb, vec3(2.2));
+        c01.rgb = pow(c01.rgb, vec3(2.2));
+        c11.rgb = pow(c11.rgb, vec3(2.2));
+      }
       vec3 rgbSum = c00.rgb * (w00 * cov00) + c10.rgb * (w10 * cov10) + c01.rgb * (w01 * cov01) + c11.rgb * (w11 * cov11);
+      if(emitted) {
+        rgbSum = pow(rgbSum / coverage, vec3(1.0 / 2.2)) * coverage;
+      }
       bool isAdditive = sampleHasStp && (translucencyMode == 2 || translucencyMode == 3 || translucencyMode == 4);
       texColour.rgb = isAdditive ? rgbSum : (rgbSum / coverage);
       texColour.a = sampleHasStp ? (1.0 / 31.0) : 0.0;

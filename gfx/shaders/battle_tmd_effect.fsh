@@ -243,7 +243,19 @@ void main() {
         discard;
       }
 
+      // Filter emitted colour in linear light. Coverage remains a separate PS1 blend weight.
+      // Subtractive and half-blended surfaces keep their original palette response.
+      bool emitted = (translucencyMode == 2 || translucencyMode == 4);
+      if(emitted) {
+        c00.rgb = pow(c00.rgb, vec3(2.2));
+        c10.rgb = pow(c10.rgb, vec3(2.2));
+        c01.rgb = pow(c01.rgb, vec3(2.2));
+        c11.rgb = pow(c11.rgb, vec3(2.2));
+      }
       vec3 rgbSum = c00.rgb * (w00 * cov00) + c10.rgb * (w10 * cov10) + c01.rgb * (w01 * cov01) + c11.rgb * (w11 * cov11);
+      if(emitted) {
+        rgbSum = pow(rgbSum / coverage, vec3(1.0 / 2.2)) * coverage;
+      }
       bool isAdditive = translucencyMode == 2 || translucencyMode == 3 || translucencyMode == 4;
       // Retain nearest-pixel ownership and the original texture. Feather the inside of
       // translucent cutouts where the old bilinear filter stopped at half intensity.
