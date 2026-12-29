@@ -392,6 +392,8 @@ public class RenderEngine {
   private final Texture[] renderTextures = new Texture[RENDER_BUFFER_COUNT];
   private Texture depthTexture;
   private OpaqueDepthCopy opaqueDepthCopy;
+  private final HdrPipeline hdrPipeline = new HdrPipeline();
+  private boolean hdrActive;
   private boolean depthRequested;
   private boolean depthAvailable;
   private int renderBufferIndex;
@@ -587,6 +589,11 @@ public class RenderEngine {
   /** The number of the tick being drawn. It changes each time the game ticks while interpolating. */
   public long interpolationTick() {
     return this.interpolator.tick();
+  }
+
+  /** True when the current tick triggered a camera cut (suppresses camera and 2D ortho particle blending). */
+  public boolean isCameraCut() {
+    return this.interpolator.isCameraCut();
   }
 
   /** True while the current tick is being drawn several times */
@@ -855,6 +862,7 @@ public class RenderEngine {
   }
 
   public void delete() {
+    this.hdrPipeline.delete();
     this.releaseOpaqueDepth();
     ShaderManager.delete();
     Obj.setShouldLog(false);
@@ -1138,13 +1146,21 @@ public class RenderEngine {
           this.battleTmdShaderOptions.battleColour(battle._800c6930.colour_00);
         }
 
-        this.renderBuffers[this.renderBufferIndex].bind();
-
         if(this.frameSkipIndex == 0) {
-          this.api.clear(true, false, false);
-
           // Adapted from qmqz/Limitless-Dragoon, tag release-1.0 (tip commit a0ce1c3d), AGPL-3.0 (see above)
           HdEffects.setCompareStep(this.interpolator.frameIndex());
+          final boolean hdrWanted = HdEffects.isMath()
+            && (!HdEffects.FOUR_WAY || HdEffects.proceduralPass())
+            && currentEngineState_8004dd04 instanceof Battle
+            && this.api instanceof legend.core.renderer.opengl.GlApi;
+          this.hdrActive = hdrWanted && this.hdrPipeline.ensureReady(this.api, this.renderWidth, this.renderHeight, this.depthTexture);
+          if(this.hdrActive) {
+            this.hdrPipeline.bindScene();
+          } else {
+            this.renderBuffers[this.renderBufferIndex].bind();
+          }
+
+          this.api.clear(true, false, false);
           this.interpolator.apply(this.mainBatch, this.camera3d);
           this.flushDeferredUploads();
 
@@ -1157,6 +1173,10 @@ public class RenderEngine {
           }
 
           this.renderBatch(this.mainBatch);
+          if(this.hdrActive) {
+            this.hdrPipeline.resolve(this.api, postQuad, this.renderBuffers[this.renderBufferIndex], this.renderWidth, this.renderHeight);
+            this.hdrActive = false;
+          }
           BattleProfile.gpuEnd();
           BattleProfile.add(BattleProfile.RENDER, profileRender);
 
@@ -1168,6 +1188,9 @@ public class RenderEngine {
 
           // The game reads the camera while ticking, so it must never see a blended one
           this.interpolator.restoreCamera(this.mainBatch, this.camera3d);
+        } else {
+          this.hdrActive = false;
+          this.renderBuffers[this.renderBufferIndex].bind();
         }
 
         this.api.wireframe(false);
@@ -1454,7 +1477,7 @@ public class RenderEngine {
       if(this.opaqueDepthCopy == null) {
         this.opaqueDepthCopy = OpaqueDepthCopy.create(this.api, this.depthTexture);
       }
-      this.opaqueDepthCopy.capture(this.renderBuffers[this.renderBufferIndex]);
+      this.opaqueDepthCopy.capture(this.hdrActive ? this.hdrPipeline.sceneFbo() : this.renderBuffers[this.renderBufferIndex]);
       this.depthAvailable = true;
     }
 
@@ -1559,7 +1582,7 @@ public class RenderEngine {
           }
 
           if(entry.shouldRender(Translucency.B_PLUS_F, layer)) {
-            this.api.additiveBlend(entry.additiveBlend());
+            this.api.additiveBlend(this.hdrActive ? RenderApi.AdditiveBlend.ADD : entry.additiveBlend());
             entry.render(Translucency.B_PLUS_F, layer);
           }
 
@@ -1908,6 +1931,7 @@ public class RenderEngine {
       this.renderTextures[i].persistent = true;
     }
 
+    this.hdrPipeline.releaseTargets();
     this.releaseOpaqueDepth();
     if(this.depthTexture != null) {
       this.depthTexture.delete();

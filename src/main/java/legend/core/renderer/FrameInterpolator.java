@@ -30,6 +30,9 @@ public class FrameInterpolator {
   /** Movement above these limits is never blended */
   static final float WORLD_JUMP_MAX = 3000.0f;
   static final float ANGLE_JUMP_MAX = Math.toRadians(45.0f);
+  /** Screen-space (x, y) jump limits for opted-in ortho-pool 2D battle particles (excludes depth Z). */
+  static final float ORTHO_SCREEN_JUMP = 100.0f;
+  static final float ORTHO_SCREEN_JUMP_MAX = 160.0f;
   /** In between those limits, movement is a jump if it's this many times faster than it was during the last tick */
   private static final float JUMP_ACCELERATION = 3.0f;
 
@@ -91,6 +94,11 @@ public class FrameInterpolator {
   /** The tick that is being drawn. Changes each time a tick has been captured. */
   public long tick() {
     return this.tick;
+  }
+
+  /** True when the current tick triggered a camera cut (suppresses camera and 2D ortho particle blending). */
+  public boolean isCameraCut() {
+    return this.cameraCut;
   }
 
   /** The number of frames that this tick is drawn as (1 if nothing is blended) */
@@ -250,8 +258,15 @@ public class FrameInterpolator {
 
       if(old != null && old.size() == this.current.get(blend.group).size()) {
         blend.from = old.get(blend.index);
-        blend.to.motion = blend.to.pose.translation.distance(blend.from.pose.translation);
-        blend.jumped = jumped(blend.to.motion, blend.from.motion, WORLD_JUMP, WORLD_JUMP_MAX);
+        if(orthoOnly) {
+          final float dx = blend.to.pose.translation.x - blend.from.pose.translation.x;
+          final float dy = blend.to.pose.translation.y - blend.from.pose.translation.y;
+          blend.to.motion = (float)java.lang.Math.hypot(dx, dy);
+          blend.jumped = this.cameraCut || jumped(blend.to.motion, blend.from.motion, ORTHO_SCREEN_JUMP, ORTHO_SCREEN_JUMP_MAX);
+        } else {
+          blend.to.motion = blend.to.pose.translation.distance(blend.from.pose.translation);
+          blend.jumped = jumped(blend.to.motion, blend.from.motion, WORLD_JUMP, WORLD_JUMP_MAX);
+        }
         this.blends.set(kept++, blend);
       }
     }

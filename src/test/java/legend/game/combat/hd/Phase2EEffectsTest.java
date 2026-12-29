@@ -94,11 +94,64 @@ class Phase2EEffectsTest {
     buf.delete();
     buf.begin();
     buf.vertex(100.0f, 120.0f, 3.0f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f);
-    assertNotNull(buf.upload());
+    assertNotNull(buf.upload(1L, false));
     buf.blendSubframe(0.1f);
     assertEquals(100.0f, captured[0][0], 1e-6f);
     assertEquals(120.0f, captured[0][1], 1e-6f);
+
+    // Continuous tick 2 with 15 px move blends smoothly.
+    buf.begin();
+    buf.vertex(115.0f, 120.0f, 3.0f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f);
+    assertNotNull(buf.upload(2L, false));
+    buf.blendSubframe(0.5f);
+    assertEquals(107.5f, captured[0][0], 1e-6f);
+
+    // Skipped tick (2 -> 4) must snap instead of blending across the gap.
+    buf.begin();
+    buf.vertex(130.0f, 120.0f, 3.0f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f);
+    assertNotNull(buf.upload(4L, false));
+    buf.blendSubframe(0.5f);
+    assertEquals(130.0f, captured[0][0], 1e-6f);
+
+    // Camera cut on continuous tick (4 -> 5) must snap.
+    buf.begin();
+    buf.vertex(140.0f, 120.0f, 3.0f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f);
+    assertNotNull(buf.upload(5L, true));
+    buf.blendSubframe(0.5f);
+    assertEquals(140.0f, captured[0][0], 1e-6f);
+
+    // 150 px screen jump (> 120 px limit) on continuous tick (5 -> 6) must snap.
+    buf.begin();
+    buf.vertex(290.0f, 120.0f, 3.0f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f);
+    assertNotNull(buf.upload(6L, false));
+    buf.blendSubframe(0.25f);
+    assertEquals(290.0f, captured[0][0], 1e-6f);
     buf.delete();
+  }
+
+  @Test
+  void hdrShadersEnforceZeroBloomOnSdrAndDarkSafety() throws IOException {
+    final String down = Files.readString(Path.of("gfx/shaders/hdr_bloom_down.fsh"));
+    assertTrue(down.contains("clamp(max(c, vec3(0.0)), vec3(0.0), vec3(12.0))"));
+    assertTrue(down.contains("extractEmissive(sum)"));
+
+    final String up = Files.readString(Path.of("gfx/shaders/hdr_bloom_up.fsh"));
+    assertTrue(up.contains("sum / 12.0"));
+
+    final String tonemap = Files.readString(Path.of("gfx/shaders/hdr_tonemap.fsh"));
+    assertTrue(tonemap.contains("const float knee = 0.85;"));
+    assertTrue(tonemap.contains("max(texture(hdrScene, vertUv).rgb, vec3(0.0))"));
+    assertTrue(tonemap.contains("tonemapIdentityShoulder(hdr)"));
+
+    final String engine = Files.readString(Path.of("src/main/java/legend/core/renderer/RenderEngine.java"));
+    assertTrue(engine.contains("this.hdrActive ? RenderApi.AdditiveBlend.ADD : entry.additiveBlend()"),
+      "GL_RGBA16F must use linear ADD so GL_ONE_MINUS_DST_COLOR cannot turn negative when dst > 1.0");
+
+    final String hdr = Files.readString(Path.of("src/main/java/legend/core/renderer/HdrPipeline.java"));
+    assertTrue(hdr.contains("this.tonemapOptions.hdrScene.set(0);"));
+    assertTrue(hdr.contains("this.tonemapOptions.bloomTex.set(1);"));
+    assertTrue(!hdr.contains("shader.uniformInt(\"bloomTex\").set("),
+      "sampler uniforms must be bound after shader.use(), never inside the ShaderType factory lambda");
   }
 
   @Test
@@ -126,6 +179,7 @@ class Phase2EEffectsTest {
     assertTrue(interp.contains("this.capturePool(batch.modelPool, false);"));
     assertTrue(interp.contains("this.capturePool(batch.orthoPool, true);"));
     assertTrue(interp.contains("orthoOnly && !model.interpolateOrtho"));
+    assertTrue(interp.contains("blend.jumped = this.cameraCut || jumped(blend.to.motion, blend.from.motion, ORTHO_SCREEN_JUMP, ORTHO_SCREEN_JUMP_MAX);"));
 
     assertTrue(Files.readString(Path.of("src/main/java/legend/game/combat/particles/PixelParticle.java")).contains(".interpolateOrtho("));
     assertTrue(Files.readString(Path.of("src/main/java/legend/game/combat/effects/AdditionSparksEffect08.java")).contains(".interpolateOrtho("));

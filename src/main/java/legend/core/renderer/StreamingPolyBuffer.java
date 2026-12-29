@@ -43,8 +43,9 @@ public final class StreamingPolyBuffer {
   private float[] currVertices = new float[0];
   private int prevVertexCount;
   private int currVertexCount;
+  private long lastUploadTick = Long.MIN_VALUE;
   private boolean blendReady;
-  private static final float SUBFRAME_JUMP_LIMIT = 300.0f;
+  private static final float SUBFRAME_JUMP_LIMIT = 120.0f;
 
   public StreamingPolyBuffer(final String name, final VertexOrder vertexOrder, @Nullable final Translucency translucency) {
     this(name, vertexOrder, translucency, RENDERER::api);
@@ -213,21 +214,40 @@ public final class StreamingPolyBuffer {
     this.blendReady = false;
   }
 
+  /** Clears subframe blending history (e.g. when an effect emits no vertices on a tick). */
+  public void resetSubframeBlend() {
+    this.prevVertexCount = 0;
+    this.currVertexCount = 0;
+    this.lastUploadTick = Long.MIN_VALUE;
+    this.blendReady = false;
+  }
+
   /** Uploads current vertex data to the GPU buffer, reusing the existing VAO/VBO when capacity suffices. */
   @Nullable
   public MeshObj upload() {
+    return this.upload(Long.MIN_VALUE, false);
+  }
+
+  /**
+   * Uploads current vertex data with explicit tick continuity and camera-cut tracking so skipped ticks
+   * or camera cuts snap cleanly instead of blending across stale endpoints.
+   */
+  @Nullable
+  public MeshObj upload(final long tick, final boolean cameraCut) {
     if(this.vertexCount == 0) {
       return null;
     }
     if(this.subframeBlendEnabled) {
       final int floatCount = this.vertexCount * VERTEX_SIZE;
+      final boolean continuousTick = tick == Long.MIN_VALUE || (this.lastUploadTick != Long.MIN_VALUE && tick == this.lastUploadTick + 1);
       final float[] swap = this.prevVertices;
       this.prevVertices = this.currVertices;
       this.prevVertexCount = this.currVertexCount;
       this.currVertices = swap.length >= floatCount ? swap : new float[this.capacityVertices * VERTEX_SIZE];
       System.arraycopy(this.vertices, 0, this.currVertices, 0, floatCount);
       this.currVertexCount = this.vertexCount;
-      this.blendReady = this.prevVertexCount == this.currVertexCount && this.prevVertexCount > 0;
+      this.blendReady = !cameraCut && continuousTick && this.prevVertexCount == this.currVertexCount && this.prevVertexCount > 0;
+      this.lastUploadTick = tick;
     }
     if(this.obj == null || this.mesh == null) {
       final Mesh m = this.apiSupplier.get().makeMesh(
@@ -267,8 +287,6 @@ public final class StreamingPolyBuffer {
       this.mesh = null;
     }
     this.vertexCount = 0;
-    this.prevVertexCount = 0;
-    this.currVertexCount = 0;
-    this.blendReady = false;
+    this.resetSubframeBlend();
   }
 }
