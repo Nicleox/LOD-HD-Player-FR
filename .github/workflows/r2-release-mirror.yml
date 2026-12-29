@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to mirror (e.g. v0.2.1)"
+        description: "Release tag to mirror (e.g. v0.3.1-beta)"
         required: true
         type: string
 
@@ -31,7 +31,17 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
+          ENDPOINT="https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+
           aws s3 cp ./release-assets/ \
             "s3://legendofdragoonchinahd/releases/${TAG}/" \
             --recursive \
-            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+            --endpoint-url "$ENDPOINT"
+
+          WIN_ZIP=$(find ./release-assets -maxdepth 1 -name '*-win64.zip' -print -quit)
+          if [ -n "$WIN_ZIP" ]; then
+            aws s3 cp "$WIN_ZIP" \
+              "s3://legendofdragoonchinahd/releases/latest/LOD-HD-Player-Chinese-win64.zip" \
+              --cache-control "no-cache" \
+              --endpoint-url "$ENDPOINT"
+          fi
