@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.3.1-beta",
+    "zh": [
+      "高清战斗特效（默认开启）：Play HD 中的光晕、光束、光环和武器轨迹更清晰平滑，随时可在 HD Backgrounds 里关闭。",
+      "新增 120 FPS（实验性）战斗选项，默认关闭。需要 120 Hz 屏幕和较快的电脑。",
+      "战斗按键会在每一游戏步前读取，减少战斗和连击技的按键延迟。"
+    ],
+    "tw": [
+      "高畫質戰鬥特效（預設開啟）：Play HD 中的光暈、光束、光環和武器軌跡更清晰平滑，隨時可在 HD Backgrounds 裡關閉。",
+      "新增 120 FPS（實驗性）戰鬥選項，預設關閉。需要 120 Hz 螢幕和較快的電腦。",
+      "戰鬥按鍵會在每一遊戲步前讀取，減少戰鬥和追加技的按鍵延遲。"
+    ],
+    "en": [
+      "HD Effects in battle (on by default): sharper, smoother glows, beams, rings and weapon trails in Play HD; turn off anytime in HD Backgrounds.",
+      "New 120 FPS (Experimental) battles option in HD Backgrounds, off by default. Needs a 120 Hz screen and a fast PC.",
+      "Battle button presses are read right before each game step, reducing input delay in battles and additions."
+    ]
+  },
+  {
     "version": "0.3.0-beta",
     "zh": [
       "七位龙骑士有了高清模型：达特、拉威兹、阿尔巴特、罗丝、米兰达、席娜和梅尔，战斗和龙骑士剧情里都能看到。康哥尔、哈谢尔和神龙王龙骑士暂时保留原版模型。",

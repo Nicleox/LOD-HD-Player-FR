@@ -8,10 +8,10 @@
   <img alt="LOD HD Player, Chinese edition" src="assets/chinese/banner-dark-en.jpg" width="100%" />
 </picture>
 
-<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.0 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a></sub><br />
+<sub><b>Windows 10/11 64-bit</b> &nbsp;·&nbsp; Built on <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains">Severed Chains 3.0.0</a> &nbsp;·&nbsp; <b>v0.3.1 beta</b> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0</a> &nbsp;·&nbsp; <a href="https://daemon2007.github.io/LOD-HD-Player/">Project website</a></sub><br />
 <sub>An unofficial, noncommercial fan project. No game data is included. Use your own disc images of the Chinese fan translation.</sub>
 
-### [Download the Chinese version v0.3.0-beta (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.0-beta/LOD-HD-Player-Chinese-v0.3.0-beta-win64.zip)
+### [Download the Chinese version v0.3.1-beta (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
 
 </div>
 
@@ -19,15 +19,14 @@
 > **This is an unofficial beta, and nobody has played it from start to finish.** Save often. Report problems [here](https://github.com/daemon2007/LOD-HD-Player-Chinese/issues), not to Severed Chains or the translators.
 
 > [!IMPORTANT]
-> **Already have 0.2.1?** Update with one click when `Play HD` prompts you, or open `Update`. If you have 0.1.9 or older, download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Keep your current installation in place. The update keeps your saves and needs no disc images. If the update was interrupted, run `Setup` from the new ZIP again.
+> **Already have 0.3.0 or 0.2.1?** Update with one click when `Play HD` prompts you, or open `Update`. If you have 0.1.9 or older, download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Keep your current installation in place. The update keeps your saves and needs no disc images. If the update was interrupted, run `Setup` from the new ZIP again.
 
-## What’s new in v0.3.0-beta
+## What’s new in v0.3.1-beta
 
-- Seven HD Dragoons in battle and Dragoon scenes: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and the Divine Dragoon keep their original models for now.
-- Better upright field models for six heroes, a swaying cape for Albert in battle, and more HD villagers.
-- HD characters stay HD from the start of battle through the fade-out at the end, and Dart's left hand turns the right way in his victory pose.
-- Fixed a crash when inspecting the locked mechanical door in Bale's sewer. Five small fixes from Severed Chains cover the Seles rear entrance, field map arrow, world map arrival, stats when unequipping, and saving larger settings files.
-- Chinese wording was corrected with players from Taiwan and mainland China. Japanese character forms in dialogue were replaced with Chinese ones.
+- **HD battle effects:** on by default and needs no 4K pack, making spells, slashes and Dragoon effects look smoother in battle. You can turn it off in `HD Backgrounds` at any time.
+- **120 FPS battles (experimental):** new 120 FPS choice in `HD Backgrounds` (alongside 60 FPS; only one can be on at a time), plus less button delay in 60 and 120 FPS battles.
+- **Turn everything off** in `HD Backgrounds` now turns off all 4K pack switches, 60 FPS, 120 FPS and HD Effects (leaving "Tell me about new versions" unchanged).
+- Includes everything from v0.3.0-beta: seven HD Dragoons, better upright field models, more HD villagers, the Bale sewer door fix, and improved Chinese wording.
 
 ## What you get
 
@@ -35,7 +34,7 @@
 | --- | --- | --- |
 | HD models of Dart and his companions | Optional, with **qmqz**'s free pack: 4K backgrounds, world map, menus, battle arenas and effects | Dialogue, menus, item names and enemy names, in Simplified and Traditional |
 
-Also: 60 FPS battles (experimental), a message in `Play HD` about new versions, and save backups before every update.
+Also: HD battle effects (on by default), 60 FPS and 120 FPS battles (experimental), a message in `Play HD` about new versions, and save backups before every update.
 
 <img src="assets/chinese/title.jpg" alt="Chinese title menu" width="100%" />
 <img src="assets/chinese/menus.jpg" alt="Chinese menus, shop, battle and map" width="100%" />
@@ -61,11 +60,11 @@ The setup windows use Simplified or Traditional Chinese, following your Windows 
 
 **Updates:** from 0.2.1 on, `Play HD` tells you about a new version, and you can open `Update` at any time. Version 0.1.9 or older needs `Setup` from the new ZIP once. Don't uninstall first; your saves are kept. For updates, repairs and other cases, see the [full instructions](tools/release/CHINESE-README.md).
 
-## 4K pack and 60 FPS (optional)
+## 4K pack, HD battle effects and 60/120 FPS
 
 The 4K pack is made by **qmqz** and is a separate download (about 16 GB): [official download](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl) · [alternate download (approved by qmqz)](https://drive.google.com/file/d/116NG_674djfnOzG64J9LFJxvcxrS74uX/view) · [second alternate download (OneDrive, approved by qmqz)](https://1drv.ms/u/c/b3012d88a0f49a69/IQCChYJ-1MfYTKGD2Kwjxk19AUSH_IOK_4qnl7ZhiYafLEo?e=VddH4W)
 
-Extract the pack **outside** the game folder, then double-click `HD Backgrounds` in the install folder, select it and turn on the switches you want. 60 FPS battles (experimental) are in the same window and need no pack. Everything is off until you turn it on, and is used only in `Play HD`.
+Extract the pack **outside** the game folder, then double-click `HD Backgrounds` in the install folder, select it and turn on the switches you want. HD battle effects (on by default) and 60 FPS or 120 FPS battles (experimental) are in the same window and need no pack. Everything except HD Effects is off until you turn it on, and is used only in `Play HD`.
 
 ## Known limits
 

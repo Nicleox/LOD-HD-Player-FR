@@ -1,8 +1,8 @@
-# LOD HD Player 简体中文光盘版（v0.3.0-beta） / LOD HD Player for the Simplified Chinese discs (v0.3.0-beta)
+# LOD HD Player 简体中文光盘版（v0.3.1-beta） / LOD HD Player for the Simplified Chinese discs (v0.3.1-beta)
 
-用 LOD HD Player 玩《龙骑士传说》简体中文汉化版：高清人物、可选的 4K 背景、菜单和特效，以及中文菜单。
+用 LOD HD Player 玩《龙骑士传说》简体中文汉化版：高清人物、高清战斗特效、可选的 4K 背景、菜单和特效，以及中文菜单。
 
-Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD Player: HD characters, an optional 4K pack (backgrounds, menus, effects) and Chinese menus.
+Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD Player: HD characters, HD battle effects, an optional 4K pack (backgrounds, menus, effects) and Chinese menus.
 
 - **这是非官方的测试版**。它与索尼、Severed Chains 和汉化组都没有关系，请不要向他们报告问题，请到下载本程序的地方反馈。/ **This is an unofficial beta.** It isn't connected with Sony, Severed Chains or the translators. Please don't report its problems to them, but where you downloaded it.
 - **需要你自己的四张中文光盘镜像**。这里不包含游戏数据，也不提供下载链接。/ **You need your own four Chinese disc images.** No game files are included or linked here.
@@ -10,15 +10,14 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 - **与英文版是两个独立的程序**。即使版本号相同，也不能互相更新或共用存档。/ **It is separate from the English version.** Even with the same version number, one can't update the other, and saves aren't shared.
 - **没有从头到尾通关测试过**。请经常存档，并看看下面的“测试情况”。/ **Nobody has played it from start to finish.** Save often, and see "What has been tested" below.
 
-[下载中文版 v0.3.0-beta（Windows） / Download the Chinese v0.3.0-beta ZIP (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.0-beta/LOD-HD-Player-Chinese-v0.3.0-beta-win64.zip)
+[下载中文版 v0.3.1-beta（Windows） / Download the Chinese v0.3.1-beta ZIP (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip) · [项目主页 / Project website](https://daemon2007.github.io/LOD-HD-Player/?lang=zh)
 
-## v0.3.0-beta 更新内容 / What’s new in v0.3.0-beta
+## v0.3.1-beta 更新内容 / What’s new in v0.3.1-beta
 
-- 七位龙骑士有了高清模型：达特、拉威兹、阿尔巴特、罗丝、米兰达、席娜和梅尔，战斗和龙骑士剧情里都能看到。康哥尔、哈谢尔和神龙王龙骑士暂时保留原版模型。 / Seven HD Dragoons in battle and Dragoon scenes: Dart, Lavitz, Albert, Rose, Miranda, Shana and Meru. Kongol, Haschel and the Divine Dragoon keep their original models for now.
-- 六位主角平时走动的模型改进了，站姿更挺直。阿尔巴特的披风在战斗中会摆动，也有更多村民换上了高清模型。 / Better upright field models for six heroes, a swaying cape for Albert in battle, and more HD villagers.
-- 从战斗开始到结束时画面变黑，人物都会一直保持高清。达特胜利动作里的左手也不再反着。 / HD characters stay HD from the start of battle through the fade-out at the end, and Dart's left hand turns the right way in his victory pose.
-- 修正了在王都贝尔的地下水道查看上锁的机械门时游戏崩溃的问题。另外加入 Severed Chains 的五项小修复，涉及谢雷斯村后方的入口、场景里的箭头、到达大地图、卸下装备后的能力值，以及保存较大的设置文件。 / Fixed a crash when inspecting the locked mechanical door in Bale's sewer. Five small fixes from Severed Chains cover the Seles rear entrance, field map arrow, world map arrival, stats when unequipping, and saving larger settings files.
-- 根据台湾和大陆玩家的意见修正了中文用词，并把对话里的日文字形换成了中文字形。 / Chinese wording was corrected with players from Taiwan and mainland China. Japanese character forms in dialogue were replaced with Chinese ones.
+- 高清战斗特效默认开启，无需 4K 资源包，让战斗中的魔法、斩击和龙骑士特效看起来更平滑清晰。可在 `HD Backgrounds` 中随时关闭。 / HD battle effects are on by default and need no 4K pack, making spells, slashes and Dragoon effects look smoother in battle. Turn them off in `HD Backgrounds` at any time.
+- 新增 120 FPS 战斗（实验性，在 `HD Backgrounds` 中与 60 FPS 二选一），并降低了 60 和 120 FPS 战斗中的按键延迟。 / New 120 FPS battles (experimental, in `HD Backgrounds` alongside 60 FPS; only one can be on at a time), plus less button delay in 60 and 120 FPS battles.
+- `HD Backgrounds` 中的“全部关闭”现在会同时关闭所有 4K 资源包开关、60 FPS、120 FPS 和高清战斗特效（“有新版本时提示我”保持不变）。 / "Turn everything off" in `HD Backgrounds` now turns off all 4K pack switches, 60 FPS, 120 FPS and HD Effects (leaving "Tell me about new versions" unchanged).
+- 包含 v0.3.0-beta 的全部内容：七位高清龙骑士、更挺直的主角站姿、更多高清村民、贝尔地下水道机械门修复及中文用词改进。 / Includes everything from v0.3.0-beta: seven HD Dragoons, better upright field models, more HD villagers, the Bale sewer door fix, and improved Chinese wording.
 
 ## 需要准备 / What you need
 
@@ -73,7 +72,7 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 
 - `Play HD`：开始游戏，高清人物。/ Play with HD characters.
 - `Play Native`：开始游戏，原版人物。/ Play with the original characters.
-- `HD Backgrounds`：可选，设置 qmqz 的 4K 资源包（需另外下载）、60 FPS 和其他选项。/ Optional: qmqz's 4K pack (a separate download), 60 FPS and other settings.
+- `HD Backgrounds`：可选，设置 qmqz 的 4K 资源包（需另外下载）、高清战斗特效、60/120 FPS 和其他选项。/ Optional: qmqz's 4K pack (a separate download), HD battle effects, 60/120 FPS and other settings.
 - `Update`：检查并安装新版本。/ Looks for a new version and installs it if you agree.
 - `Repair or Verify`：检查文件是否完整。/ Checks that the files are complete.
 - `Uninstall`：卸载，保留存档。/ Removes the game and keeps your saves.
@@ -88,7 +87,7 @@ Windows 可能会在这些名字后面显示 `.cmd`。/ Windows may show `.cmd` 
 2. 点“浏览”，选择整个 4K 资源包文件夹，也就是里面能看到 `mods` 的那个。不要再进入子文件夹。/ Choose Browse and select the whole pack folder, the one where you can see `mods`. Don't go into a subfolder.
 3. 检查完以后打开需要的开关，点“保存”，然后打开 `Play HD`。把鼠标移到开关上，下面会显示它的说明，中英文都有。/ After the check, turn on the switches you want, save, and open `Play HD`. Rest the mouse on a switch to read about it at the bottom, in Chinese and English.
 
-八个开关是：背景、界面和菜单、战斗场景、大地图、探索场景的特效、魔法和光效、BOSS 特效和召唤、战斗画面特效。60 FPS 战斗（实验性）也在这个窗口里，不需要资源包。全部内容在你打开之前都是关闭的，并且只在 `Play HD` 里使用。/ The eight switches are backgrounds, interface and menus, battle arenas, world map, field effects, spells and light, boss effects and summons, and battle screen effects. 60 FPS battles (experimental) are in the same window and need no pack. Everything is off until you turn it on, and is used only in `Play HD`.
+八个开关是：背景、界面和菜单、战斗场景、大地图、探索场景的特效、魔法和光效、BOSS 特效和召唤、战斗画面特效。高清战斗特效（默认开启）以及 60 FPS、120 FPS 战斗（实验性）也在这个窗口里，都不需要资源包。除高清战斗特效外，其余选项在你打开之前都是关闭的，并且只在 `Play HD` 里使用。/ The eight switches are backgrounds, interface and menus, battle arenas, world map, field effects, spells and light, boss effects and summons, and battle screen effects. HD battle effects (on by default) and 60 FPS or 120 FPS battles (experimental) are in the same window and need no pack. Everything except HD Effects is off until you turn it on, and is used only in `Play HD`.
 
 ## 修复 / Fixing problems
 
