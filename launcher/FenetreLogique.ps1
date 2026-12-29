@@ -298,7 +298,7 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
     'fermer' {
       if ($M.FermerApres) { return }
       if ($jeu -or !$travail) { return New-Effet 'fermer' }
-      $M.Dialogue = New-Dialogue 'Arrêter et fermer ?' "En cours : $($script:TitresTaches[$travail.Action].ToLowerInvariant())." 'Ce qui est déjà téléchargé ou terminé est gardé. Tu pourras reprendre plus tard.' @((New-Bouton 'Arrêter et fermer' 'fermer-annuler' 'danger'), (New-Bouton 'Continuer' 'dialogue-fermer' 'principal'))
+      $M.Dialogue = New-Dialogue 'Arrêter et fermer ?' "En cours : $($script:TitresTaches[$travail.Action])." 'Ce qui est déjà téléchargé ou terminé est gardé. Tu pourras reprendre plus tard.' @((New-Bouton 'Arrêter et fermer' 'fermer-annuler' 'danger'), (New-Bouton 'Continuer' 'dialogue-fermer' 'principal'))
     }
     'fermer-annuler' {
       $M.Dialogue = $null
@@ -709,10 +709,10 @@ function Get-Vue($M) {
   foreach ($n in 1..4) {
     $ok = $trouves -contains $n
     $v["Disque$n.Tag"] = $(if ($ok) { 'allume' } else { '' })
-    $v["DisqueTexte$n.Text"] = $(if ($copies -contains $n) { 'Reconnu, sera copié' } elseif ($ok) { 'Reconnu' } elseif ($cherche) { 'Recherche…' } elseif ($M.Disques) { $(if (@(Get-Champ $M.Disques 'problemes' @()).Count) { 'Pas reconnu' } else { 'Manquant' }) } else { 'En attente' })
+    $v["DisqueTexte$n.Text"] = $(if ($copies -contains $n) { 'Reconnu, sera copié' } elseif ($ok) { 'Reconnu' } elseif ($cherche) { 'Recherche…' } elseif ($M.Disques) { $(if (@(@(Get-Champ $M.Disques 'problemes' @()) | Where-Object { [string](Get-Champ $_ 'texte') -match "\bdisque $n\b" }).Count) { 'Refusé' } else { 'Manquant' }) } else { 'En attente' })
   }
   $nb = @($trouves | Where-Object { $_ -in 1..4 } | Select-Object -Unique).Count
-  $v['DisquesResume.Text'] = $(if ($cherche) { $info = @($M.Taches | Where-Object { $_.Action -eq 'chercher-disques' })[0].Info; if ($info) { $info } else { 'Lecture des disques, quelques secondes…' } } elseif ($M.DisquesErreur) { $M.DisquesErreur } elseif (!$M.Disques) { 'Choisis un dossier pour commencer.' } elseif ($nb -eq 4) { 'Tout est bon, tu peux continuer.' } elseif ($nb) { "$(Format-Compte $nb 'disque reconnu' 'disques reconnus') sur 4." } else { 'Aucun disque français reconnu dans ce dossier.' })
+  $v['DisquesResume.Text'] = $(if ($cherche) { $info = @($M.Taches | Where-Object { $_.Action -eq 'chercher-disques' })[0].Info; if ($info) { $info } else { 'Lecture des disques, quelques secondes…' } } elseif ($M.DisquesErreur) { $M.DisquesErreur } elseif (!$M.Disques) { $(if ($M.Reprise) { 'Tu peux aussi choisir un autre dossier.' } else { 'Choisis un dossier pour commencer.' }) } elseif ($nb -eq 4) { 'Tout est bon, tu peux continuer.' } elseif ($nb) { "$(Format-Compte $nb 'disque reconnu' 'disques reconnus') sur 4." } else { 'Aucun disque français reconnu dans ce dossier.' })
   $v['DisquesCopie.Visibility'] = Visible $copies.Count
   $v['DisquesCopie.Text'] = $(if ($copies.Count -gt 1) { 'Ces disques sont dans OneDrive ou derrière un lien. Ils seront copiés pendant l''installation, puis la copie sera effacée. C''est normal.' } else { 'Ce disque est dans OneDrive ou derrière un lien. Il sera copié pendant l''installation, puis la copie sera effacée. C''est normal.' })
   $v['DisquesTitre.Text'] = $(if ($nb -eq 4) { 'Tes 4 disques sont là' } else { 'Où sont tes 4 disques ?' })
@@ -808,7 +808,7 @@ function Get-Vue($M) {
   $v['BoutonCine.Content'] = $(if ($choisies -and $restantes) { "Améliorer $(Format-Compte $choisies 'vidéo' 'vidéos')" } elseif ($restantes) { 'Coche au moins une vidéo' } else { 'Toutes sont faites' })
   $v['BoutonCine.Visibility'] = Visible (!$cine); $v['BoutonCine.IsEnabled'] = [bool]($libre -and $ok -and $choisies)
   $v['CineCompte.Text'] = "$(Format-Compte $faites 'vidéo améliorée' 'vidéos améliorées') sur $toutes"
-  $v['BoutonCineTout.Content'] = $(if ($choisies) { 'Tout décocher' } else { 'Tout cocher' }); $v['BoutonCineTout.Visibility'] = Visible ($restantes -and $libre)
+  $v['BoutonCineTout.Content'] = $(if ($choisies) { 'Tout décocher' } else { 'Tout cocher' }); $v['BoutonCineTout.Visibility'] = Visible ($restantes -and $libre -and $ok)
   $v['ListeVideos.ItemsSource'] = Get-LignesVideos $M $travail
 
   # Outils

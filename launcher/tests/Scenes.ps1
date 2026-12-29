@@ -72,7 +72,7 @@ function Get-Scenes {
   $m = New-ModeleFactice 'accueil'; $t = Add-TacheFactice $m 'jouer' '{"type":"jeu","pid":4242}'; $t.Reduit = $true; & $ajoute '23b-accueil-en-jeu' $m
   $m = New-ModeleFactice 'accueil'; $t = Add-TacheFactice $m 'jouer' '{"type":"erreur","code":"jeu","texte":"Le jeu s''est arrêté à cause d''une erreur.","aide":"Journal : C:\\LOD-FR\\journaux\\jeu-1.log"}'; [void](Complete-Tache $m $t); $m.Taches.Clear(); & $ajoute '24-accueil-arret-anormal' $m
   $m = New-ModeleFactice 'accueil'; $m.Volet = $true; $m.Reglages.pack4k.groupes = @('decors', 'arenes', 'monde', 'sorts'); & $ajoute '25-volet-groupes' $m; & $ajoute '25b-volet-groupes-200' $m 900 480 2
-  $m = New-ModeleFactice 'accueil'; [void](Add-TacheFactice $m 'pack4k' '{"type":"etape","id":"pack4k","titre":"Pack 4K","n":2,"sur":3}
+  $m = New-ModeleFactice 'accueil' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false; groupes = @() } }); [void](Add-TacheFactice $m 'pack4k' '{"type":"etape","id":"pack4k","titre":"Pack 4K","n":2,"sur":3}
 {"type":"progres","id":"pack4k","fait":5368709120,"total":14580631210,"unite":"octets","debit":9122611,"reste":1010}'); & $ajoute '26-accueil-tache' $m
 
   $m = New-ModeleFactice 'maj' (New-EtatFactice @{ precedent = @{ moteur = '0.0.9-beta'; hd = '0.3.1-beta' } }); $m.Composants = New-ComposantsFactices @{ moteur = 'disponible'; hd = 'disponible'; pack4k = 'disponible'; severed = 'non-testee' }; & $ajoute '30-maj' $m; & $ajoute '30b-maj-bas' $m 1180 740 1 $true; & $ajoute '30c-maj-200' $m 900 480 2
@@ -89,7 +89,7 @@ function Get-Scenes {
   $m = New-ModeleFactice 'pack4k'; [void](Invoke-Action $m 'pack4k-retirer'); & $ajoute '44-pack4k-retirer' $m
 
   $m = New-ModeleFactice 'cine'; & $ajoute '50-cinematiques' $m
-  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'Il faut une carte graphique NVIDIA avec au moins 12 Go de mémoire. Ici : Intel(R) Iris(R) Xe Graphics.' }; videos = @() }); & $ajoute '51-cinematiques-impossible' $m
+  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'Il faut une carte graphique NVIDIA avec au moins 16 Go de mémoire.' }; videos = @() }); & $ajoute '51-cinematiques-impossible' $m
   $m = New-ModeleFactice 'cine'; [void](Add-TacheFactice $m 'cinematiques' '{"type":"etape","id":"cinematiques","titre":"Cinématique 4, CD 1","n":1,"sur":15}
 {"type":"progres","id":"cinematiques","fait":212,"total":22363,"unite":"elements","debit":0.4,"reste":54800}'); & $ajoute '52-cinematiques-en-cours' $m
 

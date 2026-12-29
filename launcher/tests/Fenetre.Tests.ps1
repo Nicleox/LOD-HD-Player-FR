@@ -173,6 +173,10 @@ Test 'Des fichiers manquent : retour à l''installation, qui repart d''un clic' 
   [void](Finir $m (Add-Relecture $m) "{`"type`":`"fin`",`"ok`":true,`"resultat`":$etatVideJson}"); Egal 'disques' $m.Page; $m.Taches.Clear()
   Egal 'Visible' (Get-Vue $m)['BandeauReprise.Visibility']; Egal @('tache installer') (Types (Invoke-Action $m 'reprendre-installation'))
 }
+Test 'Disques refusés et disques manquants ne se disent pas pareil' {
+  $m = New-ModeleFactice 'disques' (ConvertFrom-Json $etatVideJson); $m.Disques = New-DisquesFactices @(1) @(@{ chemin = 'D:\x.bin'; texte = 'x.bin est bien le disque 3, mais le fichier est incomplet.' })
+  $v = Get-Vue $m; Egal @('Reconnu', 'Manquant', 'Refusé', 'Manquant') @(1..4 | ForEach-Object { $v["DisqueTexte$_.Text"] })
+}
 Test 'Disques dans OneDrive : dits, sans bloquer' {
   $m = New-ModeleFactice 'disques' (ConvertFrom-Json $etatVideJson); $m.Disques = New-DisquesFactices 1, 2, 3, 4; $m.Disques.disques[1] | Add-Member -NotePropertyName copie -NotePropertyValue $true
   $v = Get-Vue $m; Egal 'Reconnu' $v['DisqueTexte1.Text']; Egal 'Reconnu, sera copié' $v['DisqueTexte2.Text']; Egal 'allume' $v['Disque2.Tag']; Egal 'Visible' $v['DisquesCopie.Visibility']; Egal $true $v['BoutonVersOptions.IsEnabled']; Egal 'Collapsed' $v['CarteProblemes.Visibility']
