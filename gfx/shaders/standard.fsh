@@ -65,6 +65,18 @@ float texelCoverage(vec4 c) {
   return (c.r == 0.0 && c.g == 0.0 && c.b == 0.0 && c.a == 0.0) ? 0.0 : 1.0;
 }
 
+float bsplineWeight(float x) {
+  float ax = abs(x);
+  if(ax < 1.0) {
+    return (4.0 - 6.0 * ax * ax + 3.0 * ax * ax * ax) / 6.0;
+  }
+  if(ax < 2.0) {
+    float t = 2.0 - ax;
+    return (t * t * t) / 6.0;
+  }
+  return 0.0;
+}
+
 float sourceFormulaCoverage(vec2 sampleUv, ivec2 iMin, ivec2 iMax) {
   ivec2 iNearest = clamp(ivec2(floor(sampleUv)), iMin, iMax);
   if(texelCoverage(fetch4bit(iNearest)) <= 0.0) {
@@ -687,6 +699,54 @@ void main() {
 
         texColour = vec4(shapeRgb, 1.0 / 31.0);
       }
+    } else if(useSmooth && translucencyMode == 3) {
+      // Subtractive (B_MINUS_F) 4x4 cubic B-spline contour reconstruction: eliminates blocky
+      // stair-steps on small dark cutout sprites (e.g. Miranda's 32x16 transform feathers) with
+      // zero ringing, zero additive glow, and no linear-light brightening.
+      vec2 sampleUv = vertUv + uvOffset;
+      vec2 minUv = spriteRect.xy + uvOffset;
+      vec2 maxUv = minUv + max(spriteRect.zw - 1.0, 0.0);
+      vec2 coord = sampleUv - 0.5;
+      vec2 baseUv = floor(coord);
+      vec2 f = coord - baseUv;
+
+      ivec2 iMin = ivec2(floor(minUv + 0.5));
+      ivec2 iMax = ivec2(floor(maxUv + 0.5));
+      ivec2 iBase = ivec2(baseUv);
+
+      float coverage = 0.0;
+      float stpWeight = 0.0;
+      vec3 rgbSum = vec3(0.0);
+      for(int dy = -1; dy <= 2; dy++) {
+        float wy = bsplineWeight(f.y - float(dy));
+        for(int dx = -1; dx <= 2; dx++) {
+          float w = wy * bsplineWeight(f.x - float(dx));
+          vec4 c = fetch4bit(clamp(iBase + ivec2(dx, dy), iMin, iMax));
+          float cov = texelCoverage(c);
+          float wCov = w * cov;
+          coverage += wCov;
+          stpWeight += w * (c.a != 0.0 ? 1.0 : 0.0);
+          rgbSum += c.rgb * wCov;
+        }
+      }
+
+      if(coverage <= 0.001 || (useTextureAlpha != 0.0 && stpWeight <= 0.0)) {
+        discard;
+      }
+      bool sampleHasStp = stpWeight >= 0.5 * coverage;
+      if(discardTranslucency == 1.0 && translucent && sampleHasStp || discardTranslucency == 2.0 && (!translucent || !sampleHasStp)) {
+        discard;
+      }
+
+      float aa = clamp(fwidth(coverage) * 0.75, 0.05, 0.28);
+      float contour = smoothstep(0.42 - aa, 0.58 + aa, coverage);
+      if(contour <= 0.001) {
+        discard;
+      }
+      vec3 rgbMean = rgbSum / coverage;
+      texColour.rgb = sampleHasStp ? (rgbMean * contour) : rgbMean;
+      texColour.a = sampleHasStp ? (1.0 / 31.0) : 0.0;
+      smoothCoverage = contour;
     } else if(useSmooth) {
       vec2 sampleUv = vertUv + uvOffset;
       vec2 minUv = spriteRect.xy + uvOffset;
@@ -793,7 +853,7 @@ void main() {
     if(discardTranslucency == 1 && translucent || discardTranslucency == 2 && !translucent) {
       discard;
     }
-    int procMode = int(floor(smoothSprite + (smoothSprite < 0.0 ? -0.5 : 0.5)));
+    int procMode = int(smoothSprite + (smoothSprite < 0.0 ? -0.5 : 0.5));
     if(procMode < 0) {
       float procMask = evalProceduralMask(procMode, vertUv);
       if(procMask <= 0.001) {

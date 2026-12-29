@@ -88,15 +88,23 @@ class Phase2CEffectsTest {
     );
     assertEquals(6, buf.vertexCount());
     assertNotNull(buf.upload());
+    // TmdCpuMesh 16-float layout: pos(0..3), norm(4..6), uv(7..8), tpage(9), clut(10), colour(11..14), flags(15).
+    final float[][] expectedUv = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
+    final float[] startRgb = {0.0f, 128.0f / 255.0f, 1.0f};
+    final float[] endRgb = {1.0f, 0.0f, 64.0f / 255.0f};
+    final float[][] expectedRgb = {startRgb, startRgb, endRgb, startRgb, endRgb, endRgb};
     for(int v = 0; v < 6; v++) {
       final int base = v * 16;
-      final float u = captured[0][base + 3];
-      final float vv = captured[0][base + 4];
-      final float r = captured[0][base + 5];
-      final float g = captured[0][base + 6];
-      final float b = captured[0][base + 7];
-      assertTrue(u >= 0.0f && u <= 1.0f && vv >= 0.0f && vv <= 1.0f, "UV out of [0,1]");
-      assertTrue(r >= 0.0f && r <= 1.0f && g >= 0.0f && g <= 1.0f && b >= 0.0f && b <= 1.0f, "RGB out of [0,1]");
+      final float u = captured[0][base + 7];
+      final float vv = captured[0][base + 8];
+      final float r = captured[0][base + 11];
+      final float g = captured[0][base + 12];
+      final float b = captured[0][base + 13];
+      assertEquals(expectedUv[v][0], u, 1e-6f, "vertex " + v + " u");
+      assertEquals(expectedUv[v][1], vv, 1e-6f, "vertex " + v + " v");
+      assertEquals(expectedRgb[v][0], r, 1e-6f, "vertex " + v + " r");
+      assertEquals(expectedRgb[v][1], g, 1e-6f, "vertex " + v + " g");
+      assertEquals(expectedRgb[v][2], b, 1e-6f, "vertex " + v + " b");
     }
     buf.delete();
   }
@@ -108,6 +116,10 @@ class Phase2CEffectsTest {
     assertTrue(stdShader.contains("if(mode == -5)"));
     assertTrue(stdShader.contains("vec3 safeRgb = clamp(baseRgb, vec3(0.0), vec3(1.0));"));
     assertTrue(stdShader.contains("applyProceduralTint(procMode, vertUv, outColour.rgb, procMask)"));
+    assertTrue(stdShader.contains("float bsplineWeight(float x)"));
+    assertTrue(stdShader.contains("else if(useSmooth && translucencyMode == 3)"));
+    assertTrue(stdShader.contains("int procMode = int(smoothSprite + (smoothSprite < 0.0 ? -0.5 : 0.5));"),
+      "negative smoothSprite must truncate toward zero, not floor() toward -infinity (off-by-one bug)");
 
     final String elec = Files.readString(Path.of("src/main/java/legend/game/combat/effects/ElectricityEffect38.java"));
     assertTrue(elec.contains("HdEffects.PROC_ELECTRIC_BOLT"));

@@ -14,10 +14,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EffectShapeCatalogTest {
   @Test
-  void loadsEmptyBundledCatalogAfterRemovingGatesEntries() {
+  void loadsBundledPhase2DCatalogAndPacksGpuBuffer() {
     final EffectShapeCatalog.Catalog catalog = EffectShapeCatalog.defaultCatalog();
-    assertTrue(catalog.entries().isEmpty());
-    assertTrue(catalog.boundEntries().isEmpty());
+    assertEquals(2, catalog.entries().size());
+    assertEquals(2, catalog.boundEntries().size());
+    assertEquals(EffectShapeCatalog.BASE_SHAPE_ID, catalog.lookupArgb(48, 48, 0x1e6223dd93ea5d00L));
+    assertEquals(EffectShapeCatalog.BASE_SHAPE_ID + 1, catalog.lookupArgb(48, 48, 0x0eb15d35d2506bcfL));
+    assertEquals(0, catalog.lookupArgb(16, 16, 0xd1e6e8b89e0a9715L));
+    final FloatBuffer gpu = FloatBuffer.allocate(EffectShapeCatalog.BUFFER_FLOATS);
+    catalog.packGpuBuffer(gpu);
+    assertEquals(EffectShapeCatalog.Kind.RADIAL.gpuCode, gpu.get(0), 1e-6f);
+    assertEquals(EffectShapeCatalog.Kind.RADIAL_SPIKES.gpuCode, gpu.get(EffectShapeCatalog.FLOATS_PER_ENTRY), 1e-6f);
   }
 
   @Test
