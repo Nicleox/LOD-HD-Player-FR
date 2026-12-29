@@ -190,6 +190,7 @@ def plan(outils, dossier, numero):
     nom = f'{numero:03}'
     source, sortie, partiel = f'{nom}.source.mkv', f'{nom}.images', f'{nom}.part.mkv'
     shutil.rmtree(dossier / sortie, ignore_errors=True)
+    (dossier / 'avancement.txt').unlink(missing_ok=True)
     (largeur, hauteur), rendu = tailles(video['largeur'], video['hauteur'])
 
     ffmpeg(dossier, *entree(infos, debut), '-frames:v', images, '-vf', f'scale={largeur}:{hauteur}:flags=lanczos', '-c:v', 'ffv1', '-pix_fmt', 'bgr0', source)

@@ -1,0 +1,466 @@
+﻿# Amélioration des cinématiques sur le PC de l'utilisateur (expérimental). Voir CONTRAT.md.
+# Tout est dans cinematiques-outils/, qu'on peut effacer d'un coup. Les vidéos finies vont dans etat/videos.
+
+$script:MemoireMinimum = 16000     # Mo : une carte de 16 Go en annonce entre 16 000 et 16 380
+$script:PiloteMinimum = 570        # demandé par CUDA 12.8
+$script:PlaceTravail = 10000000000 # images et plans de la plus longue vidéo
+$script:PlaceParImage = 200000     # vidéo finie
+$script:AttenteReprise = 15        # secondes de calme avant de reprendre la carte graphique
+$script:SilenceMaximum = 900       # secondes sans avancer : la mémoire vidéo déborde et Windows rame sans rien dire
+
+function Get-CheminsCinematiques($Chemins) {
+  $o = [IO.Path]::Combine($Chemins.Racine, 'cinematiques-outils')
+  $c = @{ Outils = $o; Scripts = [IO.Path]::Combine($Chemins.Launcher, 'cinematiques'); Videos = [IO.Path]::Combine($Chemins.Etat, 'videos') }
+  foreach ($nom in 'uv', 'python', 'paquets', 'seedvr2', 'modeles', 'roues', 'miroir', 'cache', 'tmp', 'travail') { $c[$nom] = [IO.Path]::Combine($o, $nom) }
+  $c.Marque = [IO.Path]::Combine($o, 'pret.json')
+  $c.Mesure = [IO.Path]::Combine($o, 'mesure.json')
+  return $c
+}
+
+function Read-ListeCinematiques($C) { return , @(Read-Json ([IO.Path]::Combine($C.Scripts, 'liste.json')) | ForEach-Object { $_ }) }
+function Read-OutilsCinematiques($C) { return Read-Json ([IO.Path]::Combine($C.Scripts, 'outils.json')) }
+
+# ---- Programmes extérieurs ----
+
+function Format-Argument([string]$Texte) {
+  if ($Texte -and $Texte -notmatch '[\s"]') { return $Texte }
+  return '"' + (($Texte -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+}
+
+function Start-Outil([string[]]$Commande, [string]$Dossier, $Environnement = @{}) {
+  $i = New-Object Diagnostics.ProcessStartInfo
+  $i.FileName = $Commande[0]
+  $i.Arguments = @($Commande | Select-Object -Skip 1 | ForEach-Object { Format-Argument $_ }) -join ' '
+  $i.WorkingDirectory = $Dossier
+  $i.UseShellExecute = $false
+  $i.CreateNoWindow = $true
+  $i.RedirectStandardInput = $true
+  $i.RedirectStandardOutput = $true
+  $i.RedirectStandardError = $true
+  $i.StandardOutputEncoding = $script:Utf8
+  $i.StandardErrorEncoding = $script:Utf8
+  # Les réglages de l'utilisateur pour ses propres outils ne doivent rien changer ici.
+  foreach ($nom in @($i.EnvironmentVariables.Keys)) {
+    if ($nom -match '^(?i:UV_.*|PIP_.*|PYTHON.*|CUDA_.*|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|CLASSPATH)$') { $i.EnvironmentVariables.Remove($nom) }
+  }
+  foreach ($nom in $Environnement.Keys) { $i.EnvironmentVariables[$nom] = [string]$Environnement[$nom] }
+  $p = [Diagnostics.Process]::Start($i)
+  $p.StandardInput.Close()
+  return @{ P = $p; Sortie = $p.StandardOutput.ReadToEndAsync(); Erreur = $p.StandardError.ReadToEndAsync() }
+}
+
+# Arrête un programme et tout ce qu'il a lancé.
+function Stop-Arbre($Processus) {
+  if ($Processus.HasExited) { return }
+  try {
+    if ($PSVersionTable.PSVersion.Major -ge 6) { $Processus.Kill($true) }
+    else {
+      $t = Start-Outil @([IO.Path]::Combine([Environment]::SystemDirectory, 'taskkill.exe'), '/PID', [string]$Processus.Id, '/T', '/F') ([Environment]::SystemDirectory)
+      [void]$t.P.WaitForExit(10000)
+      if (!$Processus.WaitForExit(2000)) { $Processus.Kill() }
+    }
+  } catch { if (!$Processus.HasExited) { throw } }
+  [void]$Processus.WaitForExit(10000)
+}
+
+# Lance un programme sans fenêtre et attend sa fin. $Tour est appelé chaque seconde avec la durée écoulée : s'il rend un texte, le programme est arrêté et ce texte est le motif.
+function Invoke-Outil([string[]]$Commande, [string]$Dossier, [string]$Journal, $Environnement = @{}, [scriptblock]$Tour = $null) {
+  $outil = Start-Outil $Commande $Dossier $Environnement
+  $duree = [Diagnostics.Stopwatch]::StartNew()
+  $motif = $null
+  try {
+    while (!$outil.P.WaitForExit(1000)) {
+      Test-Annulation
+      if ($Tour) { $motif = & $Tour $duree.Elapsed.TotalSeconds; if ($motif) { break } }
+    }
+  } finally {
+    Stop-Arbre $outil.P
+    [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($outil.Sortie, $outil.Erreur), 5000)
+    $texte = ''
+    foreach ($t in $outil.Sortie, $outil.Erreur) { if ($t.IsCompleted) { $texte += $t.Result } }
+    if ($texte) {
+      New-Dossier ([IO.Path]::GetDirectoryName($Journal))
+      [IO.File]::AppendAllText($Journal, "== $([DateTime]::Now.ToString('s')) $([IO.Path]::GetFileName($Commande[0]))`r`n$texte`r`n", $script:Utf8)
+    }
+  }
+  $code = if ($motif) { -1 } else { $outil.P.ExitCode }
+  return @{ Code = $code; Motif = $motif; Secondes = $duree.Elapsed.TotalSeconds }
+}
+
+# ---- Ce que ce PC permet ----
+
+function Get-CommandeNvidia {
+  $f = [IO.Path]::Combine([Environment]::SystemDirectory, 'nvidia-smi.exe')
+  if ([IO.File]::Exists($f)) { return , @($f) }
+  return , @()
+}
+
+# Les cartes NVIDIA : numero, nom, memoire (Mo), pilote. Une carte en veille met plus d'une seconde à répondre : passé le délai, le registre suffit.
+function Get-CartesNvidia([int]$Delai) {
+  $commande = Get-CommandeNvidia
+  if (!$commande.Count) { return , @() }
+  $outil = Start-Outil ($commande + @('--query-gpu=index,memory.total,driver_version,name', '--format=csv,noheader,nounits')) ([IO.Path]::GetTempPath())
+  if ($outil.P.WaitForExit($Delai)) {
+    $cartes = @($outil.Sortie.Result -split "`n" | Where-Object { $_ -match '^\s*(\d+),\s*(\d+),\s*(\d+\.\d+)[\d.]*,\s*(.+?)\s*$' } | ForEach-Object {
+      @{ numero = [int]$Matches[1]; memoire = [long]$Matches[2]; pilote = [double]::Parse($Matches[3], [Globalization.CultureInfo]::InvariantCulture); nom = $Matches[4] }
+    })
+    if ($cartes.Count) { return , $cartes }
+  } else { Stop-Arbre $outil.P }
+  return , (Get-CartesRegistre)
+}
+
+function Get-CartesRegistre {
+  $cle = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+  $cartes = @()
+  foreach ($k in @(Get-ChildItem -Path $cle -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' })) {
+    $v = Get-ItemProperty -LiteralPath $k.PSPath -ErrorAction SilentlyContinue
+    $memoire = Get-Champ $v 'HardwareInformation.qwMemorySize'
+    if ((Get-Champ $v 'ProviderName') -ne 'NVIDIA' -or !$memoire) { continue }
+    # 32.0.15.9597 est le pilote 595.97
+    $chiffres = ([string](Get-Champ $v 'DriverVersion' '')).Replace('.', '')
+    $pilote = if ($chiffres.Length -ge 5) { [int]$chiffres.Substring($chiffres.Length - 5) / 100 } else { 0 }
+    $cartes += @{ numero = 0; memoire = [long]($memoire / 1MB); pilote = $pilote; nom = [string](Get-Champ $v 'DriverDesc' 'NVIDIA') }
+  }
+  return , $cartes
+}
+
+# torch en a besoin, et Windows ne l'a pas toujours.
+function Test-VisualC {
+  if ([Environment]::OSVersion.Platform -ne 'Win32NT') { return $true }
+  foreach ($f in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { if (![IO.File]::Exists([IO.Path]::Combine([Environment]::SystemDirectory, $f))) { return $false } }
+  return $true
+}
+
+function Get-PlaceLibre([string]$Chemin) { return (New-Object IO.DriveInfo([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Chemin)))).AvailableFreeSpace }
+
+function Get-TailleOutils($Outils) {
+  $t = @{ Telecharge = [long]0; Installe = [long]$Outils.installe.paquets + 150000000 }
+  foreach ($f in @($Outils.uv) + @($Outils.python) + @($Outils.seedvr2) + @($Outils.paquets)) { $t.Telecharge += [long]$f.octets }
+  foreach ($m in @($Outils.modeles)) { $t.Telecharge += [long]$m.octets; $t.Installe += [long]$m.octets }
+  return $t
+}
+
+function Test-OutilsPrets($C) {
+  if ((Get-Champ (Read-Json $C.Marque) 'outils') -cne (Get-Empreinte ([IO.Path]::Combine($C.Scripts, 'outils.json')))) { return $false }
+  foreach ($m in @((Read-OutilsCinematiques $C).modeles)) {
+    $f = New-Object IO.FileInfo([IO.Path]::Combine($C.modeles, $m.nom))
+    if (!$f.Exists -or $f.Length -ne $m.octets) { return $false }
+  }
+  return $true
+}
+
+function Get-VideosFaites($C) {
+  return , @((Read-ListeCinematiques $C) | Where-Object { [IO.File]::Exists([IO.Path]::Combine($C.Videos, $_.nom + '.mp4')) } | ForEach-Object { $_.nom })
+}
+
+function Get-PossibiliteCinematiques($Chemins, [int]$Delai) {
+  $c = Get-CheminsCinematiques $Chemins
+  $non = { param($raison) return @{ ok = $false; raison = $raison; carte = $null } }
+  $cartes = @((Get-CartesNvidia $Delai) | Sort-Object { $_.memoire } -Descending)
+  if (!$cartes.Count) { return & $non 'Il faut une carte graphique NVIDIA avec au moins 16 Go de mémoire.' }
+  $carte = $cartes[0]
+  if ($carte.memoire -lt $script:MemoireMinimum) {
+    return & $non ("Ta carte {0} a {1} Go de mémoire, et il en faut 16. Les cartes plus petites n'ont pas été essayées, elles sont donc refusées dans cette version bêta." -f $carte.nom, [Math]::Round($carte.memoire / 1024))
+  }
+  if ($carte.pilote -lt $script:PiloteMinimum) { return & $non "Le pilote de ta carte NVIDIA est trop ancien. Installe la version $($script:PiloteMinimum) ou une plus récente." }
+  if (!(Test-VisualC)) { return & $non 'Il manque « Microsoft Visual C++ Redistributable x64 ». Installe-le depuis le site de Microsoft, puis recommence.' }
+  $liste = Read-ListeCinematiques $c
+  foreach ($v in $liste) {
+    if (![IO.File]::Exists([IO.Path]::Combine($Chemins.Fichiers, 'STR', $v.nom + '.IKI'))) { return & $non 'Installe d''abord le jeu avec tes 4 disques.' }
+  }
+  $faites = Get-VideosFaites $c
+  $images = 0
+  foreach ($v in $liste) { if ($faites -notcontains $v.nom) { $images += $v.images } }
+  if ($images) {
+    $place = $script:PlaceTravail + $images * $script:PlaceParImage
+    if (!(Test-OutilsPrets $c)) { $place += (Get-TailleOutils (Read-OutilsCinematiques $c)).Installe }
+    $libre = Get-PlaceLibre $Chemins.Racine
+    if ($libre -lt $place) { return & $non ("Il faut {0:N0} Go libres sur ce disque, il en reste {1:N0}." -f [Math]::Ceiling($place / 1e9), [Math]::Floor($libre / 1e9)) }
+  }
+  return @{ ok = $true; raison = ''; carte = $carte }
+}
+
+function Get-EtatCinematiques($Chemins) {
+  $c = Get-CheminsCinematiques $Chemins
+  $p = Get-PossibiliteCinematiques $Chemins 300
+  $prets = Test-OutilsPrets $c
+  $octets = if ($prets) { [long]0 } else { (Get-TailleOutils (Read-OutilsCinematiques $c)).Telecharge }
+  return [ordered]@{ videos = Get-VideosFaites $c; possible = [ordered]@{ ok = $p.ok; raison = $p.raison }; outils = $prets; aTelecharger = $octets }
+}
+
+# ---- Installation des outils ----
+
+function Get-CheminPython($C, $Outils) { return [IO.Path]::Combine($C.python, "cpython-$($Outils.python.version)-windows-x86_64-none", 'python.exe') }
+function Get-CommandeUv($C) { return , @([IO.Path]::Combine($C.uv, 'uv.exe')) }
+
+# -I : ni variables PYTHON*, ni paquets de l'utilisateur.
+function Get-CommandePython($C) { return , @((Get-CheminPython $C (Read-OutilsCinematiques $C)), '-I', '-X', 'utf8', [IO.Path]::Combine($C.Scripts, 'ameliorer.py')) }
+
+function Receive-Outil($Chemins, [string]$Dossier, $Fichier, [string]$Id) {
+  $ici = $Chemins.Clone()
+  $ici.Telechargements = $Dossier
+  return Receive-Fichier $ici $Fichier $Id
+}
+
+function Initialize-Cinematiques($Chemins) {
+  $c = Get-CheminsCinematiques $Chemins
+  if (Test-OutilsPrets $c) { return @{ ok = $true } }
+  $p = Get-PossibiliteCinematiques $Chemins 20000
+  if (!$p.ok) { Stop-Tache 'cinematiques-impossible' $p.raison }
+  $o = Read-OutilsCinematiques $c
+  if ($c.paquets.Length + 1 + $o.installe.cheminLePlusLong -gt 250) {
+    Stop-Tache 'chemin-long' 'Le dossier du jeu a un nom trop long pour ces outils.' 'Déplace-le plus près du début du disque, par exemple dans C:\Jeux, puis recommence.'
+  }
+  $journal = [IO.Path]::Combine($Chemins.Journaux, 'cinematiques-outils.log')
+  $tailles = Get-TailleOutils $o
+  Write-Suivi 'info' @{ texte = ("{0:N1} Go à télécharger, {1:N1} Go une fois installés. Tout est dans le dossier cinematiques-outils, que tu peux effacer quand tu as fini." -f ($tailles.Telecharge / 1e9), ($tailles.Installe / 1e9)) }
+
+  Write-Etape 'cinematiques-telecharger' 'Téléchargement de l''outil' 1 4
+  $miroir = [IO.Path]::Combine($c.miroir, $o.python.dossier)
+  $zipUv = Receive-Outil $Chemins $c.miroir $o.uv 'cinematiques-telecharger'
+  $zipSeedvr2 = Receive-Outil $Chemins $c.miroir $o.seedvr2 'cinematiques-telecharger'
+  [void](Receive-Outil $Chemins $miroir $o.python 'cinematiques-telecharger')
+  foreach ($f in @($o.paquets)) { [void](Receive-Outil $Chemins $c.roues $f 'cinematiques-telecharger') }
+
+  Write-Etape 'cinematiques-installer' 'Installation de l''outil' 2 4
+  foreach ($nom in 'uv', 'python', 'paquets', 'seedvr2', 'cache', 'tmp') { Remove-DossierSur $Chemins.Racine "cinematiques-outils/$nom" }
+  New-Dossier $c.tmp
+  Expand-Archive2 $zipUv $c.uv { param($n) if ($n -ceq 'uv.exe') { $n } } 'cinematiques-installer'
+  $debut = $o.seedvr2.racine + '/'
+  Expand-Archive2 $zipSeedvr2 $c.seedvr2 { param($n) if ($n.StartsWith($debut) -and $n -notmatch '^[^/]+/(docs|example_workflows|\.github)/') { $n.Substring($debut.Length) } } 'cinematiques-installer'
+  # Tout vient des fichiers déjà contrôlés : uv n'a pas le droit d'aller en ligne, de compiler, ni d'écrire ailleurs que dans ce dossier.
+  $environnement = @{
+    UV_CACHE_DIR = $c.cache; UV_NO_CONFIG = '1'; UV_OFFLINE = '1'; UV_PYTHON_INSTALL_REGISTRY = '0'; UV_PYTHON_INSTALL_BIN = '0'
+    UV_PYTHON_INSTALL_MIRROR = (New-Object Uri($c.miroir)).AbsoluteUri; TEMP = $c.tmp; TMP = $c.tmp
+  }
+  $commandes = @(
+    @('python', 'install', "cpython-$($o.python.version)-windows-x86_64-none", '--install-dir', 'python'),
+    @('pip', 'sync', [IO.Path]::Combine($c.Scripts, 'dependances.txt'), '--python', (Get-CheminPython $c $o), '--target', 'paquets', '--require-hashes', '--no-build', '--no-index', '--find-links', 'roues')
+  )
+  foreach ($arguments in $commandes) {
+    if ((Invoke-Outil ((Get-CommandeUv $c) + $arguments) $c.Outils $journal $environnement).Code) {
+      Stop-Tache 'cinematiques-installation' 'L''installation de l''outil a échoué.' "Recommence. Si l'erreur revient, le détail est dans $journal"
+    }
+  }
+
+  Write-Etape 'cinematiques-controler' 'Essai de la carte graphique' 3 4
+  if ((Invoke-Outil ((Get-CommandePython $c) + @('controle', '--outils', $c.Outils, '--parent', [string]$PID)) $c.Outils $journal (Get-EnvironnementCarte $p.carte)).Code) {
+    Stop-Tache 'cinematiques-carte' 'L''outil est installé, mais il n''arrive pas à se servir de ta carte graphique.' "Mets à jour le pilote NVIDIA, redémarre le PC, puis recommence. Le détail est dans $journal"
+  }
+
+  Write-Etape 'cinematiques-modele' 'Téléchargement du modèle' 4 4
+  foreach ($m in @($o.modeles)) { [void](Receive-Outil $Chemins $c.modeles $m 'cinematiques-modele') }
+  Write-Json $c.Marque @{ outils = (Get-Empreinte ([IO.Path]::Combine($c.Scripts, 'outils.json'))) }
+  foreach ($nom in 'roues', 'miroir', 'cache') { Remove-DossierSur $Chemins.Racine "cinematiques-outils/$nom" }
+  return @{ ok = $true }
+}
+
+# ---- Pauses ----
+
+function Test-JeuOuvert($Chemins) {
+  $dossier = $Chemins.Java + [IO.Path]::DirectorySeparatorChar
+  foreach ($p in @(Get-Process -Name 'java', 'javaw' -ErrorAction SilentlyContinue)) {
+    $f = try { $p.Path } catch { $null }
+    if ($f -and $f.StartsWith($dossier, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+  }
+  return $false
+}
+
+function Test-SurBatterie {
+  if ([Environment]::OSVersion.Platform -ne 'Win32NT') { return $false }
+  Add-Type -AssemblyName System.Windows.Forms
+  return [Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -eq 'Offline'
+}
+
+function Get-RaisonPause($Chemins) {
+  if (Test-JeuOuvert $Chemins) { return 'En pause pendant que tu joues.' }
+  if (Test-SurBatterie) { return 'En pause : le PC est sur batterie. Branche-le pour continuer.' }
+  return $null
+}
+
+function Wait-Libre($Chemins) {
+  $raison = Get-RaisonPause $Chemins
+  if (!$raison) { return }
+  Write-Suivi 'info' @{ texte = $raison }
+  $calme = 0
+  while ($calme -lt $script:AttenteReprise) {
+    Test-Annulation
+    Start-Sleep -Seconds 1
+    $nouvelle = Get-RaisonPause $Chemins
+    if ($nouvelle) { $calme = 0; if ($nouvelle -ne $raison) { $raison = $nouvelle; Write-Suivi 'info' @{ texte = $raison } } } else { $calme++ }
+  }
+  Write-Suivi 'info' @{ texte = 'Le calcul reprend.' }
+}
+
+# Comme Invoke-Outil, mais rend la carte graphique dès que le jeu s'ouvre ou que le PC passe sur batterie, et recommence ensuite.
+function Invoke-Calcul($Chemins, [string[]]$Commande, [string]$Dossier, [string]$Journal, $Environnement, [scriptblock]$Suivre = $null) {
+  while ($true) {
+    Wait-Libre $Chemins
+    $r = Invoke-Outil $Commande $Dossier $Journal $Environnement { param($secondes) if (Get-RaisonPause $Chemins) { return 'pause' }; if ($Suivre) { & $Suivre $secondes } }
+    if ($r.Motif -ne 'pause') { return $r }
+  }
+}
+
+# ---- Avancement ----
+
+# Le calcul avance par groupes de 45 images, dont 4 communes avec le précédent. Un plan de 12 images coûte autant qu'un plan de 45 :
+# le temps restant se compte en groupes, pas en images. Même découpage que dans ameliorer.py.
+function Get-Groupes([int]$Images) {
+  if ($Images -le 250) { return 1 + [int][Math]::Ceiling([Math]::Max(0, $Images - 45) / 41) }
+  $n = 0
+  for ($fait = 0; $fait -lt $Images; $fait += 164) {
+    $morceau = [Math]::Min(164, $Images - $fait)
+    if ($fait) { $morceau += 4 }
+    $n += 1 + [int][Math]::Ceiling([Math]::Max(0, $morceau - 45) / 41)
+  }
+  return $n
+}
+
+function Write-Avance($Avance, [int]$Images = 0, [int]$Groupes = 0, [double]$Fraction = 0, [double]$Secondes = 0) {
+  $parGroupe = 0
+  if ($Avance.Groupes -gt 0) { $parGroupe = $Avance.Secondes / $Avance.Groupes }
+  elseif ($Fraction -ge 0.15) { $parGroupe = $Secondes / ($Fraction * $Groupes) }
+  $reste = if ($parGroupe -gt 0) { [long](($Avance.GroupesRestants - $Fraction * $Groupes) * $parGroupe) } else { $null }
+  $debit = if ($parGroupe -gt 0 -and $Avance.GroupesTotal -gt 0) { [Math]::Round($Avance.Total / $Avance.GroupesTotal / $parGroupe, 2) } else { 0 }
+  Write-Suivi 'progres' ([ordered]@{ id = 'cinematiques'; fait = $Avance.Fait + [long][Math]::Floor($Fraction * $Images); total = $Avance.Total; unite = 'elements'; debit = $debit; reste = $reste })
+}
+
+# ---- Traitement ----
+
+function Get-EnvironnementCarte($Carte) { return @{ CUDA_DEVICE_ORDER = 'PCI_BUS_ID'; CUDA_VISIBLE_DEVICES = [string]$Carte.numero } }
+
+# Chemins relatifs au dossier de travail : java.exe lit mal les noms que la page de code de Windows n'a pas.
+function Get-CommandeExport($Chemins, [string]$Nom) {
+  $v = (Read-Json $Chemins.Installation).versions
+  $java = [IO.Path]::Combine($Chemins.Java, $v.java, 'bin', 'java.exe')
+  $classes = "../../../moteur/$($v.moteur)/lod-fr.jar" + [IO.Path]::PathSeparator + "../../../hd/$($v.hd)/runtime/lib/*"
+  return , @($java, '-Xmx2g', '-cp', $classes, 'legend.game.fmv.VideoExport', "../../../disques/files/STR/$Nom.IKI", 'images.rgba')
+}
+
+function Test-ImagesExportees([string]$Dossier) {
+  $infos = Read-Json ([IO.Path]::Combine($Dossier, 'images.rgba.json'))
+  $f = New-Object IO.FileInfo([IO.Path]::Combine($Dossier, 'images.rgba'))
+  return $infos -and $f.Exists -and $f.Length -eq [long]$infos.width * $infos.height * $infos.frames * 4
+}
+
+function Invoke-Plan($Chemins, $C, [string]$Dossier, [string]$Journal, $Environnement, $Plan, [int]$Numero, $Avance) {
+  $images = $Plan.fin - $Plan.debut
+  $groupes = Get-Groupes $images
+  $fini = [IO.Path]::Combine($Dossier, ('{0:000}.mkv' -f $Numero))
+  if (![IO.File]::Exists($fini)) {
+    $suivi = [IO.Path]::Combine($Dossier, 'avancement.txt')
+    for ($essai = 1; ; $essai++) {
+      [IO.File]::Delete($suivi)
+      $etat = @{ Lignes = -1; Depuis = 0 }
+      $suivre = {
+        param($secondes)
+        $lignes = @(if ([IO.File]::Exists($suivi)) { ([IO.File]::ReadAllText($suivi) -split "`n") | Where-Object { $_ } })
+        # Moins de temps qu'avant : le calcul est reparti du début après une pause.
+        if ($lignes.Count -ne $etat.Lignes -or $secondes -lt $etat.Depuis) {
+          $etat.Lignes = $lignes.Count
+          $etat.Depuis = $secondes
+          $fraction = if ($lignes.Count) { [double]::Parse($lignes[-1], [Globalization.CultureInfo]::InvariantCulture) } else { 0 }
+          Write-Avance $Avance $images $groupes $fraction $secondes
+        } elseif ($secondes - $etat.Depuis -gt $script:SilenceMaximum) { return 'bloque' }
+      }
+      try {
+        $r = Invoke-Calcul $Chemins ((Get-CommandePython $C) + @('plan', $Dossier, [string]$Numero, '--outils', $C.Outils, '--parent', [string]$PID)) $Dossier $Journal $Environnement $suivre
+      } finally {
+        foreach ($reste in '.images', '.source.mkv', '.part.mkv', '.txt') { Remove-Item -LiteralPath ([IO.Path]::Combine($Dossier, ('{0:000}' -f $Numero) + $reste)) -Recurse -Force -ErrorAction SilentlyContinue }
+      }
+      if (!$r.Code -and [IO.File]::Exists($fini)) { break }
+      if ($essai -ge 3) { throw (New-Object InvalidOperationException("Le plan $($Numero + 1) n'a pas pu être amélioré.")) }
+    }
+    $Avance.Secondes += $r.Secondes
+    $Avance.Groupes += $groupes
+    Write-Json $C.Mesure @{ secondes = $Avance.Secondes; groupes = $Avance.Groupes }
+  }
+  $Avance.Fait += $images
+  $Avance.GroupesRestants -= $groupes
+  Write-Avance $Avance
+}
+
+function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
+  $dossier = [IO.Path]::Combine($C.travail, $Video.nom)
+  $journal = [IO.Path]::Combine($Chemins.Journaux, "cinematiques-$($Video.nom).log")
+  New-Dossier $dossier
+  Assert-Espace $Chemins.Racine 5000000000
+  if (!(Test-ImagesExportees $dossier)) {
+    Wait-Libre $Chemins
+    $r = Invoke-Outil (Get-CommandeExport $Chemins $Video.nom) $dossier $journal
+    if ($r.Code -or !(Test-ImagesExportees $dossier)) { throw (New-Object InvalidOperationException('La vidéo du disque n''a pas pu être lue.')) }
+  }
+  $description = [IO.Path]::Combine($dossier, 'video.json')
+  if (![IO.File]::Exists($description)) {
+    $r = Invoke-Calcul $Chemins ((Get-CommandePython $C) + @('plans', $dossier, '--outils', $C.Outils, '--parent', [string]$PID)) $dossier $journal @{}
+    if ($r.Code) { throw (New-Object InvalidOperationException('La vidéo n''a pas pu être découpée.')) }
+  }
+  $v = Read-Json $description
+  $plans = @($v.plans)
+  # La liste donne des nombres prévus, pas forcément ceux de ces disques.
+  $groupes = 0
+  foreach ($p in $plans) { $groupes += Get-Groupes ($p.fin - $p.debut) }
+  $Avance.Total += $v.images - $Video.images
+  $Avance.GroupesTotal += $groupes - $Video.groupes
+  $Avance.GroupesRestants += $groupes - $Video.groupes
+  for ($n = 0; $n -lt $plans.Count; $n++) { Invoke-Plan $Chemins $C $dossier $journal $Environnement $plans[$n] $n $Avance }
+
+  $r = Invoke-Calcul $Chemins ((Get-CommandePython $C) + @('assembler', $dossier, '--outils', $C.Outils, '--parent', [string]$PID)) $dossier $journal @{}
+  if ($r.Code) { throw (New-Object InvalidOperationException('Les plans n''ont pas pu être réunis.')) }
+  $obtenues = Get-Champ (Read-Json ([IO.Path]::Combine($dossier, 'video.mp4.json'))) 'images'
+  if ($obtenues -ne $v.images) { throw (New-Object InvalidOperationException("La vidéo finie a $obtenues images au lieu de $($v.images).")) }
+  New-Dossier $C.Videos
+  $final = [IO.Path]::Combine($C.Videos, $Video.nom + '.mp4')
+  $partiel = $final + '.partiel'
+  if ([IO.File]::Exists($partiel)) { [IO.File]::Delete($partiel) }
+  [IO.File]::Move([IO.Path]::Combine($dossier, 'video.mp4'), $partiel)
+  [IO.File]::Move($partiel, $final)
+  Remove-DossierSur $Chemins.Racine "cinematiques-outils/travail/$($Video.nom)"
+}
+
+# Sans demande, toutes les cinématiques. Une vidéo déjà faite n'est pas refaite.
+function Invoke-Cinematiques($Chemins, $Demande) {
+  $c = Get-CheminsCinematiques $Chemins
+  $liste = Read-ListeCinematiques $c
+  $noms = if ($null -eq $Demande) { @($liste | ForEach-Object { $_.nom }) } else { @(Get-Champ $Demande 'videos' | Where-Object { $_ }) }
+  $noms = @($noms)
+  foreach ($nom in $noms) { if (@($liste | Where-Object { $_.nom -ceq $nom }).Count -ne 1) { Stop-Tache 'cinematique-inconnue' "Cinématique inconnue : $nom" } }
+  $dejaLa = Get-VideosFaites $c
+  $faites = New-Object System.Collections.ArrayList
+  $echecs = New-Object System.Collections.ArrayList
+  $aFaire = @()
+  foreach ($v in $liste) {
+    if ($noms -cnotcontains $v.nom) { continue }
+    if ($dejaLa -ccontains $v.nom) { [void]$faites.Add($v.nom) } else { $aFaire += $v }
+  }
+  if ($aFaire.Count) {
+    $p = Get-PossibiliteCinematiques $Chemins 20000
+    if (!$p.ok) { Stop-Tache 'cinematiques-impossible' $p.raison }
+    [void](Initialize-Cinematiques $Chemins)
+    $environnement = Get-EnvironnementCarte $p.carte
+    $mesure = Read-Json $c.Mesure
+    $avance = @{ Fait = [long]0; Total = [long]0; GroupesRestants = 0; GroupesTotal = 0; Secondes = [double](Get-Champ $mesure 'secondes' 0); Groupes = [int](Get-Champ $mesure 'groupes' 0) }
+    foreach ($v in $aFaire) { $avance.Total += $v.images; $avance.GroupesTotal += $v.groupes }
+    $avance.GroupesRestants = $avance.GroupesTotal
+    for ($n = 0; $n -lt $aFaire.Count; $n++) {
+      $v = $aFaire[$n]
+      Write-Etape 'cinematiques' $v.titre ($n + 1) $aFaire.Count
+      Write-Avance $avance
+      try {
+        Invoke-Cinematique $Chemins $c $v $environnement $avance
+        [void]$faites.Add($v.nom)
+      } catch [OperationCanceledException] { throw }
+      catch {
+        # Une vidéo ratée garde l'originale dans le jeu. Les autres continuent.
+        [void]$echecs.Add([ordered]@{ nom = $v.nom; texte = $_.Exception.Message })
+        Write-Suivi 'attention' @{ texte = "$($v.titre) : $($_.Exception.Message) Le jeu garde l'originale." }
+      }
+      # Ce qui reste après celle-ci, qu'elle soit finie ou ratée
+      $avance.Fait = $avance.Total
+      $avance.GroupesRestants = 0
+      foreach ($s in @($aFaire | Select-Object -Skip ($n + 1))) { $avance.Fait -= $s.images; $avance.GroupesRestants += $s.groupes }
+    }
+    Write-Avance $avance
+  }
+  return [ordered]@{ faites = @($faites); echecs = @($echecs) }
+}
