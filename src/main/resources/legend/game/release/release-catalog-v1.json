@@ -1916,7 +1916,7 @@
     "gfx/shaders/copy.vsh": "6b5d2f33ca82d3e066676dc3c0778bb6391d2ecb62995e3fd156ee9c56cabf2c",
     "gfx/shaders/hdr_bloom_down.fsh": "58a76c3767f5045bd1ce52fa04e97ac30e412e603e24bd398ea3724d67ceb788",
     "gfx/shaders/hdr_bloom_up.fsh": "9b72104a3ab81b34656feb003220ebcb05f468d52e991d3e29a3da7abaf86cde",
-    "gfx/shaders/hdr_tonemap.fsh": "7be4c87bc40f006cfddd37a3c9709bff8d9e1903448ca5cf57a5b12b8b1d15aa",
+    "gfx/shaders/hdr_tonemap.fsh": "1434e78e59963e069aa81e01fe0360154bd5a697458a25ee1ac7884a22f8268f",
     "gfx/shaders/post.vsh": "1c6df3671e343efd59da845083042a78c65c7fcc4c4824cf36f5dc44670e74bb",
     "gfx/shaders/screen.fsh": "d565031acd09acf907c46df97016f97c5695f682b3ad52cbf5c492b12802ccd4",
     "gfx/shaders/simple.fsh": "6cea1c9194422908794026838bf85c4750cd73170023ad39faecf0514b6651af",

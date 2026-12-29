@@ -132,14 +132,27 @@ final class HdrPipeline {
       this.shadersTried = true;
       try {
         this.downShader = ShaderManager.addShader(BLOOM_DOWN_SHADER);
+        if(!this.downShader.usable()) {
+          throw new IllegalStateException("HDR Bloom Down shader unusable");
+        }
         this.downOptions = this.downShader.makeOptions();
+
         this.upShader = ShaderManager.addShader(BLOOM_UP_SHADER);
+        if(!this.upShader.usable()) {
+          throw new IllegalStateException("HDR Bloom Up shader unusable");
+        }
         this.upOptions = this.upShader.makeOptions();
+
         this.tonemapShader = ShaderManager.addShader(TONEMAP_SHADER);
+        if(!this.tonemapShader.usable()) {
+          throw new IllegalStateException("HDR Tonemap shader unusable");
+        }
         this.tonemapOptions = this.tonemapShader.makeOptions();
-        this.shadersOk = this.downShader.usable() && this.upShader.usable() && this.tonemapShader.usable();
+
+        this.shadersOk = true;
       } catch(final RuntimeException e) {
         LOGGER.warn("HDR pipeline disabled: shader setup failed", e);
+        this.discardShaders();
         this.shadersOk = false;
       }
     }
@@ -279,6 +292,51 @@ final class HdrPipeline {
     this.attachedDepth = null;
     this.width = 0;
     this.height = 0;
+  }
+
+  /** Refreshes cached uniform locations after {@link ShaderManager#reload()}, discarding HDR cleanly if any shader broke. */
+  void onShadersReloaded() {
+    if(!this.shadersOk || this.downShader == null || this.upShader == null || this.tonemapShader == null) {
+      return;
+    }
+    try {
+      if(!this.downShader.usable() || !this.upShader.usable() || !this.tonemapShader.usable()) {
+        throw new IllegalStateException("HDR shader unusable after reload");
+      }
+      this.downOptions = this.downShader.makeOptions();
+      this.upOptions = this.upShader.makeOptions();
+      this.tonemapOptions = this.tonemapShader.makeOptions();
+    } catch(final RuntimeException e) {
+      LOGGER.warn("HDR pipeline disabled after shader reload", e);
+      this.discardShaders();
+      this.shadersOk = false;
+    }
+  }
+
+  private void discardShaders() {
+    this.releaseTargets();
+    if(this.downShader != null) {
+      this.downShader.delete();
+      ShaderManager.removeShader(BLOOM_DOWN_SHADER);
+      this.downShader = null;
+      this.downOptions = null;
+    }
+    if(this.upShader != null) {
+      this.upShader.delete();
+      ShaderManager.removeShader(BLOOM_UP_SHADER);
+      this.upShader = null;
+      this.upOptions = null;
+    }
+    if(this.tonemapShader != null) {
+      this.tonemapShader.delete();
+      ShaderManager.removeShader(TONEMAP_SHADER);
+      this.tonemapShader = null;
+      this.tonemapOptions = null;
+    }
+    // Drain errors produced by the failed shader build so they are not attributed to the game.
+    while(org.lwjgl.opengl.GL11C.glGetError() != org.lwjgl.opengl.GL11C.GL_NO_ERROR) {
+      // drain
+    }
   }
 
   void delete() {

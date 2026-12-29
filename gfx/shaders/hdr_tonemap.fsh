@@ -8,9 +8,9 @@ uniform sampler2D bloomTex;
 uniform float bloomStrength;
 
 // Identity-preserving chromatic shoulder tone-mapper:
-// - Keeps [0.0, knee] exact so 4K backgrounds, characters, dark B_MINUS_F spells, and UI/HUD never darken.
-// - Compresses HDR > knee monotonically into [knee, 1.0) with gentle hue-preserving highlight roll-off
-//   so overlapping additive lights stay rich and colored instead of clipping harshly to flat white.
+// - Exact identity on [0.0, 0.85] so shadows, characters, dark B_MINUS_F spells, and midtones never darken.
+// - Smooth C1 shoulder compresses HDR > 0.85 monotonically into (0.85, 1.0) (white 1.0 -> ~0.925) with
+//   gentle hue-preserving highlight roll-off so overlapping additive lights keep rich colored shoulders.
 vec3 tonemapIdentityShoulder(vec3 c) {
   c = max(c, vec3(0.0));
   const float knee = 0.85;

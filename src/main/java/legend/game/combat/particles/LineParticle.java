@@ -193,7 +193,8 @@ public class LineParticle extends ParticleEffectData98 {
       }
     }
     if(this.capsuleBuffer != null && !this.capsuleBuffer.isEmpty()) {
-      final MeshObj obj = this.capsuleBuffer.upload(RENDERER.interpolationTick(), RENDERER.isCameraCut());
+      // Check cameraCut at blend time (inside interpolator.apply(), after capture() updates cameraCut).
+      final MeshObj obj = this.capsuleBuffer.upload(RENDERER.interpolationTick(), false);
       if(obj != null) {
         this.identity.translation(widescreenOffsetX, 0.0f, 0.0f);
         final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.identity, QueuedModelStandard.class)
@@ -203,7 +204,7 @@ public class LineParticle extends ParticleEffectData98 {
         if(HdEffects.FOUR_WAY) {
           queued.proceduralVariant(true);
         } else if(RENDERER.isInterpolating()) {
-          RENDERER.addPoseBlender(this.capsuleBuffer::blendSubframe);
+          RENDERER.addPoseBlender(ratio -> this.capsuleBuffer.blendSubframe(ratio, RENDERER.isCameraCut()));
         }
       }
     } else if(this.capsuleBuffer != null) {

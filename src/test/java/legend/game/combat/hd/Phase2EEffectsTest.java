@@ -126,6 +126,13 @@ class Phase2EEffectsTest {
     assertNotNull(buf.upload(6L, false));
     buf.blendSubframe(0.25f);
     assertEquals(290.0f, captured[0][0], 1e-6f);
+
+    // Blend-time cameraCut (checked after FrameInterpolator.capture) must snap even when upload saw cameraCut=false.
+    buf.begin();
+    buf.vertex(300.0f, 120.0f, 3.0f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f);
+    assertNotNull(buf.upload(7L, false));
+    buf.blendSubframe(0.5f, true);
+    assertEquals(300.0f, captured[0][0], 1e-6f);
     buf.delete();
   }
 
@@ -144,14 +151,23 @@ class Phase2EEffectsTest {
     assertTrue(tonemap.contains("tonemapIdentityShoulder(hdr)"));
 
     final String engine = Files.readString(Path.of("src/main/java/legend/core/renderer/RenderEngine.java"));
+    assertTrue(engine.contains("final boolean hdrWanted = HdEffects.proceduralPass()"),
+      "HDR must gate on proceduralPass() so 3-way COMPARE steps 0 and 1 stay on GL_RGBA8");
+    assertTrue(engine.contains("this.hdrPipeline.onShadersReloaded();"));
     assertTrue(engine.contains("this.hdrActive ? RenderApi.AdditiveBlend.ADD : entry.additiveBlend()"),
-      "GL_RGBA16F must use linear ADD so GL_ONE_MINUS_DST_COLOR cannot turn negative when dst > 1.0");
+      "HDR scene buffer must use linear ADD so GL_ONE_MINUS_DST_COLOR cannot turn negative when dst > 1.0");
+
+    final String line = Files.readString(Path.of("src/main/java/legend/game/combat/particles/LineParticle.java"));
+    assertTrue(line.contains("this.capsuleBuffer.blendSubframe(ratio, RENDERER.isCameraCut())"),
+      "LineParticle must read isCameraCut() at blend time (after capture()), not upload time");
 
     final String hdr = Files.readString(Path.of("src/main/java/legend/core/renderer/HdrPipeline.java"));
     assertTrue(hdr.contains("TextureInternalFormat.R11F_G11F_B10F"),
       "HDR scene/bloom must use unsigned R11F_G11F_B10F so B_MINUS_F floors at 0.0 instead of erasing subsequent B_PLUS_F sparks");
     assertTrue(hdr.contains("this.tonemapOptions.hdrScene.set(0);"));
     assertTrue(hdr.contains("this.tonemapOptions.bloomTex.set(1);"));
+    assertTrue(hdr.contains("ShaderManager.removeShader(BLOOM_DOWN_SHADER);"));
+    assertTrue(hdr.contains("void onShadersReloaded()"));
     assertTrue(!hdr.contains("shader.uniformInt(\"bloomTex\").set("),
       "sampler uniforms must be bound after shader.use(), never inside the ShaderType factory lambda");
   }

@@ -1149,8 +1149,7 @@ public class RenderEngine {
         if(this.frameSkipIndex == 0) {
           // Adapted from qmqz/Limitless-Dragoon, tag release-1.0 (tip commit a0ce1c3d), AGPL-3.0 (see above)
           HdEffects.setCompareStep(this.interpolator.frameIndex());
-          final boolean hdrWanted = HdEffects.isMath()
-            && (!HdEffects.FOUR_WAY || HdEffects.proceduralPass())
+          final boolean hdrWanted = HdEffects.proceduralPass()
             && currentEngineState_8004dd04 instanceof Battle
             && this.api instanceof legend.core.renderer.opengl.GlApi;
           this.hdrActive = hdrWanted && this.hdrPipeline.ensureReady(this.api, this.renderWidth, this.renderHeight, this.depthTexture);
@@ -1351,6 +1350,7 @@ public class RenderEngine {
 
         try {
           ShaderManager.reload();
+          this.hdrPipeline.onShadersReloaded();
         } catch(final IOException e) {
           LOGGER.error("Failed to reload shaders", e);
         }

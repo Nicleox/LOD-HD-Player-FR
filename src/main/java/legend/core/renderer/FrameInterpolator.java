@@ -157,6 +157,7 @@ public class FrameInterpolator {
     this.frames = 1;
     this.frame = 0;
     this.hasPrevious = false;
+    this.cameraCut = false;
     this.previous.clear();
     this.current.clear();
     this.blends.clear();

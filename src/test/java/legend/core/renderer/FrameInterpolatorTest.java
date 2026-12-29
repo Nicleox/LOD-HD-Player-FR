@@ -526,6 +526,10 @@ class FrameInterpolatorTest {
     assertTrue(this.interpolator.isCameraCut());
     this.interpolator.apply(this.batch, this.camera);
     assertEquals(160.0f, pCut.transforms.m30(), EPS);
+
+    // reset() must clear cameraCut so a stale cut flag never lingers across pause/reset boundaries.
+    this.interpolator.reset();
+    assertFalse(this.interpolator.isCameraCut());
   }
 
   @Test

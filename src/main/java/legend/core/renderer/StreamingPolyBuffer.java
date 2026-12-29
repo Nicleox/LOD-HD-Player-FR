@@ -70,6 +70,14 @@ public final class StreamingPolyBuffer {
    * or any vertex jumps beyond {@link #SUBFRAME_JUMP_LIMIT}.
    */
   public void blendSubframe(final float ratio) {
+    this.blendSubframe(ratio, false);
+  }
+
+  /**
+   * Blends vertex screen-space {@code (x, y)} coordinates between the previous and current tick snapshots,
+   * snapping cleanly if {@code cameraCut} is true (checked at blend time after {@code FrameInterpolator.capture}).
+   */
+  public void blendSubframe(final float ratio, final boolean cameraCut) {
     if(!this.subframeBlendEnabled || this.mesh == null || this.currVertexCount == 0) {
       return;
     }
@@ -79,7 +87,7 @@ public final class StreamingPolyBuffer {
       return;
     }
 
-    boolean snap = !this.blendReady || this.prevVertexCount != this.currVertexCount || ratio >= 1.0f;
+    boolean snap = cameraCut || !this.blendReady || this.prevVertexCount != this.currVertexCount || ratio >= 1.0f;
     if(!snap) {
       for(int i = 0; i < floatCount; i += VERTEX_SIZE) {
         if(Math.abs(this.currVertices[i] - this.prevVertices[i]) > SUBFRAME_JUMP_LIMIT
