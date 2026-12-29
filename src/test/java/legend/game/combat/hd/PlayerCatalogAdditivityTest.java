@@ -52,10 +52,10 @@ class PlayerCatalogAdditivityTest {
   );
 
   // ec255472 repinned the three packaged lit vertex shaders after the fix to write alpha as 1;
-  // v0.3.1 repinned standard.fsh for HD battle effects.
+  // Phase 2 repinned battle_tmd.vsh and standard.fsh for HD battle effects.
   private static final Map<String, String> CORRECTED_SHADER_HASHES = Map.of(
-    "gfx/shaders/battle_tmd.vsh", "ea2ebb4dffc096e4b5eba3354564296fbddbbb522c216a30666a5f292b5982cf",
-    "gfx/shaders/standard.fsh", "138d060a0e0a4ae87f04669490d190a3592059a1570cd7e8a8a28cae211dafbf",
+    "gfx/shaders/battle_tmd.vsh", "9418e60b251a785744375866cf7b8c9f241ec68c5d7f55b167e8d04c52792231",
+    "gfx/shaders/standard.fsh", "a15ca6a6967a5941d454fe3cf82f1bf1458b87837b3f534d88d95662b426b516",
     "gfx/shaders/standard.vsh", "50300e2c14b88eb304e02ab7b1187cccb36a7add497e70bb864f10fcb328e334",
     "gfx/shaders/tmd.vsh", "ec616ac1d31f6756fd9de5e0f4618ff389179750877bc889281ba5ba2a380677"
   );
