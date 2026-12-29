@@ -13,4 +13,7 @@ public interface FrameBuffer {
 
   void delete();
   void bind();
+
+  /** Copy depth from this currently bound framebuffer, restoring it as the draw target. */
+  void copyDepthTo(FrameBuffer destination, int width, int height);
 }

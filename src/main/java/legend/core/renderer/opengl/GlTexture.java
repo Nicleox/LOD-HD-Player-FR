@@ -41,8 +41,10 @@ import static org.lwjgl.opengl.GL11C.glTexSubImage2D;
 import static org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE;
 import static org.lwjgl.opengl.GL13C.GL_TEXTURE0;
 import static org.lwjgl.opengl.GL13C.glActiveTexture;
+import static org.lwjgl.opengl.GL30C.GL_R11F_G11F_B10F;
 import static org.lwjgl.opengl.GL30C.GL_R32UI;
 import static org.lwjgl.opengl.GL30C.GL_RED_INTEGER;
+import static org.lwjgl.opengl.GL30C.GL_RGBA16F;
 import static org.lwjgl.opengl.GL30C.glGenerateMipmap;
 import static org.lwjgl.opengl.GL43C.glObjectLabel;
 import static org.lwjgl.system.MemoryUtil.memAddress;
@@ -100,6 +102,8 @@ public final class GlTexture extends Texture {
     final int internalFormatVal = switch(internalFormat) {
       case RGB_8 -> GL_RGB8;
       case RGBA_8 -> GL_RGBA8;
+      case RGBA_16F -> GL_RGBA16F;
+      case R11F_G11F_B10F -> GL_R11F_G11F_B10F;
       case R_32_UINT -> GL_R32UI;
       case DEPTH_COMPONENT -> GL_DEPTH_COMPONENT;
     };
@@ -204,6 +208,11 @@ public final class GlTexture extends Texture {
   @Override
   protected void performDelete() {
     this.actuallyDeleted = true;
+    for(int i = 0; i < currentTextures.length; i++) {
+      if(currentTextures[i] == this.id) {
+        currentTextures[i] = 0;
+      }
+    }
     glDeleteTextures(this.id);
   }
 }

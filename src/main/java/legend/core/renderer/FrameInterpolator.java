@@ -30,6 +30,9 @@ public class FrameInterpolator {
   /** Movement above these limits is never blended */
   static final float WORLD_JUMP_MAX = 3000.0f;
   static final float ANGLE_JUMP_MAX = Math.toRadians(45.0f);
+  /** Screen-space (x, y) jump limits for opted-in ortho-pool 2D battle particles (excludes depth Z). */
+  static final float ORTHO_SCREEN_JUMP = 100.0f;
+  static final float ORTHO_SCREEN_JUMP_MAX = 160.0f;
   /** In between those limits, movement is a jump if it's this many times faster than it was during the last tick */
   private static final float JUMP_ACCELERATION = 3.0f;
 
@@ -37,6 +40,14 @@ public class FrameInterpolator {
   public interface PoseBlender {
     /** Called once per drawn frame of a tick that queued this body, before rendering. {@code ratio} is 1 for the last frame, which must be exactly what the tick queued. */
     void blend(float ratio);
+
+    /**
+     * Called once per drawn frame with both the backward ratio {@code (frame + 1) / frames} and the forward ratio {@code frame / frames}
+     * (0 on frame 0, approaching 1 before the next tick). Default delegates to {@link #blend(float)} for backward compatibility.
+     */
+    default void blend(final float ratio, final float forwardRatio) {
+      this.blend(ratio);
+    }
   }
 
   private int requestedFrames = 1;
@@ -93,6 +104,11 @@ public class FrameInterpolator {
     return this.tick;
   }
 
+  /** True when the current tick triggered a camera cut (suppresses camera and 2D ortho particle blending). */
+  public boolean isCameraCut() {
+    return this.cameraCut;
+  }
+
   /** The number of frames that this tick is drawn as (1 if nothing is blended) */
   int frames() {
     return this.frames;
@@ -143,12 +159,18 @@ public class FrameInterpolator {
     return this.frames <= 1 || legend.game.combat.hd.HdEffects.FOUR_WAY ? 1.0f : (this.frame + 1.0f) / this.frames;
   }
 
+  /** Forward fraction within the current tick: 0 on frame 0 (exact tick T), approaching 1 before tick T+1. */
+  float forwardRatio() {
+    return this.frames <= 1 || legend.game.combat.hd.HdEffects.FOUR_WAY ? 0.0f : this.frame / (float)this.frames;
+  }
+
   /** Stop interpolating, and don't blend from anything that was queued before this */
   void reset() {
     this.requestedFrames = 1;
     this.frames = 1;
     this.frame = 0;
     this.hasPrevious = false;
+    this.cameraCut = false;
     this.previous.clear();
     this.current.clear();
     this.blends.clear();
@@ -196,8 +218,9 @@ public class FrameInterpolator {
 
   private void captureBatch(final RenderBatch batch) {
     final int firstBlend = this.blends.size();
-    // UI and everything else in the ortho pool is never blended, it has to show the actual state of the game
-    this.capturePool(batch.modelPool);
+    // UI/HUD in the ortho pool stays unblended unless a 2D battle particle explicitly opts in via interpolateOrtho().
+    this.capturePool(batch.modelPool, false);
+    this.capturePool(batch.orthoPool, true);
 
     final List<Blend> batchBlends = this.blends.subList(firstBlend, this.blends.size());
 
@@ -223,13 +246,13 @@ public class FrameInterpolator {
     this.blendedBatches.add(batch);
   }
 
-  private void capturePool(final QueuePool<QueuedModel<?, ?>> pool) {
+  private void capturePool(final QueuePool<QueuedModel<?, ?>> pool, final boolean orthoOnly) {
     final int firstBlend = this.blends.size();
 
     for(int i = 0; i < pool.size(); i++) {
       final QueuedModel<?, ?> model = pool.get(i);
 
-      if(model.interpolationMode == InterpolationMode.NONE) {
+      if(model.interpolationMode == InterpolationMode.NONE || (orthoOnly && !model.interpolateOrtho)) {
         continue;
       }
 
@@ -249,8 +272,15 @@ public class FrameInterpolator {
 
       if(old != null && old.size() == this.current.get(blend.group).size()) {
         blend.from = old.get(blend.index);
-        blend.to.motion = blend.to.pose.translation.distance(blend.from.pose.translation);
-        blend.jumped = jumped(blend.to.motion, blend.from.motion, WORLD_JUMP, WORLD_JUMP_MAX);
+        if(orthoOnly) {
+          final float dx = blend.to.pose.translation.x - blend.from.pose.translation.x;
+          final float dy = blend.to.pose.translation.y - blend.from.pose.translation.y;
+          blend.to.motion = (float)java.lang.Math.hypot(dx, dy);
+          blend.jumped = this.cameraCut || jumped(blend.to.motion, blend.from.motion, ORTHO_SCREEN_JUMP, ORTHO_SCREEN_JUMP_MAX);
+        } else {
+          blend.to.motion = blend.to.pose.translation.distance(blend.from.pose.translation);
+          blend.jumped = jumped(blend.to.motion, blend.from.motion, WORLD_JUMP, WORLD_JUMP_MAX);
+        }
         this.blends.set(kept++, blend);
       }
     }
@@ -271,13 +301,14 @@ public class FrameInterpolator {
     }
 
     final float ratio = this.ratio();
+    final float forwardRatio = this.forwardRatio();
 
     for(int i = 0; i < this.blends.size(); i++) {
       this.blends.get(i).apply(ratio, this);
     }
 
     for(int i = 0; i < this.blenders.size(); i++) {
-      this.blenders.get(i).blend(ratio);
+      this.blenders.get(i).blend(ratio, forwardRatio);
     }
 
     for(int i = 0; i < this.blendedBatches.size(); i++) {

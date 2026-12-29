@@ -1,13 +1,13 @@
 package legend.game.combat.effects;
 
 import legend.core.MathHelper;
-import legend.core.renderer.BufferUsage;
+import legend.core.renderer.MeshObj;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.gte.MV;
 import legend.core.memory.Method;
-import legend.core.renderer.Obj;
-import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.StreamingPolyBuffer;
 import legend.core.renderer.VertexOrder;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Math;
@@ -61,6 +61,8 @@ public class AdditionStarburstEffect10 implements Effect<EffectManagerParams.Voi
   }
 
   private final MV transforms = new MV();
+  private StreamingPolyBuffer hitBuffer;
+  private StreamingPolyBuffer completedBuffer;
 
   public AdditionStarburstEffect10(final int type, final int parentIndex, final int rayCount) {
     this.type = type;
@@ -88,7 +90,14 @@ public class AdditionStarburstEffect10 implements Effect<EffectManagerParams.Voi
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
-
+    if(this.hitBuffer != null) {
+      this.hitBuffer.delete();
+      this.hitBuffer = null;
+    }
+    if(this.completedBuffer != null) {
+      this.completedBuffer.delete();
+      this.completedBuffer = null;
+    }
   }
 
   /** If a secondary script is specified, modifies the translations of the starburst rays by the secondary script's translation. */
@@ -112,9 +121,14 @@ public class AdditionStarburstEffect10 implements Effect<EffectManagerParams.Voi
     final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
     final float[] baseAngle = {MathHelper.psxDegToRad(-16), MathHelper.psxDegToRad(16)};
 
-    final PolyBuilder builder = new PolyBuilder("Addition starburst", VertexOrder.TRIANGLES)
-      .bufferUsage(BufferUsage.STREAMING)
-      .translucency(Translucency.B_PLUS_F);
+    if(this.hitBuffer == null) {
+      this.hitBuffer = new StreamingPolyBuffer("Addition starburst", VertexOrder.TRIANGLES, Translucency.B_PLUS_F);
+    }
+    this.hitBuffer.begin();
+
+    final float cr = manager.params_10.colour_1c.x / 255.0f;
+    final float cg = manager.params_10.colour_1c.y / 255.0f;
+    final float cb = manager.params_10.colour_1c.z / 255.0f;
 
     //LAB_800d128c
     for(int rayNum = 0; rayNum < this.rayCount_04; rayNum++) {
@@ -157,26 +171,25 @@ public class AdditionStarburstEffect10 implements Effect<EffectManagerParams.Voi
         x3 += translation.x;
         y3 += translation.y;
 
-        builder
-          .addVertex(x0, y0, 0.0f)
-          .monochrome(0.0f)
-          .addVertex(x1, y1, 0.0f)
-          .rgb(manager.params_10.colour_1c.x / 255.0f, manager.params_10.colour_1c.y / 255.0f, manager.params_10.colour_1c.z / 255.0f)
-          .addVertex(x2, y2, 0.0f)
-          .monochrome(0.0f)
-          .addVertex(x1, y1, 0.0f)
-          .rgb(manager.params_10.colour_1c.x / 255.0f, manager.params_10.colour_1c.y / 255.0f, manager.params_10.colour_1c.z / 255.0f)
-          .addVertex(x2, y2, 0.0f)
-          .monochrome(0.0f)
-          .addVertex(x3, y3, 0.0f);
+        final float edgeU = i == 0 ? 0.0f : 1.0f;
+        this.hitBuffer.vertex(x0, y0, 0.0f, edgeU, 1.0f, 0.0f, 0.0f, 0.0f);
+        this.hitBuffer.vertex(x1, y1, 0.0f, 0.5f, 1.0f, cr, cg, cb);
+        this.hitBuffer.vertex(x2, y2, 0.0f, edgeU, 0.0f, 0.0f, 0.0f, 0.0f);
+        this.hitBuffer.vertex(x1, y1, 0.0f, 0.5f, 1.0f, cr, cg, cb);
+        this.hitBuffer.vertex(x2, y2, 0.0f, edgeU, 0.0f, 0.0f, 0.0f, 0.0f);
+        this.hitBuffer.vertex(x3, y3, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f);
       }
     }
 
-    final Obj obj = builder.build();
-    obj.delete();
-
-    this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 120.0f);
-    RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+    final MeshObj obj = this.hitBuffer.upload();
+    if(obj != null) {
+      this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 120.0f);
+      final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+        .vertices(0, this.hitBuffer.vertexCount());
+      if(HdEffects.isMath()) {
+        queued.proceduralMode(HdEffects.PROC_RAY_SOFT);
+      }
+    }
   }
 
   @Method(0x800d15d8L)
@@ -186,9 +199,14 @@ public class AdditionStarburstEffect10 implements Effect<EffectManagerParams.Voi
     final float[] xArray = new float[3];
     final float[] yArray = new float[3];
 
-    final PolyBuilder builder = new PolyBuilder("Addition completed starburst", VertexOrder.TRIANGLES)
-      .bufferUsage(BufferUsage.STREAMING)
-      .translucency(Translucency.B_PLUS_F);
+    if(this.completedBuffer == null) {
+      this.completedBuffer = new StreamingPolyBuffer("Addition completed starburst", VertexOrder.TRIANGLES, Translucency.B_PLUS_F);
+    }
+    this.completedBuffer.begin();
+
+    final float cr = manager.params_10.colour_1c.x / 255.0f;
+    final float cg = manager.params_10.colour_1c.y / 255.0f;
+    final float cb = manager.params_10.colour_1c.z / 255.0f;
 
     //LAB_800d16fc
     for(int rayNum = 0; rayNum < this.rayCount_04; rayNum++) {
@@ -213,19 +231,21 @@ public class AdditionStarburstEffect10 implements Effect<EffectManagerParams.Voi
           yArray[j] = sin * translationScale + translation.y;
         }
 
-        builder
-          .addVertex(xArray[0], yArray[0], 0.0f)
-          .monochrome(0.0f)
-          .addVertex(xArray[1], yArray[1], 0.0f)
-          .addVertex(xArray[2], yArray[2], 0.0f)
-          .rgb(manager.params_10.colour_1c.x / 255.0f, manager.params_10.colour_1c.y / 255.0f, manager.params_10.colour_1c.z / 255.0f);
+        final float outerU = (i & 1) == 0 ? 0.0f : 1.0f;
+        this.completedBuffer.vertex(xArray[0], yArray[0], 0.0f, outerU, 1.0f, 0.0f, 0.0f, 0.0f);
+        this.completedBuffer.vertex(xArray[1], yArray[1], 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f);
+        this.completedBuffer.vertex(xArray[2], yArray[2], 0.0f, outerU, 0.0f, cr, cg, cb);
       }
     }
 
-    final Obj obj = builder.build();
-    obj.delete();
-
-    this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 120.0f);
-    RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class);
+    final MeshObj obj = this.completedBuffer.upload();
+    if(obj != null) {
+      this.transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 120.0f);
+      final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+        .vertices(0, this.completedBuffer.vertexCount());
+      if(HdEffects.isMath()) {
+        queued.proceduralMode(HdEffects.PROC_RAY_SOFT);
+      }
+    }
   }
 }

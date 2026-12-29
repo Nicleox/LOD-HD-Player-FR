@@ -1,6 +1,7 @@
 package legend.game.combat.effects;
 
 import legend.core.memory.Method;
+import legend.game.combat.hd.HdEffectSpriteLogger;
 import legend.game.scripting.ScriptState;
 import org.joml.Vector3f;
 
@@ -14,6 +15,8 @@ public class MoonlightStarsEffect18 implements Effect<EffectManagerParams.VoidTy
 
   public final SpriteMetrics08 metrics_04 = new SpriteMetrics08();
   public MoonlightStarsEffectInstance3c[] starArray_0c;
+  private GenericSpriteEffect24 cachedSprite;
+  private int cachedSpriteFlags;
 
   public MoonlightStarsEffect18(final int count) {
     this.count_00 = count;
@@ -47,28 +50,43 @@ public class MoonlightStarsEffect18 implements Effect<EffectManagerParams.VoidTy
   @Method(0x8010ec08L)
   public void render(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
     final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
-    final GenericSpriteEffect24 spriteEffect = new GenericSpriteEffect24(manager.params_10.flags_00, -this.metrics_04.w_04 / 2, -this.metrics_04.h_05 / 2, this.metrics_04.w_04, this.metrics_04.h_05, (this.metrics_04.v_02 & 0x100) >>> 4 | (this.metrics_04.u_00 & 0x3ff) >>> 6, this.metrics_04.clut_06 << 4 & 0x3ff, this.metrics_04.clut_06 >>> 6 & 0x1ff, (this.metrics_04.u_00 & 0x3f) << 2, this.metrics_04.v_02);
+    if(this.cachedSprite == null || this.cachedSpriteFlags != manager.params_10.flags_00) {
+      if(this.cachedSprite != null) {
+        this.cachedSprite.delete();
+      }
+      this.cachedSprite = new GenericSpriteEffect24(manager.params_10.flags_00, -this.metrics_04.w_04 / 2, -this.metrics_04.h_05 / 2, this.metrics_04.w_04, this.metrics_04.h_05, (this.metrics_04.v_02 & 0x100) >>> 4 | (this.metrics_04.u_00 & 0x3ff) >>> 6, this.metrics_04.clut_06 << 4 & 0x3ff, this.metrics_04.clut_06 >>> 6 & 0x1ff, (this.metrics_04.u_00 & 0x3f) << 2, this.metrics_04.v_02);
+      this.cachedSpriteFlags = manager.params_10.flags_00;
+    }
+    final GenericSpriteEffect24 spriteEffect = this.cachedSprite;
 
     final Vector3f translation = new Vector3f();
 
-    //LAB_8010ed00
-    for(int i = 0; i < this.count_00; i++) {
-      final MoonlightStarsEffectInstance3c star = this.starArray_0c[i];
+    if(HdEffectSpriteLogger.ENABLED) {
+      HdEffectSpriteLogger.setSource("MoonlightStarsEffect18");
+    }
+    try {
+      //LAB_8010ed00
+      for(int i = 0; i < this.count_00; i++) {
+        final MoonlightStarsEffectInstance3c star = this.starArray_0c[i];
 
-      // If a star is set not to render, do not render subsequent stars either.
-      if(!star.renderStars_03) {
-        break;
+        // If a star is set not to render, do not render subsequent stars either.
+        if(!star.renderStars_03) {
+          break;
+        }
+
+        spriteEffect.r_14 = manager.params_10.colour_1c.x;
+        spriteEffect.g_15 = manager.params_10.colour_1c.y;
+        spriteEffect.b_16 = manager.params_10.colour_1c.z;
+        spriteEffect.scaleX_1c = manager.params_10.scale_16.x;
+        spriteEffect.scaleY_1e = manager.params_10.scale_16.y;
+        spriteEffect.angle_20 = manager.params_10.rot_10.x;
+        translation.set(manager.params_10.trans_04).add(star.translation_04);
+        spriteEffect.render(translation);
       }
-
-      spriteEffect.r_14 = manager.params_10.colour_1c.x;
-      spriteEffect.g_15 = manager.params_10.colour_1c.y;
-      spriteEffect.b_16 = manager.params_10.colour_1c.z;
-      spriteEffect.scaleX_1c = manager.params_10.scale_16.x;
-      spriteEffect.scaleY_1e = manager.params_10.scale_16.y;
-      spriteEffect.angle_20 = manager.params_10.rot_10.x;
-      translation.set(manager.params_10.trans_04).add(star.translation_04);
-      spriteEffect.render(translation);
-      spriteEffect.delete();
+    } finally {
+      if(HdEffectSpriteLogger.ENABLED) {
+        HdEffectSpriteLogger.setSource(null);
+      }
     }
 
     //LAB_8010edac
@@ -76,6 +94,9 @@ public class MoonlightStarsEffect18 implements Effect<EffectManagerParams.VoidTy
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
-
+    if(this.cachedSprite != null) {
+      this.cachedSprite.delete();
+      this.cachedSprite = null;
+    }
   }
 }

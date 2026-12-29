@@ -548,4 +548,183 @@ class HdPoseBlendTest {
     assertEquals(13.5f, point.y, 1.0e-4f);
     assertEquals(20.0f, point.z, 1.0e-4f);
   }
+
+  @Test
+  void forwardModeGpuDrawsExactTickAtFrameZeroAndGlidesForwardWithZeroGripError() {
+    final List<float[]> palettes = new ArrayList<>();
+    final List<Matrix4f> weapons = new ArrayList<>();
+    final HdPoseBlend onCard = new HdPoseBlend(new HdPoseBlend.Rig() {
+      @Override public int joints() { return PIVOTS.length; }
+      @Override public Vector3f pivot(final int j) { return new Vector3f(PIVOTS[j]); }
+      @Override public int parent(final int j) { return j - 1; }
+      @Override public int[] order() { return new int[] {0, 1, 2}; }
+      @Override public void skin(final float[] p, final float[] v) { throw new AssertionError("GPU path"); }
+    }, this.mesh, new HdPoseBlend.Output() {
+      @Override public void upload() { throw new AssertionError("GPU path never uploads"); }
+      @Override public boolean skinsOnCard() { return true; }
+      @Override public void palette(final float[] p) { palettes.add(p.clone()); }
+      @Override public void body(final Matrix4f w) { }
+      @Override public void weapon(final Matrix4f w) { weapons.add(new Matrix4f(w)); }
+    });
+
+    final Object clipA = new Object();
+    final Matrix4f root = new Matrix4f();
+    final float[] p0 = pose(0.0f);
+    final float[] p1 = pose(60.0f);
+    onCard.recordForward(1, p0, p1, root, weaponOf(p0, root), 2, clipA, true);
+    assertEquals(HdPoseBlend.Mode.FORWARD, onCard.mode());
+
+    // 120 FPS: forward ratios 0/6, 1/6, 2/6, 3/6, 4/6, 5/6
+    for(int f = 0; f < 6; f++) {
+      onCard.blend((f + 1.0f) / 6.0f, f / 6.0f);
+    }
+
+    assertEquals(6, palettes.size());
+    assertEquals(6, weapons.size());
+    assertArrayEquals(p0, palettes.get(0), "frame 0 draws exact tick T (0 ms lag)");
+    assertFalse(Arrays.equals(p0, palettes.get(3)), "mid-tick frame blends forward toward T+1");
+    assertFalse(Arrays.equals(p1, palettes.get(3)));
+    assertTrue(onCard.maxGripError < 1.0e-3f, "weapon stays rigidly locked to forward-blended hand");
+    assertEquals(1, onCard.forwardTicks);
+    assertEquals(5, onCard.forwardFrames);
+  }
+
+  @Test
+  void forwardModeCpuWithDeferUploadFlushesFrameZeroAndSkinsForwardFrames() {
+    final Object clipA = new Object();
+    final Matrix4f root = new Matrix4f();
+    final float[] p0 = pose(0.0f);
+    final float[] p1 = pose(60.0f);
+    skinInto(p0, this.mesh);
+    final float[] exactP0 = this.mesh.clone();
+
+    final int uploadsBefore = this.uploads;
+    this.blend.recordForward(1, p0, p1, root, weaponOf(p0, root), 2, clipA, true);
+    this.blend.deferUpload();
+    assertEquals(HdPoseBlend.Mode.FORWARD, this.blend.mode());
+
+    // Frame 0: flushes deferred exact tick T upload
+    this.blend.blend(1.0f / 3.0f, 0.0f);
+    assertArrayEquals(exactP0, this.mesh, 0.0f, "CPU frame 0 keeps exact tick T vertices");
+    assertEquals(uploadsBefore + 1, this.uploads, "frame 0 flushes deferred upload once");
+
+    // Frame 1 & 2: skin and upload forward-blended poses
+    this.blend.blend(2.0f / 3.0f, 1.0f / 3.0f);
+    assertFalse(Arrays.equals(exactP0, this.mesh), "CPU frame 1 skins forward pose");
+    this.blend.blend(1.0f, 2.0f / 3.0f);
+    assertEquals(uploadsBefore + 3, this.uploads);
+    assertTrue(this.blend.maxGripError < 1.0e-3f);
+  }
+
+  @Test
+  void forwardShaftUsesItsOwnRotationAndTracksTheBlendedPalm() {
+    final Matrix4f root = new Matrix4f().translation(42, -13, 2);
+    final Vector3f palm = new Vector3f(110, 5, 0);
+    final Object clip = new Object();
+    final float[] p0 = pose(0);
+    final float[] p1 = pose(60);
+    final Matrix4f now = new Matrix4f(root).translate(palm).translate(20, 0, 0);
+    final Matrix4f next = new Matrix4f(root).translate(new Vector3f(palm).rotateZ((float)Math.toRadians(60)))
+      .rotateZ((float)Math.toRadians(-12)).translate(20, 0, 0);
+    skinInto(p0, this.mesh);
+    this.blend.recordForward(1, p0, p1, root, now, 2, clip, true, next, palm);
+    assertEquals(HdPoseBlend.Mode.FORWARD, this.blend.mode());
+    for(int i = 0; i < 6; i++) {
+      this.blend.blend((i + 1) / 6f, i / 6f);
+      final Vector3f contact = this.weapon.transformPosition(new Vector3f(-20, 0, 0));
+      final Vector3f expected = root.transformPosition(new Vector3f(palm).rotateZ((float)Math.toRadians(i * 10)));
+      assertEquals(0f, contact.distance(expected), 0.001f);
+      assertEquals(-2 * i, Math.toDegrees(Math.atan2(this.weapon.m01(), this.weapon.m00())), 0.001);
+    }
+    skinInto(p1, this.mesh);
+    this.blend.recordForward(2, p1, null, root, next, 2, clip, true);
+    this.blend.blend(1 / 6f, 0);
+    assertTrue(this.weapon.equals(next, 0.001f));
+  }
+
+  @Test
+  void clipSwitchOnlyEntryAndRootBlendedHoldExitPreventPopsAndBackwardReversals() {
+    final Object dashClip = new Object();
+    final Object swingClip = new Object();
+    final float[] p0 = pose(0.0f);
+    final float[] p1 = pose(30.0f);
+    final float[] p2 = pose(60.0f);
+    final float[] p3 = pose(90.0f);
+
+    // Tick 1 (first tick) -> Tick 2 (starts moving -> HOLD_EXIT) -> Tick 3 (moving -> BACKWARD)
+    skinInto(p0, this.mesh);
+    this.blend.recordForward(1, p0, p1, new Matrix4f().translation(0.0f, 0.0f, 0.0f), null, -1, dashClip, true);
+    skinInto(p1, this.mesh);
+    this.blend.recordForward(2, p1, p2, new Matrix4f().translation(40.0f, 0.0f, 0.0f), null, -1, dashClip, true);
+    assertEquals(HdPoseBlend.Mode.HOLD_EXIT, this.blend.mode(), "moving out of initial FORWARD uses HOLD_EXIT");
+    skinInto(p2, this.mesh);
+    this.blend.recordForward(3, p2, p3, new Matrix4f().translation(80.0f, 0.0f, 0.0f), null, -1, dashClip, true);
+    assertEquals(HdPoseBlend.Mode.BACKWARD, this.blend.mode(), "moving root stays BACKWARD");
+
+    // Tick 4: root stops on SAME clip -> stays BACKWARD (clip-switch-only entry prevents mid-clip catchup jump)
+    skinInto(p3, this.mesh);
+    this.blend.recordForward(4, p3, p0, new Matrix4f().translation(80.0f, 0.0f, 0.0f), null, -1, dashClip, true);
+    assertEquals(HdPoseBlend.Mode.BACKWARD, this.blend.mode(), "same-clip stop stays BACKWARD");
+
+    // Tick 5: clip switches to swingClip while stationary -> enters FORWARD cleanly
+    skinInto(p0, this.mesh);
+    this.blend.recordForward(5, p0, p1, new Matrix4f().translation(80.0f, 0.0f, 0.0f), weaponOf(p0, new Matrix4f().translation(80.0f, 0.0f, 0.0f)), 2, swingClip, true);
+    assertEquals(HdPoseBlend.Mode.FORWARD, this.blend.mode(), "clip switch while stationary enters FORWARD");
+    this.blend.blend(1.0f / 3.0f, 0.0f);
+    this.blend.blend(2.0f / 3.0f, 1.0f / 3.0f);
+    this.blend.blend(1.0f, 2.0f / 3.0f);
+
+    // Tick 6: starts moving on SAME swingClip -> enters HOLD_EXIT (limbs hold p1, root blends 80 -> 110)
+    skinInto(p1, this.mesh);
+    final float[] exactP1 = this.mesh.clone();
+    this.blend.recordForward(6, p1, p2, new Matrix4f().translation(110.0f, 0.0f, 0.0f), weaponOf(p1, new Matrix4f().translation(110.0f, 0.0f, 0.0f)), 2, swingClip, true);
+    assertEquals(HdPoseBlend.Mode.HOLD_EXIT, this.blend.mode(), "mid-clip movement out of FORWARD uses HOLD_EXIT");
+    assertEquals(2, this.blend.holdExitTicks);
+
+    this.blend.blend(1.0f / 3.0f, 0.0f);
+    assertArrayEquals(exactP1, this.mesh, 0.0f, "HOLD_EXIT holds limbs at current tick T (no backward reversal)");
+    assertEquals(90.0f, this.body.m30(), 0.05f, "HOLD_EXIT smoothly backward-blends root instead of snapping");
+
+    this.blend.blend(2.0f / 3.0f, 1.0f / 3.0f);
+    assertEquals(100.0f, this.body.m30(), 0.05f);
+
+    // Tick 7: next tick returns monotonically to BACKWARD
+    skinInto(p2, this.mesh);
+    this.blend.recordForward(7, p2, p3, new Matrix4f().translation(140.0f, 0.0f, 0.0f), weaponOf(p2, new Matrix4f().translation(140.0f, 0.0f, 0.0f)), 2, swingClip, true);
+    assertEquals(HdPoseBlend.Mode.BACKWARD, this.blend.mode());
+  }
+
+  @Test
+  void inPlaceRootRotationExitsForwardViaHoldExitAndBlocksForwardEntry() {
+    final Object clipA = new Object();
+    final Object clipB = new Object();
+    final Object clipC = new Object();
+    final float[] p0 = pose(0.0f);
+    final float[] p1 = pose(30.0f);
+    final float[] p2 = pose(60.0f);
+
+    final Matrix4f rot0 = new Matrix4f().translation(50.0f, 0.0f, 0.0f).rotateY(0.0f);
+    final Matrix4f rot20 = new Matrix4f().translation(50.0f, 0.0f, 0.0f).rotateY((float)Math.toRadians(20.0));
+    final Matrix4f rot40 = new Matrix4f().translation(50.0f, 0.0f, 0.0f).rotateY((float)Math.toRadians(40.0));
+
+    // Tick 1: stationary initial tick enters FORWARD
+    skinInto(p0, this.mesh);
+    this.blend.recordForward(1, p0, p1, rot0, null, -1, clipA, true);
+    assertEquals(HdPoseBlend.Mode.FORWARD, this.blend.mode());
+
+    // Tick 2: in-place 20 deg root rotation (zero translation) exits FORWARD via HOLD_EXIT
+    skinInto(p1, this.mesh);
+    this.blend.recordForward(2, p1, p2, rot20, null, -1, clipA, true);
+    assertEquals(HdPoseBlend.Mode.HOLD_EXIT, this.blend.mode(), "in-place root rotation must exit FORWARD via HOLD_EXIT");
+
+    // Tick 3: continuing in-place rotation on clip switch must stay BACKWARD (cannot re-enter FORWARD while rotating)
+    skinInto(p2, this.mesh);
+    this.blend.recordForward(3, p2, p0, rot40, null, -1, clipB, true);
+    assertEquals(HdPoseBlend.Mode.BACKWARD, this.blend.mode(), "in-place root rotation must block FORWARD entry");
+
+    // Tick 4: rotation stops (stays at 40 deg) on clip switch -> re-enters FORWARD cleanly
+    skinInto(p0, this.mesh);
+    this.blend.recordForward(4, p0, p1, rot40, null, -1, clipC, true);
+    assertEquals(HdPoseBlend.Mode.FORWARD, this.blend.mode(), "stationary clip switch after rotation stops re-enters FORWARD");
+  }
 }

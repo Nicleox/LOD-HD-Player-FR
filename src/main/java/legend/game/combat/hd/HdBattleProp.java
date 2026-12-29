@@ -339,7 +339,9 @@ final class HdBattleProp {
 
   /** The two-part frame from the native limb parts of this frame (orientation and native grip position), or null. Does not queue anything. */
   Matrix4f nativeFrame(final Model124 model) {
-    return this.twoPart && this.twoPartFrame(model) ? new Matrix4f(this.world) : null;
+    // Wrist alignment can run on the predicted model after this tick's bow has been queued.
+    final Matrix4f frame = new Matrix4f();
+    return this.twoPart && this.twoPartFrame(model, frame) ? frame : null;
   }
 
   /**
@@ -390,14 +392,33 @@ final class HdBattleProp {
 
   /** As above; {@code override} (nullable) may then replace the carried world matrix (authored weapon replay) just before drawing. Null = exactly the production path. */
   legend.core.renderer.QueuedModelStandard queueCarried(final Model124 model, final boolean useScissor, final Rect4i scissor, final Vector3f gripWorld, final WorldOverride override) {
+    this.carriedFrame(model, gripWorld, this.world, true);
+    if(override != null) {
+      override.apply(this.world);
+    }
+    if(legend.game.submap.fieldparty.BattleAnimationCorrection.TRACE) {
+      legend.game.submap.fieldparty.BattleAnimationCorrection.recordWeapon(this.world);
+    }
+    this.queueWorld(model, useScissor, scissor);
+    return this.lastQueued;
+  }
+
+  /** Reuse native carry placement without changing the queued draw or its telemetry. */
+  Matrix4f predictCarried(final Model124 model, final Vector3f gripWorld) {
+    final Matrix4f predicted = new Matrix4f();
+    this.carriedFrame(model, gripWorld, predicted, false);
+    return predicted;
+  }
+
+  private void carriedFrame(final Model124 model, final Vector3f gripWorld, final Matrix4f out, final boolean measure) {
     final Matrix4f part = this.partWorld(model);
-    this.world.set(part);
+    out.set(part);
     if(gripWorld != null) {
       final Vector3f axis = part.transformDirection(new Vector3f(this.shaftAxis)).normalize();
       final Vector3f onShaft = part.transformPosition(new Vector3f(this.shaftPoint));
       final Vector3f d = new Vector3f(gripWorld).sub(onShaft);
       d.fma(-d.dot(axis), axis);
-      this.world.setTranslation(new Vector3f(part.m30(), part.m31(), part.m32()).add(d));
+      out.setTranslation(new Vector3f(part.m30(), part.m31(), part.m32()).add(d));
       final Vector3f local = new Matrix4f(part).invert().transformPosition(new Vector3f(gripWorld));
       final float u = local.dot(this.shaftAxis);
       final double fraction = (this.shaftZButt - u) / (this.shaftZButt - this.shaftZHead);
@@ -407,9 +428,9 @@ final class HdBattleProp {
       if(clamped != fraction) {
         final float uClamped = (float)(this.shaftZButt - clamped * (this.shaftZButt - this.shaftZHead));
         d.fma(u - uClamped, axis);
-        this.world.setTranslation(new Vector3f(part.m30(), part.m31(), part.m32()).add(d));
+        out.setTranslation(new Vector3f(part.m30(), part.m31(), part.m32()).add(d));
       }
-      synchronized(CARRY) {
+      if(measure) synchronized(CARRY) {
         CARRY[0]++;
         CARRY[1] += d.length();
         CARRY[2] = Math.max(CARRY[2], d.length());
@@ -420,17 +441,9 @@ final class HdBattleProp {
       }
     }
     if(this.importedFrame != null) {
-      this.world.mul(this.importedFrame);
-      if(gripWorld != null) this.world.setTranslation(gripWorld);
+      out.mul(this.importedFrame);
+      if(gripWorld != null) out.setTranslation(gripWorld);
     }
-    if(override != null) {
-      override.apply(this.world);
-    }
-    if(legend.game.submap.fieldparty.BattleAnimationCorrection.TRACE) {
-      legend.game.submap.fieldparty.BattleAnimationCorrection.recordWeapon(this.world);
-    }
-    this.queueWorld(model, useScissor, scissor);
-    return this.lastQueued;
   }
 
   /** Whether {@link #queue} can build a valid frame for this prop in the current pose (without queueing). */
@@ -623,6 +636,15 @@ final class HdBattleProp {
   }
 
   private boolean twoPartFrame(final Model124 model) {
+    return this.twoPartFrame(model, this.world);
+  }
+
+  @Nullable Matrix4f predictBow(final Model124 model, final Vector3f grip) {
+    final Matrix4f predicted = new Matrix4f();
+    return this.twoPartFrame(model, predicted) ? predicted.setTranslation(grip) : null;
+  }
+
+  private boolean twoPartFrame(final Model124 model, final Matrix4f out) {
     GsGetLw(model.modelParts_00[this.partA].coord2_04, this.mvA);
     GsGetLw(model.modelParts_00[this.partB].coord2_04, this.mvB);
     final Vector3f a = new Vector3f(this.mvA.transform(new Vector3f(this.tipA))).add(this.mvA.transfer);
@@ -640,7 +662,7 @@ final class HdBattleProp {
     belly.normalize();
     final Vector3f third = new Vector3f(belly).cross(axis);
     final Matrix3f basis = new Matrix3f(belly.x, belly.y, belly.z, axis.x, axis.y, axis.z, third.x, third.y, third.z);
-    this.world.set(basis).setTranslation(new Vector3f(this.mvA.transfer).add(this.mvB.transfer).mul(0.5f));
+    out.set(basis).setTranslation(new Vector3f(this.mvA.transfer).add(this.mvB.transfer).mul(0.5f));
     return true;
   }
 

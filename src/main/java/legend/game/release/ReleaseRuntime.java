@@ -32,7 +32,7 @@ public final class ReleaseRuntime {
   private static final String CATALOG = "release-catalog-v1.json";
   private static final String VERTICES = "e7d3a079f1398a89081bfdd4f25949638ca379772aa1bd5747ab89d74451b63a";
   private static final String CALIBRATION = "94c974ebb938db33f54177da67d23bec830e7885fbcd1c7879d7da5f50c794cf";
-  private static final String DART_BODY_MANIFEST = "667fa47ac11db872d4b533491fb1ce52b8e95bbb3c872dca0612a2cbe7019439";
+  private static final String DART_BODY_MANIFEST = "701dd1ac50aede0b9aac20ae03f8532c8d74c2dad52a35ed8d1ddb550bd280fc";
   private static final String DART_SWORD_MANIFEST = "742520c04f7938f4db3943b7b5815b270a35c8177040d0b4bb44e22b706f47e6";
   private static final String DART_ATTACHMENT = "3612c1bd4395c83d8064045ee6bb7c2725c422fac13802cacc0bdaf72f0273cb";
   private static volatile Prepared active;

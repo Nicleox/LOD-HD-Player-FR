@@ -27,6 +27,8 @@ final class GenericHdBattleBody implements HdBattleBody.SceneBody, HdPoseBlend.R
   private final HdActorManifest manifest;
   private final HdPoseProducer pose;
   private final HdPoseBlend blend;
+  private NextTickPose nextPose;
+  private float[] nextPalette;
   private final float[] palette;
   private final boolean pbr;
   private final long props, supported;
@@ -219,7 +221,22 @@ final class GenericHdBattleBody implements HdBattleBody.SceneBody, HdPoseBlend.R
       this.queued.add(q);
     }
     if(tint == null && RENDERER.isInterpolating()) {
-      this.blend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, null, -1);
+      if(NextTickPose.ENABLED) {
+        float[] lookahead = null;
+        if(this.nextPose == null) {
+          this.nextPose = new NextTickPose();
+        }
+        if(this.nextPose.predict(model)) {
+          if(this.nextPalette == null) {
+            this.nextPalette = new float[this.palette.length];
+          }
+          this.pose.solve(this.nextPose.scratch(), this.nextPalette);
+          lookahead = this.nextPalette;
+        }
+        this.blend.recordForward(RENDERER.interpolationTick() + 1, this.palette, lookahead, this.world, null, -1, model.keyframes_90, true);
+      } else {
+        this.blend.record(RENDERER.interpolationTick() + 1, this.palette, this.world, null, -1);
+      }
       RENDERER.addPoseBlender(this.blend);
     } else {
       this.blend.forget();

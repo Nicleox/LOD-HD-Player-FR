@@ -37,6 +37,13 @@ public interface RenderApi {
   void scissor(final QueuedModel<?, ?> model, final FloatBuffer scissorBuffer, final ShaderUniformBuffer scissorUniform);
   void translucency(@Nullable final Translucency translucency);
 
+  /** Renderer-only variants of B_PLUS_F. Keep the four PS1 translucency indices unchanged. */
+  enum AdditiveBlend { ADD, SCREEN }
+
+  default void additiveBlend(final AdditiveBlend blend) {
+    this.translucency(Translucency.B_PLUS_F);
+  }
+
   void wireframe(final boolean enable);
 
   boolean debugEnabled();

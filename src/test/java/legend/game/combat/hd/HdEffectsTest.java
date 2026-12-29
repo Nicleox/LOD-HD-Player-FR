@@ -310,6 +310,46 @@ class HdEffectsTest {
   }
 
   @Test
+  void emittedLightUsesBoundedCubicWeightsAfterNearestOwnership() throws IOException {
+    final String shader = Files.readString(Path.of("gfx", "shaders", "battle_tmd_effect.fsh"));
+    final int nearest = shader.indexOf("if(texelCoverage(wNearest) <= 0.0)");
+    final int emitted = shader.indexOf("if(translucencyMode == 2 || translucencyMode == 4)", nearest);
+    assertTrue(nearest >= 0 && emitted > nearest && shader.indexOf("vec4 light = cubicLight(") > emitted);
+    assertTrue(shader.contains("ivec4(-1, 0, 1, 2)"));
+    assertTrue(shader.contains("iBase.y - 1 < vLo || iBase.y + 2 > vHi"));
+    assertTrue(shader.contains("wrapCoord(rows[j], vLo, vHi)"));
+    assertTrue(shader.contains("x = clamp(x, xLo, xHi)"));
+    assertTrue(shader.contains("wx[i] * wy[j] * texelCoverage(word)"));
+
+    // Mirror the shader basis. Flat patches must retain unit coverage even
+    // when all taps hit the same pixel of a one-texel block.
+    for(int i = 0; i <= 256; i++) {
+      final double t = i / 256.0;
+      final double s = 1.0 - t;
+      final double[] weights = {s*s*s, 4 - 6*t*t + 3*t*t*t, 4 - 6*s*s + 3*s*s*s, t*t*t};
+      double sum = 0;
+      double centre = 0;
+      for(int k = 0; k < weights.length; k++) {
+        assertTrue(weights[k] >= 0);
+        sum += weights[k] / 6;
+        centre += (k - 1) * weights[k] / 6;
+      }
+      assertEquals(1.0, sum, 1e-12);
+      assertEquals(t, centre, 1e-12);
+    }
+  }
+
+  @Test
+  void timeDrivenCurlIsConfinedToCurtainsAndRibbons() throws IOException {
+    final String shader = Files.readString(Path.of("gfx", "shaders", "battle_tmd_effect.fsh"));
+    assertTrue(shader.contains("uniform float effectTimeSeconds;"));
+    assertTrue(shader.contains("return vec2(dot(wave, ky), -dot(wave, kx))"));
+    assertTrue(shader.contains("if(effectTmdMode == 3 || effectTmdMode == 4)"));
+    assertTrue(shader.contains("smoothstep(0.0, 0.16, side.x) * smoothstep(0.0, 0.10, side.y)"));
+    assertTrue(shader.contains("sampleUv += envelope * amplitude * curtainFlow(vertUv - vec2(iMin), effectTimeSeconds)"));
+  }
+
+  @Test
   void copiedShaderIndexZeroAndPartialScrollMathMatchesFragmentShaderText() throws IOException {
     final String source = Files.readString(Path.of("gfx", "shaders", "battle_tmd_effect.fsh")).replace("\r\n", "\n");
     assertFalse(source.contains("effectShapes"), "3D shader must not bind effectShapes");
@@ -1409,7 +1449,7 @@ class HdEffectsTest {
     };
     return new Shader<>() {
       @Override public void reload() { }
-      @Override public ShaderOptionsBattleTmdEffect makeOptions() { return new ShaderOptionsBattleTmdEffect(f, v3, v2, v2, v2, f, i, i, i, v3, i, i, v4); }
+      @Override public ShaderOptionsBattleTmdEffect makeOptions() { return new ShaderOptionsBattleTmdEffect(f, v3, v2, v2, v2, f, i, i, i, v3, i, i, v4, f, i); }
       @Override public void bindUniformBlock(final CharSequence name, final int binding) { }
       @Override public void use() { uses.incrementAndGet(); }
       @Override public void delete() { }

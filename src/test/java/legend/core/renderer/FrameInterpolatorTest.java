@@ -462,6 +462,76 @@ class FrameInterpolatorTest {
     assertEquals(-30.0f, positions.get(5).z, 0.0f);
   }
 
+  private Model queueOrtho(final Obj obj, final float x, final float y, final float z) {
+    final Model m = this.batch.orthoPool.acquire(Model.class);
+    m.obj = obj;
+    m.interpolationMode = InterpolationMode.INDIVIDUAL;
+    m.interpolationOwner = null;
+    m.interpolationKey = null;
+    m.interpolateOrtho = false;
+    m.transforms.identity().setTranslation(x, y, z);
+    return m;
+  }
+
+  @Test
+  void orthoPoolFreezesUiInterpolatesOptedInParticlesAndIgnoresDepthShift() {
+    final Obj uiObj = this.obj("UI Box");
+    final Obj particleObj = this.obj("2D Particle");
+    final Object owner = new Object();
+
+    // Tick 1
+    this.startTick(2);
+    this.queueOrtho(uiObj, 10.0f, 20.0f, 400.0f);
+    this.queueOrtho(particleObj, 10.0f, 20.0f, 400.0f).interpolateOrtho(owner, "p1");
+    this.interpolator.capture(this.batch, List.of(), this.camera, FPS);
+
+    // Tick 2: large Z depth shift (500 > WORLD_JUMP=300) with small 2D screen move (20 px)
+    this.startTick(2);
+    final Model ui = this.queueOrtho(uiObj, 50.0f, 60.0f, 900.0f);
+    final QueuedModelTmd p = this.queueOrtho(particleObj, 30.0f, 40.0f, 900.0f).interpolateOrtho(owner, "p1");
+    this.interpolator.capture(this.batch, List.of(), this.camera, FPS);
+    assertFalse(this.interpolator.isCameraCut());
+
+    this.interpolator.apply(this.batch, this.camera);
+    // Un-opted UI stays strictly frozen at tick-2 pose.
+    assertEquals(50.0f, ui.transforms.m30(), EPS);
+    assertEquals(60.0f, ui.transforms.m31(), EPS);
+    // Opted-in 2D particle interpolates smoothly despite 500-unit Z shift.
+    assertEquals(20.0f, p.transforms.m30(), EPS);
+    assertEquals(30.0f, p.transforms.m31(), EPS);
+  }
+
+  @Test
+  void orthoPoolSnapsOnCameraCutAndLargeScreenJump() {
+    final Obj particleObj = this.obj("2D Particle Cut");
+    final Object owner = new Object();
+
+    // Tick 1
+    this.startTick(2);
+    this.queueOrtho(particleObj, 10.0f, 20.0f, 400.0f).interpolateOrtho(owner, "p1");
+    this.interpolator.capture(this.batch, List.of(), this.camera, FPS);
+
+    // Tick 2: large screen jump (> ORTHO_SCREEN_JUMP=100) without camera cut -> snaps.
+    this.startTick(2);
+    final QueuedModelTmd pJump = this.queueOrtho(particleObj, 150.0f, 20.0f, 400.0f).interpolateOrtho(owner, "p1");
+    this.interpolator.capture(this.batch, List.of(), this.camera, FPS);
+    this.interpolator.apply(this.batch, this.camera);
+    assertEquals(150.0f, pJump.transforms.m30(), EPS);
+
+    // Tick 3: huge camera cut -> suppresses even a small 10 px 2D move.
+    this.camera.getView().translation(5000.0f, 0.0f, 0.0f);
+    this.startTick(2);
+    final QueuedModelTmd pCut = this.queueOrtho(particleObj, 160.0f, 20.0f, 400.0f).interpolateOrtho(owner, "p1");
+    this.interpolator.capture(this.batch, List.of(), this.camera, FPS);
+    assertTrue(this.interpolator.isCameraCut());
+    this.interpolator.apply(this.batch, this.camera);
+    assertEquals(160.0f, pCut.transforms.m30(), EPS);
+
+    // reset() must clear cameraCut so a stale cut flag never lingers across pause/reset boundaries.
+    this.interpolator.reset();
+    assertFalse(this.interpolator.isCameraCut());
+  }
+
   @Test
   void sixFramesPerTickCallPoseBlendersWithAllSixRatios() {
     final List<Float> ratios = new ArrayList<>();
@@ -481,5 +551,39 @@ class FrameInterpolatorTest {
       assertEquals((frame + 1.0f) / 6.0f, ratios.get(frame), EPS);
     }
     assertEquals(1.0f, ratios.get(5), 0.0f);
+  }
+
+  @Test
+  void forwardRatioStartsAtZeroAndReachesFiveSixthsAt120Fps() {
+    final List<Float> back = new ArrayList<>();
+    final List<Float> fwd = new ArrayList<>();
+    this.batch.reset();
+    this.interpolator.request(6, 120);
+    this.interpolator.addBlender(new FrameInterpolator.PoseBlender() {
+      @Override public void blend(final float ratio) { throw new AssertionError("should call two-arg overload"); }
+      @Override public void blend(final float ratio, final float forwardRatio) {
+        back.add(ratio);
+        fwd.add(forwardRatio);
+      }
+    });
+    this.interpolator.capture(this.batch, List.of(), this.camera, 120);
+    for(int frame = 0; frame < 6; frame++) {
+      if(frame > 0) {
+        this.interpolator.nextFrame();
+      }
+      this.interpolator.apply(this.batch, this.camera);
+    }
+
+    assertEquals(6, back.size());
+    assertEquals(6, fwd.size());
+    assertEquals(0.0f, fwd.get(0), 0.0f);
+    for(int frame = 0; frame < 6; frame++) {
+      assertEquals((frame + 1.0f) / 6.0f, back.get(frame), EPS);
+      assertEquals(frame / 6.0f, fwd.get(frame), EPS);
+    }
+
+    // 20 FPS (frames == 1) reports 0.0f forwardRatio
+    this.interpolator.reset();
+    assertEquals(0.0f, this.interpolator.forwardRatio(), 0.0f);
   }
 }

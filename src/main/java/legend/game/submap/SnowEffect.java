@@ -8,6 +8,7 @@ import legend.core.gte.MV;
 import legend.core.renderer.MeshObj;
 import legend.core.renderer.QuadBuilder;
 import legend.core.renderer.Translucency;
+import legend.game.combat.hd.HdEffects;
 
 import static legend.core.GameEngine.GPU;
 import static legend.core.GameEngine.RENDERER;
@@ -171,8 +172,11 @@ public class SnowEffect {
 
         this.transforms.scaling(inst.size_14);
         this.transforms.transfer.set(GPU.getOffsetX() + inst.x_16, GPU.getOffsetY() + inst.y_18, 160.0f);
-        RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
+        final QueuedModelStandard model = RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
           .monochrome(inst.brightness_34);
+        if(HdEffects.isSmooth()) {
+          model.smoothSprite(0.0f, 64.0f, 24.0f, 24.0f);
+        }
 
         inst.angle_08 = (inst.angle_08 + inst.angleStep_0c / (2.0f / vsyncMode_8007a3b8)) % MathHelper.TWO_PI;
       } else {
@@ -244,6 +248,7 @@ public class SnowEffect {
   public void deallocate() {
     if(this.particle != null) {
       this.particle.delete();
+      this.particle = null;
     }
   }
 }

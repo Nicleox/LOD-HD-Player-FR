@@ -5863,8 +5863,11 @@ public class WMap extends EngineState<WMap> {
                   cloud.queueZ = i < 12 ? 556.0f : (orderingTableSize_1f8003c8 - 4.0f) * 4.0f;
                   cloud.transforms.scaling(sx1 - sx0, sy2 - sy0, 1.0f);
                   cloud.transforms.transfer.set(GPU.getOffsetX() + sx0, GPU.getOffsetY() + sy0, cloud.queueZ);
-                  RENDERER.queueOrthoModel(modelAndAnimData.atmosphericEffectSprites[i % 3], cloud.transforms, QueuedModelStandard.class)
+                  final QueuedModelStandard cloudModel = RENDERER.queueOrthoModel(modelAndAnimData.atmosphericEffectSprites[i % 3], cloud.transforms, QueuedModelStandard.class)
                     .monochrome(i < 12 ? cloud.brightness_5c : cloud.brightness_5c / 3.0f);
+                  if(legend.game.combat.hd.HdEffects.isSmooth()) {
+                    cloudModel.smoothSprite(0.0f, (i % 3) * 64.0f, 255.0f, 64.0f);
+                  }
                 }
               }
             }
@@ -5989,8 +5992,11 @@ public class WMap extends EngineState<WMap> {
                 final int index = (int)(snowflake.snowTick_50 / 2.0f);
                 snowflake.transforms.scaling(sx1 - sx0, sy2 - sy0, 1.0f);
                 snowflake.transforms.transfer.set(GPU.getOffsetX() + sx0, GPU.getOffsetY() + sy0, 556.0f);
-                RENDERER.queueOrthoModel(modelAndAnimData.atmosphericEffectSprites[index], snowflake.transforms, QueuedModelStandard.class)
+                final QueuedModelStandard snowModel = RENDERER.queueOrthoModel(modelAndAnimData.atmosphericEffectSprites[index], snowflake.transforms, QueuedModelStandard.class)
                   .monochrome(snowflake.brightness_5c);
+                if(legend.game.combat.hd.HdEffects.isSmooth()) {
+                  snowModel.smoothSprite(WMapAtmosphericEffectInstance60.snowUs[index], WMapAtmosphericEffectInstance60.snowVs[index], 8.0f, 8.0f);
+                }
               }
             }
           }
