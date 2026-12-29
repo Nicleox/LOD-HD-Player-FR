@@ -30,9 +30,13 @@ final class ImprovedVideo implements AutoCloseable {
     this.grabber = grabber;
   }
 
-  /** @return null if there isn't one that fits */
+  /** @return null if there isn't one that fits, or with -Dlod.videos=false */
   @Nullable
   static ImprovedVideo open(final Path directory, final String file, final int frames) {
+    if("false".equals(System.getProperty("lod.videos"))) {
+      return null;
+    }
+
     final String name = file.substring(file.lastIndexOf('/') + 1, file.lastIndexOf('.')) + ".mp4";
     final Path path = directory.resolve(name);
 

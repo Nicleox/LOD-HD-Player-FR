@@ -91,4 +91,20 @@ class FrenchImprovedVideoTest {
     Files.write(this.directory.resolve("OPENH.mp4"), new byte[5000]);
     assertNull(ImprovedVideo.open(this.directory, "STR/OPENH.IKI", 8));
   }
+
+  @Test
+  void theyCanBeTurnedOff() throws IOException {
+    this.record("OPENH.mp4", 8);
+    System.setProperty("lod.videos", "false");
+
+    try {
+      assertNull(ImprovedVideo.open(this.directory, "STR/OPENH.IKI", 8));
+      System.setProperty("lod.videos", "true");
+      try(final ImprovedVideo video = ImprovedVideo.open(this.directory, "STR/OPENH.IKI", 8)) {
+        assertNotNull(video);
+      }
+    } finally {
+      System.clearProperty("lod.videos");
+    }
+  }
 }
