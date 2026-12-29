@@ -43,6 +43,7 @@ function Avec-Monde([string]$Dossier, [scriptblock]$Corps) {
   $m = New-Monde $Dossier
   try { & $Corps $m $m.C } finally { Stop-ServeurPlages $m.S }
 }
+function Get-Infos([string]$Dossier) { return @(Lire-Suivi ([IO.Path]::Combine($Dossier, 's.jsonl')) | Where-Object type -eq 'info' | ForEach-Object { $_.texte }) }
 $tout = [pscustomobject]@{ composants = @('moteur') }
 # L'ensemble installé se tient : launcher, moteur, fichiers gérés et dossiers de la même version.
 function Controle-Ensemble($Chemins, [string]$Moteur, [string]$Hd) {
@@ -155,8 +156,9 @@ Test 'Mettre à jour et revenir : finissent d''abord ce qui avait été coupé' 
     & { function Update-EtatGere { throw 'coupure' }; try { [void](Update-Composants $c $tout) } catch { } }
     Vrai ([IO.File]::Exists((Join-Sur $c.Racine 'mise-a-jour.json'))) 'journal gardé'; $m.S.Etat.Demandes.Clear()
     $r = Update-Composants $c $tout; Egal $false $r.relancer 'déjà fini'; Controle-Ensemble $c '2.0' 'h2'
+    $parties = Get-Contenu ([IO.Path]::Combine($c.Etat, 'saves'))
     & { function Update-EtatGere { throw 'coupure' }; try { [void](Restore-Precedent $c) } catch { } }
-    Refuse 'pas-de-precedent' { Restore-Precedent $c }; Controle-Ensemble $c '1.0' 'h1'
+    Refuse 'pas-de-precedent' { Restore-Precedent $c }; Controle-Ensemble $c '1.0' 'h1'; Egal $parties (Get-Contenu ([IO.Path]::Combine($c.Etat, 'saves')))
   }
 }
 Test 'Mettre à jour : le pack 4K suit, et un refus de Drive ne fait pas échouer le reste' {
@@ -180,17 +182,42 @@ Test 'Sauvegardes : les dix dernières, et jamais de copie en double' {
     Remove-DossierSur $c.Etat 'saves'; Egal $null (Save-Parties $c)
   }
 }
-Test 'Revenir : ancienne version, anciennes parties, et les récentes gardées' {
+Test 'Revenir : ancienne version, parties inchangées, et la copie d''avant la mise à jour indiquée' {
   param($d)
   Avec-Monde $d { param($m, $c)
     Refuse 'pas-de-precedent' { Restore-Precedent $c }
-    [void](Update-Composants $c $tout); Ecrire-Partie $c 'Campagne/un.dsav' 'partie 1, bien plus loin'; Ecrire-Partie $c 'Nouvelle/a.dsav' 'nouvelle'
+    [void](Update-Composants $c $tout); $avant = (Read-Json $c.Installation).precedent.sauvegarde
+    Ecrire-Partie $c 'Campagne/un.dsav' 'partie 1, bien plus loin'; Ecrire-Partie $c 'Nouvelle/a.dsav' 'nouvelle'; $jouees = Get-Contenu ([IO.Path]::Combine($c.Etat, 'saves'))
     $r = Restore-Precedent $c; Egal $true $r.relancer; Controle-Ensemble $c '1.0' 'h1'; Egal $null (Read-Json $c.Installation).precedent
-    Egal 'partie 1' (Lire-Partie $c 'Campagne/un.dsav'); Egal 'partie 2' (Lire-Partie $c 'Campagne/deux.dsav'); Egal 'nouvelle' (Lire-Partie $c 'Nouvelle/a.dsav') 'une partie créée depuis reste'
+    Egal $jouees (Get-Contenu ([IO.Path]::Combine($c.Etat, 'saves'))) 'parties inchangées'; Egal 'partie 1' ([IO.File]::ReadAllText((Join-Sur $c.Sauvegardes "$avant/Campagne/un.dsav")))
+    $t = @(Get-Infos $d)[-1]; Vrai ($t.StartsWith('Tes parties sont inchangées.') -and $t.EndsWith("sauvegardes\$avant.")) $t
     $l = @(Get-Noms $c.Sauvegardes); Egal 2 $l.Count; Egal 'partie 1, bien plus loin' ([IO.File]::ReadAllText((Join-Sur $c.Sauvegardes "$($l[1])/Campagne/un.dsav")))
     Vrai (![IO.Directory]::Exists((Join-Sur $c.Racine 'launcher.precedent'))) 'plus de précédent'
     # Et on peut remettre la nouvelle sans tout reprendre.
     $m.S.Etat.Demandes.Clear(); [void](Update-Composants $c $tout); Controle-Ensemble $c '2.0' 'h2'; Egal 0 @($m.S.Etat.Demandes | Where-Object { $_ -like '/hd.zip*' }).Count
+  }
+}
+Test 'Revenir : sans copie d''avant la mise à jour, aucune n''est annoncée' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    [void](Update-Composants $c $tout); $avant = (Read-Json $c.Installation).precedent.sauvegarde; Ecrire-Partie $c 'Campagne/un.dsav' 'plus loin'; Remove-DossierSur $c.Sauvegardes $avant
+    [void](Restore-Precedent $c); Egal 'Tes parties sont inchangées.' @(Get-Infos $d)[-1]; Egal 'plus loin' (Lire-Partie $c 'Campagne/un.dsav')
+  }
+}
+Test 'Revenir : dix copies plus récentes ne chassent pas celle d''avant la mise à jour' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    [void](Update-Composants $c $tout); $avant = (Read-Json $c.Installation).precedent.sauvegarde
+    foreach ($i in 1..12) { New-Dossier (Join-Sur $c.Sauvegardes ('2099-01-{0:00}_10-00-00' -f $i)) }
+    [void](Restore-Precedent $c); Vrai (@(Get-Infos $d)[-1].EndsWith("sauvegardes\$avant.")) 'copie annoncée'; Vrai ([IO.Directory]::Exists((Join-Sur $c.Sauvegardes $avant))) 'copie gardée'
+  }
+}
+Test 'Ménages : les dossiers provisoires de la lecture des disques restent' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    $noms = 'disques-copie.tmp', 'disques.tmp', 'disques'; foreach ($n in $noms) { Poser $c $n }
+    [void](Update-Composants $c $tout); [void](Restore-Precedent $c); [void](Remove-Pack4K $c)
+    foreach ($n in $noms) { Vrai ([IO.File]::Exists((Join-Sur $c.Racine "$n/complet"))) $n }
   }
 }
 Test 'Revenir : refusé si l''ancienne version n''est plus entière' {
@@ -209,6 +236,7 @@ function Couper-Partout([string]$Dossier, [scriptblock]$Preparer, [scriptblock]$
     $finie = & {
       Avec-Monde ([IO.Path]::Combine($Dossier, "c$n")) { param($m, $c)
         & $Preparer $m $c
+        $saves = [IO.Path]::Combine($c.Etat, 'saves'); $parties = Get-Contenu $saves
         $script:Compte = 0; $script:Limite = $n; $script:Vrais = @{}
         foreach ($nom in $noms) { $script:Vrais[$nom] = (Get-Command $nom).ScriptBlock }
         function Couper([string]$Nom, $Arguments) {
@@ -236,14 +264,16 @@ function Couper-Partout([string]$Dossier, [scriptblock]$Preparer, [scriptblock]$
         $fini = $script:Compte -lt $script:Limite
         foreach ($nom in $noms) { Set-Item "function:$nom" $script:Vrais[$nom] }
 
+        # Les parties ne bougent à aucun moment : ni à la coupure, ni à la reprise, ni à la fin.
+        Egal $parties (Get-Contenu $saves) "coupure $n ($($script:Vues[-1])), parties"
         # L'installation désigne toujours des dossiers entiers, et un launcher entier est là ou à renommer (ce que fait le .cmd).
         $i = Read-Json $c.Installation
         foreach ($p in "moteur/$($i.versions.moteur)", "hd/$($i.versions.hd)") { Vrai ([IO.File]::Exists((Join-Sur $c.Racine "$p/complet"))) "coupure $n ($($script:Vues[-1])) : $p" }
         if (![IO.Directory]::Exists($c.Launcher)) { [IO.Directory]::Move($c.Launcher + '.nouveau', $c.Launcher) }
         foreach ($f in 'Tache.ps1', 'Fenetre.ps1', 'noyau/Commun.ps1', 'versions.json') { Vrai ([IO.File]::Exists((Join-Sur $c.Launcher $f))) "coupure $n : launcher/$f" }
-        Resume-MiseAJour $c
+        Resume-MiseAJour $c; Egal $parties (Get-Contenu $saves) "coupure $n, parties après la reprise"
         $i = Read-Json $c.Installation
-        try { Controle-Ensemble $c $i.versions.moteur $i.versions.hd; & $Apres $m $c $i } catch { throw "coupure $n ($($script:Vues[-1])) : $_" }
+        try { Controle-Ensemble $c $i.versions.moteur $i.versions.hd; & $Apres $m $c $i; Egal $parties (Get-Contenu $saves) 'parties à la fin' } catch { throw "coupure $n ($($script:Vues[-1])) : $_" }
         return $fini
       }
     }
@@ -254,7 +284,7 @@ Test 'Mise à jour coupée à chaque étape : le jeu démarre, puis la mise à j
   param($d)
   $script:Etats = @{}
   $n = Couper-Partout $d { } { param($c) Update-Composants $c $tout } { param($m, $c, $i)
-    $script:Etats[$i.versions.moteur] = 1; Egal 'partie 1' (Lire-Partie $c 'Campagne/un.dsav')
+    $script:Etats[$i.versions.moteur] = 1
     [void](Update-Composants $c $tout); Controle-Ensemble $c '2.0' 'h2'
     [void](Restore-Precedent $c); Controle-Ensemble $c '1.0' 'h1'
   }
@@ -278,8 +308,8 @@ Test 'Retour coupé à chaque étape : rien n''est perdu' {
   $n = Couper-Partout $d { param($m, $c) [void](Update-Composants $c $tout); Ecrire-Partie $c 'Campagne/un.dsav' 'récente' } { param($c) Restore-Precedent $c } { param($m, $c, $i)
     $toutes = @(Lire-Partie $c 'Campagne/un.dsav') + @(Get-ChildItem -LiteralPath $c.Sauvegardes -Recurse -File -Filter 'un.dsav' | ForEach-Object { [IO.File]::ReadAllText($_.FullName) })
     Vrai ($toutes -ccontains 'récente' -and $toutes -ccontains 'partie 1') 'les deux parties existent'
-    if ($i.versions.moteur -ceq '2.0') { Egal 'récente' (Lire-Partie $c 'Campagne/un.dsav'); [void](Restore-Precedent $c) }
-    Controle-Ensemble $c '1.0' 'h1'; Egal 'partie 1' (Lire-Partie $c 'Campagne/un.dsav')
+    if ($i.versions.moteur -ceq '2.0') { [void](Restore-Precedent $c) }
+    Controle-Ensemble $c '1.0' 'h1'
   }
   Vrai ($n -ge 10) "seulement $n coupures"
 }

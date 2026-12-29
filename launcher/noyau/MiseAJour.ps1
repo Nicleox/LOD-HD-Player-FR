@@ -170,18 +170,6 @@ function Save-Parties($Chemins) {
   return $nom
 }
 
-# Remet les parties d'une copie. Les parties créées depuis restent là, celles qui changent ont été copiées avant.
-function Restore-Parties($Chemins, [string]$Nom) {
-  $copie = New-Object IO.DirectoryInfo((Join-Sur $Chemins.Sauvegardes $Nom))
-  $debut = $copie.FullName.TrimEnd('\', '/').Length + 1
-  foreach ($f in $copie.GetFiles('*', [IO.SearchOption]::AllDirectories)) {
-    $cible = Join-Sur $Chemins.Etat ('saves/' + $f.FullName.Substring($debut))
-    if ([IO.File]::Exists($cible) -and (Get-Empreinte $cible) -ceq (Get-Empreinte $f.FullName)) { continue }
-    Write-Atomique $cible ([IO.File]::ReadAllBytes($f.FullName))
-    [IO.File]::SetLastWriteTimeUtc($cible, $f.LastWriteTimeUtc)
-  }
-}
-
 # ---- Bascule ----
 # Tout est prêt à côté avant de commencer : dossiers de version, launcher.nouveau/. mise-a-jour.json dit alors où aller, et permet de finir
 # après une coupure. launcher.nouveau/ n'existe qu'entier : si launcher/ manque, il suffit de le renommer.
@@ -203,7 +191,6 @@ function Complete-Bascule($Chemins, $Journal) {
   function Test-Annulation { }
   if ($Journal.launcher) { Switch-Launcher $Chemins }
   Update-EtatGere $Chemins $Journal.apres.hd $Journal.apres.moteur
-  if ($Journal.parties) { Restore-Parties $Chemins $Journal.parties }
   Write-Json $Chemins.Installation $Journal.installation
   Remove-JournalMaj $Chemins
 }
@@ -216,8 +203,6 @@ function Undo-Bascule($Chemins, $Journal) {
     if (Test-DossierRacine $Chemins 'launcher.ancien') { Move-DossierRacine $Chemins 'launcher.ancien' 'launcher.precedent' }
   }
   Update-EtatGere $Chemins $Journal.avant.hd $Journal.avant.moteur
-  # Restore-Parties a pu commencer : la copie faite juste avant remet les parties telles qu'elles étaient.
-  if ($Journal.parties -and $Journal.copie) { Restore-Parties $Chemins $Journal.copie }
   Remove-JournalMaj $Chemins
   Remove-DossierSur $Chemins.Racine 'launcher.nouveau'
 }
@@ -309,7 +294,7 @@ function Update-Ensemble($Chemins, $Installation, $Publiees, [bool]$AvecLauncher
   $precedent = $null
   if ($AvecLauncher) { $precedent = [ordered]@{ moteur = $avant.moteur; hd = $avant.hd; java = $avant.java; severed = $avant.severed; sauvegarde = $copie } }
   $neuve = New-Installation $Installation $apres $precedent
-  Start-Bascule $Chemins ([ordered]@{ schema = 1; launcher = $AvecLauncher; avant = $avant; apres = $apres; parties = $null; copie = $copie; installation = $neuve })
+  Start-Bascule $Chemins ([ordered]@{ schema = 1; launcher = $AvecLauncher; avant = $avant; apres = $apres; installation = $neuve })
   if ($archive) { [IO.File]::Delete($archive) }
   Clear-Versions $Chemins $neuve
 }
@@ -367,17 +352,20 @@ function Restore-Precedent($Chemins) {
   if (!$complet) { Stop-Tache 'precedent-incomplet' 'La version précédente n''est plus complète sur ce PC.' 'Garde la version actuelle, ou télécharge l''ancienne sur la page du projet.' }
 
   Write-Etape 'sauvegarde' 'Copie de tes sauvegardes' 1 2
-  $copie = Save-Parties $Chemins
+  $sauvegarde = Get-Champ $precedent 'sauvegarde'
+  if ($sauvegarde -and ![IO.Directory]::Exists([IO.Path]::Combine($Chemins.Sauvegardes, $sauvegarde))) { $sauvegarde = $null }
+  [void](Save-Parties $Chemins)
   Write-Etape 'bascule' 'Retour à la version d''avant' 2 2
   Clear-Restes $Chemins
   Copy-Dossier (Get-DossierRacine $Chemins 'launcher.precedent') (Get-DossierRacine $Chemins 'launcher.tmp')
   Move-DossierRacine $Chemins 'launcher.tmp' 'launcher.nouveau'
   $avant = [ordered]@{}
   foreach ($id in $script:Ensemble) { $avant[$id] = Get-Champ $installation.versions $id }
-  $parties = Get-Champ $precedent 'sauvegarde'
-  if ($parties -and ![IO.Directory]::Exists([IO.Path]::Combine($Chemins.Sauvegardes, $parties))) { $parties = $null }
-  Start-Bascule $Chemins ([ordered]@{ schema = 1; launcher = $true; avant = $avant; apres = $apres; parties = $parties; copie = $copie; installation = (New-Installation $installation $apres $null) })
-  if ($copie) { Write-Suivi 'info' @{ texte = "Tes parties telles qu'elles étaient avant ce retour sont gardées dans sauvegardes\$copie." } }
+  Start-Bascule $Chemins ([ordered]@{ schema = 1; launcher = $true; avant = $avant; apres = $apres; installation = (New-Installation $installation $apres $null) })
+  # Les parties ne reculent jamais. Une partie trop récente pour l'ancien moteur s'affiche comme illisible, sans plantage.
+  $texte = 'Tes parties sont inchangées.'
+  if ($sauvegarde) { $texte += " Si l'une d'elles ne s'ouvre pas dans cette version, une copie d'avant la mise à jour est dans sauvegardes\$sauvegarde." }
+  Write-Suivi 'info' @{ texte = $texte }
   # La version quittée reste dans ses dossiers : y revenir ne téléchargera presque rien.
   try { foreach ($n in 'launcher.precedent', 'launcher.ancien') { Remove-DossierSur $Chemins.Racine $n } } catch { Write-Suivi 'attention' @{ texte = "D'anciens fichiers n'ont pas pu être effacés. Ils le seront la prochaine fois." } }
   return (Add-Relancer (Get-EtatOuVide $Chemins) $true)
