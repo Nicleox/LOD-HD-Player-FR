@@ -58,6 +58,7 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   @Nullable
   private TmdRingSubdivider.Stats roundedStats;
   private boolean usingEffectShader;
+  private boolean analyticShadow;
 
   public QueuedModelBattleTmd(final RenderBatch batch, final Shader<ShaderOptionsBattleTmd> shader, final ShaderOptionsBattleTmd shaderOptions, final FloatBuffer lightingBuffer) {
     this(batch, shader, shaderOptions, null, null, lightingBuffer);
@@ -151,6 +152,12 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
   }
 
   @Nullable
+  /** Enables analytic radial ellipse rendering for battle ground shadows in {@code battle_tmd_effect.fsh}. */
+  public QueuedModelBattleTmd analyticShadow(final boolean analyticShadow) {
+    this.analyticShadow = analyticShadow;
+    return this;
+  }
+
   public HdEffects.TmdEffectPlan effectTmdPlan() {
     return this.effectPlan;
   }
@@ -182,6 +189,7 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     this.roundedObj = null;
     this.roundedStats = null;
     this.usingEffectShader = false;
+    this.analyticShadow = false;
   }
 
   @Override
@@ -242,6 +250,12 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     return super.hasTranslucency(index) || (this.ctmdFlags & 0x2) != 0;
   }
 
+  private boolean needsOpaqueDepth() {
+    return this.shouldRender(Translucency.HALF_B_PLUS_HALF_F)
+      || this.shouldRender(Translucency.B_PLUS_F)
+      || this.shouldRender(Translucency.B_PLUS_QUARTER_F);
+  }
+
   @Override
   public void useShader(final int modelIndex, final int discardMode) {
     this.useShaderForMode(modelIndex, discardMode, HdEffects.MODE);
@@ -255,17 +269,18 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
     final boolean rangedDraw = this.startVertex != 0 || this.vertexCount != 0;
     final boolean useRoundedMesh = (!HdEffects.FOUR_WAY || HdEffects.geometryPass()) && resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
+    final boolean useAnalyticShadow = this.analyticShadow && HdEffects.proceduralPass() && shaderUsable && discardMode != 1;
     final boolean eligible = mode != 0 && shaderUsable && !(HdEffects.FOUR_WAY && HdEffects.compareStep() == 2);
-    final boolean useEffect = eligible && discardMode != 1;
-    final int surface = eligible && HdEffects.geometryPass() ? surfaceMode(plan.source()) : mode;
-    final boolean softIntersection = surface >= 3 && surface <= 6 && this.textures[2] == null;
-    if(discardMode == 1 && softIntersection && this.hasTranslucency() && RENDERER != null) {
+    final boolean useEffect = useAnalyticShadow || (eligible && discardMode != 1);
+    final int surface = useAnalyticShadow ? HdEffects.PROC_SHADOW_ELLIPSE : (eligible && HdEffects.geometryPass() ? surfaceMode(plan.source()) : mode);
+    final boolean softIntersection = !useAnalyticShadow && surface >= 3 && surface <= 6 && this.textures[2] == null;
+    if(discardMode == 1 && softIntersection && this.needsOpaqueDepth() && RENDERER != null) {
       RENDERER.requestOpaqueDepth();
     }
     this.usingEffectShader = useEffect;
 
     if(this.originalObj != null) {
-      this.obj = useRoundedMesh ? this.roundedObj : this.originalObj;
+      this.obj = !useAnalyticShadow && useRoundedMesh ? this.roundedObj : this.originalObj;
     }
 
     if(plan != null && discardMode != 1 && HdEffectSpriteLogger.ENABLED) {
@@ -288,7 +303,7 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
       if(this.effectBlockBuffer == null) {
         this.effectBlockBuffer = BufferUtils.createFloatBuffer(HdEffects.TMD_BLOCK_BUFFER_FLOATS);
       }
-      final int blockCount = HdEffects.packTmdBlockBuffer(
+      final int blockCount = useAnalyticShadow ? 0 : HdEffects.packTmdBlockBuffer(
         plan,
         mode,
         this.effectBlockBuffer,

@@ -2,12 +2,13 @@ package legend.game.combat.particles;
 
 import legend.core.MathHelper;
 import legend.core.memory.Method;
-import legend.core.renderer.BufferUsage;
-import legend.core.renderer.Obj;
-import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.MeshObj;
+import legend.core.renderer.QueuedModelStandard;
+import legend.core.renderer.StreamingPolyBuffer;
 import legend.core.renderer.VertexOrder;
 import legend.game.combat.effects.EffectManagerData6c;
 import legend.game.combat.effects.EffectManagerParams;
+import legend.game.combat.hd.HdEffects;
 import legend.game.combat.types.BattleObject;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
@@ -23,6 +24,8 @@ import static legend.game.combat.SEffe.FUN_800cfc20;
 
 public class LineParticle extends ParticleEffectData98 {
   private final Matrix4f identity = new Matrix4f();
+  private StreamingPolyBuffer nativeBuffer;
+  private StreamingPolyBuffer capsuleBuffer;
 
   public LineParticle(final ParticleManager manager, @Nullable final BattleObject parentBobj, final ParticleEffectData98Inner24 effectInner, final int type, final int count) {
     super(manager, parentBobj, effectInner, type, count);
@@ -53,6 +56,13 @@ public class LineParticle extends ParticleEffectData98 {
   public void render(final ScriptState<EffectManagerData6c<EffectManagerParams.ParticleType>> state) {
     final EffectManagerData6c<EffectManagerParams.ParticleType> manager = state.innerStruct_00;
     this.countFramesRendered_52++;
+
+    if(this.nativeBuffer != null) {
+      this.nativeBuffer.begin();
+    }
+    if(this.capsuleBuffer != null) {
+      this.capsuleBuffer.begin();
+    }
 
     if(this.countParticleInstance_50 != 0) {
       final ParticleMetrics48 particleMetrics = new ParticleMetrics48();
@@ -126,6 +136,8 @@ public class LineParticle extends ParticleEffectData98 {
     }
 
     //LAB_800fdd44
+    this.flushBuffers();
+
     if(this.scaleOrUseEffectAcceleration_6c) {
       this.effectAcceleration_70.mul(this.scaleParticleAcceleration_80);
     }
@@ -136,23 +148,74 @@ public class LineParticle extends ParticleEffectData98 {
   @Method(0x800fce10L)
   protected void renderLineParticles(final EffectManagerData6c<EffectManagerParams.ParticleType> manager, final ParticleMetrics48 particleMetrics) {
     if(particleMetrics.flags_00 >= 0) {
-      final Obj obj = new PolyBuilder("Line particle", VertexOrder.TRIANGLE_STRIP)
-        .bufferUsage(BufferUsage.STREAMING)
-        .translucency(Translucency.B_PLUS_F)
-        .addVertex(0.0f, 0.0f, 0.0f)
-        .rgb(particleMetrics.colour0_40)
-        .addVertex(1.0f, 0.0f, 0.0f)
-        .addVertex(0.0f, 1.0f, 0.0f)
-        .rgb(particleMetrics.colour1_44)
-        .addVertex(1.0f, 1.0f, 0.0f)
-        .build();
-
-      RENDERER.queueLine(obj, this.identity, (particleMetrics.z_04 + manager.params_10.z_22) * 4.0f, particleMetrics.p0, particleMetrics.p1)
-        .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY());
-
-      obj.delete(); // Mark for deletion after this frame
+      final float z = (particleMetrics.z_04 + manager.params_10.z_22) * 4.0f;
+      if(!HdEffects.isMath() || HdEffects.FOUR_WAY) {
+        if(this.nativeBuffer == null) {
+          this.nativeBuffer = new StreamingPolyBuffer("Line particle", VertexOrder.TRIANGLES, Translucency.B_PLUS_F);
+        }
+        this.nativeBuffer.capsuleSegment(
+          particleMetrics.p0.x, particleMetrics.p0.y, z,
+          particleMetrics.colour0_40.x, particleMetrics.colour0_40.y, particleMetrics.colour0_40.z,
+          particleMetrics.p1.x, particleMetrics.p1.y, z,
+          particleMetrics.colour1_44.x, particleMetrics.colour1_44.y, particleMetrics.colour1_44.z,
+          0.5f
+        );
+      }
+      if(HdEffects.isMath()) {
+        if(this.capsuleBuffer == null) {
+          this.capsuleBuffer = new StreamingPolyBuffer("Line particle capsule", VertexOrder.TRIANGLES, Translucency.B_PLUS_F);
+        }
+        this.capsuleBuffer.capsuleSegment(
+          particleMetrics.p0.x, particleMetrics.p0.y, z,
+          particleMetrics.colour0_40.x, particleMetrics.colour0_40.y, particleMetrics.colour0_40.z,
+          particleMetrics.p1.x, particleMetrics.p1.y, z,
+          particleMetrics.colour1_44.x, particleMetrics.colour1_44.y, particleMetrics.colour1_44.z,
+          1.35f
+        );
+      }
     }
 
     //LAB_800fcf08
+  }
+
+  private void flushBuffers() {
+    if(this.nativeBuffer != null && !this.nativeBuffer.isEmpty()) {
+      final MeshObj obj = this.nativeBuffer.upload();
+      if(obj != null) {
+        this.identity.identity();
+        final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.identity, QueuedModelStandard.class)
+          .vertices(0, this.nativeBuffer.vertexCount())
+          .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY());
+        if(HdEffects.FOUR_WAY) {
+          queued.proceduralVariant(false);
+        }
+      }
+    }
+    if(this.capsuleBuffer != null && !this.capsuleBuffer.isEmpty()) {
+      final MeshObj obj = this.capsuleBuffer.upload();
+      if(obj != null) {
+        this.identity.identity();
+        final QueuedModelStandard queued = RENDERER.queueOrthoModel(obj, this.identity, QueuedModelStandard.class)
+          .vertices(0, this.capsuleBuffer.vertexCount())
+          .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY())
+          .proceduralMode(HdEffects.PROC_CAPSULE_STREAK);
+        if(HdEffects.FOUR_WAY) {
+          queued.proceduralVariant(true);
+        }
+      }
+    }
+  }
+
+  @Override
+  public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.ParticleType>> state) {
+    if(this.nativeBuffer != null) {
+      this.nativeBuffer.delete();
+      this.nativeBuffer = null;
+    }
+    if(this.capsuleBuffer != null) {
+      this.capsuleBuffer.delete();
+      this.capsuleBuffer = null;
+    }
+    super.destroy(state);
   }
 }

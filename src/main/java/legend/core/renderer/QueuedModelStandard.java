@@ -77,6 +77,12 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     return this;
   }
 
+  /** Enables analytic untextured SDF rendering (negative {@link HdEffects} procedural mode). */
+  public QueuedModelStandard proceduralMode(final int mode) {
+    this.spriteMode = mode;
+    return this;
+  }
+
   /** Sets the 16-bit mask of CLUT indices referenced by visible pixels of a data-driven sprite shape. */
   public QueuedModelStandard spriteUsedClutMask(final int mask) {
     this.spriteUsedClutMask = mask;
@@ -197,6 +203,11 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
     this.geometryVariant = rounded ? 1 : -1;
   }
 
+  /** Restricts this queued draw to {@link HdEffects#proceduralPass()} ({@code true}) or its complement ({@code false}). */
+  public void proceduralVariant(final boolean procedural) {
+    this.geometryVariant = procedural ? 2 : -2;
+  }
+
   @Override
   public void useShader(final int modelIndex, final int discardMode) {
     super.useShader(modelIndex, discardMode);
@@ -227,8 +238,11 @@ public class QueuedModelStandard extends QueuedModel<ShaderOptionsStandard, Queu
 
   @Override
   void render(@Nullable final Translucency translucency, final int layer) {
-    if(this.geometryVariant != 0 && (this.geometryVariant > 0) != HdEffects.geometryPass()) {
-      return;
+    if(this.geometryVariant != 0) {
+      final boolean active = Math.abs(this.geometryVariant) == 2 ? HdEffects.proceduralPass() : HdEffects.geometryPass();
+      if((this.geometryVariant > 0) != active) {
+        return;
+      }
     }
     if(translucency != null) {
       this.shaderOptions.translucency(translucency);

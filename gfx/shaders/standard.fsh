@@ -112,6 +112,38 @@ float opticalGlow(float distanceFromAxis, float coreWidth, float haloWidth) {
   return 0.8 * exp(-core * core) + 0.2 / (1.0 + wing * wing);
 }
 
+// Analytic untextured SDF modes (negative smoothSprite values).
+float evalProceduralMask(int mode, vec2 uv) {
+  if(mode == -1) {
+    // Soft glowing circular bokeh dot (PixelParticle).
+    float r = length(uv - 0.5) * 2.0;
+    float aa = max(fwidth(r), 0.04);
+    float edge = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+    return clamp(opticalGlow(r, 0.34, 0.62) * edge, 0.0, 1.0);
+  }
+  if(mode == -2) {
+    // Anti-aliased symmetric capsule streak with core + dual-lobe glow (sparks, hit streaks, LineParticle).
+    float across = abs(uv.x - 0.5) * 2.0;
+    float along = clamp(uv.y, 0.0, 1.0);
+    float endDist = max(0.0, abs(along - 0.5) - 0.34) / 0.16;
+    float d = length(vec2(across, endDist));
+    float aa = max(fwidth(d), 0.04);
+    float edge = 1.0 - smoothstep(1.0 - aa, 1.0, d);
+    float core = exp(-4.8 * across * across);
+    float halo = opticalGlow(across, 0.38, 0.72);
+    return clamp(mix(halo, core, 0.55) * edge, 0.0, 1.0);
+  }
+  if(mode == -3) {
+    // Soft lateral cross-width falloff for ray fans (AdditionStarburstEffect10, GradientRaysEffect24).
+    float across = abs(uv.x - 0.5) * 2.0;
+    float aa = max(fwidth(across), 0.02);
+    float lat = pow(max(1.0 - across, 0.0), 1.35) * (1.0 - smoothstep(1.0 - aa, 1.0, across));
+    float glow = opticalGlow(across, 0.32, 0.58) * (1.0 - smoothstep(0.86, 1.0, across));
+    return clamp(mix(lat, glow, 0.45), 0.0, 1.0);
+  }
+  return 1.0;
+}
+
 float flareRay(vec2 p, float angleRad, float len, float baseW, float pxSize, float taperPow, float acrossPow) {
   float ca = cos(angleRad);
   float sa = sin(angleRad);
@@ -660,14 +692,14 @@ void main() {
       // Subtractive and half-blended surfaces keep their original palette response.
       bool emitted = sampleHasStp && (translucencyMode == 2 || translucencyMode == 4);
       if(emitted) {
-        c00.rgb = pow(c00.rgb, vec3(2.2));
-        c10.rgb = pow(c10.rgb, vec3(2.2));
-        c01.rgb = pow(c01.rgb, vec3(2.2));
-        c11.rgb = pow(c11.rgb, vec3(2.2));
+        c00.rgb = pow(max(c00.rgb, vec3(0.0)), vec3(2.2));
+        c10.rgb = pow(max(c10.rgb, vec3(0.0)), vec3(2.2));
+        c01.rgb = pow(max(c01.rgb, vec3(0.0)), vec3(2.2));
+        c11.rgb = pow(max(c11.rgb, vec3(0.0)), vec3(2.2));
       }
       vec3 rgbSum = c00.rgb * (w00 * cov00) + c10.rgb * (w10 * cov10) + c01.rgb * (w01 * cov01) + c11.rgb * (w11 * cov11);
       if(emitted) {
-        rgbSum = pow(rgbSum / coverage, vec3(1.0 / 2.2)) * coverage;
+        rgbSum = pow(max(rgbSum / coverage, vec3(0.0)), vec3(1.0 / 2.2)) * coverage;
       }
       bool isAdditive = sampleHasStp && (translucencyMode == 2 || translucencyMode == 3 || translucencyMode == 4);
       texColour.rgb = isAdditive ? rgbSum : (rgbSum / coverage);
@@ -713,6 +745,19 @@ void main() {
     // Untextured translucent primitives don't have a translucency bit so we always discard during the appropriate discard modes
     if(discardTranslucency == 1 && translucent || discardTranslucency == 2 && !translucent) {
       discard;
+    }
+    int procMode = int(floor(smoothSprite + (smoothSprite < 0.0 ? -0.5 : 0.5)));
+    if(procMode < 0) {
+      float procMask = evalProceduralMask(procMode, vertUv);
+      if(procMask <= 0.001) {
+        discard;
+      }
+      if(translucencyMode == 1) {
+        smoothCoverage = procMask;
+        useSmooth = true;
+      } else {
+        outColour.rgb *= procMask;
+      }
     }
   }
 

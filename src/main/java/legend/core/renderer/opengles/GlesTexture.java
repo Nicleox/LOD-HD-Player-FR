@@ -194,6 +194,11 @@ public final class GlesTexture extends Texture {
   @Override
   protected void performDelete() {
     this.actuallyDeleted = true;
+    for(int i = 0; i < currentTextures.length; i++) {
+      if(currentTextures[i] == this.id) {
+        currentTextures[i] = 0;
+      }
+    }
     glDeleteTextures(this.id);
   }
 }

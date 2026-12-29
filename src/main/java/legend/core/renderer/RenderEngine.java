@@ -1450,10 +1450,6 @@ public class RenderEngine {
     this.renderPool(batch.modelPool, true);
     final boolean copyDepth = this.depthRequested;
 
-    this.api.wireframe(false);
-    this.setProjectionMode(batch, ProjectionMode._2D);
-    this.renderPool(batch.orthoPool, false);
-
     if(copyDepth) {
       if(this.opaqueDepthCopy == null) {
         this.opaqueDepthCopy = OpaqueDepthCopy.create(this.api, this.depthTexture);
@@ -1461,6 +1457,10 @@ public class RenderEngine {
       this.opaqueDepthCopy.capture(this.renderBuffers[this.renderBufferIndex]);
       this.depthAvailable = true;
     }
+
+    this.api.wireframe(false);
+    this.setProjectionMode(batch, ProjectionMode._2D);
+    this.renderPool(batch.orthoPool, false);
 
     this.api.wireframe(this.wireframeMode);
     this.setProjectionMode(batch, ProjectionMode._3D);
@@ -1685,6 +1685,13 @@ public class RenderEngine {
    * @param transforms Matrix used for transforms, contents will be overwritten
    */
   public QueuedModelStandard queueLine(final Obj obj, final Matrix4f transforms, final float z, final Vector2f p0, final Vector2f p1) {
+    return this.queueLine(obj, transforms, z, p0, p1, 1.0f);
+  }
+
+  /**
+   * @param transforms Matrix used for transforms, contents will be overwritten
+   */
+  public QueuedModelStandard queueLine(final Obj obj, final Matrix4f transforms, final float z, final Vector2f p0, final Vector2f p1, final float width) {
     final float dx = p0.x - p1.x;
     final float dy = p0.y - p1.y;
     final float angle = MathHelper.HALF_PI + MathHelper.atan2(dy, dx);
@@ -1692,7 +1699,7 @@ public class RenderEngine {
 
     transforms.translation(p0.x + this.mainBatch.widescreenOrthoOffsetX, p0.y, z);
     transforms.rotateZ(angle);
-    transforms.scale(1.0f, length, 1.0f);
+    transforms.scale(width, length, 1.0f);
     return this.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
   }
 

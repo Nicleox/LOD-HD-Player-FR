@@ -6,8 +6,11 @@ import legend.core.renderer.FrameBufferAttachment;
 import static legend.core.GameEngine.RENDERER;
 import static org.lwjgl.opengles.GLES20.GL_DEPTH_BUFFER_BIT;
 import static org.lwjgl.opengles.GLES20.GL_NEAREST;
+import static org.lwjgl.opengles.GLES20.GL_NONE;
 import static org.lwjgl.opengles.GLES30.GL_DRAW_FRAMEBUFFER;
 import static org.lwjgl.opengles.GLES30.glBlitFramebuffer;
+import static org.lwjgl.opengles.GLES30.glDrawBuffers;
+import static org.lwjgl.opengles.GLES30.glReadBuffer;
 import static org.lwjgl.opengles.GLES20.GL_COLOR_ATTACHMENT0;
 import static org.lwjgl.opengles.GLES20.GL_DEPTH_ATTACHMENT;
 import static org.lwjgl.opengles.GLES20.GL_FRAMEBUFFER;
@@ -44,6 +47,12 @@ public class GlesFrameBuffer implements FrameBuffer {
       };
 
       glFramebufferTexture2D(GL_FRAMEBUFFER, attachmentType, GL_TEXTURE_2D, ((GlesTexture)attachment.texture).id, 0);
+    }
+
+    // GLES 3.0 requires colour draw/read selectors disabled for a depth-only target.
+    if(attachments.length == 1 && attachments[0].type == legend.core.renderer.FrameBufferAttachmentType.DEPTH) {
+      glDrawBuffers(new int[] { GL_NONE });
+      glReadBuffer(GL_NONE);
     }
 
     if(glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {

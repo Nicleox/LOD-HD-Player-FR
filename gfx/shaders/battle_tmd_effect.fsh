@@ -115,7 +115,7 @@ vec4 cubicLight(ivec2 origin, vec2 f, ivec2 lo, ivec2 hi, bool wrapU,
     for(int j = 0; j < 4; j++) {
       uint word;
       vec3 rgb = fetch4bit(ivec2(x, rows[j]), word).rgb;
-      light += vec4(pow(rgb, vec3(2.2)), 1.0) * (wx[i] * wy[j] * texelCoverage(word));
+      light += vec4(pow(max(rgb, vec3(0.0)), vec3(2.2)), 1.0) * (wx[i] * wy[j] * texelCoverage(word));
     }
   }
   return light;
@@ -130,7 +130,7 @@ void main() {
     float lengthProduct = dot(normal, normal) * dot(viewPos, viewPos);
     if(lengthProduct > 1e-16) {
       float ndotv = clamp(abs(dot(normal, -viewPos)) * inversesqrt(lengthProduct), 0.0, 1.0);
-      silhouette = pow(ndotv, 0.45);
+      silhouette = pow(max(ndotv, 0.0), 0.45);
     }
   }
 
@@ -213,7 +213,20 @@ void main() {
       }
     }
 
-    if(treatment == 1) {
+    if(effectTmdMode == 8 && discardTranslucency != 1.0) {
+      vec2 span = max(faceUvBounds.zw - faceUvBounds.xy, vec2(1.0));
+      vec2 local = (vertUv - faceUvBounds.xy) / span;
+      float r = length(local * 2.0 - 1.0);
+      float aa = max(fwidth(r), 0.02);
+      float edge = 1.0 - smoothstep(0.92 - aa, 1.0, r);
+      float core = exp(-2.3 * r * r) * edge;
+      if(core <= 0.002) {
+        discard;
+      }
+      texColour = vec4(vec3(core), 1.0 / 31.0);
+      smoothCoverage = core;
+      useEffectSmooth = true;
+    } else if(treatment == 1) {
       vec2 sampleUv = vertUv + uvOffset;
       ivec2 iMin = clamp(ivec2(floor(blockBounds.xy + 0.5)), ivec2(0), ivec2(255));
       ivec2 iMax = clamp(ivec2(floor(blockBounds.zw + 0.5)), iMin, ivec2(255));
@@ -275,7 +288,7 @@ void main() {
         if(coverage <= 0.0) {
           discard;
         }
-        rgbSum = pow(light.rgb / coverage, vec3(1.0 / 2.2)) * coverage;
+        rgbSum = pow(max(light.rgb / coverage, vec3(0.0)), vec3(1.0 / 2.2)) * coverage;
       } else {
         // Preserve subtractive darkness and half-blended palette response.
         int x0 = blockWrapU ? wrapCoord(iBase.x, iMin.x, iMax.x) : clamp(iBase.x, iMin.x, iMax.x);
@@ -406,7 +419,7 @@ void main() {
     outColour.a = 1.0;
   }
 
-  if(useEffectSmooth && effectTmdMode >= 3 && translucencyMode != 3 && projectionMode != 0.0) {
+  if(useEffectSmooth && effectTmdMode >= 3 && effectTmdMode <= 7 && translucencyMode != 3 && projectionMode != 0.0) {
     float fade = silhouette;
     if(depthAvailable != 0) {
       float scene = texelFetch(opaqueDepthCopy, ivec2(gl_FragCoord.xy), 0).r;

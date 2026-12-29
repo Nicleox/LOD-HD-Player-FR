@@ -3,7 +3,10 @@ package legend.game.combat.effects;
 import legend.core.memory.Method;
 import legend.core.renderer.Obj;
 import legend.core.renderer.PolyBuilder;
+import legend.core.renderer.QuadBuilder;
+import legend.core.renderer.QueuedModelStandard;
 import legend.core.renderer.VertexOrder;
+import legend.game.combat.hd.HdEffects;
 import legend.game.scripting.ScriptState;
 import legend.core.renderer.Translucency;
 import org.joml.Matrix4f;
@@ -21,6 +24,7 @@ public class ProjectileHitEffect14 implements Effect<EffectManagerParams.VoidTyp
   private final ProjectileHitEffectInstance48[] instances;
 
   private Obj obj;
+  private Obj capsuleObj;
   private final Matrix4f transforms = new Matrix4f();
 
   public ProjectileHitEffect14(final int count, final int r, final int g, final int b) {
@@ -66,7 +70,7 @@ public class ProjectileHitEffect14 implements Effect<EffectManagerParams.VoidTyp
   public void render(final ScriptState<EffectManagerData6c<EffectManagerParams.VoidType>> state) {
     final EffectManagerData6c<EffectManagerParams.VoidType> manager = state.innerStruct_00;
 
-    if(this.obj == null) {
+    if(this.obj == null && (!HdEffects.isMath() || HdEffects.FOUR_WAY)) {
       this.obj = new PolyBuilder("Projectile hit effect", VertexOrder.TRIANGLE_STRIP)
         .addVertex(0.0f, 0.0f, 0.0f)
         .monochrome(0.0f)
@@ -74,6 +78,16 @@ public class ProjectileHitEffect14 implements Effect<EffectManagerParams.VoidTyp
         .addVertex(0.0f, 1.0f, 0.0f)
         .monochrome(1.0f)
         .addVertex(1.0f, 1.0f, 0.0f)
+        .build();
+    }
+    if(this.capsuleObj == null && HdEffects.isMath()) {
+      this.capsuleObj = new QuadBuilder("Projectile hit capsule")
+        .pos(-0.5f, 0.0f, 0.0f)
+        .size(1.0f, 1.0f)
+        .monochrome(0, 0.0f)
+        .monochrome(2, 0.0f)
+        .monochrome(1, 1.0f)
+        .monochrome(3, 1.0f)
         .build();
     }
 
@@ -133,10 +147,29 @@ public class ProjectileHitEffect14 implements Effect<EffectManagerParams.VoidTyp
             }
 
             //LAB_800d0444
-            RENDERER.queueLine(this.obj, this.transforms, s1_0 + a2_0, screenVert[0], screenVert[1])
-              .translucency(Translucency.B_PLUS_F)
-              .colour((s4.r_34 >>> 8) / 255.0f, (s4.g_36 >>> 8) / 255.0f, (s4.b_38 >>> 8) / 255.0f)
-              .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY());
+            final float cr = (s4.r_34 >>> 8) / 255.0f;
+            final float cg = (s4.g_36 >>> 8) / 255.0f;
+            final float cb = (s4.b_38 >>> 8) / 255.0f;
+            final float z = s1_0 + a2_0;
+            if(this.obj != null) {
+              final QueuedModelStandard nativeHit = RENDERER.queueLine(this.obj, this.transforms, z, screenVert[0], screenVert[1])
+                .translucency(Translucency.B_PLUS_F)
+                .colour(cr, cg, cb)
+                .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY());
+              if(HdEffects.FOUR_WAY) {
+                nativeHit.proceduralVariant(false);
+              }
+            }
+            if(this.capsuleObj != null) {
+              final QueuedModelStandard hdHit = RENDERER.queueLine(this.capsuleObj, this.transforms, z, screenVert[0], screenVert[1], 2.6f)
+                .translucency(Translucency.B_PLUS_F)
+                .colour(cr, cg, cb)
+                .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY())
+                .proceduralMode(HdEffects.PROC_CAPSULE_STREAK);
+              if(HdEffects.FOUR_WAY) {
+                hdHit.proceduralVariant(true);
+              }
+            }
           }
 
           //LAB_800d0460
@@ -152,6 +185,10 @@ public class ProjectileHitEffect14 implements Effect<EffectManagerParams.VoidTyp
     if(this.obj != null) {
       this.obj.delete();
       this.obj = null;
+    }
+    if(this.capsuleObj != null) {
+      this.capsuleObj.delete();
+      this.capsuleObj = null;
     }
   }
 }

@@ -319,6 +319,10 @@ public final class SEffe {
   /** used renderCtmd */
   @Method(0x800de3f4L)
   public static void renderTmdSpriteEffect(final TmdObjTable1c objTable, final Obj obj, final EffectManagerParams<?> effectParams, final MV transforms) {
+    renderTmdSpriteEffect(objTable, obj, effectParams, transforms, false);
+  }
+
+  public static void renderTmdSpriteEffect(final TmdObjTable1c objTable, final Obj obj, final EffectManagerParams<?> effectParams, final MV transforms, final boolean analyticShadow) {
     if((effectParams.flags_00 & 0x8) != 0) {
       //TODO pretty sure this isn't equivalent to MATRIX#normalize
       transforms.normal(seffeTransforms);
@@ -372,6 +376,9 @@ public final class SEffe {
       .ctmdFlags(0x20 | ((dobj2.attribute_00 & 0x4000_0000) != 0 ? 0x12 : 0x0))
       .tmdTranslucency(tmdGp0Tpage_1f8003ec >>> 5 & 0b11)
       .battleColour(((Battle)currentEngineState_8004dd04)._800c6930.colour_00);
+    if(analyticShadow) {
+      queued.analyticShadow(true);
+    }
     HdEffects.applyTmdEffect(queued, GPU, objTable);
 
     //LAB_800de528
@@ -981,6 +988,22 @@ public final class SEffe {
    * @param xy 4 vertices (note: data was originally passed in as ints so you need to change the calling code)
    */
   @Method(0x80102f7cL)
+  public static void renderSegmentGradient(final legend.core.renderer.StreamingPolyBuffer buffer, final Vector3i colour1, final Vector3i colour2, final Vector2f[] xy, final float a3, final int a4, final Translucency translucency) {
+    final float z = (a3 + a4) * 4.0f;
+    final float r1 = (colour1.x >>> 8) / 255.0f;
+    final float g1 = (colour1.y >>> 8) / 255.0f;
+    final float b1 = (colour1.z >>> 8) / 255.0f;
+    final float r2 = (colour2.x >>> 8) / 255.0f;
+    final float g2 = (colour2.y >>> 8) / 255.0f;
+    final float b2 = (colour2.z >>> 8) / 255.0f;
+    buffer.vertex(xy[0].x, xy[0].y, z, 0.0f, 0.0f, 0.0f);
+    buffer.vertex(xy[1].x, xy[1].y, z, r2, g2, b2);
+    buffer.vertex(xy[2].x, xy[2].y, z, 0.0f, 0.0f, 0.0f);
+    buffer.vertex(xy[1].x, xy[1].y, z, r2, g2, b2);
+    buffer.vertex(xy[2].x, xy[2].y, z, 0.0f, 0.0f, 0.0f);
+    buffer.vertex(xy[3].x, xy[3].y, z, r1, g1, b1);
+  }
+
   public static void renderSegmentGradient(final PolyBuilder builder, final Vector3i colour1, final Vector3i colour2, final Vector2f[] xy, final float a3, final int a4, final Translucency translucency) {
     builder
       .addVertex(xy[0].x, xy[0].y, (a3 + a4) * 4.0f)
