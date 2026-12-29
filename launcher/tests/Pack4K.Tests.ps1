@@ -52,11 +52,11 @@ Test 'Pack : coupé puis repris au même octet' {
 Test 'Pack : arrêté au milieu d''un gros fichier, il reprend la fois suivante sans rien perdre' {
   param($d)
   Avec-Pack $d { param($c)
-    $script:S.Etat.Annuler = [IO.Path]::Combine($d, 's.jsonl.annuler'); $script:S.Etat.Coupes[4] = 300000; $vu = $false
+    $script:S.Etat.Annuler = [IO.Path]::Combine($d, 's.jsonl.annuler'); $script:S.Etat.AnnulerA = 5; $script:S.Etat.Coupes[4] = 300000; $vu = $false
     try { [void](Install-Pack4K $c (Get-DemandePack)) } catch [OperationCanceledException] { $vu = $true }
     Vrai $vu 'annulé'
     $e = Get-EtatPack4K $c; Egal $true $e.present; Egal $false $e.complet
-    $p = Get-Longueur (Get-Partiel4K $c (@((Read-Catalogue4K $c).fichiers | Where-Object chemin -eq 'Disc1-4K/005.zip')[0])); Vrai ($p -gt 0) 'morceau gardé'
+    $p = Get-Longueur (Get-Partiel4K $c (@((Read-Catalogue4K $c).fichiers | Where-Object chemin -eq 'Disc1-4K/005.zip')[0])); Vrai ($p -gt 280000) 'morceau gardé'
     [IO.File]::Delete([IO.Path]::Combine($d, 's.jsonl.annuler')); $script:S.Etat.Demandes.Clear(); $script:S.Etat.Coupes.Clear()
     [void](Install-Pack4K $c (Get-DemandePack)); Controle-Contenus $c $decors
     # Le saut par-dessus les octets déjà là est petit : même flux. La progression, elle, part de ce qui est gardé.

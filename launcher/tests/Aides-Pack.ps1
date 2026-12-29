@@ -2,10 +2,10 @@
 
 # $Fichiers : chemin de l'adresse vers contenu. $Etat.Coupes : numéro de demande vers nombre d'octets avant la coupure.
 # $Etat.Html : chemins refusés comme le fait Drive, avec une page web et le code 200. HtmlApres : pareil, mais après une coupure.
-# $Etat.Annuler : fichier d'annulation créé au moment d'une coupure.
+# $Etat.Annuler : fichier d'annulation créé à la demande numéro AnnulerA.
 function Start-ServeurPlages([hashtable]$Fichiers) {
   $ecoute = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $ecoute.Start()
-  $etat = [hashtable]::Synchronized(@{ Fichiers = $Fichiers; Demandes = (New-Object System.Collections.ArrayList); Coupes = @{}; Html = @(); HtmlApres = @(); Annuler = $null; Date = 'Sun, 20 Dec 2026 07:46:42 GMT'; Nom = 'Pack 1816.zip' })
+  $etat = [hashtable]::Synchronized(@{ Fichiers = $Fichiers; Demandes = (New-Object System.Collections.ArrayList); Coupes = @{}; Html = @(); HtmlApres = @(); Annuler = $null; AnnulerA = 0; Date = 'Sun, 20 Dec 2026 07:46:42 GMT'; Nom = 'Pack 1816.zip' })
   $ps = [PowerShell]::Create()
   [void]$ps.AddScript({
     param($ecoute, $etat)
@@ -16,6 +16,7 @@ function Start-ServeurPlages([hashtable]$Fichiers) {
         $chemin = $lecteur.ReadLine().Split(' ')[1]; $debut = [long]0; $fin = [long]-1; $plage = $false
         while (($l = $lecteur.ReadLine())) { if ($l -match '^Range: bytes=(\d+)-(\d*)') { $plage = $true; $debut = [long]$Matches[1]; if ($Matches[2]) { $fin = [long]$Matches[2] } } }
         $numero = $etat.Demandes.Add("$chemin $debut-$fin") + 1
+        if ($etat.Annuler -and $numero -eq $etat.AnnulerA) { [IO.File]::WriteAllText($etat.Annuler, '') }
         $contenu = $etat.Fichiers[$chemin]; $plus = ''
         if ($etat.Html -contains $chemin) { $tete = '200 OK'; $type = 'text/html; charset=utf-8'; $contenu = [Text.Encoding]::ASCII.GetBytes('<html>Quota</html>'); $debut = 0; $n = $contenu.Length }
         elseif ($null -eq $contenu) { $tete = '404 Not Found'; $type = 'text/plain'; $contenu = New-Object byte[] 0; $debut = 0; $n = 0 }
@@ -27,7 +28,7 @@ function Start-ServeurPlages([hashtable]$Fichiers) {
           $plus += "Content-Disposition: attachment; filename=`"$($etat.Nom)`"`r`nLast-Modified: $($etat.Date)`r`n"
         }
         $t = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $tete`r`nContent-Type: $type`r`n${plus}Content-Length: $n`r`nConnection: close`r`n`r`n"); $f.Write($t, 0, $t.Length)
-        if ($etat.Coupes.ContainsKey($numero)) { $n = [Math]::Min($n, $etat.Coupes[$numero]); $etat.Html = @($etat.HtmlApres); if ($etat.Annuler) { [IO.File]::WriteAllText($etat.Annuler, '') } }
+        if ($etat.Coupes.ContainsKey($numero)) { $n = [Math]::Min($n, $etat.Coupes[$numero]); $etat.Html = @($etat.HtmlApres) }
         $f.Write($contenu, $debut, $n); $f.Flush()
       } catch { } finally { $c.Close() }
     }
