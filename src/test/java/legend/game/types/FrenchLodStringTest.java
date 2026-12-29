@@ -14,6 +14,11 @@ class FrenchLodStringTest {
     assertEquals("For\u00eat d\u00e9j\u00e0", new LodString(new int[] {0x20, 0x46, 0x49, 0x5c, 0x4b, 0x00, 0x3b, 0x5b, 0x41, 0x56, 0xa0ff}).get());
   }
 
+  @Test
+  void readsTheLettersThatPullRequest2801DidNotHave() {
+    assertEquals("\u00f4 \u00f9 \u00fb", new LodString(new int[] {0x61, 0x00, 0x62, 0x00, 0x63, 0xa0ff}).get());
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"0123456789", "Dart", "HP 100%", "[A] ; ~ @ &", "D\u00e9g\u00e2ts re\u00e7us", "a\nb"})
   void engineTextReadsBackUnchanged(final String text) {

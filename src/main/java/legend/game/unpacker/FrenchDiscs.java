@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Experimental support for the French release (SCES-03044, 13044, 23044 and 33044).
  * Everything here is inactive unless the game is started with {@code -Dlod.discs=french}.
- * Program offsets and character order come from Severed Chains pull request 2801 by dougnottdougie (AGPL-3.0).
+ * Program offsets and most of the character order come from Severed Chains pull request 2801 by dougnottdougie (AGPL-3.0).
  */
 public final class FrenchDiscs {
   private FrenchDiscs() { }
@@ -45,7 +45,8 @@ public final class FrenchDiscs {
     "\u00b7\u00b0\u00c7\u00c9" +
     "\u00e0\u00e1\u00e2\u00e7" +
     "\u00e8\u00e9\u00ea\u00eb" +
-    "\u00ee\u00ef";
+    "\u00ee\u00ef\ufffd" +
+    "\u00f4\u00f9\u00fb";
 
   /** Codes from here up are button icons, control codes and textbox input */
   private static final int FIRST_CONTROL_CODE = 0xa000;
@@ -79,7 +80,7 @@ public final class FrenchDiscs {
   }
 
   public static char toChar(final int code) {
-    if(code < CHARACTERS.length()) {
+    if(code < CHARACTERS.length() && CHARACTERS.charAt(code) != ChineseDiscs.NO_CHARACTER) {
       return CHARACTERS.charAt(code);
     }
 

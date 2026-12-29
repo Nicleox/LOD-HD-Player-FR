@@ -225,6 +225,7 @@ public final class Fmv {
   private static boolean oldAllowWidescreen;
   private static int sector;
   private static int frame;
+  private static int tick;
 
   private static float volume = 1.0f;
   private static GenericSource source;
@@ -318,14 +319,16 @@ public final class Fmv {
     final SectorHeader header = new SectorHeader(data);
     final VideoSector video = new VideoSector(data);
 
-    final int sectorCount = doubleSpeed ? 10 : 5; // (150|75) sectors per second / 15 frames per second
+    final FileData fileData = Loader.loadFileSync(file);
+    final FmvTiming timing = FmvTiming.of(fileData, doubleSpeed ? 150 : 75);
+    final int sectorCount = timing.sectorsPerFrame();
     final byte[] demuxedRaw = new byte[2016 * sectorCount];
     final ByteBuffer demuxed = ByteBuffer.wrap(demuxedRaw);
     final FrameHeader frameHeader = new FrameHeader(demuxedRaw);
 
-    final FileData fileData = Loader.loadFileSync(file);
     sector = 0;
     frame = 0;
+    tick = 0;
     skipText = null;
 
     oldFps = RENDERER.window().getFpsLimit();
@@ -394,8 +397,19 @@ public final class Fmv {
         return;
       }
 
-      RENDERER.window().setFpsLimit(15 * Config.getGameSpeedMultiplier());
-      PLATFORM.setInputTickRate(15 * Config.getGameSpeedMultiplier());
+      RENDERER.window().setFpsLimit(timing.ticksPerSecond() * Config.getGameSpeedMultiplier());
+      PLATFORM.setInputTickRate(timing.ticksPerSecond() * Config.getGameSpeedMultiplier());
+
+      // Show the same frame again
+      if(tick++ % timing.ticksPerFrame() != 0) {
+        RENDERER.queueOrthoModel(texturedObj, transforms, QueuedModelStandard.class)
+          .texture(displayTexture)
+        ;
+
+        handleSkipText();
+        displaySkipText();
+        return;
+      }
 
       int demuxedSize = 0;
 
