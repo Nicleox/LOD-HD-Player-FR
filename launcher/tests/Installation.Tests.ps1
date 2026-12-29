@@ -59,6 +59,78 @@ Test 'Installer : annuler arrête Java et nettoie' {
   Vrai $vu 'annulé'; Vrai ($t.Elapsed.TotalSeconds -lt 30) 'sans attendre Java'
   Egal $null (Get-Process -Id ([int][IO.File]::ReadAllText("$env:FAUX_NOTES.pid")) -ErrorAction SilentlyContinue); Egal $false ([IO.Directory]::Exists("$($r.C.Racine)/disques.tmp"))
 }
+# Les images données au moteur, telles que le faux Java les a reçues.
+function Get-ImagesRecues { (Get-Arguments 'ReleaseExtraction')[-4..-1] | ForEach-Object { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) } }
+
+Test 'OneDrive : 4 images copiées, données au moteur, copie effacée, originaux intacts' {
+  param($d)
+  . $script:SansAutres
+  . $script:DansOneDrive
+  $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
+  $images = @(New-Images ([IO.Path]::Combine($d, 'OneDrive - Test'))); $avant = @($images | ForEach-Object { Get-Empreinte $_ })
+  # Reste d'une coupure.
+  New-Dossier "$($c.Racine)/disques-copie.tmp"; [IO.File]::WriteAllText("$($c.Racine)/disques-copie.tmp/cd1.bin", 'reste')
+  # Relevé juste avant l'appel du moteur, pendant que les copies existent.
+  $script:Vues = @(); $script:Copies = "$($c.Racine)/disques-copie.tmp"
+  function Get-CheminJava { $script:Vues += @(1..4 | ForEach-Object { $f = "$script:Copies/cd$_.bin"; if ([IO.File]::Exists($f)) { Get-Empreinte $f } }); return "$d/faux/java.exe" }
+  Egal $true (Install-Tout $c @{ disques = $images }).installe
+  Egal $avant $script:Vues; Egal $avant @($images | ForEach-Object { Get-Empreinte $_ })
+  Egal @(1..4 | ForEach-Object { [IO.Path]::Combine($c.Racine, 'disques-copie.tmp', "cd$_.bin") }) @(Get-ImagesRecues)
+  Egal $false ([IO.Directory]::Exists("$($c.Racine)/disques-copie.tmp"))
+  $p = @(Lire-Suivi "$d/s.jsonl" | Where-Object { $_.type -eq 'progres' -and $_.id -eq 'disques' -and $_.unite -eq 'octets' })[-1]; Egal 188160 $p.fait; Egal 188160 $p.total
+}
+Test 'OneDrive : mélange, seules les images concernées sont copiées' {
+  param($d)
+  . $script:SansAutres
+  . $script:DansOneDrive
+  $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  $n = New-Image ([IO.Path]::Combine($d, 'OneDrive', 'x.bin')) 'SCES23044'
+  Egal $true (Install-Tout $c @{ disques = @($r.Images[0], $r.Images[1], $n, $r.Images[3]) }).installe
+  Egal @($r.Images[0], $r.Images[1], [IO.Path]::Combine($c.Racine, 'disques-copie.tmp', 'cd3.bin'), $r.Images[3]) @(Get-ImagesRecues)
+}
+Test 'OneDrive : moteur en échec, lecture coupée, copie abîmée, annulation : expliqué et nettoyé' {
+  param($d)
+  . $script:SansAutres
+  . $script:DansOneDrive
+  $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d 'erreur'; Initialize-Suivi "$d/s.jsonl"
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  $images = @(New-Images ([IO.Path]::Combine($d, 'OneDrive'))); $vrai = ${function:Read-Bloc}
+  $propre = { foreach ($n in 'disques-copie.tmp', 'disques.tmp', 'disques') { Egal $false ([IO.Directory]::Exists("$($c.Racine)/$n")) $n }; Egal 4 @($images | Where-Object { [IO.File]::Exists($_) }).Count }
+  Refuse 'extraction' { Install-Tout $c @{ disques = $images } }; & $propre; $appels = @(Get-Appels).Count
+  function Read-Bloc { throw (New-Object IO.IOException('réseau')) }
+  $x = $null; try { Install-Tout $c @{ disques = $images } } catch { $x = $_.Exception }; Egal 'disque-copie' $x.Data['code']; Vrai ($x.Message -cmatch 'disque 1.*cd1\.bin') $x.Message; Vrai ($x.Data['aide'] -cmatch 'Ouvre OneDrive') $x.Data['aide']; & $propre
+  # Un secteur de trop, puis une description effacée.
+  function Read-Bloc($Flux, $Tampon) { $n = & $vrai $Flux $Tampon; if ($n) { $n + 2352 } else { 0 } }; Refuse 'disque-copie' { Install-Tout $c @{ disques = $images } }; & $propre
+  function Read-Bloc($Flux, $Tampon) { $n = & $vrai $Flux $Tampon; [Array]::Clear($Tampon, 0, $Tampon.Length); $n }; Refuse 'disque-copie' { Install-Tout $c @{ disques = $images } }; & $propre
+  $script:Lus = 0; function Read-Bloc($Flux, $Tampon) { $script:Lus++; if ($script:Lus -eq 3) { [IO.File]::WriteAllText($env:FAUX_ANNULER, '') }; & $vrai $Flux $Tampon }
+  $vu = $false; try { Install-Tout $c @{ disques = $images } } catch [OperationCanceledException] { $vu = $true }; Vrai $vu 'annulé'; Egal 3 $script:Lus; & $propre
+  Egal $appels @(Get-Appels).Count 'moteur jamais appelé après une mauvaise copie'
+}
+Test 'OneDrive : la place compte les copies, et seulement elles' {
+  param($d)
+  . $script:SansAutres
+  . $script:DansOneDrive
+  $r = New-FausseRacine $d; $c = $r.C; $script:Demandes = @()
+  function Assert-Espace($Chemin, $Octets) { $script:Demandes += $Octets; Stop-Tache 'espace' 'x' }
+  $loin = @(New-Images ([IO.Path]::Combine($d, 'OneDrive')))
+  foreach ($i in $r.Images, $loin, @($r.Images[0], $loin[1], $r.Images[2], $r.Images[3])) { Refuse 'espace' { Install-Tout $c @{ disques = $i } } }
+  Egal 188160 ($script:Demandes[1] - $script:Demandes[0]); Egal 47040 ($script:Demandes[2] - $script:Demandes[0]); Egal $false ([IO.Directory]::Exists("$($c.Racine)/disques-copie.tmp"))
+}
+Test 'OneDrive : une attente de lecture voit l''annulation' {
+  param($d)
+  Initialize-Suivi "$d/s.jsonl"; [IO.File]::WriteAllText("$d/s.jsonl.annuler", '')
+  $lu = New-Object IO.MemoryStream(, (New-Object byte[] 4)); $vu = $false; try { [void](Read-Bloc $lu (New-Object byte[] 4)) } catch [OperationCanceledException] { $vu = $true }; Vrai $vu 'avant de lire'; Egal 0 $lu.Position
+  $attente = New-Object 'Threading.Tasks.TaskCompletionSource[int]'
+  # L'annulation arrive pendant une lecture qui ne finit pas.
+  [IO.File]::Delete("$d/s.jsonl.annuler"); $flux = New-Object PSObject; $flux | Add-Member ScriptMethod ReadAsync { [IO.File]::WriteAllText("$d/s.jsonl.annuler", ''); return $attente.Task }
+  $vu = $false; try { [void](Read-Bloc $flux (New-Object byte[] 4)) } catch [OperationCanceledException] { $vu = $true }; Vrai $vu 'annulé'
+}
+Test 'Racine : dans OneDrive, l''installation reste refusée' {
+  param($d)
+  . $script:DansOneDrive
+  $r = New-FausseRacine ([IO.Path]::Combine($d, 'OneDrive')); Refuse 'racine-lien' { Install-Tout $r.C @{ disques = @($r.Images) } }
+}
 Test 'Installer : le contrôle final refusé n''inscrit rien' {
   param($d)
   . $script:SansAutres

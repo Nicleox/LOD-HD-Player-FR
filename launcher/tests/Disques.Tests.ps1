@@ -23,20 +23,40 @@ Test 'Disques : chaque refus dit pourquoi' {
   [IO.File]::WriteAllText("$d/petit.bin", 'rien'); $cas += , @("$d/petit.bin", "n'est pas une image")
   foreach ($c in $cas) { $x = Get-Disque $c[0]; Egal 0 $x.numero $c[0]; Vrai ($x.texte -cmatch $c[1]) "$($c[0]) : $($x.texte)" }
 }
-Test 'Disques : un fichier resté dans le cloud est refusé sans être ouvert' {
+Test 'Disques : une image dans OneDrive ou derrière un lien est acceptée, à copier' {
   param($d)
-  $f = New-Image "$d/cd1.bin" 'SCES03044'
-  function Read-EnteteDisque { throw 'ouvert' }
-  foreach ($a in 0x1000, 0x40000, 0x400000) {
-    function Get-AttributsFichier { return $a -bor 0x20 }
-    $x = Get-Disque $f; Egal 0 $x.numero; Vrai ($x.texte -cmatch 'cloud') $x.texte
-  }
+  . $script:DansOneDrive
+  Initialize-Suivi "$d/s.jsonl"
+  $x = Get-Disque (New-Image "$d/OneDrive/cd1.bin" 'SCES03044'); Egal 1 $x.numero; Egal $true $x.copie; Egal $null $x.texte; Egal 47040 $x.octets
+  [void](Get-Disque (New-Image "$d/OneDrive/cd2.bin" 'SCES13044'))
+  $l = @(Lire-Suivi "$d/s.jsonl"); Egal 1 $l.Count 'annoncé une seule fois'; Vrai ($l[0].texte -cmatch 'OneDrive.*un moment') $l[0].texte
+  Egal $false (Get-Disque (New-Image "$d/cd1.bin" 'SCES03044')).copie
+  # Déjà téléchargée, elle reste derrière un lien : à copier, sans annonce.
+  $script:CloudAnnonce = $false
+  function Get-AttributsFichier([string]$Chemin) { if ($Chemin.EndsWith('OneDrive')) { return 0x100410 }; return 0x20 }
+  $x = Get-Disque "$d/OneDrive/cd1.bin"; Egal 1 $x.numero; Egal $true $x.copie; Egal 1 @(Lire-Suivi "$d/s.jsonl").Count
+  # Hors ligne sans lien : copiée aussi, la copie sait dire une coupure.
+  function Get-AttributsFichier([string]$Chemin) { if ([IO.Directory]::Exists($Chemin)) { return 0x10 }; return 0x1020 }
+  Egal $true (Get-Disque "$d/OneDrive/cd1.bin").copie
+  # Les autres refus valent aussi dans OneDrive.
+  . $script:DansOneDrive
+  $x = Get-Disque (New-Image "$d/OneDrive/us.bin" 'SCUS94491'); Egal 0 $x.numero; Vrai ($x.texte -cmatch 'américaine') $x.texte
 }
-Test 'Disques : un dossier OneDrive ou un lien est refusé, le moteur ne le lirait pas' {
+Test 'Disques : OneDrive arrêté ou hors connexion, on dit quoi faire' {
   param($d)
-  $f = New-Image "$d/od/cd1.bin" 'SCES03044'
-  function Get-AttributsFichier([string]$Chemin) { if ($Chemin.EndsWith('od')) { return 0x410 } return 0x20 }
-  $x = Get-Disque $f; Egal 0 $x.numero; Vrai ($x.texte -cmatch 'OneDrive') $x.texte
+  . $script:DansOneDrive
+  [void](New-Image "$d/OneDrive/cd1.bin" 'SCES03044'); [void](New-Image "$d/cd2.bin" 'SCES13044')
+  function Read-EnteteDisque { throw (New-Object IO.IOException('The cloud file provider is not running.')) }
+  $x = Get-Disque "$d/OneDrive/cd1.bin"; Egal 0 $x.numero
+  foreach ($m in 'Ouvre OneDrive', 'connexion', 'copier tes 4 images') { Vrai ($x.texte -cmatch $m) "$m dans : $($x.texte)" }
+  $x = Get-Disque "$d/cd2.bin"; Vrai ($x.texte -cnotmatch 'OneDrive') $x.texte
+  Vrai (@((Find-Disques "$d/OneDrive").problemes)[0].texte -cmatch 'Ouvre OneDrive') 'dit aussi par la recherche'
+}
+Test 'Chercher : le champ copie dit quelles images seront copiées' {
+  param($d)
+  . $script:DansOneDrive
+  $n = 0; foreach ($v in 'SCES03044', 'SCES13044', 'SCES23044', 'SCES33044') { $n++; [void](New-Image "$d/$(if ($n -gt 2) { 'OneDrive' } else { 'ici' })/cd$n.bin" $v) }
+  $r = Find-Disques $d; Egal @($false, $false, $true, $true) @($r.disques | ForEach-Object { $_.copie }); Egal @() $r.manquants; Egal @() $r.problemes
 }
 Test 'Chercher : les 4 disques, un par sous-dossier, sans parler des pistes audio' {
   param($d)
@@ -46,7 +66,7 @@ Test 'Chercher : les 4 disques, un par sous-dossier, sans parler des pistes audi
   Egal @(1, 2, 3, 4) @($r.disques | ForEach-Object { $_.numero }); Egal 'SCES03044' $r.disques[0].volume; Vrai ($r.disques[0].chemin -cmatch 'CD4') 'chemin'
   Egal @() $r.manquants; Egal @() $r.problemes
 }
-Test 'Chercher : doublon, autre région, cloud et disques manquants' {
+Test 'Chercher : doublon, autre région et disques manquants' {
   param($d)
   [void](New-Image "$d/a.bin" 'SCES03044'); [void](New-Image "$d/b.bin" 'SCES03044'); [void](New-Image "$d/c.bin" 'SCUS94585'); [IO.File]::WriteAllText("$d/z.bin", 'x')
   $r = Find-Disques $d
@@ -57,7 +77,7 @@ Test 'Chercher : doublon, autre région, cloud et disques manquants' {
 Test 'Choix des 4 disques : remis en ordre, ou toutes les raisons à la fois' {
   param($d)
   $i = @(New-Images $d)
-  Egal $i @(Assert-Disques @($i[2], $i[0], $i[3], $i[1]))
+  Egal $i @(Assert-Disques @($i[2], $i[0], $i[3], $i[1]) | ForEach-Object { $_.chemin })
   Refuse 'disques' { Assert-Disques @() }
   $texte = ''; try { Assert-Disques @($i[0], $i[0], (New-Image "$d/us.bin" 'SCUS94491'), $null) } catch { $texte = $_.Exception.Message }
   foreach ($m in 'disque 1 est choisi deux fois', 'américaine', 'Il manque les disques 2, 3, 4') { Vrai ($texte -cmatch $m) "$m dans : $texte" }

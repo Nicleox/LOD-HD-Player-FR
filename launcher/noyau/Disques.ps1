@@ -10,6 +10,11 @@ $script:VolumesAutres = @(
   @{ Nom = 'la version asiatique'; Volumes = @('SCPS45461', 'SCPS45462', 'SCPS45463', 'SCPS45464') }
 )
 
+# Hors ligne ou à rappeler : Windows ne lit ces fichiers qu'en les téléchargeant.
+$script:AttributsCloud = 0x441000
+$script:CloudAnnonce = $false
+$script:AideCloud = 'Ouvre OneDrive et vérifie ta connexion, puis réessaie. Tu peux aussi copier tes 4 images dans un dossier normal, par exemple C:\Jeux\Disques.'
+
 function Get-AttributsFichier([string]$Chemin) { return [int][IO.File]::GetAttributes($Chemin) }
 
 # Lit la description du disque (secteur 16) dans une des quatre dispositions connues. $null si ce n'est pas une image de disque.
@@ -32,7 +37,7 @@ function Read-EnteteDisque([string]$Chemin) {
   } finally { $flux.Dispose() }
 }
 
-# Rend le premier dossier ou fichier de ce chemin qui est un lien. Le moteur les refuse, et les dossiers OneDrive en sont souvent.
+# Rend le premier dossier ou fichier de ce chemin qui est un lien. Le moteur les refuse, et tout ce qui est dans OneDrive en est un.
 function Find-Lien([string]$Chemin) {
   for ($c = $Chemin; $c; $c = [IO.Path]::GetDirectoryName($c)) {
     if (([IO.File]::Exists($c) -or [IO.Directory]::Exists($c)) -and ((Get-AttributsFichier $c) -band 0x400)) { return $c }
@@ -40,21 +45,26 @@ function Find-Lien([string]$Chemin) {
   return $null
 }
 
-# Rend {chemin, numero, volume, texte}. numero vaut 0 et texte dit pourquoi quand le fichier ne convient pas.
+# Rend {chemin, numero, volume, octets, copie, texte}. numero vaut 0 et texte dit pourquoi quand le fichier ne convient pas.
+# copie est vrai quand le moteur ne peut pas lire l'image là où elle est : Install-Disques lui en donnera une copie.
 function Get-Disque([string]$Chemin) {
-  $d = @{ chemin = $Chemin; numero = 0; volume = $null; texte = $null; image = $false }
+  $d = @{ chemin = $Chemin; numero = 0; volume = $null; octets = [long]0; copie = $false; texte = $null; image = $false }
   $nom = [IO.Path]::GetFileName($Chemin)
   if ([IO.Path]::GetExtension($Chemin) -ieq '.cue') { $d.texte = "$nom n'est que la liste des pistes. Choisis le gros fichier .bin posé à côté."; return $d }
   if (![IO.File]::Exists($Chemin)) { $d.texte = "Ce fichier est introuvable : $Chemin"; return $d }
+  $cloud = $false
   try {
-    # À lire avant d'ouvrir : ouvrir un fichier resté dans le cloud lancerait son téléchargement.
-    if ((Get-AttributsFichier $Chemin) -band 0x441000) {
-      $d.image = $true
-      $d.texte = "$nom est seulement dans le cloud. Copie-le dans un dossier normal de ce PC, par exemple C:\Jeux\Disques, puis choisis la copie."
-      return $d
+    $cloud = [bool]((Get-AttributsFichier $Chemin) -band $script:AttributsCloud)
+    if ($cloud -and !$script:CloudAnnonce) {
+      $script:CloudAnnonce = $true
+      Write-Suivi 'info' @{ texte = 'Tes images sont dans OneDrive. Il les télécharge pour les lire, cela peut prendre un moment.' }
     }
     $e = Read-EnteteDisque $Chemin
-  } catch { $d.texte = "$nom ne peut pas être lu. Ferme les programmes qui l'utilisent, puis réessaie."; return $d }
+  } catch {
+    $d.texte = "$nom ne peut pas être lu. Ferme les programmes qui l'utilisent, puis réessaie."
+    if ($cloud) { $d.texte = "$nom est dans OneDrive et n'a pas pu être téléchargé. $script:AideCloud" }
+    return $d
+  }
   if (!$e) { $d.texte = "$nom n'est pas une image de disque reconnue."; return $d }
   $d.image = $true
   if ($e.Systeme -cne 'PLAYSTATION') { $d.texte = "$nom est une image de disque, mais pas d'un jeu PlayStation."; return $d }
@@ -74,11 +84,9 @@ function Get-Disque([string]$Chemin) {
   }
   if ($e.Decalage -ne 24) { $d.texte = "$nom est bien le disque $numero, mais son format n'est pas celui d'un disque PlayStation. Refais la copie du disque au format BIN/CUE."; return $d }
   if ($e.Octets -lt $e.Secteurs * 2352) { $d.texte = "$nom est bien le disque $numero, mais le fichier est incomplet. Copie-le de nouveau."; return $d }
-  if (Find-Lien $Chemin) {
-    $d.texte = "$nom est dans un dossier OneDrive ou derrière un lien, le jeu ne peut pas le lire là. Copie tes 4 images dans un dossier normal, par exemple C:\Jeux\Disques."
-    return $d
-  }
   $d.numero = $numero
+  $d.octets = $e.Octets
+  $d.copie = $cloud -or [bool](Find-Lien $Chemin)
   return $d
 }
 
@@ -104,21 +112,21 @@ function Find-Disques([string]$Dossier) {
   # Les pistes audio et les fichiers .bin d'autres programmes n'intéressent personne quand les 4 disques sont là.
   if ($manquants.Count) { $problemes.AddRange($inconnus) }
   return [ordered]@{
-    disques = @(1..4 | Where-Object { $trouves.ContainsKey($_) } | ForEach-Object { [ordered]@{ numero = $_; volume = $trouves[$_].volume; chemin = $trouves[$_].chemin } })
+    disques = @(1..4 | Where-Object { $trouves.ContainsKey($_) } | ForEach-Object { [ordered]@{ numero = $_; volume = $trouves[$_].volume; chemin = $trouves[$_].chemin; copie = $trouves[$_].copie } })
     manquants = $manquants
     problemes = @($problemes)
   }
 }
 
-# Rend les 4 chemins dans l'ordre des disques, ou arrête la tâche en disant tout ce qui ne va pas.
+# Rend les 4 disques dans l'ordre (voir Get-Disque), ou arrête la tâche en disant tout ce qui ne va pas.
 function Assert-Disques([object[]]$Images) {
   $trouves = @{}
   $textes = New-Object System.Collections.Generic.List[string]
   foreach ($image in @($Images | Where-Object { $_ })) {
     $d = Get-Disque ([IO.Path]::GetFullPath([string]$image))
     if (!$d.numero) { $textes.Add($d.texte) }
-    elseif ($trouves.ContainsKey($d.numero)) { $textes.Add("Le disque $($d.numero) est choisi deux fois : $([IO.Path]::GetFileName($trouves[$d.numero])) et $([IO.Path]::GetFileName($d.chemin)).") }
-    else { $trouves[$d.numero] = $d.chemin }
+    elseif ($trouves.ContainsKey($d.numero)) { $textes.Add("Le disque $($d.numero) est choisi deux fois : $([IO.Path]::GetFileName($trouves[$d.numero].chemin)) et $([IO.Path]::GetFileName($d.chemin)).") }
+    else { $trouves[$d.numero] = $d }
   }
   $manquants = @(1..4 | Where-Object { !$trouves.ContainsKey($_) })
   if ($manquants.Count -eq 1) { $textes.Add("Il manque le disque $($manquants[0]).") } elseif ($manquants.Count) { $textes.Add("Il manque les disques $($manquants -join ', ').") }

@@ -226,7 +226,65 @@ function Measure-Extraction([string]$Files) {
   return $n
 }
 
-function Install-Disques($Chemins, $Versions, [string[]]$Images) {
+# Un dossier provisoire encore ouvert ne doit pas cacher le résultat : il sera effacé à la prochaine installation.
+function Remove-Provisoire($Chemins, [string]$Nom) {
+  try { Remove-DossierSur $Chemins.Racine $Nom }
+  catch { Write-Suivi 'attention' @{ texte = "Le dossier provisoire $Nom n'a pas pu être effacé. Il le sera à la prochaine installation." } }
+}
+
+# Une lecture dans OneDrive peut durer : l'annulation est vue pendant l'attente.
+function Read-Bloc($Flux, [byte[]]$Tampon) {
+  Test-Annulation
+  $lecture = $Flux.ReadAsync($Tampon, 0, $Tampon.Length)
+  while (!$lecture.IsCompleted) {
+    [void][Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]@($lecture), 200)
+    Test-Annulation
+  }
+  return $lecture.GetAwaiter().GetResult()
+}
+
+# Rend les 4 chemins à donner au moteur. Les images qu'il ne peut pas lire sur place sont copiées, l'original est seulement lu.
+function Copy-Images($Chemins, [object[]]$Images) {
+  $aCopier = @($Images | Where-Object { $_.copie })
+  if ($aCopier.Count) {
+    $total = [long]0
+    foreach ($d in $aCopier) { $total += $d.octets }
+    Write-Suivi 'info' @{ texte = "Copie de tes images dans le dossier du jeu ($($aCopier.Count) sur 4). Elle sera effacée ensuite." }
+    New-Dossier (Join-Sur $Chemins.Racine 'disques-copie.tmp')
+    $progres = New-Progres 'disques' $total
+    $tampon = New-Object byte[] 1048576
+  }
+  foreach ($d in $Images) {
+    if (!$d.copie) { $d.chemin; continue }
+    $copie = Join-Sur $Chemins.Racine "disques-copie.tmp/cd$($d.numero).bin"
+    $echec = { Stop-Tache 'disque-copie' "Le disque $($d.numero) n'a pas pu être lu : $([IO.Path]::GetFileName($d.chemin))." $script:AideCloud }
+    $flux = $null
+    $sortie = $null
+    try {
+      try { $flux = New-Object IO.FileStream($d.chemin, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)) } catch { & $echec }
+      $sortie = New-Object IO.FileStream($copie, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+      while ($true) {
+        try { $n = Read-Bloc $flux $tampon } catch [OperationCanceledException] { throw } catch { & $echec }
+        if ($n -le 0) { break }
+        $sortie.Write($tampon, 0, $n)
+        Step-Progres $progres ($progres.Fait + $n)
+      }
+    } finally { if ($sortie) { $sortie.Dispose() }; if ($flux) { $flux.Dispose() } }
+    $controle = Get-Disque $copie
+    if ((New-Object IO.FileInfo($copie)).Length -ne $d.octets -or $controle.numero -ne $d.numero) { Stop-Tache 'disque-copie' "La copie du disque $($d.numero) est incomplète ou abîmée." $script:AideCloud }
+    $copie
+  }
+  if ($aCopier.Count) { Step-Progres $progres $total -Force }
+}
+
+# $Images : les 4 disques rendus par Assert-Disques.
+function Install-Disques($Chemins, $Versions, [object[]]$Images) {
+  # Hors de disques.tmp : le moteur refuse une image placée dans son dossier de sortie.
+  try { Invoke-Extraction $Chemins $Versions @(Copy-Images $Chemins $Images) }
+  finally { Remove-Provisoire $Chemins 'disques-copie.tmp' }
+}
+
+function Invoke-Extraction($Chemins, $Versions, [string[]]$Images) {
   Remove-DossierSur $Chemins.Racine 'disques.tmp'
   $neuf = Join-Sur $Chemins.Racine 'disques.tmp'
   New-Dossier $neuf
@@ -272,7 +330,7 @@ function Install-Disques($Chemins, $Versions, [string[]]$Images) {
     Write-MarqueScripts $files $Versions
   } catch {
     Write-Suivi 'info' @{ texte = 'Nettoyage des fichiers provisoires.' }
-    Remove-DossierSur $Chemins.Racine 'disques.tmp'
+    Remove-Provisoire $Chemins 'disques.tmp'
     throw
   }
   # Le moteur a contrôlé ces fichiers : disques/ n'existe qu'à partir d'ici.
@@ -284,7 +342,8 @@ function Install-Disques($Chemins, $Versions, [string[]]$Images) {
 
 # ---- Installation complète ----
 
-function Get-EspaceNecessaire($Chemins, $Composants, $Demande) {
+# $Images : les disques à lire, rendus par Assert-Disques.
+function Get-EspaceNecessaire($Chemins, $Composants, $Demande, [object[]]$Images = @()) {
   $total = [long]0
   foreach ($id in 'java', 'severed', 'hd') {
     $c = $Composants.$id
@@ -297,6 +356,7 @@ function Get-EspaceNecessaire($Chemins, $Composants, $Demande) {
     $total += [Math]::Max([long]0, $c.octets - $deja) + [long](Get-Champ $c 'octetsInstalles' ($c.octets * $script:Deplie[$id]))
   }
   if (!(Test-DonneesDisques $Chemins)) { $total += $script:OctetsDisques }
+  foreach ($d in $Images) { if ($d.copie) { $total += $d.octets } }
   $pack = Get-Champ $Demande 'pack4k'
   if ((Get-Champ $pack 'choisi' $false) -and (Get-Command 'Get-EspacePack4K' -CommandType Function -ErrorAction SilentlyContinue)) { $total += [long](Get-EspacePack4K $Chemins $pack) }
   return $total
@@ -322,6 +382,8 @@ function Assert-Racine($Chemins) {
 
 function Install-Tout($Chemins, $Demande) {
   Assert-Racine $Chemins
+  # Restes d'une coupure : à enlever avant de mesurer la place.
+  foreach ($nom in 'disques.tmp', 'disques-copie.tmp') { Remove-DossierSur $Chemins.Racine $nom }
   $c = Get-VersionsLivrees $Chemins
   $versions = [ordered]@{ moteur = $c.moteur.version; hd = $c.hd.version; java = $c.java.version; severed = $c.severed.version }
   $pack = Get-Champ $Demande 'pack4k'
@@ -330,7 +392,7 @@ function Install-Tout($Chemins, $Demande) {
   Install-Composant $Chemins 'moteur' $c.moteur
   $images = @()
   if (!(Test-DonneesDisques $Chemins)) { $images = @(Assert-Disques @(Get-Champ $Demande 'disques' @())) }
-  $place = Get-EspaceNecessaire $Chemins $c $Demande
+  $place = Get-EspaceNecessaire $Chemins $c $Demande $images
   if ($place) { Write-Suivi 'info' @{ texte = ('Place nécessaire sur ce disque : {0:N1} Go.' -f ($place / 1e9)) } }
   Assert-Espace $Chemins.Racine $place
 
