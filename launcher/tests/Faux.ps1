@@ -1,5 +1,18 @@
 ﻿# Faux disques, faux paquets et faux Java pour les tests. Aucun contenu du jeu.
 
+# Chargé par plusieurs fichiers de tests : le programme déjà compilé le reste.
+if (!(Get-Variable -Name FauxJavaPret -Scope Script -ErrorAction SilentlyContinue)) { $script:FauxJavaPret = $false }
+
+# À charger avec « . $script:DansOneDrive » : les attributs relevés sur un vrai PC, pour tout chemin qui contient OneDrive.
+$script:DansOneDrive = {
+  $script:CloudAnnonce = $false
+  function Get-AttributsFichier([string]$Chemin) {
+    if ($Chemin -cnotmatch 'OneDrive') { return 0x20 }
+    if ([IO.Directory]::Exists($Chemin)) { return 0x100410 }
+    return 0x501620
+  }
+}
+
 # À charger avec « . $script:SansAutres » : les fonctions des autres lots, sans leurs fichiers.
 $script:SansAutres = {
   function Get-EtatPack4K { return @{ present = $false; complet = $false; groupes = @() } }
@@ -143,6 +156,7 @@ static class FauxJava {
     [IO.File]::WriteAllText($cs, $source)
     & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Add-Type -Path '$cs' -ReferencedAssemblies System.Core -OutputAssembly '$depot' -OutputType ConsoleApplication"
     [IO.File]::Delete($cs)
+    if ($LASTEXITCODE -or ![IO.File]::Exists($depot)) { throw 'Le faux Java ne se compile pas.' }
     $script:FauxJavaPret = $true
   }
   [IO.File]::Copy($depot, $Chemin, $true)
@@ -156,15 +170,15 @@ function Get-Appels { if ([IO.File]::Exists($env:FAUX_NOTES)) { [IO.File]::ReadA
 function Get-Arguments([string]$Classe) { return , @(([IO.File]::ReadAllLines($env:FAUX_NOTES) | Where-Object { $_.StartsWith("$Classe`t") } | Select-Object -Last 1).Split("`t") | Select-Object -Skip 1) }
 
 # Lance Tache.ps1 dans un autre processus, comme la fenêtre.
-function Invoke-Tache([string]$Dossier, [string]$Racine, [string]$Action, $Demande = $null) {
+function Invoke-Tache([string]$Dossier, [string]$Racine, [string]$Action, $Demande = $null, [string]$Launcher = [IO.Path]::GetDirectoryName($PSScriptRoot)) {
   $suivi = [IO.Path]::Combine($Dossier, 's.jsonl')
   if ([IO.File]::Exists($suivi)) { [IO.File]::Delete($suivi) }
-  $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', [IO.Path]::Combine([IO.Path]::GetDirectoryName($PSScriptRoot), 'Tache.ps1'), '-Racine', $Racine, '-Action', $Action, '-Suivi', $suivi)
+  $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', [IO.Path]::Combine($Launcher, 'Tache.ps1'), '-Racine', $Racine, '-Action', $Action, '-Suivi', $suivi)
   if ($null -ne $Demande) { $f = [IO.Path]::Combine($Dossier, 'demande.json'); Write-Json $f $Demande; $arguments += '-Demande', $f }
   $i = New-Object Diagnostics.ProcessStartInfo((Get-Process -Id $PID).Path)
   $i.Arguments = ($arguments | ForEach-Object { Format-Argument $_ }) -join ' '
   $i.UseShellExecute = $false; $i.CreateNoWindow = $true
   $p = [Diagnostics.Process]::Start($i); $p.WaitForExit()
-  $lignes = if ([IO.File]::Exists($suivi)) { @(Lire-Suivi $suivi) } else { @() }
+  $lignes = @(if ([IO.File]::Exists($suivi)) { Lire-Suivi $suivi })
   return @{ code = $p.ExitCode; lignes = $lignes; derniere = $(if ($lignes.Count) { $lignes[-1] }) }
 }
