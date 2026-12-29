@@ -152,7 +152,7 @@ public final class Unpacker {
   /** Setup opens four user-selected images read-only and runs the existing transformations. */
   public static void unpackFromDiscs(final Path[] selectedDiscs) throws UnpackerException {
     if(selectedDiscs.length != DISK_IDS.length) {
-      throw new UnpackerException(ChineseDiscs.enabled() ? "Select all four Chinese discs" : "Select all four NTSC-U retail discs");
+      throw new UnpackerException("Select all four " + discName() + " discs");
     }
     unpack(selectedDiscs.clone());
   }
@@ -331,6 +331,8 @@ public final class Unpacker {
 
         if(ChineseDiscs.enabled()) {
           ChineseDiscs.finish(ROOT);
+        } else if(FrenchDiscs.enabled()) {
+          FrenchDiscs.finish(ROOT);
         }
 
         Files.writeString(ROOT.resolve("version"), Integer.toString(VERSION));
@@ -409,11 +411,15 @@ public final class Unpacker {
     }
   }
 
+  private static String discName() {
+    return FrenchDiscs.enabled() ? "French" : ChineseDiscs.enabled() ? "Chinese" : "NTSC-U retail";
+  }
+
   private static void getSelectedIsoReaders(final IsoReader[] readers, final String[] errors, final Path[] discs) throws IOException {
     for(final Path disc : discs) {
       final Tuple<IsoReader, Integer> selected = getIsoReader(disc, errors);
       if(selected == null) {
-        throw new UnpackerException((ChineseDiscs.enabled() ? "Expected a raw image of one of the Chinese discs: " : "Expected a raw NTSC-U retail disc image: ") + disc);
+        throw new UnpackerException("Expected a raw image of one of the " + discName() + " discs: " + disc);
       }
       if(readers[selected.b()] != null) {
         selected.a().close();
@@ -451,7 +457,7 @@ public final class Unpacker {
     }
   }
 
-  private static Tuple<IsoReader, Integer> getIsoReader(final Path path, final String[] errors) throws IOException {
+  static Tuple<IsoReader, Integer> getIsoReader(final Path path, final String[] errors) throws IOException {
     final long fileSize = Files.size(path);
 
     if(fileSize < (PVD_SECTOR + 1) * IsoReader.SECTOR_SIZE) {
@@ -482,7 +488,7 @@ public final class Unpacker {
 
     final String readId = IoHelper.readString(sectorBuffer, 32).trim();
 
-    final String[] diskIds = ChineseDiscs.enabled() ? ChineseDiscs.DISK_IDS : DISK_IDS;
+    final String[] diskIds = FrenchDiscs.enabled() ? FrenchDiscs.DISK_IDS : ChineseDiscs.enabled() ? ChineseDiscs.DISK_IDS : DISK_IDS;
     for(int i = 0; i < diskIds.length; i++) {
       if(diskIds[i].equals(readId)) {
         return new Tuple<>(reader, i);
@@ -696,13 +702,14 @@ public final class Unpacker {
   }
 
   private static boolean engineOverlayDiscriminator(final PathNode node, final Set<String> flags) {
-    return "SCUS_944.91".equals(node.pathSegment) && !flags.contains(node.pathSegment);
+    final String executable = FrenchDiscs.enabled() ? FrenchDiscs.EXECUTABLES.getFirst() : "SCUS_944.91";
+    return executable.equals(node.pathSegment) && !flags.contains(node.pathSegment);
   }
 
   private static void engineOverlayExtractor(final PathNode node, final Transformations transformations, final Set<String> flags) {
     flags.add(node.pathSegment);
     transformations.addNode(node);
-    transformations.addNode("lod_engine", node.data.slice(0xa00, 0x36228));
+    transformations.addNode("lod_engine", node.data.slice(0xa00, FrenchDiscs.enabled() ? node.data.size() - 0xa00 : 0x36228));
   }
 
   /**
@@ -1416,6 +1423,15 @@ public final class Unpacker {
       transformations.addNode("shadow.anim", node.data.slice(0x574, 0x28));
       transformations.addNode("shadow.tim", getTimSize(node.data.slice(0x59c)));
       transformations.addNode("font.tim", ChineseDiscs.emptyFontTim());
+      return;
+    }
+
+    if(FrenchDiscs.enabled()) {
+      FrenchDiscs.checkEngine(node.data);
+      transformations.addNode("shadow.ctmd", node.data.slice(FrenchDiscs.SHADOW_CTMD, 0x14c));
+      transformations.addNode("shadow.anim", node.data.slice(FrenchDiscs.SHADOW_ANIM, 0x28));
+      transformations.addNode("shadow.tim", getTimSize(node.data.slice(FrenchDiscs.SHADOW_TIM)));
+      transformations.addNode("font.tim", getTimSize(node.data.slice(FrenchDiscs.FONT_TIM)));
       return;
     }
 

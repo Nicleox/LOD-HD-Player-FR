@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import legend.game.unpacker.ChineseDiscs;
+import legend.game.unpacker.FrenchDiscs;
 import org.apache.commons.io.FileUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -45,6 +46,9 @@ public class ScriptPatcher {
 
   private final ScriptPatchList patches;
   public final Path patchesDir;
+  /** The scripts on these discs have the same code as the US ones, but not in the same places */
+  private static final boolean TRANSLATED = ChineseDiscs.enabled() || FrenchDiscs.enabled();
+
   public final Path filesDir;
   public final Path cacheDir;
   public final Path backupsDir;
@@ -175,8 +179,8 @@ public class ScriptPatcher {
           this.patchFile(patch);
           applied++;
         } catch(final Exception error) {
-          // These patches are written for the US scripts. Leave the Chinese script as it is if one doesn't fit.
-          if(ChineseDiscs.enabled() && patch.type == PatchType.DIFF) {
+          // These patches are written for the US scripts. Leave the translated script as it is if one doesn't fit.
+          if(TRANSLATED && patch.type == PatchType.DIFF) {
             LOGGER.warn("Skipped script patch %s: %s", patch.patchFile, error.getMessage());
             skipped++;
             changed = true;
@@ -191,7 +195,7 @@ public class ScriptPatcher {
       }
     }
 
-    if(ChineseDiscs.enabled()) {
+    if(TRANSLATED) {
       LOGGER.info("Applied %d script patches, skipped %d", applied, skipped);
     }
 
@@ -240,7 +244,7 @@ public class ScriptPatcher {
     this.getPatchConfigs(configPath, branchList, tableLengths);
 
     final List<String> decompiledLines = this.decompile(sourceFile.toString(), Files.readAllBytes(backupFile), branchList, tableLengths);
-    final String patched = ChineseDiscs.enabled() ? String.join("\n", RelocatingPatcher.apply(decompiledLines, patchLines)) : Patcher.applyPatch(decompiledLines, patchLines);
+    final String patched = TRANSLATED ? String.join("\n", RelocatingPatcher.apply(decompiledLines, patchLines)) : Patcher.applyPatch(decompiledLines, patchLines);
 
     try {
       final byte[] recompiledSource = this.recompile(sourceFile.toString(), patched);
@@ -293,13 +297,13 @@ public class ScriptPatcher {
     return SCRIPTS.assemble(name, patched);
   }
 
-  /** A few patches have their own version for the Chinese discs */
+  /** A few patches have their own version for the Chinese or French discs */
   private Path discVersion(final Path file) throws IOException {
-    if(!ChineseDiscs.enabled()) {
+    if(!TRANSLATED) {
       return file;
     }
 
-    final String name = "/legend/game/unpacker/chinese/" + this.patchesDir.relativize(file).toString().replace('\\', '/');
+    final String name = "/legend/game/unpacker/" + (FrenchDiscs.enabled() ? "french/" : "chinese/") + this.patchesDir.relativize(file).toString().replace('\\', '/');
     try(final InputStream resource = ScriptPatcher.class.getResourceAsStream(name)) {
       if(resource == null) {
         return file;

@@ -59,7 +59,7 @@ public final class ChineseDiscs {
   /** Never has a glyph, so it draws as an empty box */
   private static final char UNKNOWN = '\ue3ff';
   /** Text that comes from the engine rather than the discs (digits, names) keeps its US codes, moved out of the way of the disc's codes */
-  private static final int ENGINE_TEXT = 0x9000;
+  static final int ENGINE_TEXT = 0x9000;
 
   /** In place of a character for codes that have none */
   public static final char NO_CHARACTER = '\ufffd';

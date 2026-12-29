@@ -1219,6 +1219,16 @@ tasks.register('releaseInfrastructureTest', Test) {
   testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true }
 }
 
+// The disc language is fixed at startup, so these need a JVM of their own.
+tasks.register('frenchTest', Test) {
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  include '**/French*Test.class'
+  systemProperty 'lod.discs', 'french'
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('xaLocaleFixtureTest', Test) {
   group = 'verification'
   description = 'Verifies the v1 Opus identity across locales with a local XA fixture.'

@@ -5,6 +5,7 @@ import legend.game.i18n.ChineseScript;
 import legend.game.i18n.TraditionalText;
 import legend.game.scripting.Param;
 import legend.game.unpacker.ChineseDiscs;
+import legend.game.unpacker.FrenchDiscs;
 
 public class LodString {
   private final int[] chars;
@@ -122,6 +123,11 @@ public class LodString {
     }
 
     final int code = toUsChar(chr);
+
+    if(FrenchDiscs.enabled()) {
+      return FrenchDiscs.engineTextCode(chr, code);
+    }
+
     return ChineseDiscs.enabled() ? ChineseDiscs.engineTextCode(code) : code;
   }
 
@@ -223,6 +229,10 @@ public class LodString {
     if(ChineseDiscs.enabled()) {
       final int usCode = ChineseDiscs.usCode(lodChar);
       return usCode == -1 ? ChineseDiscs.toChar(lodChar) : fromUsChar(usCode);
+    }
+
+    if(FrenchDiscs.enabled()) {
+      return FrenchDiscs.isDiscCode(lodChar) ? FrenchDiscs.toChar(lodChar) : fromUsChar(ChineseDiscs.usCode(lodChar));
     }
 
     return fromUsChar(lodChar);
