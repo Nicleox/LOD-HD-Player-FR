@@ -462,6 +462,15 @@ function Remove-Pack4K($Chemins) {
   return (Get-EtatOuVide $Chemins)
 }
 
+# Place que prendra Install-Pack4K avec la même demande.
+function Get-EspacePack4K($Chemins, $Demande) {
+  $catalogue = Read-Catalogue4K $Chemins
+  $presents = Get-Presents4K $Chemins
+  $total = [long]0
+  foreach ($f in @(Get-FichiersGroupes $catalogue @(Get-Champ $Demande 'groupes' @()))) { if (!(Test-Taille4K $presents $f)) { $total += $f.octets - (Get-Longueur (Get-Partiel4K $Chemins $f)) } }
+  return $total
+}
+
 # ---- Contrôle complet ----
 
 # Une ligne par groupe : un pack à moitié effacé donnerait sinon des centaines de lignes.
