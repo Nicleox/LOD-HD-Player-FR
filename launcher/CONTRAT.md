@@ -17,12 +17,16 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `Legend of Dragoon FR.cmd` | ouvre la fenêtre |
 | `launcher/` | scripts, remplacé en bloc par une mise à jour |
 | `launcher.precedent/` | version d'avant, pour revenir |
+| `launcher.nouveau/` | seulement pendant une mise à jour, toujours entier : si `launcher/` manque, le `.cmd` le renomme en `launcher/` |
+| `mise-a-jour.json` | seulement pendant une mise à jour : `Resume-MiseAJour` la finit après une coupure |
 | `moteur/<version>/` | `lod-fr.jar`, `lang/*.fr.lang` |
 | `java/<version>/` | Java, dossier `bin` directement dedans |
 | `hd/<version>/` | `runtime/` et `state/` dépliés du paquet LOD HD Player |
+| `severed/<version>/` | les deux fichiers de Severed Chains que le paquet HD ne contient pas |
 | `etat/` | dossier d'état du moteur : `saves/`, `videos/`, réglages du jeu, fichiers gérés |
-| `disques/files/` | données extraites des 4 disques |
-| `pack4k/` | pack de qmqz : `Disc1-4K/`, `Discs2-4-4K/`, `ArenaHD/`, `mods/` |
+| `disques/files/` | données extraites des 4 disques. `patches/moteur.txt` dit quelles versions ont corrigé les scripts |
+| `disques.tmp/`, `disques-copie.tmp/` | seulement pendant l'installation : extraction en cours, et copie des images que le moteur ne peut pas lire sur place (OneDrive, lien) |
+| `pack4k/` | pack de qmqz : `Disc1-4K/`, `Discs2-4-4K/`, `ArenaHD/`, `mods/`, et `etat.json` (groupes voulus, fichiers déjà contrôlés) |
 | `telechargements/` | téléchargements en cours, reprise possible |
 | `sauvegardes/<date>/` | copies de `etat/saves` faites avant chaque mise à jour |
 | `journaux/` | journaux et fichiers de suivi |
@@ -46,7 +50,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `progres` | `id`, `fait`, `total` (octets ou éléments), `unite` (`octets` ou `elements`), `debit` (octets/s), `reste` (secondes ou null) |
 | `info` | `texte` |
 | `attention` | `texte` |
-| `fichier-requis` | `id`, `texte`, `url`, `nom`, `octets` : le téléchargement automatique est refusé. La tâche finit ensuite avec le code `fichier-requis` ; la fenêtre ouvre l'adresse, demande le fichier et relance avec son chemin |
+| `fichier-requis` | `id`, `texte`, `url`, `nom`, `octets` : le téléchargement automatique est refusé. La tâche finit ensuite avec le code `fichier-requis` ; la fenêtre ouvre l'adresse, demande le fichier et relance avec son chemin. Pendant `mettre-a-jour` et `verifier`, la tâche peut finir par `fin` : le reste a réussi |
 | `jeu` | `pid` : le jeu est lancé |
 | `fin` | `ok` (bool), `resultat` (objet) |
 | `erreur` | `code`, `texte`, `aide` : toujours la dernière ligne en cas d'échec |
@@ -56,14 +60,14 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | Action | Demande | Résultat |
 |---|---|---|
 | `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, pack4k:{present,complet,groupes:[...]}, videos:[noms], videosPossibles:{ok,raison}, reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
-| `chercher-disques` | `{dossier}` | `{disques:[{numero,volume,chemin}], manquants:[numeros], problemes:[{chemin,texte}]}` |
+| `chercher-disques` | `{dossier}` | `{disques:[{numero,volume,chemin,copie}], manquants:[numeros], problemes:[{chemin,texte}]}` |
 | `installer` | `{disques:[4 chemins dans l'ordre], pack4k:{choisi,archive ou null,groupes}, raccourci}` | même objet que `etat` |
 | `regler` | `{reglages}` | `reglages` validés |
 | `jouer` | `{mode:'hd' ou 'origine'}` | `{code}` à la fermeture du jeu |
 | `verifier` | `{reparer}` | `{problemes:[textes], repares:[textes]}` |
 | `chercher-maj` | rien | `{composants:[{id,nom,installee,disponible,etat,octets,nouveautes:[...],page}]}` avec `etat` = `a-jour`, `disponible` ou `non-testee` |
 | `mettre-a-jour` | `{composants:[ids]}` | même objet que `etat`, plus `{relancer:bool}` quand le launcher a changé |
-| `revenir` | rien | même objet que `etat`, plus `{relancer:bool}` |
+| `revenir` | rien : remet la version d'avant, sans toucher aux parties | même objet que `etat`, plus `{relancer:bool}` |
 | `pack4k` | `{archive ou null, groupes:[...]}` installe ou complète | même objet que `etat` |
 | `pack4k-retirer` | rien | même objet que `etat` |
 | `cinematiques-preparer` | rien : installe les outils d'amélioration | `{ok}` |
@@ -75,7 +79,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 Groupes du pack 4K proposés : ceux ci-dessus. Les menus, dialogues, chapitres et affichages de combat du pack ne sont jamais activés : ils remettent de l'anglais ou mélangent des icônes.
 
 ## `installation.json`
-`{"schema":1,"versions":{"moteur":"...","hd":"...","java":"...","severed":"...","pack4k":"..." ou null},"precedent":{"moteur":"...","hd":"..."} ou null,"disques":"sces-03044-fr-v1" ou null}`. Écrit de façon atomique, en dernier, seulement quand l'étape est contrôlée.
+`{"schema":1,"versions":{"moteur":"...","hd":"...","java":"...","severed":"...","pack4k":"..." ou null},"precedent":{"moteur":"...","hd":"...","java":"...","severed":"...","sauvegarde":"<date>" ou null} ou null,"disques":"sces-03044-fr-v1" ou null}`. Écrit de façon atomique, en dernier, seulement quand l'étape est contrôlée.
 
 ## `versions.json`
 Copie livrée dans `launcher/versions.json`. La version publiée est à `https://github.com/Nicleox/LOD-HD-Player-FR/releases/latest/download/versions.json` et contient en plus l'adresse, la taille et l'empreinte de l'archive du moteur (impossible dans la copie livrée, qui est dans cette archive). Une seule version de `versions.json` décrit un ensemble testé : moteur et modèles HD vont toujours ensemble.
