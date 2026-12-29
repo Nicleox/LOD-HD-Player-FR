@@ -13,6 +13,8 @@
 
 ### [下载中文版 v0.3.1-beta（Windows）](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
 
+<sub>国内直连（Cloudflare R2，无需 VPN 或登录）：<a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip">Windows ZIP</a> &nbsp;·&nbsp; <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/SHA256SUMS.txt">SHA256SUMS.txt</a></sub>
+
 </div>
 
 > [!WARNING]
@@ -20,6 +22,15 @@
 
 > [!IMPORTANT]
 > **已经装了 0.3.0 或 0.2.1？** 在 `Play HD` 的提示里点一下就能更新，也可以打开 `Update`。如果是 0.1.9 或更旧的版本，请下载上面的新压缩包，全部解压到一个新文件夹，再运行里面的 `Setup` 一次。不要先卸载。更新不需要光盘镜像，存档会保留。如果更新中途停止了，请再运行一次新压缩包里的 `Setup`。
+
+## 国内直连下载（Cloudflare R2）
+
+如果无法顺畅访问 GitHub Release，可以直接使用下方 Cloudflare R2 镜像下载 **v0.3.1-beta**，**无需 VPN 或登录**：
+
+- **Windows 安装包（约 1.13 GB）：** [LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
+- **SHA-256 校验文件：** [SHA256SUMS.txt](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/SHA256SUMS.txt)
+
+下载后可核对校验值，与 GitHub Release 中的 `SHA256SUMS.txt` 完全一致。
 
 ## v0.3.1-beta 更新内容
 

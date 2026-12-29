@@ -13,6 +13,8 @@
 
 ### [Download the Chinese version v0.3.1-beta (Windows)](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/download/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
 
+<sub>China direct mirror (Cloudflare R2, no VPN or login): <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip">Windows ZIP</a> &nbsp;·&nbsp; <a href="https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/SHA256SUMS.txt">SHA256SUMS.txt</a></sub>
+
 </div>
 
 > [!WARNING]
@@ -20,6 +22,15 @@
 
 > [!IMPORTANT]
 > **Already have 0.3.0 or 0.2.1?** Update with one click when `Play HD` prompts you, or open `Update`. If you have 0.1.9 or older, download the new ZIP above, extract all of it to a new folder and run its `Setup` once. Keep your current installation in place. The update keeps your saves and needs no disc images. If the update was interrupted, run `Setup` from the new ZIP again.
+
+## China Direct Download Mirror (Cloudflare R2)
+
+Players who have trouble reaching GitHub Releases can download **v0.3.1-beta** directly from the Cloudflare R2 mirror below — **no VPN or login required**:
+
+- **Windows ZIP (~1.13 GB):** [LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/LOD-HD-Player-Chinese-v0.3.1-beta-win64.zip)
+- **SHA-256 Checksums:** [SHA256SUMS.txt](https://pub-b1c968718af347a89989248d61d26fdb.r2.dev/releases/v0.3.1-beta/SHA256SUMS.txt)
+
+The mirrored files match the GitHub Release `SHA256SUMS.txt` byte-for-byte.
 
 ## What’s new in v0.3.1-beta
 
