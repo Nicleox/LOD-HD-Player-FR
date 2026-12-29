@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "version": "0.1.0-beta",
+  "date": "2026-12-30",
+  "nouveautes": [
+    "Première version publique."
+  ],
+  "composants": {
+    "moteur": {
+      "version": "0.1.0-beta",
+      "nom": "LOD-FR-v0.1.0-beta.zip",
+      "page": "https://github.com/Nicleox/LOD-HD-Player-FR/releases"
+    },
+    "hd": {
+      "version": "0.3.2-beta",
+      "nom": "LOD-HD-Player-v0.3.2-beta-win64.zip",
+      "url": "https://github.com/daemon2007/LOD-HD-Player/releases/download/v0.3.2-beta/LOD-HD-Player-v0.3.2-beta-win64.zip",
+      "octets": 1146026681,
+      "sha256": "bd829c57e184be0e074bc66bc01b7d33ef9436a49f5ae3d294e0b5e58b81e974",
+      "page": "https://github.com/daemon2007/LOD-HD-Player"
+    },
+    "severed": {
+      "version": "3.0.0",
+      "nom": "Severed_Chains_Windows.zip",
+      "url": "https://github.com/Legend-of-Dragoon-Modding/Severed-Chains/releases/download/release-3.0.0/Severed_Chains_Windows.zip",
+      "octets": 131446655,
+      "sha256": "164716cba1899cadf834506636de8da56721d695457c3b53c93c533999ef9bb4",
+      "page": "https://legendofdragoon.org/projects/severed-chains/"
+    },
+    "java": {
+      "version": "25.0.5.1+2",
+      "nom": "OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+      "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+      "octets": 58599439,
+      "sha256": "3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25",
+      "page": "https://adoptium.net/"
+    },
+    "pack4k": {
+      "version": "1816",
+      "nom": "Legend of Dragoon HD - Severed Chains 1816.zip",
+      "url": "https://drive.usercontent.google.com/download?id=155Kqd_8Zz4Wp4F78euRrTeIS7TuZz8JN&export=download&confirm=t",
+      "octets": 17373067734,
+      "modifie": "2026-12-20T07:46:42Z",
+      "catalogue": "pack4k.json",
+      "page": "https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl"
+    }
+  },
+  "surveillance": {
+    "moteur": "https://github.com/Nicleox/LOD-HD-Player-FR/releases/latest/download/versions.json",
+    "hd": "https://github.com/daemon2007/LOD-HD-Player/releases/latest/download/latest.json"
+  }
+}

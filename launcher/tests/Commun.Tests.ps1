@@ -1,0 +1,88 @@
+﻿# Un petit serveur HTTP local, dans un autre processus léger (fil), qui sait couper et reprendre.
+function Start-Serveur([byte[]]$Contenu, [int]$CoupeApres = 0, [bool]$Reprise = $true) {
+  $ecoute = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $ecoute.Start()
+  $etat = [hashtable]::Synchronized(@{ Demandes = 0; Plages = New-Object System.Collections.ArrayList })
+  $ps = [PowerShell]::Create()
+  [void]$ps.AddScript({
+    param($ecoute, $contenu, $coupe, $reprise, $etat)
+    while ($true) {
+      try { $c = $ecoute.AcceptTcpClient() } catch { return }
+      try {
+        $f = $c.GetStream(); $lecteur = New-Object IO.StreamReader($f, [Text.Encoding]::ASCII); $debut = 0
+        while (($l = $lecteur.ReadLine())) { if ($l -match '^Range: bytes=(\d+)-') { $debut = [int]$Matches[1] } }
+        $etat.Demandes++; [void]$etat.Plages.Add($debut)
+        if (!$reprise) { $debut = 0 }
+        $tete = if ($debut) { "HTTP/1.1 206 Partial Content`r`nContent-Range: bytes $debut-$($contenu.Length - 1)/$($contenu.Length)`r`n" } else { "HTTP/1.1 200 OK`r`n" }
+        $t = [Text.Encoding]::ASCII.GetBytes($tete + "Content-Length: $($contenu.Length - $debut)`r`nConnection: close`r`n`r`n"); $f.Write($t, 0, $t.Length)
+        $n = $contenu.Length - $debut; if ($coupe -and $etat.Demandes -eq 1) { $n = $coupe }
+        $f.Write($contenu, $debut, $n); $f.Flush()
+      } catch { } finally { $c.Close() }
+    }
+  }).AddArgument($ecoute).AddArgument($Contenu).AddArgument($CoupeApres).AddArgument($Reprise).AddArgument($etat)
+  [void]$ps.BeginInvoke()
+  return @{ Url = "http://127.0.0.1:$($ecoute.LocalEndpoint.Port)/f"; Etat = $etat; Arret = { $ecoute.Stop(); $ps.Dispose() }.GetNewClosure() }
+}
+function New-Contenu([int]$Taille) { $o = New-Object byte[] $Taille; (New-Object Random 7).NextBytes($o); return , $o }
+function Get-Sha([byte[]]$Octets) { $s = [Security.Cryptography.SHA256]::Create(); return [BitConverter]::ToString($s.ComputeHash($Octets)).Replace('-', '').ToLowerInvariant() }
+
+Test 'Join-Sur refuse de sortir de la racine' {
+  param($d)
+  foreach ($r in '../a', 'a/../../b', 'C:/x', '/x', 'a//b', 'a:flux', 'nul', 'COM1.txt', 'a/. ', 'a.', '') { Refuse 'chemin-refuse' { Join-Sur $d $r } }
+  Egal ([IO.Path]::Combine($d, 'mods', "l'été.jar")) (Join-Sur $d "mods\l'été.jar")
+}
+Test 'Suivi : une ligne JSON par événement, avec les accents' {
+  param($d)
+  $s = [IO.Path]::Combine($d, 's.jsonl'); Initialize-Suivi $s
+  Write-Etape 'java' 'Java à installer' 1 3; Write-Suivi 'fin' @{ ok = $true; resultat = @{ liste = @('un') } }
+  $l = Lire-Suivi $s; Egal 2 $l.Count; Egal 'Java à installer' $l[0].titre; Egal @('un') $l[1].resultat.liste
+}
+Test 'Annulation : le fichier .annuler arrête la tâche' {
+  param($d)
+  $s = [IO.Path]::Combine($d, 's.jsonl'); Initialize-Suivi $s; Test-Annulation
+  [IO.File]::WriteAllText($s + '.annuler', '')
+  $vu = $false; try { Test-Annulation } catch [OperationCanceledException] { $vu = $true }
+  Vrai $vu 'annulation vue'
+}
+Test 'JSON : aller-retour atomique, absent et abîmé' {
+  param($d)
+  $f = [IO.Path]::Combine($d, 'a', 'x.json'); Egal $null (Read-Json $f)
+  Write-Json $f @{ nom = 'é' }; Write-Json $f @{ nom = 'è' }; Egal 'è' (Read-Json $f).nom
+  Egal 1 @(Get-ChildItem -LiteralPath ([IO.Path]::GetDirectoryName($f))).Count
+  [IO.File]::WriteAllText($f, '{'); Refuse 'json-abime' { Read-Json $f }
+  Egal 'non' (Get-Champ (ConvertFrom-Json '{"a":1}') 'b' 'non')
+}
+Test 'Verrou : une seule tâche à la fois' {
+  param($d)
+  $c = Get-Chemins $d; $v = Open-Verrou $c
+  try { Refuse 'occupe' { Open-Verrou $c } } finally { $v.Dispose() }
+  (Open-Verrou $c).Dispose()
+}
+Test 'Téléchargement coupé puis repris où il en était' {
+  param($d)
+  $o = New-Contenu 900000; $s = Start-Serveur $o 300000
+  try {
+    $f = Receive-Fichier (Get-Chemins $d) @{ nom = 'x.zip'; url = $s.Url; octets = 900000; sha256 = (Get-Sha $o) } 'x' 6>$null
+    Egal (Get-Sha $o) (Get-Empreinte $f); Egal 2 $s.Etat.Demandes; Vrai ($s.Etat.Plages[1] -gt 0) 'reprise demandée'
+  } finally { & $s.Arret }
+}
+Test 'Téléchargement : un serveur sans reprise recommence du début' {
+  param($d)
+  $o = New-Contenu 700000; $s = Start-Serveur $o 200000 $false
+  try { $f = Receive-Fichier (Get-Chemins $d) @{ nom = 'x.zip'; url = $s.Url; octets = 700000; sha256 = (Get-Sha $o) } 'x'; Egal (Get-Sha $o) (Get-Empreinte $f) } finally { & $s.Arret }
+}
+Test 'Téléchargement : une mauvaise empreinte est refusée et effacée' {
+  param($d)
+  $o = New-Contenu 5000; $s = Start-Serveur $o
+  try { Refuse 'empreinte' { Receive-Fichier (Get-Chemins $d) @{ nom = 'x.zip'; url = $s.Url; octets = 5000; sha256 = ('0' * 64) } 'x' } } finally { & $s.Arret }
+  Egal 0 @(Get-ChildItem -LiteralPath (Get-Chemins $d).Telechargements).Count
+}
+Test 'Archive : entrées choisies, et refus de sortir du dossier' {
+  param($d)
+  $a = [IO.Path]::Combine($d, 'a.zip'); $z = [IO.Compression.ZipFile]::Open($a, 'Create')
+  foreach ($n in 'LOD/garde.txt', 'LOD/ignore.txt') { $w = New-Object IO.StreamWriter($z.CreateEntry($n).Open()); $w.Write($n); $w.Dispose() }
+  $z.Dispose()
+  $s = [IO.Path]::Combine($d, 's.jsonl'); Initialize-Suivi $s
+  Expand-Archive2 $a ([IO.Path]::Combine($d, 'x')) { param($n) if ($n -like '*garde*') { $n.Substring(4) } } 'a'
+  Egal @('garde.txt') @(Get-ChildItem -LiteralPath ([IO.Path]::Combine($d, 'x')) | ForEach-Object Name)
+  Refuse 'chemin-refuse' { Expand-Archive2 $a ([IO.Path]::Combine($d, 'y')) { param($n) '../' + $n } 'a' }
+}

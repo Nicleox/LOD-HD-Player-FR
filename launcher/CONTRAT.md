@@ -1,0 +1,121 @@
+# Contrat du launcher (version 1)
+
+Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à installer. Le noyau tourne aussi sous PowerShell 7, pour les tests.
+
+## Règles générales
+- La fenêtre (`Fenetre.ps1`) ne fait aucun travail long. Elle lance `Tache.ps1` dans un autre processus et lit son fichier de suivi.
+- Fichiers `.ps1` : UTF-8 avec BOM, fins de ligne CRLF. JSON, XAML, Markdown : UTF-8 sans BOM, lus en UTF-8 explicite.
+- Textes affichés : français simple, « tu », phrases courtes, sans tiret long.
+- Rien n'est écrit hors de la racine, sauf le raccourci du Bureau si l'utilisateur le demande. Aucun droit administrateur. Aucune donnée envoyée.
+- Tout ce qui est téléchargé puis exécuté a une empreinte SHA-256 dans `versions.json` ou `pack4k.json`, contrôlée avant usage.
+- Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans le dépôt ou dans l'archive publiée.
+- Chemins avec espaces, accents et apostrophes acceptés partout.
+
+## Dossiers (la racine est le dossier décompressé par l'utilisateur)
+| Chemin | Contenu |
+|---|---|
+| `Legend of Dragoon FR.cmd` | ouvre la fenêtre |
+| `launcher/` | scripts, remplacé en bloc par une mise à jour |
+| `launcher.precedent/` | version d'avant, pour revenir |
+| `moteur/<version>/` | `lod-fr.jar`, `lang/*.fr.lang` |
+| `java/<version>/` | Java, dossier `bin` directement dedans |
+| `hd/<version>/` | `runtime/` et `state/` dépliés du paquet LOD HD Player |
+| `etat/` | dossier d'état du moteur : `saves/`, `videos/`, réglages du jeu, fichiers gérés |
+| `disques/files/` | données extraites des 4 disques |
+| `pack4k/` | pack de qmqz : `Disc1-4K/`, `Discs2-4-4K/`, `ArenaHD/`, `mods/` |
+| `telechargements/` | téléchargements en cours, reprise possible |
+| `sauvegardes/<date>/` | copies de `etat/saves` faites avant chaque mise à jour |
+| `journaux/` | journaux et fichiers de suivi |
+| `installation.json` | ce qui est installé |
+| `reglages.json` | choix de l'utilisateur |
+
+`hd/<version>/runtime`, `etat` et `disques` ne doivent jamais se contenir l'un l'autre : le moteur le refuse.
+
+## Lancer une tâche
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File launcher\Tache.ps1 -Racine <dossier> -Action <action> -Demande <fichier.json> -Suivi <fichier.jsonl>`
+
+- `-Demande` peut manquer quand l'action n'attend rien.
+- Suivi : une ligne JSON par événement, ajoutée à la fin. Annuler : créer le fichier `<Suivi>.annuler`.
+- Code de sortie : 0 réussi, 1 erreur expliquée, 2 annulé.
+- Une seule tâche qui écrit à la fois (verrou). `etat`, `chercher-disques` et `chercher-maj` ne prennent pas le verrou.
+
+### Lignes de suivi
+| `type` | Champs |
+|---|---|
+| `etape` | `id`, `titre`, `n`, `sur` |
+| `progres` | `id`, `fait`, `total` (octets ou éléments), `unite` (`octets` ou `elements`), `debit` (octets/s), `reste` (secondes ou null) |
+| `info` | `texte` |
+| `attention` | `texte` |
+| `fichier-requis` | `id`, `texte`, `url`, `nom`, `octets` : le téléchargement automatique est refusé. La tâche finit ensuite avec le code `fichier-requis` ; la fenêtre ouvre l'adresse, demande le fichier et relance avec son chemin |
+| `jeu` | `pid` : le jeu est lancé |
+| `fin` | `ok` (bool), `resultat` (objet) |
+| `erreur` | `code`, `texte`, `aide` : toujours la dernière ligne en cas d'échec |
+| `annule` | toujours la dernière ligne après une annulation |
+
+### Actions
+| Action | Demande | Résultat |
+|---|---|---|
+| `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, pack4k:{present,complet,groupes:[...]}, videos:[noms], videosPossibles:{ok,raison}, reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
+| `chercher-disques` | `{dossier}` | `{disques:[{numero,volume,chemin}], manquants:[numeros], problemes:[{chemin,texte}]}` |
+| `installer` | `{disques:[4 chemins dans l'ordre], pack4k:{choisi,archive ou null,groupes}, raccourci}` | même objet que `etat` |
+| `regler` | `{reglages}` | `reglages` validés |
+| `jouer` | `{mode:'hd' ou 'origine'}` | `{code}` à la fermeture du jeu |
+| `verifier` | `{reparer}` | `{problemes:[textes], repares:[textes]}` |
+| `chercher-maj` | rien | `{composants:[{id,nom,installee,disponible,etat,octets,nouveautes:[...],page}]}` avec `etat` = `a-jour`, `disponible` ou `non-testee` |
+| `mettre-a-jour` | `{composants:[ids]}` | même objet que `etat`, plus `{relancer:bool}` quand le launcher a changé |
+| `revenir` | rien | même objet que `etat`, plus `{relancer:bool}` |
+| `pack4k` | `{archive ou null, groupes:[...]}` installe ou complète | même objet que `etat` |
+| `pack4k-retirer` | rien | même objet que `etat` |
+| `cinematiques-preparer` | rien : installe les outils d'amélioration | `{ok}` |
+| `cinematiques` | `{videos:[noms]}` | `{faites:[...], echecs:[{nom,texte}]}` |
+
+## `reglages.json`
+`{"schema":1,"mode":"hd","effetsHD":true,"pack4k":{"actif":true,"groupes":["decors","arenes","monde","terrain","reperes","sorts","boss","ecran","titre"]},"videosHD":true,"chercherMaj":true}`
+
+Groupes du pack 4K proposés : ceux ci-dessus. Les menus, dialogues, chapitres et affichages de combat du pack ne sont jamais activés : ils remettent de l'anglais ou mélangent des icônes.
+
+## `installation.json`
+`{"schema":1,"versions":{"moteur":"...","hd":"...","java":"...","severed":"...","pack4k":"..." ou null},"precedent":{"moteur":"...","hd":"..."} ou null,"disques":"sces-03044-fr-v1" ou null}`. Écrit de façon atomique, en dernier, seulement quand l'étape est contrôlée.
+
+## `versions.json`
+Copie livrée dans `launcher/versions.json`. La version publiée est à `https://github.com/Nicleox/LOD-HD-Player-FR/releases/latest/download/versions.json` et contient en plus l'adresse, la taille et l'empreinte de l'archive du moteur (impossible dans la copie livrée, qui est dans cette archive). Une seule version de `versions.json` décrit un ensemble testé : moteur et modèles HD vont toujours ensemble.
+
+## Archive publiée
+`LOD-FR-v<version>.zip`, avec un seul dossier `LOD-FR/` : le `.cmd`, `LISEZ-MOI.txt`, `LICENSE`, `CREDITS`, `THIRD_PARTY.md`, `launcher/` (sans `tests/`), `moteur/<version>/`.
+
+## Qui possède quoi
+| Lot | Fichiers |
+|---|---|
+| Base (contrôleur) | `CONTRAT.md`, `versions.json`, `noyau/Commun.ps1`, `tests/Lancer-Tests.ps1`, `tests/Commun.Tests.ps1` |
+| A noyau | `Tache.ps1`, `noyau/Disques.ps1`, `noyau/Installation.ps1`, `noyau/Etat.ps1`, `noyau/Jeu.ps1`, leurs tests |
+| B mises à jour et 4K | `noyau/MiseAJour.ps1`, `noyau/Pack4K.ps1`, `noyau/Titres.ps1`, `pack4k.json`, `titres/`, `tools/french/{catalogue_4k,titres,surveiller}.py`, `.github/workflows/surveillance-amont.yml`, leurs tests |
+| C fenêtre | `Fenetre.ps1`, `Fenetre.xaml`, `Style.xaml`, `images/`, `Legend of Dragoon FR.cmd`, leurs tests |
+| D cinématiques | `noyau/Cinematiques.ps1`, `cinematiques/`, `legend/game/fmv/*` côté Java, leurs tests |
+| E publication | `tools/french/construire.py`, `README.md`, `docs/francais/`, `LISEZ-MOI.txt`, `.github/workflows/tests-francais.yml`, modèles de tickets |
+
+### Fonctions que les lots s'échangent
+`Tache.ps1` (A) charge `Commun.ps1` puis tous les `noyau/*.ps1`, et appelle selon l'action. Chaque fonction reçoit `$Chemins` (de `Get-Chemins`) et `$Demande` (objet ou `$null`) et rend l'objet `resultat`.
+
+| Fonction | Lot | Action |
+|---|---|---|
+| `Get-EtatInstallation $Chemins` | A | `etat` |
+| `Find-Disques $Dossier` | A | `chercher-disques` |
+| `Install-Tout $Chemins $Demande` | A | `installer`, appelle `Install-Pack4K` si choisi |
+| `Set-Reglages $Chemins $Demande` | A | `regler` |
+| `Start-Jeu $Chemins $Demande` | A | `jouer`, appelle `Get-Options4K` |
+| `Test-Installation $Chemins $Demande` | A | `verifier`, appelle `Test-Pack4K` |
+| `Install-Composant $Chemins $Id $Composant` | A | pose `java`, `severed`, `hd` ou `moteur` dans son dossier de version, sans toucher `installation.json` |
+| `Update-EtatGere $Chemins $VersionHd $VersionMoteur` | A | remet dans `etat/` les fichiers gérés, sans toucher aux sauvegardes, réglages du jeu ni vidéos |
+| `Find-MisesAJour $Chemins` | B | `chercher-maj` |
+| `Update-Composants $Chemins $Demande` | B | `mettre-a-jour` |
+| `Restore-Precedent $Chemins` | B | `revenir` |
+| `Install-Pack4K $Chemins $Demande` | B | `pack4k` |
+| `Remove-Pack4K $Chemins` | B | `pack4k-retirer` |
+| `Get-Options4K $Chemins $Reglages` | B | rend les options Java (tableau de textes), vide si inactif |
+| `Get-EtatPack4K $Chemins` | B | rend `{present,complet,groupes}` vite, sans calcul d'empreinte |
+| `Test-Pack4K $Chemins $Reparer` | B | rend `{problemes,repares}` |
+| `Initialize-Cinematiques $Chemins` | D | `cinematiques-preparer` |
+| `Invoke-Cinematiques $Chemins $Demande` | D | `cinematiques` |
+| `Get-EtatCinematiques $Chemins` | D | rend `{videos:[noms], possible:{ok,raison}}` en moins d'une demi-seconde |
+
+Une fonction d'un autre lot qui manque encore (`Get-Command` ne la trouve pas) donne une valeur vide, jamais un plantage.
