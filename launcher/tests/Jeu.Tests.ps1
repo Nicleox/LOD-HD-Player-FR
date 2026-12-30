@@ -93,3 +93,18 @@ Test 'Corrections du jeu : coupées au milieu, elles sont refaites même après 
   Set-Panne $d 'corrections'; Refuse 'corrections' { Update-Scripts $c $nouvelle }; Egal $false ([IO.File]::Exists($m)); Set-Panne $d ''
   [IO.Directory]::Delete("$($c.Fichiers)/patches"); Update-Scripts $c $ancienne; Egal 3 @(Get-Appels).Count
 }
+Test 'Jouer : un journal impossible à écrire (disque plein) ne libère pas le verrou et ne coupe pas la partie' {
+  param($d)
+  . $script:SansAutres
+  if (!('LodFr.FluxPlein' -as [type])) {
+    Add-Type -TypeDefinition 'namespace LodFr { public class FluxPlein : System.IO.MemoryStream { public override void Write(byte[] b, int o, int n) { throw new System.IO.IOException("Espace insuffisant sur le disque."); } public override void Flush() { throw new System.IO.IOException("Espace insuffisant sur le disque."); } } }'
+  }
+  function Open-Journal { return New-Object IO.StreamWriter((New-Object LodFr.FluxPlein), $script:Utf8) }
+  $c = New-FauxJeu $d; Set-Panne $d 'partie'; Initialize-Suivi "$d/s.jsonl"
+  Egal 0 (Start-Jeu $c $null).code; Egal $true ([IO.File]::Exists("$env:FAUX_NOTES.fini")) 'rendu après la fermeture du jeu'
+  Egal 1 @(Lire-Suivi "$d/s.jsonl" | Where-Object { $_.type -eq 'attention' -and $_.texte -cmatch 'journal' }).Count
+  # Le suivi est sur le même disque : sa panne ne coupe pas la partie non plus.
+  [IO.File]::Delete("$env:FAUX_NOTES.fini"); [IO.File]::Delete("$d/s.jsonl.annuler"); $vrai = ${function:Write-Suivi}
+  function Write-Suivi($Type, $Donnees) { if ($Type -ceq 'attention') { throw (New-Object IO.IOException 'plein') }; & $vrai $Type $Donnees }
+  Egal 0 (Start-Jeu $c $null).code; Egal $true ([IO.File]::Exists("$env:FAUX_NOTES.fini"))
+}

@@ -50,6 +50,8 @@ function Get-OptionsJava([string]$Memoire) {
 # Relatif au dossier courant (etat ou disques.tmp, tous deux sous la racine) : aucun accent dans la ligne de commande.
 function Get-Classpath([string]$VersionMoteur, [string]$VersionHd) { return "../moteur/$VersionMoteur/lod-fr.jar$([IO.Path]::PathSeparator)../hd/$VersionHd/runtime/lib/*" }
 
+function Open-Journal([string]$Chemin) { return New-Object IO.StreamWriter($Chemin, $false, $script:Utf8) }
+
 <#
 Lance Java dans $Dossier, copie sa sortie dans $Journal et attend la fin. Rend {code, lignes (les 200 dernières)}.
 $Rappels : Debut reçoit le processus, Ligne reçoit chaque ligne, Battement est appelé plusieurs fois par seconde.
@@ -74,7 +76,18 @@ function Invoke-Java([string]$Java, [string]$Dossier, [string[]]$Arguments, [str
   $i.EnvironmentVariables['TMP'] = $tmp.Chemin
   $lignes = New-Object System.Collections.Generic.Queue[string]
   $p = $null
-  $sortie = New-Object IO.StreamWriter($Journal, $false, $script:Utf8)
+  $ecrit = @{ Flux = Open-Journal $Journal }
+  # Disque plein : on se passe du journal. Cesser d'attendre Java libérerait le verrou pendant une partie.
+  $noter = {
+    param($geste)
+    if (!$ecrit.Flux) { return }
+    try { & $geste $ecrit.Flux }
+    catch {
+      try { $ecrit.Flux.Dispose() } catch { }
+      $ecrit.Flux = $null
+      try { Write-Suivi 'attention' @{ texte = 'Le journal ne peut plus être écrit, le disque est peut-être plein.' } } catch { }
+    }
+  }
   try {
     Test-Annulation
     try { $p = [Diagnostics.Process]::Start($i) }
@@ -90,14 +103,14 @@ function Invoke-Java([string]$Java, [string]$Dossier, [string[]]$Arguments, [str
           $ligne = $attentes[$n].Result
           if ($null -eq $ligne) { $attentes[$n] = $null; break }
           $ligne = $ligne -creplace '\x1b\[[0-9;]*m', ''
-          $sortie.WriteLine($ligne)
+          & $noter { param($f) $f.WriteLine($ligne) }
           $lignes.Enqueue($ligne)
           if ($lignes.Count -gt 200) { [void]$lignes.Dequeue() }
           if ($Rappels.ContainsKey('Ligne')) { & $Rappels.Ligne $ligne }
           $attentes[$n] = $lecteurs[$n].ReadLineAsync()
         }
       }
-      $sortie.Flush()
+      & $noter { param($f) $f.Flush() }
       if ($Rappels.ContainsKey('Battement')) { & $Rappels.Battement }
       if ($Rappels.Annulable) { Test-Annulation }
       if ($recu) { continue }
@@ -109,7 +122,7 @@ function Invoke-Java([string]$Java, [string]$Dossier, [string[]]$Arguments, [str
     $p.WaitForExit()
     return @{ code = $p.ExitCode; lignes = $lignes.ToArray() }
   } finally {
-    $sortie.Dispose()
+    & $noter { param($f) $f.Dispose() }
     if ($p) {
       if ($Rappels.Annulable -and !$p.HasExited) { try { $p.Kill(); [void]$p.WaitForExit(10000) } catch [InvalidOperationException] { } }
       $p.Dispose()
