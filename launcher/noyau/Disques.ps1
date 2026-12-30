@@ -165,3 +165,10 @@ function Assert-Disques([object[]]$Images, $Chemins = $null) {
   if ($textes.Count) { Stop-Tache 'disques' ($textes -join "`n") 'Il faut une image brute (.bin ou .img) de chacun des 4 disques français.' }
   return @(1..4 | ForEach-Object { $trouves[$_] })
 }
+# Dit si les images de la dernière demande d'installation sont toujours là. Sur un serveur éteint, la réponse peut tarder : la fenêtre n'y touche pas elle-même.
+# Ne les ouvre pas : OneDrive téléchargerait plusieurs gigaoctets pour une simple question.
+function Test-Reprise($Chemins, $Demande) {
+  $images = @(Get-Champ $Demande 'disques' @() | Where-Object { $_ })
+  $bonnes = @($images | Where-Object { [IO.File]::Exists([string]$_) -and !(Get-DossierGere $Chemins ([string]$_)) })
+  return [ordered]@{ ok = $images.Count -eq 4 -and $bonnes.Count -eq 4 }
+}

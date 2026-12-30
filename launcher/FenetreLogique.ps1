@@ -33,7 +33,7 @@ $script:Videos = @(
   @{ Disque = 4; Noms = 'MOONH', 'ENDING1H', 'ENDING2H' }
 )
 # Ces tâches ne prennent pas le bandeau du bas.
-$script:TachesDiscretes = 'etat', 'chercher-disques', 'chercher-maj', 'regler'
+$script:TachesDiscretes = 'etat', 'chercher-disques', 'chercher-reprise', 'chercher-maj', 'regler'
 $script:TitresTaches = @{
   'installer' = 'Installation'; 'jouer' = 'Le jeu est ouvert'; 'verifier' = 'Contrôle des fichiers'; 'mettre-a-jour' = 'Mise à jour'; 'revenir' = 'Retour à la version précédente'
   'pack4k' = 'Décors 4K'; 'pack4k-retirer' = 'Retrait des décors 4K'; 'cinematiques-preparer' = 'Préparation des outils vidéo'; 'cinematiques' = 'Amélioration des vidéos'
@@ -210,7 +210,7 @@ function ConvertTo-Reglages($Source) {
 function New-Modele {
   return @{
     Page = 'chargement'; Etat = $null; Reglages = (Get-ReglagesDefaut); Taches = (New-Object System.Collections.ArrayList)
-    Dossier = $null; Disques = $null; DisquesErreur = $null; Reprise = $null
+    Dossier = $null; Disques = $null; DisquesErreur = $null; Reprise = $null; DerniereDemande = $null
     Option4K = $false; Raccourci = $true; Archive = $null; PlaceLibre = $null
     ErreurInstallation = $null; NotesInstallation = @(); DemandeInstallation = $null
     Composants = $null; ErreurMaj = $null; Version = ''; Journal = $null
@@ -234,6 +234,12 @@ function Add-Tache($M, [string]$Action, $Demande = $null) {
 
 # Relit l'installation après une tâche, sans changer de page ni déranger si ça échoue.
 function Add-Relecture($M) { $e = Add-Tache $M 'etat'; $e.Valeur.Relecture = $true; return $e }
+
+# Propose de reprendre la dernière installation si celle-ci est incomplète. Une tâche regarde si les images sont là : un serveur éteint bloquerait la fenêtre.
+function Add-Reprise($M) {
+  if ((Test-Installe $M) -or $M.Reprise -or !$M.DerniereDemande -or (Test-EnCours $M 'chercher-reprise')) { return }
+  return Add-Tache $M 'chercher-reprise' @{ disques = [object[]]@($M.DerniereDemande.disques) }
+}
 
 function Get-Travail($M) { foreach ($t in $M.Taches) { if (!$t.Discrete) { return $t } }; return $null }
 function Test-EnCours($M, [string]$Action) { foreach ($t in $M.Taches) { if ($t.Action -eq $Action) { return $true } }; return $false }
@@ -501,7 +507,7 @@ function Complete-Tache($M, $T) {
   $echec = { param($titre) $M.Dialogue = New-Dialogue $titre $texte $aide @((New-Bouton 'Ouvrir le journal' 'journal'), (New-Bouton 'Fermer' 'dialogue-fermer' 'principal')) }
   switch ($T.Action) {
     'etat' {
-      if ($T.Relecture) { if ($type -eq 'fin') { Set-Etat $M $resultat }; return }
+      if ($T.Relecture) { if ($type -eq 'fin') { Set-Etat $M $resultat; return Add-Reprise $M }; return }
       if ($type -ne 'fin') {
         $M.Dialogue = New-Dialogue 'Le launcher ne peut pas lire l''installation' $texte $aide @((New-Bouton 'Ouvrir le journal' 'journal'), (New-Bouton 'Réessayer' 'reessayer-etat' 'principal'))
         return
@@ -510,6 +516,11 @@ function Complete-Tache($M, $T) {
       $notes = @(@(Get-Champ $resultat 'avertissements' @()) | Where-Object { $_ })
       if ($notes.Count) { $M.Dialogue = New-Dialogue 'À savoir' $(if ($notes.Count -eq 1) { $notes[0] } else { '' }) '' @(New-Bouton 'D''accord' 'dialogue-fermer' 'principal') $(if ($notes.Count -gt 1) { $notes } else { @() }) }
       if ((Test-Installe $M) -and $M.Reglages.chercherMaj -and !(Test-EnCours $M 'chercher-maj')) { return Add-Tache $M 'chercher-maj' }
+      return Add-Reprise $M
+    }
+    'chercher-reprise' {
+      if ($type -eq 'fin' -and (Get-Champ $resultat 'ok' $false)) { $M.Reprise = $M.DerniereDemande }
+      $M.DerniereDemande = $null
       return
     }
     'chercher-disques' { if ($type -eq 'fin') { $M.Disques = $resultat } else { $M.DisquesErreur = @($texte, $aide | Where-Object { $_ }) -join ' ' }; return }
@@ -895,10 +906,10 @@ function New-RapportTicket($Chemins, $M, [string]$Systeme, [string[]]$Noms) {
   return Hide-Prive ($lignes -join "`n") $Chemins.Racine $Noms
 }
 
-# La demande d'une installation commencée puis arrêtée, si les disques sont toujours là.
+# La demande de la dernière installation. Ne regarde pas si les images existent : voir Add-Reprise.
 function Read-Reprise($Chemins) {
   try { $d = Read-Json ([IO.Path]::Combine($Chemins.Journaux, 'installer.demande.json')) } catch { return $null }
   $disques = @(@(Get-Champ $d 'disques' @()) | Where-Object { $_ })
-  if ($disques.Count -ne 4 -or @($disques | Where-Object { ![IO.File]::Exists([string]$_) }).Count) { return $null }
+  if ($disques.Count -ne 4) { return $null }
   return $d
 }

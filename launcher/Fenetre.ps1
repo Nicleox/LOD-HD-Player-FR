@@ -384,7 +384,7 @@ try {
 
   $script:F.Add_Loaded({
     Show-Devant
-    $script:M.Reprise = Read-Reprise $script:C
+    $script:M.DerniereDemande = Read-Reprise $script:C
     try { $script:M.Version = [string](Get-Champ (Read-Json $script:C.Versions) 'version' '') } catch { }
     Clear-Suivi $script:C
     Invoke-Effets (Add-Tache $script:M 'etat')
