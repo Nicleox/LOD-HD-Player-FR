@@ -164,11 +164,23 @@ function Assert-Notre([string]$Racine, [string[]]$Relatifs) {
   foreach ($r in $Relatifs) { $e = @(Find-Etrangers $Racine $r); if ($e.Count) { Stop-Etrangers $r $e } }
 }
 
+# Un lien rangé dans un dossier à effacer : on enlève le lien, jamais ce qu'il désigne, sans compter sur Remove-Item pour cela.
+function Remove-LiensDossier([string]$Dossier) {
+  $pile = New-Object 'System.Collections.Generic.Stack[string]'
+  $pile.Push($Dossier)
+  while ($pile.Count) {
+    foreach ($d in [IO.Directory]::GetDirectories($pile.Pop())) {
+      if ([IO.File]::GetAttributes($d) -band [IO.FileAttributes]::ReparsePoint) { [IO.Directory]::Delete($d) } else { $pile.Push($d) }
+    }
+  }
+}
+
 function Remove-DossierSur([string]$Racine, [string]$Relatif) {
   $chemin = Join-Sur $Racine $Relatif
   Assert-Notre $Racine @($Relatif)
   Invoke-Patient {
     if (![IO.Directory]::Exists($chemin)) { return }
+    Remove-LiensDossier $chemin
     foreach ($e in [IO.Directory]::GetFileSystemEntries($chemin)) { if ($script:Preuves -cnotcontains [IO.Path]::GetFileName($e)) { Remove-Item -LiteralPath $e -Recurse -Force -ErrorAction Stop } }
     Remove-Item -LiteralPath $chemin -Recurse -Force -ErrorAction Stop
   }
