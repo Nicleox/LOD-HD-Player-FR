@@ -14,6 +14,7 @@ import java.nio.file.Path;
 /**
  * A larger version of a video's pictures. Only the pictures come from here, one for each of the original ones. The sound, the frame rate and
  * the shape of the picture are still those of the disc's video, which is also what is shown if anything is wrong with this one.
+ * Works with any discs, and does nothing if there's no "videos" directory.
  */
 final class ImprovedVideo implements AutoCloseable {
   private static final Logger LOGGER = LogManager.getFormatterLogger(ImprovedVideo.class);
