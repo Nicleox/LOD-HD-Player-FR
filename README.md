@@ -19,9 +19,9 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 ## Ce qu'il te faut
 
 - Windows 10 ou 11, 64 bits.
-- Tes quatre disques français, SCES-03044, SCES-13044, SCES-23044 et SCES-33044, en images `.bin`. Voir le [guide de la communauté](https://legendofdragoon.org/guides/disc-ripping/) (en anglais).
+- Tes quatre disques français, SCES-03044, SCES-13044, SCES-23044 et SCES-33044, en images `.bin` ou `.img`. Elles peuvent être dans OneDrive : le launcher les copie le temps de l'installation. Voir le [guide de la communauté](https://legendofdragoon.org/guides/disc-ripping/) (en anglais).
 - De la place : environ 10 Go sans le pack 4K, une trentaine avec.
-- Une connexion à Internet pour l'installation : environ 1,4 Go à télécharger, et 17,4 Go de plus pour le pack 4K.
+- Une connexion à Internet pour l'installation : environ 1,4 Go à télécharger, et 15 Go de plus pour le pack 4K.
 
 ## Installer
 
@@ -29,7 +29,7 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 2. Ouvre `Legend of Dragoon FR.cmd`.
 3. Choisis tes quatre disques, coche le pack 4K si tu le veux, et lance l'installation.
 
-![Le choix des disques et du pack 4K](docs/francais/images/installation.png)
+![Le choix du pack 4K et la place nécessaire](docs/francais/images/installation.png)
 
 ## Ce qui est en HD
 
@@ -43,12 +43,13 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 | Menus, dialogues, affichage de combat | Aspect d'origine, en français |
 | Cinématiques | D'origine. Le launcher peut les améliorer si ton PC le permet |
 
-![Un décor en 4K](docs/francais/images/decors-4k.png)
+![Le choix des décors 4K dans le launcher](docs/francais/images/decors-4k.png)
 
 Le pack 4K est l'œuvre de **qmqz**. Il est gratuit et facultatif. Le launcher le prend à son [adresse officielle](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl). Si elle ne répond pas, il existe deux adresses de secours acceptées par qmqz : [Google Drive](https://drive.google.com/file/d/116NG_674djfnOzG64J9LFJxvcxrS74uX/view) et [OneDrive](https://1drv.ms/u/c/b3012d88a0f49a69/IQCChYJ-1MfYTKGD2Kwjxk19AUSH_IOK_4qnl7ZhiYafLEo?e=VddH4W).
 
 ## Ce qui a été essayé, et les limites
 
+- Le launcher a installé puis lancé le jeu sur un PC sous Windows 11, avec et sans le pack 4K.
 - 684 cartes sur 684 essayées se chargent avec les décors 4K, sous Linux. 103 numéros de carte sont vides sur les CD, et les cartes 55 et 320 sont incomplètes d'origine.
 - Un combat complet et les menus ont été vus en français.
 - Personne n'a encore fait une partie du début à la fin.
@@ -62,6 +63,9 @@ Le launcher te dit quand une nouvelle version a été testée et te propose de l
 
 **Windows affiche un avertissement. Pourquoi ?**
 Les fichiers ne sont pas signés : une signature reconnue par Windows est payante. Vérifie que le ZIP vient de cette page, puis choisis « Informations complémentaires » et « Exécuter quand même ». Ne désactive aucune protection de Windows. Pour contrôler le fichier, compare le résultat de `Get-FileHash` dans PowerShell avec `SHA256SUMS.txt`, publié à côté du ZIP.
+
+**Google Drive refuse le pack 4K. Que faire ?**
+Google limite les fichiers très demandés. Attends un peu, parfois 24 heures, puis relance l'installation du pack. Si tu as déjà le ZIP, choisis « J'ai déjà le fichier ». Le jeu marche sans ce pack.
 
 **Où sont mes sauvegardes ?**
 Dans `LOD-FR\etat\saves`. Les copies faites avant chaque mise à jour sont dans `LOD-FR\sauvegardes`.

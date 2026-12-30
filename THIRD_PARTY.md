@@ -39,7 +39,9 @@ L'archive `LOD-FR-v<version>.zip` contient le launcher et le moteur de ce dépô
 **Dessiné avec des polices libres**, qui ne sont pas incluses :
 
 - `src/main/resources/french/title_menu.png`, les mots du menu titre : [Noto Serif Regular](https://github.com/notofonts/latin-greek-cyrillic), SIL Open Font License 1.1, par `tools/lang/title_menu_fr.py`. Les icônes de la dernière ligne viennent de `gfx/ui/title_menu.png` (Severed Chains).
-- `launcher/titres`, les noms des régions : [Liberation Serif](https://github.com/liberationfonts/liberation-fonts), SIL Open Font License 1.1, par `tools/french/titres.py`.
+- `launcher/titres`, les noms des régions : [Liberation Serif Bold Italic 2.1.5](https://github.com/liberationfonts/liberation-fonts), © 2010 Google Corporation, © 2012 Red Hat, Inc., SIL Open Font License 1.1, par `tools/french/titres.py`.
+
+**Images du launcher.** L'icône est tracée par `tools/french/images/icone.py`. Le fond `launcher/images/fond.jpg` a été généré avec un modèle d'images d'OpenAI à partir d'une description écrite pour ce projet, sans image du jeu ni d'une autre œuvre comme modèle. Détail : `tools/french/images/LISEZ-MOI.md`.
 
 **Téléchargé par le launcher**, depuis la page de chaque auteur, jamais redistribué ici :
 

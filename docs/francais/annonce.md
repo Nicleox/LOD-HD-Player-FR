@@ -12,10 +12,11 @@ C'est une bêta non officielle. Personne n'a encore fini le jeu avec cette versi
 
 ## Limites
 
-- 684 cartes sur 684 essayées se chargent avec les décors 4K, sous Linux. Un combat complet et les menus ont été vus en français. Le reste n'a pas été joué.
+- L'installation et le lancement ont été essayés sur un PC sous Windows 11. 684 cartes sur 684 essayées se chargent avec les décors 4K, sous Linux. Un combat complet et les menus ont été vus en français. Le reste n'a pas été joué.
 - Les menus, les dialogues et l'affichage de combat gardent leur aspect d'origine.
 - Quelques corrections de scripts de Severed Chains ne s'appliquent pas aux disques français.
 - Windows affiche un avertissement, car les fichiers ne sont pas signés.
+- Google Drive refuse parfois le pack 4K quand trop de joueurs le prennent. Le jeu marche sans lui, et le launcher reprend plus tard.
 
 ## Installer
 

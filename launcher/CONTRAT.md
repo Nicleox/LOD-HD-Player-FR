@@ -18,6 +18,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `launcher/` | scripts, remplacé en bloc par une mise à jour |
 | `launcher.precedent/` | version d'avant, pour revenir |
 | `launcher.nouveau/` | seulement pendant une mise à jour, toujours entier : si `launcher/` manque, le `.cmd` le renomme en `launcher/` |
+| `cinematiques-outils/` | seulement si le joueur améliore ses vidéos : Python, SeedVR2, ses modèles et le travail en cours. S'efface d'un coup |
 | `mise-a-jour.json` | seulement pendant une mise à jour : `Resume-MiseAJour` la finit après une coupure |
 | `moteur/<version>/` | `lod-fr.jar`, `lang/*.fr.lang` |
 | `java/<version>/` | Java, dossier `bin` directement dedans |
