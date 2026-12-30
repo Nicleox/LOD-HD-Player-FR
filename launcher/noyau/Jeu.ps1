@@ -13,7 +13,7 @@ function Get-CheminJava($Chemins, [string]$Version) { return Join-Sur (Get-Dossi
 # Un nouveau journal. Garde les dix derniers du même nom.
 function New-Journal($Chemins, [string]$Nom) {
   New-Dossier $Chemins.Journaux
-  $anciens = @([IO.Directory]::GetFiles($Chemins.Journaux, "$Nom-*.log") | Sort-Object -Descending)
+  $anciens = @([IO.Directory]::GetFiles($Chemins.Journaux, "$Nom-*.log") | Where-Object { [IO.Path]::GetFileName($_) -cmatch '-\d{8}-\d{6}-\d{3}\.log$' } | Sort-Object -Descending)
   for ($n = 9; $n -lt $anciens.Count; $n++) { try { [IO.File]::Delete($anciens[$n]) } catch [IO.IOException] { } }
   return [IO.Path]::Combine($Chemins.Journaux, "$Nom-$([DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff', [Globalization.CultureInfo]::InvariantCulture)).log")
 }

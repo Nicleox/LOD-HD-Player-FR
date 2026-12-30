@@ -76,9 +76,9 @@ Test 'Journaux : les dix derniers de chaque sorte' {
   param($d)
   . $script:SansAutres
   $c = Get-Chemins $d; New-Dossier $c.Journaux
-  foreach ($n in 10..25) { [IO.File]::WriteAllText("$($c.Journaux)/jeu-$n.log", '') }; [IO.File]::WriteAllText("$($c.Journaux)/disques-1.log", '')
+  foreach ($n in 10..25) { [IO.File]::WriteAllText("$($c.Journaux)/jeu-20260101-0000$n-000.log", '') }; [IO.File]::WriteAllText("$($c.Journaux)/jeu-0 mes notes.log", 'à moi'); [IO.File]::WriteAllText("$($c.Journaux)/disques-1.log", '')
   [IO.File]::WriteAllText((New-Journal $c 'jeu'), ''); $f = @([IO.Directory]::GetFiles($c.Journaux) | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object)
-  Egal 11 $f.Count; Vrai ($f -ccontains 'disques-1.log') 'autre sorte'; Vrai ($f -ccontains 'jeu-17.log' -and $f -cnotcontains 'jeu-16.log') ($f -join ' ')
+  Egal 12 $f.Count; Vrai ($f -ccontains 'jeu-0 mes notes.log') 'à moi'; Vrai ($f -ccontains 'disques-1.log') 'autre sorte'; Vrai ($f -ccontains 'jeu-20260101-000017-000.log' -and $f -cnotcontains 'jeu-20260101-000016-000.log') ($f -join ' ')
 }
 Test 'Corrections du jeu : coupées au milieu, elles sont refaites même après un retour à la version d''avant' {
   param($d)
