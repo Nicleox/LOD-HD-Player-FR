@@ -1,6 +1,6 @@
 """Regarde si les projets dont dépend LOD-FR ont publié du nouveau, et ouvre un ticket par nouveauté.
 
-Compare launcher/versions.json avec la dernière version de LOD HD Player, celle de Severed Chains et le fichier du pack 4K sur Google Drive.
+Compare launcher/versions.json avec la dernière version de LOD HD Player, celle de Severed Chains, celle de Java et le fichier du pack 4K sur Google Drive.
 Une nouveauté déjà signalée n'ouvre jamais un second ticket, même si le premier est fermé. Un ticket ouvert dont le contenu change est complété.
 
     python surveiller.py --a-blanc                      montre ce qui serait fait, n'écrit rien
@@ -19,6 +19,7 @@ from pathlib import Path
 VERSIONS = Path(__file__).resolve().parents[2] / 'launcher/versions.json'
 API = 'https://api.github.com'
 SEVERED = f'{API}/repos/Legend-of-Dragoon-Modding/Severed-Chains/releases/latest'
+JAVA = 'https://api.adoptium.net/v3/assets/latest/{}/hotspot?architecture=x64&image_type=jre&os=windows'
 AUTEUR = 'github-actions[bot]'
 
 
@@ -71,6 +72,23 @@ def fait_severed(v, lire):
         f'Version testée ici : {c["version"]}', f'Version publiée : {nom}', f'Date : {court(d.get("published_at", ""))}', f'Page : {c["page"]}']}
 
 
+def fait_java(v, lire):
+    """La même grande version de Java : en changer demande un nouveau moteur, pas une mise à jour."""
+    c = v['composants']['java']
+    publies = json.loads(lire(JAVA.format(int(c['version'].split('.')[0])))[2])
+    if not publies:
+        raise Illisible('aucune version proposée')
+
+    def cle(version):
+        return cle_version(version), int(version.partition('+')[2] or 0)
+    version = publies[0]['release_name'].removeprefix('jdk-')
+    if cle(version) <= cle(c['version']):
+        return None
+    nom, paquet = court(version, 40), publies[0]['binary']['package']
+    return {'cle': f'java {nom}', 'titre': f'Java {nom} est sorti', 'lignes': [
+        f'Version testée ici : {c["version"]}', f'Version publiée : {nom}', f'Taille : {int(paquet["size"])} octets', f'SHA-256 annoncé : {court(paquet["checksum"], 64)}', f'Page : {c["page"]}']}
+
+
 def fait_pack(v, lire):
     c = v['composants']['pack4k']
     code, entetes, _ = lire(c['url'], {'Range': 'bytes=0-0'})
@@ -85,7 +103,7 @@ def fait_pack(v, lire):
         f'Fichier testé ici : {c["nom"]}, {c["octets"]} octets, {c["modifie"]}', f'Fichier en ligne : {court(vu["nom"])}, {vu["octets"]} octets, {vu["modifie"]}', f'Page : {c["page"]}']}
 
 
-SOURCES = {'LOD HD Player': fait_hd, 'Severed Chains': fait_severed, 'Pack 4K': fait_pack}
+SOURCES = {'LOD HD Player': fait_hd, 'Severed Chains': fait_severed, 'Java': fait_java, 'Pack 4K': fait_pack}
 
 
 def chercher(versions, lire):

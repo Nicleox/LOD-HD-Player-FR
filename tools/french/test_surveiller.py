@@ -13,6 +13,7 @@ VERSIONS = {
     'composants': {
         'hd': {'version': '0.3.2-beta', 'page': 'https://exemple.invalid/hd'},
         'severed': {'version': '3.0.0', 'page': 'https://exemple.invalid/severed'},
+        'java': {'version': '25.0.5.1+2', 'nom': 'OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip', 'page': 'https://exemple.invalid/java'},
         'pack4k': {'nom': 'Pack 1816.zip', 'url': 'https://drive.invalid/f', 'octets': 500, 'modifie': '2026-12-20T07:46:42Z', 'page': 'https://exemple.invalid/pack'},
     },
     'surveillance': {'hd': 'https://exemple.invalid/latest.json'},
@@ -22,10 +23,11 @@ VERSIONS = {
 class Reseau:
     """Des réponses enregistrées, et un dépôt GitHub en mémoire."""
 
-    def __init__(self, hd='0.3.2-beta', severed='release-3.0.0', date='Sun, 20 Dec 2026 07:46:42 GMT', octets=500):
+    def __init__(self, hd='0.3.2-beta', severed='release-3.0.0', date='Sun, 20 Dec 2026 07:46:42 GMT', octets=500, java='jdk-25.0.5.1+2'):
         self.reponses = {
             VERSIONS['surveillance']['hd']: (200, {}, json.dumps({'version': hd, 'bytes': 9, 'sha256': 'a' * 64}).encode()),
             s.SEVERED: (200, {}, json.dumps({'tag_name': severed, 'published_at': '2026-12-01T00:00:00Z'}).encode()),
+            s.JAVA.format(25): (200, {}, json.dumps([{'release_name': java, 'binary': {'package': {'size': 7, 'checksum': 'b' * 64}}}]).encode()),
             VERSIONS['composants']['pack4k']['url']: (206, {'content-range': f'bytes 0-0/{octets}', 'content-disposition': 'attachment; filename="Pack 1816.zip"', 'last-modified': date}, b'P'),
         }
         self.tickets, self.ecritures, self.jetons = [], [], []
@@ -67,18 +69,30 @@ class SurveillerTest(unittest.TestCase):
         self.assertEqual((r.ecritures, self.sortie), ([], ['Rien de nouveau.']))
 
     def test_un_ticket_par_nouveaute_et_jamais_deux(self):
-        r = Reseau('0.3.3-beta', 'release-3.1.0', 'Fri, 01 Jan 2027 10:00:00 GMT', 600)
+        r = Reseau('0.3.3-beta', 'release-3.1.0', 'Fri, 01 Jan 2027 10:00:00 GMT', 600, 'jdk-25.0.6+4')
         self.lancer(r)
-        self.assertEqual([m for m, _ in r.ecritures], ['POST'] * 3)
+        self.assertEqual([m for m, _ in r.ecritures], ['POST'] * 4)
         self.lancer(r)
-        self.assertEqual(len(r.ecritures), 3)
+        self.assertEqual(len(r.ecritures), 4)
         # Fermé à la main : on n'insiste pas. Une version suivante, elle, a son ticket.
         r.tickets[0]['state'] = 'closed'
         self.lancer(r)
-        self.assertEqual(len(r.ecritures), 3)
+        self.assertEqual(len(r.ecritures), 4)
         r.reponses.update(Reseau('0.3.4-beta').reponses)
         self.lancer(r)
-        self.assertEqual(len(r.tickets), 4)
+        self.assertEqual(len(r.tickets), 5)
+
+    def test_java(self):
+        # Une correction de Java change parfois seulement le nombre après le +.
+        for publie, attendu in (('jdk-25.0.5.1+2', 0), ('jdk-25.0.5+9', 0), ('jdk-25.0.5.1+3', 1), ('jdk-25.0.6+1', 1)):
+            r = Reseau(java=publie)
+            self.assertEqual(self.lancer(r), 0)
+            self.assertEqual(len(r.tickets), attendu, publie)
+        self.assertIn('Version publiée : 25.0.6+1', r.tickets[0]['body'])
+        r = Reseau()
+        r.reponses[s.JAVA.format(25)] = (200, {}, b'[]')
+        self.assertEqual(self.lancer(r), 0)
+        self.assertTrue(self.sortie[0].startswith('Illisible : Java'))
 
     def test_complete_le_ticket_ouvert(self):
         r = Reseau('0.3.3-beta')
@@ -125,6 +139,8 @@ class SurveillerTest(unittest.TestCase):
         self.assertEqual(len(r.ecritures), 1)
         self.assertEqual(sum(l.startswith('Illisible') for l in self.sortie), 2)
         r.reponses[VERSIONS['surveillance']['hd']] = (200, {}, b'pas du json')
+        self.assertEqual(self.lancer(r), 0)
+        r.reponses[s.JAVA.format(25)] = OSError('coupé')
         self.assertEqual(self.lancer(r), 1)
 
     def test_texte_venu_d_ailleurs_neutralise(self):

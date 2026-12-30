@@ -85,11 +85,24 @@ Test 'Chercher : plus récent chez les autres mais pas essayé' {
     Egal 2 @(Lire-Suivi ([IO.Path]::Combine($d, 's.jsonl')) | Where-Object type -eq 'attention').Count
   }
 }
-Test 'Chercher : hors connexion, dépôt absent ou réponse abîmée, liste vide et une ligne' {
+Test 'Chercher : aucune version de LOD-FR publiée, les autres projets sont regardés quand même' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    $i = Read-Json $c.Installation; $i.versions.hd = '0.3.2-beta'; $i.versions.pack4k = '1816'; Write-Json $c.Installation $i
+    $v = Read-Json $c.Versions; $v.composants.hd.version = '0.3.2-beta'; Write-Json $c.Versions $v
+    $m.S.Etat.Fichiers.Remove('/versions.json'); Set-Json $m.S '/latest.json' @{ version = '0.3.2-beta'; bytes = 77 }
+    Egal @('a-jour', 'a-jour', 'a-jour', 'a-jour', 'a-jour') @((Find-MisesAJour $c).composants | ForEach-Object { $_.etat })
+    $a = @(Lire-Suivi ([IO.Path]::Combine($d, 's.jsonl')) | Where-Object type -eq 'attention'); Egal 1 $a.Count; Vrai ($a[0].texte -notmatch 'connexion') $a[0].texte
+    Set-Json $m.S '/latest.json' @{ version = '0.3.3-beta'; bytes = 88 }; $m.S.Etat.Date = 'Thu, 31 Dec 2026 10:00:00 GMT'
+    $l = @((Find-MisesAJour $c).composants); Egal @('a-jour', 'non-testee', 'a-jour', 'a-jour', 'non-testee') @($l | ForEach-Object { $_.etat }); Egal '0.3.3-beta' $l[1].disponible
+    Refuse 'pas-publie' { Update-Composants $c $tout }; Egal '1.0' (Read-Json $c.Installation).versions.moteur
+  }
+}
+Test 'Chercher : hors connexion ou réponse abîmée, liste vide et une ligne' {
   param($d)
   Avec-Monde $d { param($m, $c)
     $n = 0
-    foreach ($cas in { $m.S.Etat.Fichiers.Remove('/versions.json') }, { $m.S.Etat.Fichiers['/versions.json'] = [Text.Encoding]::ASCII.GetBytes('<html>') }, { $m.Pub.composants.hd.sha256 = 'x'; Set-Publiees $m.S $m.Pub }, { $m.Pub.composants.hd.sha256 = 'a' * 64; $m.Pub.composants.hd.url = 'http://exemple.invalid/a'; Set-Publiees $m.S $m.Pub }, { Stop-ServeurPlages $m.S }) {
+    foreach ($cas in { $m.S.Etat.Fichiers['/versions.json'] = [Text.Encoding]::ASCII.GetBytes('<html>') }, { $m.Pub.composants.hd.sha256 = 'x'; Set-Publiees $m.S $m.Pub }, { $m.Pub.composants.hd.sha256 = 'a' * 64; $m.Pub.composants.hd.url = 'http://exemple.invalid/a'; Set-Publiees $m.S $m.Pub }, { Stop-ServeurPlages $m.S }) {
       & $cas; $n++; Egal 0 @((Find-MisesAJour $c).composants).Count; Egal $n @(Lire-Suivi ([IO.Path]::Combine($d, 's.jsonl')) | Where-Object type -eq 'attention').Count
     }
     Refuse 'hors-ligne' { Update-Composants $c $tout }; Controle-Ensemble $c '1.0' 'h1'

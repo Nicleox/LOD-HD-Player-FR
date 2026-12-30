@@ -35,13 +35,18 @@ function Read-Distant([string]$Url) {
   try {
     $client.Timeout = [TimeSpan]::FromSeconds(15)
     $client.MaxResponseContentBufferSize = 2000000
-    return $script:Utf8.GetString($client.GetByteArrayAsync($Url).GetAwaiter().GetResult()).TrimStart([char]0xFEFF)
+    $reponse = $client.GetAsync($Url).GetAwaiter().GetResult()
+    if ([int]$reponse.StatusCode -eq 404) { throw (New-Object IO.FileNotFoundException('Page absente (404).')) }
+    [void]$reponse.EnsureSuccessStatusCode()
+    return $script:Utf8.GetString($reponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()).TrimStart([char]0xFEFF)
   } finally { $client.Dispose() }
 }
 
 # Rend {Texte, Versions} du versions.json publié, une fois tout ce qui servira contrôlé.
 function Read-VersionsPubliees($Chemins) {
-  $texte = Read-Distant (Read-Json $Chemins.Versions).surveillance.moteur
+  # Le serveur répond, mais la page n'existe pas : ce n'est pas une panne de connexion.
+  try { $texte = Read-Distant (Read-Json $Chemins.Versions).surveillance.moteur }
+  catch [IO.FileNotFoundException] { Stop-Tache 'pas-publie' 'Aucune version de LOD-FR n''est publiée pour l''instant.' 'Il n''y a rien à installer. Réessaie plus tard.' }
   $v = ConvertFrom-Json -InputObject $texte
   if ((Get-Champ $v 'schema') -ne 1) { Stop-Tache 'versions' 'La liste des versions publiées est dans un format plus récent.' 'Télécharge le nouveau launcher sur sa page.' }
   [void](Compare-Version $v.version $v.version)
@@ -65,8 +70,12 @@ function Find-MisesAJour($Chemins) {
   $locales = Read-Json $Chemins.Versions
   try { $reference = (Read-VersionsPubliees $Chemins).Versions }
   catch {
-    Write-Suivi 'attention' @{ texte = 'Les mises à jour n''ont pas pu être cherchées. Vérifie ta connexion, puis réessaie.' }
-    return $resultat
+    if ($_.Exception.Data['code'] -cne 'pas-publie') {
+      Write-Suivi 'attention' @{ texte = 'Les mises à jour n''ont pas pu être cherchées. Vérifie ta connexion, puis réessaie.' }
+      return $resultat
+    }
+    # Rien de plus récent chez nous : la liste livrée fait foi, et les autres projets se regardent quand même.
+    Write-Suivi 'attention' @{ texte = $_.Exception.Message }; $reference = $locales
   }
   if ((Compare-Version $reference.version $locales.version) -lt 0) { $reference = $locales }
 

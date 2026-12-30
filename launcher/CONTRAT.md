@@ -70,7 +70,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `regler` | `{reglages}` | `reglages` validés |
 | `jouer` | `{mode:'hd' ou 'origine'}` | `{code}` à la fermeture du jeu |
 | `verifier` | `{reparer}` | `{problemes:[textes], repares:[textes]}` |
-| `chercher-maj` | rien | `{composants:[{id,nom,installee,disponible,etat,octets,nouveautes:[...],page}]}` avec `etat` = `a-jour`, `disponible` ou `non-testee` |
+| `chercher-maj` | rien | `{composants:[{id,nom,installee,disponible,etat,octets,nouveautes:[...],page}]}` avec `etat` = `a-jour`, `disponible` ou `non-testee`. Hors ligne : liste vide et une ligne `attention`. Aucune version de LOD-FR publiée (404) : une ligne `attention`, et les modèles HD et le pack 4K sont regardés quand même |
 | `mettre-a-jour` | `{composants:[ids]}` | même objet que `etat`, plus `{relancer:bool}` quand le launcher a changé |
 | `revenir` | rien : remet la version d'avant, sans toucher aux parties | même objet que `etat`, plus `{relancer:bool}` |
 | `pack4k` | `{archive ou null, groupes:[...]}` installe ou complète | même objet que `etat` |
