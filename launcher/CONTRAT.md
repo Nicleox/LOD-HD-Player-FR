@@ -27,7 +27,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `java/<version>/` | Java, dossier `bin` directement dedans |
 | `hd/<version>/` | `runtime/` et `state/` dépliés du paquet LOD HD Player |
 | `severed/<version>/` | les deux fichiers de Severed Chains que le paquet HD ne contient pas |
-| `etat/` | dossier d'état du moteur : `saves/`, `videos/`, réglages du jeu, fichiers gérés. `videos/images.json` : le nombre d'images attendu de chaque vidéo améliorée |
+| `etat/` | dossier d'état du moteur : `saves/`, `videos/`, réglages du jeu, fichiers gérés. `videos/images.json` : le nombre d'images attendu de chaque vidéo améliorée. Une vidéo rendue sans les doubles des disques en a 6 pour 5, et compte aussi comme faite |
 | `disques/files/` | données extraites des 4 disques. `patches/moteur.txt` dit quelles versions ont corrigé les scripts ; il manque pendant qu'elles sont refaites |
 | `disques.tmp/`, `disques-copie.tmp/` | seulement pendant l'installation : extraction en cours, et copie des images que le moteur ne peut pas lire sur place (OneDrive, lien) |
 | `pack4k/` | pack de qmqz : `Disc1-4K/`, `Discs2-4-4K/`, `ArenaHD/`, `mods/`, et `etat.json` (groupes voulus, fichiers déjà contrôlés) |

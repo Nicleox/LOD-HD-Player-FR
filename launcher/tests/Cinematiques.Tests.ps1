@@ -166,9 +166,23 @@ Test 'Cinématiques : une vidéo vide, coupée ou trop courte n''est pas « fait
   # Posée par une version d'avant : reconnue telle quelle, sans rien refaire ni rien écrire.
   [IO.File]::WriteAllBytes($f, $bonne); $t = [Diagnostics.Stopwatch]::StartNew(); Egal @('UNH') (Get-EtatCinematiques $ch).videos; Vrai ($t.ElapsedMilliseconds -lt 500) "$($t.ElapsedMilliseconds) ms"
   Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 0 (Appels).Count; Egal @('UNH.mp4') @(Get-ChildItem -LiteralPath $c.Videos | ForEach-Object Name)
-  # Ces disques donnent 60 images là où la liste en prévoit 50 : le compte du disque fait foi, l'agrandissement n'est pas refait.
+  # Ces disques donnent 60 images là où la liste en prévoit 55 : le compte du disque fait foi, l'agrandissement n'est pas refait. (60 pour 50 serait une vidéo sans doubles.)
+  $liste = [IO.Path]::Combine($c.Scripts, 'liste.json'); [IO.File]::WriteAllText($liste, [IO.File]::ReadAllText($liste).Replace('50', '55'))
   [IO.File]::WriteAllBytes([IO.Path]::Combine($c.Videos, 'DEUXH.mp4'), $bonne); Egal @('UNH') (Get-EtatCinematiques $ch).videos
   Egal @('DEUXH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["DEUXH"]}')).faites; Egal @('export DEUXH') (Appels); Egal @('UNH', 'DEUXH') (Get-EtatCinematiques $ch).videos
+}
+Test 'Cinématiques : une vidéo rendue sans doubles, 6 images pour 5, est faite et n''est pas remplacée' {
+  param($d)
+  . $FausseInstallation
+  New-Dossier $c.Videos; $f = [IO.Path]::Combine($c.Videos, 'UNH.mp4'); $nette = New-Mp4 72
+  [IO.File]::WriteAllBytes($f, $nette); Egal @('UNH') (Get-EtatCinematiques $ch).videos
+  Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 0 (Appels).Count; Egal 72 (Get-ImagesVideo $f)
+  # 1988 images sur le disque en donnent 2385 : la dernière, incomplète, n'est pas faite.
+  Vrai (Test-VideoEntiere (& { $g = [IO.Path]::Combine($d, 'v.mp4'); [IO.File]::WriteAllBytes($g, (New-Mp4 2385)); $g }) 1988) '2385 pour 1988'
+  foreach ($n in 71, 73) { [IO.File]::WriteAllBytes($f, (New-Mp4 $n)); Egal @() (Get-EtatCinematiques $ch).videos "$n images" }
+  # Ces disques donnent 60 images là où la liste en prévoit 50 : le compte du disque fait foi ici aussi.
+  $g = [IO.Path]::Combine($c.Videos, 'DEUXH.mp4'); [IO.File]::WriteAllBytes($g, $nette)
+  Egal @('DEUXH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["DEUXH"]}')).faites; Egal 72 (Get-ImagesVideo $g); Egal 0 @(Get-ChildItem -LiteralPath $c.Videos -Filter 'DEUXH.avant-*').Count
 }
 Test 'Cinématiques : une mauvaise vidéo est refaite, et celle qui était là n''est pas perdue' {
   param($d)

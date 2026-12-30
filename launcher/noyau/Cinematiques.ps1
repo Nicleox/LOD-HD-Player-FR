@@ -206,13 +206,21 @@ function Write-CompteVideo($C, [string]$Nom, [int]$Images) {
   Write-Json ([IO.Path]::Combine($C.Videos, 'images.json')) $comptes
 }
 
+# Entière : toutes les images du disque, ou 6 pour 5. Les disques européens mélangent des images voisines pour passer de 15 à 12,5 par seconde.
+# Une vidéo rendue sans ces doubles en a donc plus, et le jeu la lit à sa vraie vitesse (FmvTiming.unmixedPictures).
+function Test-VideoEntiere([string]$Fichier, [int]$Attendues) {
+  if ($Attendues -le 0 -or ![IO.File]::Exists($Fichier)) { return $false }
+  $n = Get-ImagesVideo $Fichier
+  return $n -eq $Attendues -or $n -eq [Math]::Floor($Attendues * 6 / 5)
+}
+
 # Une vidéo est faite si elle est entière et a toutes ses images.
 function Get-VideosFaites($C) {
   $comptes = Read-ComptesVideos $C
   $faites = foreach ($v in (Read-ListeCinematiques $C)) {
     $f = [IO.Path]::Combine($C.Videos, $v.nom + '.mp4')
     $attendues = if ($comptes.Contains($v.nom)) { $comptes[$v.nom] } else { $v.images }
-    if ([IO.File]::Exists($f) -and (Get-ImagesVideo $f) -eq $attendues) { $v.nom }
+    if (Test-VideoEntiere $f $attendues) { $v.nom }
   }
   return , @($faites | Where-Object { $_ })
 }
@@ -456,7 +464,7 @@ function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
   }
   $attendues = [int](Read-Json ([IO.Path]::Combine($dossier, 'images.rgba.json'))).frames
   $final = [IO.Path]::Combine($C.Videos, $Video.nom + '.mp4')
-  if ([IO.File]::Exists($final) -and (Get-ImagesVideo $final) -eq $attendues) {
+  if (Test-VideoEntiere $final $attendues) {
     # Elle était bonne : ces disques n'ont pas le nombre d'images prévu par la liste.
     Write-CompteVideo $C $Video.nom $attendues
     Remove-DossierSur $Chemins.Racine "cinematiques-outils/travail/$($Video.nom)"
