@@ -103,9 +103,60 @@ function Invoke-Patient([scriptblock]$Geste) {
   }
 }
 
+# ---- Effacer ----
+# Règle : le launcher n'efface jamais un fichier qu'il n'a pas posé. Un joueur range parfois les siens dans nos dossiers.
+
+$script:ImageOuArchive = '\.(bin|img|iso|cue|ccd|sub|mdf|mds|chd|zip|7z|rar)$'
+$script:DossiersLauncher = 'noyau', 'images', 'titres', 'cinematiques', 'tests'
+$script:TypesLauncher = '.ps1', '.xaml', '.json', '.md', '.cmd', '.txt', '.py', '.png', '.jpg', '.ico', '.gz', '.toml', '.lock'
+# Ces fichiers prouvent qu'un dossier est à nous : ils partent en dernier, pour qu'une coupure pendant l'effacement se rattrape.
+$script:Preuves = '.setup-extraction-v1', 'distribution-index.json', 'empreintes.json', 'pose.json'
+
+# Rend ce qui ne vient pas du launcher dans un dossier de la racine qu'il efface.
+function Find-Etrangers([string]$Racine, [string]$Relatif) {
+  $dossier = Join-Sur $Racine $Relatif
+  if (![IO.Directory]::Exists($dossier)) { return }
+  # L'explorateur de Windows pose ces deux-là tout seul.
+  $noms = @([IO.Directory]::GetFileSystemEntries($dossier) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { 'desktop.ini', 'Thumbs.db' -notcontains $_ })
+  switch -Regex ($Relatif.Replace('\', '/')) {
+    '^disques$' {
+      $noms | Where-Object { $_ -ne 'files' }
+      $files = [IO.Path]::Combine($dossier, 'files')
+      if ([IO.Directory]::Exists($files)) { [IO.Directory]::GetFiles($files) | ForEach-Object { 'files/' + [IO.Path]::GetFileName($_) } | Where-Object { $_ -match $script:ImageOuArchive } }
+    }
+    # Le moteur y pose aussi ses propres fichiers de travail, d'où la preuve plutôt qu'une liste.
+    '^disques\.tmp$' { if ($noms -ccontains '.setup-extraction-v1') { $noms | Where-Object { $_ -match $script:ImageOuArchive } } else { $noms } }
+    '^disques-copie\.tmp$' { $noms | Where-Object { $_ -cnotmatch '^copie-cd[1-4]\.bin$' } }
+    '^launcher(\..+)?$' {
+      $noms | Where-Object { [IO.Directory]::Exists([IO.Path]::Combine($dossier, $_)) -and $script:DossiersLauncher -cnotcontains $_ }
+      foreach ($f in [IO.Directory]::GetFiles($dossier, '*', [IO.SearchOption]::AllDirectories)) {
+        $f = $f.Substring($dossier.Length + 1)
+        if ('desktop.ini', 'Thumbs.db' -notcontains [IO.Path]::GetFileName($f) -and $script:TypesLauncher -notcontains [IO.Path]::GetExtension($f)) { $f }
+      }
+    }
+    '^cinematiques-outils/(uv|python|paquets|seedvr2|travail/.+)$' { $noms | Where-Object { $_ -match $script:ImageOuArchive } }
+  }
+}
+
+function Stop-Etrangers([string]$Relatif, [object[]]$Noms) {
+  $liste = @($Noms | Select-Object -First 3) -join ', '
+  if ($Noms.Count -gt 3) { $liste += '...' }
+  Stop-Tache 'fichiers-a-toi' "Le dossier « $Relatif » du jeu contient quelque chose que le launcher n'a pas posé : $liste. Rien n'a été effacé." 'Range-le dans un autre dossier, hors du dossier du jeu, puis recommence.'
+}
+
+# À appeler aussi avant un long travail : autant le dire tout de suite.
+function Assert-Notre([string]$Racine, [string[]]$Relatifs) {
+  foreach ($r in $Relatifs) { $e = @(Find-Etrangers $Racine $r); if ($e.Count) { Stop-Etrangers $r $e } }
+}
+
 function Remove-DossierSur([string]$Racine, [string]$Relatif) {
   $chemin = Join-Sur $Racine $Relatif
-  Invoke-Patient { if ([IO.Directory]::Exists($chemin)) { Remove-Item -LiteralPath $chemin -Recurse -Force -ErrorAction Stop } }
+  Assert-Notre $Racine @($Relatif)
+  Invoke-Patient {
+    if (![IO.Directory]::Exists($chemin)) { return }
+    foreach ($e in [IO.Directory]::GetFileSystemEntries($chemin)) { if ($script:Preuves -cnotcontains [IO.Path]::GetFileName($e)) { Remove-Item -LiteralPath $e -Recurse -Force -ErrorAction Stop } }
+    Remove-Item -LiteralPath $chemin -Recurse -Force -ErrorAction Stop
+  }
 }
 
 function Assert-Espace([string]$Chemin, [long]$Octets) {

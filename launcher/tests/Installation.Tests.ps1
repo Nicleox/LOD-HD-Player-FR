@@ -69,13 +69,13 @@ Test 'OneDrive : 4 images copiées, données au moteur, copie effacée, originau
   $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   $images = @(New-Images ([IO.Path]::Combine($d, 'OneDrive - Test'))); $avant = @($images | ForEach-Object { Get-Empreinte $_ })
   # Reste d'une coupure.
-  New-Dossier "$($c.Racine)/disques-copie.tmp"; [IO.File]::WriteAllText("$($c.Racine)/disques-copie.tmp/cd1.bin", 'reste')
+  New-Dossier "$($c.Racine)/disques-copie.tmp"; [IO.File]::WriteAllText("$($c.Racine)/disques-copie.tmp/copie-cd1.bin", 'reste')
   # Relevé juste avant l'appel du moteur, pendant que les copies existent.
   $script:Vues = @(); $script:Copies = "$($c.Racine)/disques-copie.tmp"
-  function Get-CheminJava { $script:Vues += @(1..4 | ForEach-Object { $f = "$script:Copies/cd$_.bin"; if ([IO.File]::Exists($f)) { Get-Empreinte $f } }); return "$d/faux/java.exe" }
+  function Get-CheminJava { $script:Vues += @(1..4 | ForEach-Object { $f = "$script:Copies/copie-cd$_.bin"; if ([IO.File]::Exists($f)) { Get-Empreinte $f } }); return "$d/faux/java.exe" }
   Egal $true (Install-Tout $c @{ disques = $images }).installe
   Egal $avant $script:Vues; Egal $avant @($images | ForEach-Object { Get-Empreinte $_ })
-  Egal @(1..4 | ForEach-Object { [IO.Path]::Combine($c.Racine, 'disques-copie.tmp', "cd$_.bin") }) @(Get-ImagesRecues)
+  Egal @(1..4 | ForEach-Object { [IO.Path]::Combine($c.Racine, 'disques-copie.tmp', "copie-cd$_.bin") }) @(Get-ImagesRecues)
   Egal $false ([IO.Directory]::Exists("$($c.Racine)/disques-copie.tmp"))
   $p = @(Lire-Suivi "$d/s.jsonl" | Where-Object { $_.type -eq 'progres' -and $_.id -eq 'disques' -and $_.unite -eq 'octets' })[-1]; Egal 188160 $p.fait; Egal 188160 $p.total
 }
@@ -87,7 +87,7 @@ Test 'OneDrive : mélange, seules les images concernées sont copiées' {
   function Get-CheminJava { return "$d/faux/java.exe" }
   $n = New-Image ([IO.Path]::Combine($d, 'OneDrive', 'x.bin')) 'SCES23044'
   Egal $true (Install-Tout $c @{ disques = @($r.Images[0], $r.Images[1], $n, $r.Images[3]) }).installe
-  Egal @($r.Images[0], $r.Images[1], [IO.Path]::Combine($c.Racine, 'disques-copie.tmp', 'cd3.bin'), $r.Images[3]) @(Get-ImagesRecues)
+  Egal @($r.Images[0], $r.Images[1], [IO.Path]::Combine($c.Racine, 'disques-copie.tmp', 'copie-cd3.bin'), $r.Images[3]) @(Get-ImagesRecues)
 }
 Test 'OneDrive : moteur en échec, lecture coupée, copie abîmée, annulation : expliqué et nettoyé' {
   param($d)
@@ -223,4 +223,23 @@ Test 'Vérifier et réparer : modèles, Java, état, moteur, disques' {
   Set-Panne $d 'disques'; $x = Test-Installation $c @{ reparer = $false }; Egal 1 $x.problemes.Count; Egal $true (Test-DonneesDisques $c)
   $x = Test-Installation $c @{ reparer = $true }; Egal $false ([IO.Directory]::Exists($c.Disques)); Egal $null (Read-Json $c.Installation).disques; Egal $false (Get-EtatInstallation $c).installe
   Set-Panne $d ''; Egal $true (Install-Tout $c @{ disques = @($r.Images) }).installe
+}
+Test 'Installer : un fichier du joueur dans disques/ arrête tout, sans rien effacer' {
+  param($d)
+  . $script:SansAutres
+  $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
+  function Get-CheminJava { return "$d/faux/java.exe" }
+  foreach ($f in 'disques/CD1.bin', 'disques/files/CD1.bin', 'disques.tmp/CD1.bin', 'disques-copie.tmp/CD1.bin', 'disques/Mes jeux/a.txt') {
+    $x = "$($c.Racine)/$f"; New-Dossier ([IO.Path]::GetDirectoryName($x)); [IO.File]::WriteAllText($x, 'à moi')
+    $e = $null; try { [void](Install-Tout $c @{ disques = @($r.Images) }) } catch { $e = $_.Exception }
+    Egal 'fichiers-a-toi' $e.Data['code'] $f; Egal 'à moi' ([IO.File]::ReadAllText($x)) $f; Vrai ($e.Message.Contains($(if ($f -cmatch 'Mes jeux') { 'Mes jeux' } else { 'CD1.bin' }))) $e.Message
+    Egal 0 @(Get-Appels).Count 'avant de lire les disques'
+    Remove-Item -LiteralPath "$($c.Racine)/$($f.Split('/')[0])" -Recurse
+  }
+  # Ce que Windows pose tout seul ne bloque pas, ni les restes d'une coupure.
+  New-Dossier "$($c.Disques)/files/SECT"; [IO.File]::WriteAllText("$($c.Disques)/desktop.ini", ''); New-Dossier "$($c.Racine)/disques.tmp/isos"; [IO.File]::WriteAllText("$($c.Racine)/disques.tmp/.setup-extraction-v1", ''); [IO.File]::WriteAllText("$($c.Racine)/disques.tmp/debug.log", '')
+  Egal $true (Install-Tout $c @{ disques = @($r.Images) }).installe
+  # Réparer efface aussi disques/.
+  [IO.File]::WriteAllText("$($c.Disques)/CD1.bin", 'à moi'); Set-Panne $d 'disques'
+  Refuse 'fichiers-a-toi' { Test-Installation $c @{ reparer = $true } }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Disques)/CD1.bin")); Egal $true (Test-DonneesDisques $c)
 }

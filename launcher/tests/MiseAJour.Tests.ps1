@@ -256,7 +256,7 @@ function Couper-Partout([string]$Dossier, [scriptblock]$Preparer, [scriptblock]$
           if ($script:Compte -gt $script:Limite) { throw 'coupure' }
           if ($script:Compte -eq $script:Limite) {
             # À mi-chemin : ce qui n'est pas atomique laisse un reste.
-            if ('Copy-Dossier', 'Expand-Archive2' -ccontains $Nom) { New-Dossier $Arguments[1]; [IO.File]::WriteAllText([IO.Path]::Combine($Arguments[1], 'morceau'), '') }
+            if ('Copy-Dossier', 'Expand-Archive2' -ccontains $Nom) { New-Dossier $Arguments[1]; [IO.File]::WriteAllText([IO.Path]::Combine($Arguments[1], 'morceau.txt'), '') }
             if ($Nom -ceq 'Update-EtatGere') { [IO.File]::WriteAllText([IO.Path]::Combine($Arguments[0].Etat, 'gere.txt'), 'moitié') }
             if ($Nom -ceq 'Remove-DossierSur') { $x = [IO.Path]::Combine($Arguments[0], $Arguments[1]); if ([IO.Directory]::Exists($x)) { foreach ($f in @([IO.Directory]::GetFiles($x))) { [IO.File]::Delete($f) } } }
             throw 'coupure'

@@ -14,7 +14,7 @@ try {
   if (!$Racine) { Stop-Tache 'racine' 'Le dossier du jeu n''est pas indiqué.' }
   $chemins = Get-Chemins $Racine
 
-  # Arguments : c = chemins, d = demande, dossier = le champ dossier de la demande.
+  # Arguments : c = chemins, d = demande, dossier = le champ dossier de la demande, puis les chemins.
   $actions = @{
     'etat' = 'Get-EtatInstallation', 'c'; 'chercher-disques' = 'Find-Disques', 'dossier'; 'installer' = 'Install-Tout', 'cd'
     'regler' = 'Set-Reglages', 'cd'; 'jouer' = 'Start-Jeu', 'cd'; 'verifier' = 'Test-Installation', 'cd'
@@ -44,7 +44,7 @@ try {
   $resultat = switch ($forme) {
     'c' { @(& $fonction $chemins)[-1] }
     'cd' { @(& $fonction $chemins $contenu)[-1] }
-    'dossier' { @(& $fonction (Get-Champ $contenu 'dossier'))[-1] }
+    'dossier' { @(& $fonction (Get-Champ $contenu 'dossier') $chemins)[-1] }
   }
   # Le verrou d'abord : la fenêtre peut lancer la tâche suivante dès qu'elle lit la dernière ligne.
   if ($verrou) { $verrou.Dispose(); $verrou = $null }

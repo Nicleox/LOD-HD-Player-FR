@@ -256,7 +256,7 @@ function Copy-Images($Chemins, [object[]]$Images) {
   }
   foreach ($d in $Images) {
     if (!$d.copie) { $d.chemin; continue }
-    $copie = Join-Sur $Chemins.Racine "disques-copie.tmp/cd$($d.numero).bin"
+    $copie = Join-Sur $Chemins.Racine "disques-copie.tmp/copie-cd$($d.numero).bin"
     $echec = { Stop-Tache 'disque-copie' "Le disque $($d.numero) n'a pas pu être lu : $([IO.Path]::GetFileName($d.chemin))." $script:AideCloud }
     $flux = $null
     $sortie = $null
@@ -337,7 +337,7 @@ function Invoke-Extraction($Chemins, $Versions, [string[]]$Images) {
   Remove-DossierSur $Chemins.Racine 'disques'
   New-Dossier $Chemins.Disques
   Move-DossierSur $files $Chemins.Fichiers
-  Remove-DossierSur $Chemins.Racine 'disques.tmp'
+  Remove-Provisoire $Chemins 'disques.tmp'
 }
 
 # ---- Installation complète ----
@@ -391,7 +391,10 @@ function Install-Tout($Chemins, $Demande) {
   $avecRaccourci = [bool](Get-Champ $Demande 'raccourci' $false)
   Install-Composant $Chemins 'moteur' $c.moteur
   $images = @()
-  if (!(Test-DonneesDisques $Chemins)) { $images = @(Assert-Disques @(Get-Champ $Demande 'disques' @())) }
+  if (!(Test-DonneesDisques $Chemins)) {
+    $images = @(Assert-Disques @(Get-Champ $Demande 'disques' @()) $Chemins)
+    Assert-Notre $Chemins.Racine @('disques')
+  }
   $place = Get-EspaceNecessaire $Chemins $c $Demande $images
   if ($place) { Write-Suivi 'info' @{ texte = ('Place nécessaire sur ce disque : {0:N1} Go.' -f ($place / 1e9)) } }
   Assert-Espace $Chemins.Racine $place
