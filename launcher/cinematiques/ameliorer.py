@@ -3,6 +3,7 @@
   ameliorer.py controle                   vérifie que torch se sert de la carte graphique
   ameliorer.py plans DOSSIER              découpe images.rgba en plans, écrit video.json
   ameliorer.py plan DOSSIER N             agrandit le plan N, écrit NN.mkv et son avancement dans avancement.txt
+  ameliorer.py verifier DOSSIER           efface les plans déjà faits qui sont abîmés : ils seront refaits
   ameliorer.py assembler DOSSIER          réunit les plans dans video.mp4, écrit le nombre d'images dans video.mp4.json
 
 DOSSIER contient images.rgba et images.rgba.json, faits par legend.game.fmv.VideoExport. --outils est le dossier installé, avec paquets/, seedvr2/ et modeles/.
@@ -60,9 +61,9 @@ def ffmpeg(dossier, *arguments, sortie=None):
     return r.stdout.decode('utf-8', 'replace') if sortie else ''
 
 
-def compter(dossier, fichier):
-    """Le nombre d'images vraiment lisibles, pas celui que le fichier annonce."""
-    lignes = ffmpeg(dossier, '-i', fichier, '-map', '0:v', '-f', 'framemd5', '-', sortie=subprocess.PIPE).splitlines()
+def compter(dossier, fichier, strict=False):
+    """Le nombre d'images vraiment lisibles, pas celui que le fichier annonce. Strict : une image abîmée est une erreur, au lieu d'être rattrapée."""
+    lignes = ffmpeg(dossier, *(['-xerror', '-err_detect', 'explode'] if strict else []), '-i', fichier, '-map', '0:v', '-f', 'framemd5', '-', sortie=subprocess.PIPE).splitlines()
     return sum(1 for ligne in lignes if ligne and ligne[0] != '#')
 
 
@@ -218,6 +219,20 @@ def plan(outils, dossier, numero):
         (dossier / f).unlink()
 
 
+def verifier(dossier):
+    """Une coupure de courant peut laisser un plan du bon nom mais vide ou coupé."""
+    for numero, p in enumerate(lire(dossier / 'video.json')['plans']):
+        fichier = dossier / f'{numero:03}.mkv'
+        if not fichier.exists():
+            continue
+        try:
+            bon = compter(dossier, fichier.name, strict=True) == p['fin'] - p['debut']
+        except RuntimeError:
+            bon = False
+        if not bon:
+            fichier.unlink()
+
+
 def assembler(dossier):
     video = lire(dossier / 'video.json')
     (dossier / 'video.txt').write_text(''.join(f"file '{n:03}.mkv'\n" for n in range(len(video['plans']))), encoding='ascii')
@@ -272,7 +287,7 @@ def surveiller_parent(pid):
 def main():
     global PROGRAMME
     p = argparse.ArgumentParser()
-    p.add_argument('commande', choices=['controle', 'plans', 'plan', 'assembler'])
+    p.add_argument('commande', choices=['controle', 'plans', 'plan', 'verifier', 'assembler'])
     p.add_argument('dossier', nargs='?', type=Path)
     p.add_argument('numero', nargs='?', type=int)
     p.add_argument('--outils', type=Path, required=True)
@@ -292,6 +307,8 @@ def main():
         plans(dossier)
     elif a.commande == 'plan':
         plan(outils, dossier, a.numero)
+    elif a.commande == 'verifier':
+        verifier(dossier)
     else:
         assembler(dossier)
 

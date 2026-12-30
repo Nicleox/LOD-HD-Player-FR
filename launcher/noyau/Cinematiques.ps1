@@ -152,8 +152,69 @@ function Test-OutilsPrets($C) {
   return $true
 }
 
+function Get-U32Grand([byte[]]$Octets, [int]$Place) { return [BitConverter]::ToUInt32([byte[]]($Octets[$Place + 3], $Octets[$Place + 2], $Octets[$Place + 1], $Octets[$Place]), 0) }
+
+# Les boîtes d'un fichier MP4 entre deux positions. Une boîte qui dépasse trahit un fichier coupé.
+function Read-BoitesMp4($Flux, [long]$Debut, [long]$Fin) {
+  $o = New-Object byte[] 16
+  while ($Debut -lt $Fin) {
+    $Flux.Position = $Debut
+    if ($Flux.Read($o, 0, 16) -lt 8) { throw (New-Object IO.InvalidDataException) }
+    $tete = 8
+    $taille = [long](Get-U32Grand $o 0)
+    if ($taille -eq 1) { $tete = 16; $taille = [long](Get-U32Grand $o 8) * 4294967296 + (Get-U32Grand $o 12) }
+    if ($taille -lt $tete -or $Debut + $taille -gt $Fin) { throw (New-Object IO.InvalidDataException) }
+    @{ Type = [Text.Encoding]::ASCII.GetString($o, 4, 4); Debut = $Debut + $tete; Fin = $Debut + $taille }
+    $Debut += $taille
+  }
+}
+
+# Le nombre d'images d'une vidéo entière, ou 0 si elle est vide, coupée ou illisible. Ne lit que la table des matières : quelques millisecondes.
+function Get-ImagesVideo([string]$Fichier) {
+  $flux = $null
+  try {
+    $flux = New-Object IO.FileStream($Fichier, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+    $boites = @(Read-BoitesMp4 $flux 0 $flux.Length)
+    if (!@($boites | Where-Object { $_.Type -ceq 'mdat' }).Count) { return 0 }
+    # Une coupure de courant laisse parfois un fichier de la bonne taille, fini par des zéros.
+    $o = New-Object byte[] 64
+    [void]$flux.Seek(-64, [IO.SeekOrigin]::End)
+    [void]$flux.Read($o, 0, 64)
+    if (!@($o | Where-Object { $_ }).Count) { return 0 }
+    foreach ($nom in 'moov', 'trak', 'mdia', 'minf', 'stbl', 'stsz') {
+      $b = @($boites | Where-Object { $_.Type -ceq $nom })
+      if (!$b.Count) { return 0 }
+      if ($nom -cne 'stsz') { $boites = @(Read-BoitesMp4 $flux $b[0].Debut $b[0].Fin) }
+    }
+    $flux.Position = $b[0].Debut + 8
+    if ($flux.Read($o, 0, 4) -ne 4) { return 0 }
+    return [int](Get-U32Grand $o 0)
+  } catch { return 0 }
+  finally { if ($flux) { $flux.Dispose() } }
+}
+
+# images.json, à côté des vidéos, garde le nombre d'images lu sur les disques du joueur. Sans lui, le nombre prévu par la liste sert.
+function Read-ComptesVideos($C) {
+  $comptes = [ordered]@{}
+  $lu = Read-JsonTolerant ([IO.Path]::Combine($C.Videos, 'images.json'))
+  if ($lu) { foreach ($p in $lu.PSObject.Properties) { $comptes[$p.Name] = $p.Value } }
+  return $comptes
+}
+function Write-CompteVideo($C, [string]$Nom, [int]$Images) {
+  $comptes = Read-ComptesVideos $C
+  $comptes[$Nom] = $Images
+  Write-Json ([IO.Path]::Combine($C.Videos, 'images.json')) $comptes
+}
+
+# Une vidéo est faite si elle est entière et a toutes ses images.
 function Get-VideosFaites($C) {
-  return , @((Read-ListeCinematiques $C) | Where-Object { [IO.File]::Exists([IO.Path]::Combine($C.Videos, $_.nom + '.mp4')) } | ForEach-Object { $_.nom })
+  $comptes = Read-ComptesVideos $C
+  $faites = foreach ($v in (Read-ListeCinematiques $C)) {
+    $f = [IO.Path]::Combine($C.Videos, $v.nom + '.mp4')
+    $attendues = if ($comptes.Contains($v.nom)) { $comptes[$v.nom] } else { $v.images }
+    if ([IO.File]::Exists($f) -and (Get-ImagesVideo $f) -eq $attendues) { $v.nom }
+  }
+  return , @($faites | Where-Object { $_ })
 }
 
 function Get-PossibiliteCinematiques($Chemins, [int]$Delai) {
@@ -341,7 +402,7 @@ function Get-CommandeExport($Chemins, [string]$Nom) {
 }
 
 function Test-ImagesExportees([string]$Dossier) {
-  $infos = Read-Json ([IO.Path]::Combine($Dossier, 'images.rgba.json'))
+  $infos = Read-JsonTolerant ([IO.Path]::Combine($Dossier, 'images.rgba.json'))
   $f = New-Object IO.FileInfo([IO.Path]::Combine($Dossier, 'images.rgba'))
   return $infos -and $f.Exists -and $f.Length -eq [long]$infos.width * $infos.height * $infos.frames * 4
 }
@@ -393,13 +454,27 @@ function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
     $r = Invoke-Outil (Get-CommandeExport $Chemins $Video.nom) $dossier $journal
     if ($r.Code -or !(Test-ImagesExportees $dossier)) { throw (New-Object InvalidOperationException('La vidéo du disque n''a pas pu être lue.')) }
   }
+  $attendues = [int](Read-Json ([IO.Path]::Combine($dossier, 'images.rgba.json'))).frames
+  $final = [IO.Path]::Combine($C.Videos, $Video.nom + '.mp4')
+  if ([IO.File]::Exists($final) -and (Get-ImagesVideo $final) -eq $attendues) {
+    # Elle était bonne : ces disques n'ont pas le nombre d'images prévu par la liste.
+    Write-CompteVideo $C $Video.nom $attendues
+    Remove-DossierSur $Chemins.Racine "cinematiques-outils/travail/$($Video.nom)"
+    return
+  }
   $description = [IO.Path]::Combine($dossier, 'video.json')
-  if (![IO.File]::Exists($description)) {
+  $v = Read-JsonTolerant $description
+  if ((Get-Champ $v 'images') -ne $attendues -or !@(Get-Champ $v 'plans' | Where-Object { $_ }).Count) {
     $r = Invoke-Calcul $Chemins ((Get-CommandePython $C) + @('plans', $dossier, '--outils', $C.Outils, '--parent', [string]$PID)) $dossier $journal @{}
     if ($r.Code) { throw (New-Object InvalidOperationException('La vidéo n''a pas pu être découpée.')) }
   }
   $v = Read-Json $description
   $plans = @($v.plans)
+  if ([IO.Directory]::GetFiles($dossier, '???.mkv').Length) {
+    Write-Suivi 'info' @{ texte = 'Contrôle de ce qui est déjà fait.' }
+    $r = Invoke-Calcul $Chemins ((Get-CommandePython $C) + @('verifier', $dossier, '--outils', $C.Outils, '--parent', [string]$PID)) $dossier $journal @{}
+    if ($r.Code) { throw (New-Object InvalidOperationException('Les plans déjà faits n''ont pas pu être contrôlés.')) }
+  }
   # La liste donne des nombres prévus, pas forcément ceux de ces disques.
   $groupes = 0
   foreach ($p in $plans) { $groupes += Get-Groupes ($p.fin - $p.debut) }
@@ -413,10 +488,19 @@ function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
   $obtenues = Get-Champ (Read-Json ([IO.Path]::Combine($dossier, 'video.mp4.json'))) 'images'
   if ($obtenues -ne $v.images) { throw (New-Object InvalidOperationException("La vidéo finie a $obtenues images au lieu de $($v.images).")) }
   New-Dossier $C.Videos
-  $final = [IO.Path]::Combine($C.Videos, $Video.nom + '.mp4')
   $partiel = $final + '.partiel'
   if ([IO.File]::Exists($partiel)) { [IO.File]::Delete($partiel) }
   Invoke-Patient { [IO.File]::Move([IO.Path]::Combine($dossier, 'video.mp4'), $partiel) }
+  if ([IO.File]::Exists($final)) {
+    if (!(New-Object IO.FileInfo($final)).Length) { [IO.File]::Delete($final) }
+    else {
+      # Coupée, ou faite par le joueur : pas à nous d'en décider.
+      $garde = "$($Video.nom).avant-$([DateTime]::Now.ToString('yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture)).mp4"
+      Invoke-Patient { [IO.File]::Move($final, [IO.Path]::Combine($C.Videos, $garde)) }
+      Write-Suivi 'attention' @{ texte = "$($Video.titre) : la vidéo qui était là n'avait pas toutes ses images. Elle est gardée sous le nom $garde, dans etat\videos." }
+    }
+  }
+  Write-CompteVideo $C $Video.nom $attendues
   Invoke-Patient { [IO.File]::Move($partiel, $final) }
   Remove-DossierSur $Chemins.Racine "cinematiques-outils/travail/$($Video.nom)"
 }

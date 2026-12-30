@@ -165,6 +165,21 @@ class Traitement(unittest.TestCase):
         self.lancer('plan', self.dossier, 0)
         self.assertEqual(len(self.couleurs('000.mkv')), 20)
 
+    def test_les_plans_abimes_sont_enleves_les_bons_restent(self):
+        self.lancer('plans', self.dossier)
+        self.lancer('verifier', self.dossier)
+        self.lancer('plan', self.dossier, 0)
+        self.lancer('plan', self.dossier, 1)
+        bons = [(self.dossier / f'{n:03}.mkv').read_bytes() for n in range(2)]
+        self.lancer('verifier', self.dossier)
+        self.assertEqual([(self.dossier / f'{n:03}.mkv').read_bytes() for n in range(2)], bons)
+        milieu = len(bons[0]) // 2
+        # Vide, coupé, rempli de zéros, abîmé au milieu, ou le plan d'un autre
+        for abime in b'', bons[0][:milieu], bytes(len(bons[0])), bons[0][:milieu] + bytes(400) + bons[0][milieu + 400:], bons[1]:
+            (self.dossier / '000.mkv').write_bytes(abime)
+            self.lancer('verifier', self.dossier)
+            self.assertEqual([(self.dossier / f'{n:03}.mkv').exists() for n in range(2)], [False, True])
+
     def test_seul_le_ffmpeg_du_paquet_installe_est_accepte(self):
         """Ni celui du PATH, ni celui que désigne la variable d'imageio_ffmpeg."""
         self.programme.unlink()
