@@ -180,7 +180,7 @@ public class ScriptPatcher {
           applied++;
         } catch(final Exception error) {
           // These patches are written for the US scripts. Leave the translated script as it is if one doesn't fit.
-          if(TRANSLATED && patch.type == PatchType.DIFF) {
+          if(patch.type == PatchType.DIFF && (ChineseDiscs.enabled() || FrenchDiscs.enabled() && error instanceof RelocatingPatcher.DoesNotFitException)) {
             LOGGER.warn("Skipped script patch %s: %s", patch.patchFile, error.getMessage());
             skipped++;
             changed = true;
@@ -332,6 +332,11 @@ public class ScriptPatcher {
         patchConfig = loadCsvFile(configPath);
       } catch(final CsvException | IOException err) {
         LOGGER.error("Patch config error for config: %s", configPath);
+
+        // Without its config a patch may not fit, and would be skipped
+        if(FrenchDiscs.enabled()) {
+          throw new RuntimeException("Can't read " + configPath, err);
+        }
       }
     }
 

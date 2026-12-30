@@ -24,6 +24,13 @@ import java.util.stream.IntStream;
 final class RelocatingPatcher {
   private RelocatingPatcher() { }
 
+  /** The patch is fine, but this script isn't enough like the one it was written for */
+  static final class DoesNotFitException extends IOException {
+    private DoesNotFitException(final String message) {
+      super(message);
+    }
+  }
+
   private static final Pattern HUNK = Pattern.compile("^@@ -(\\d+)(?:,(\\d+))? \\+\\d+(?:,(\\d+))? @@.*");
   private static final Pattern LABEL = Pattern.compile("\\b(?:LABEL|JMP|PTR|ENTRYPOINT|INLINE)_\\w+");
 
@@ -77,11 +84,11 @@ final class RelocatingPatcher {
     place(source, hunks, addsToEnd, new int[hunks.size()], 0, 0, new HashMap<>(), placements, furthest);
 
     if(placements.isEmpty()) {
-      throw new IOException("section " + (furthest[0] + 1) + " doesn't fit");
+      throw new DoesNotFitException("section " + (furthest[0] + 1) + " doesn't fit");
     }
 
     if(placements.size() > 1) {
-      throw new IOException("fits in more than one place");
+      throw new DoesNotFitException("fits in more than one place");
     }
 
     final int[] positions = placements.getFirst().positions;
@@ -124,7 +131,7 @@ final class RelocatingPatcher {
     for(final String label : added) {
       final String paired = labels.get(label);
       if(paired == null ? source.contains(label + ':') : Collections.frequency(out, paired + ':') > 1) {
-        throw new IOException("label " + label + " already exists");
+        throw new DoesNotFitException("label " + label + " already exists");
       }
     }
 
@@ -341,7 +348,7 @@ final class RelocatingPatcher {
       final String paired = labels.get(label);
 
       if(paired == null && moved && !added.contains(label)) {
-        throw new IOException("can't tell which label " + label + " is");
+        throw new DoesNotFitException("can't tell which label " + label + " is");
       }
 
       matcher.appendReplacement(out, Matcher.quoteReplacement(paired == null ? label : paired));
