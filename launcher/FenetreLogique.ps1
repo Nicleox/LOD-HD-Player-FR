@@ -41,6 +41,9 @@ $script:TitresTaches = @{
 
 # ---- Textes ----
 
+# Hauteur du titre dessiné de l'accueil : dans une fenêtre basse il rétrécit, pour que Jouer et les réglages restent en vue.
+function Get-HauteurTitre([double]$Fenetre) { return [Math]::Max(72, [Math]::Min(150, $Fenetre - 440)) }
+
 function Format-Nombre([double]$Valeur, [int]$Decimales = 0) { return $Valeur.ToString('F' + $Decimales, [Globalization.CultureInfo]::InvariantCulture).Replace('.', ',') }
 
 # 2 190 plutôt que 2190.

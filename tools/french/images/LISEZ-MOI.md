@@ -1,5 +1,7 @@
 # Images du launcher
 
 - `launcher/images/icone.ico` et `icone.png` : tête de dragon tracée par `icone.py` (Pillow). Pour les refaire : `python3 tools/french/images/icone.py launcher/images`.
-- `launcher/images/fond.jpg` : paysage et dragon originaux, générés avec un modèle d'images d'OpenAI (gpt-image-2) à partir d'une description écrite pour ce projet, puis enregistrés en JPEG. Aucune image du jeu ni d'une autre œuvre n'a servi de modèle. La description demandait un dragon inventé (longues cornes en croissant, queue en éventail, lignes turquoise sur les ailes), sans personnage, texte ni logo.
+- `launcher/images/fond.jpg` : illustration originale, générée avec un modèle d'images d'OpenAI (gpt-image-2) à partir d'une description écrite pour ce projet, puis enregistrée en JPEG. Aucune image du jeu ni d'une autre œuvre n'a servi de modèle. La description demandait un chevalier-dragon inventé et anonyme (casque fermé à cornes, ailes de braise, vu de dos), une lune gravée, un arbre géant et des îles flottantes, sans texte ni logo.
+- Le titre de l'accueil (`TitreHaut` et `TitreBas` dans `launcher/Style.xaml`) : tracé par `titre.py` avec la police libre [Cinzel](https://github.com/NDISCOVER/Cinzel) (SIL Open Font License 1.1), qui n'est pas incluse. Ce n'est pas le logo du jeu.
+- Les pierres des réglages (style `Esprit`) et les cadres sont dessinés pour ce launcher, sans image. Une couleur par partie : feu, eau, vent, foudre, lumière et terre.
 - Les pictogrammes de `launcher/Style.xaml` sont dessinés à la main pour ce launcher.

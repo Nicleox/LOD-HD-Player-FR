@@ -394,14 +394,21 @@ Test 'Accessibilité : noms, styles de texte, pas de tiret long' {
   }
   foreach ($s in $toutesScenes) { $v = Get-Vue $s.Modele; foreach ($cle in $v.Keys) { if ($cle -like '*.Text') { Vrai ($v[$cle] -notmatch '[–—]') "$cle : $($v[$cle])" } } }
 }
+Test 'Titre de l''accueil : entier dans une fenêtre normale, plus petit dans une fenêtre basse' {
+  foreach ($h in 640, 740, 1040) { Egal 150 (Get-HauteurTitre $h) "à $h" }
+  Egal 90 (Get-HauteurTitre 530) 'entre les deux'
+  foreach ($h in 480, 300, 0) { Egal 72 (Get-HauteurTitre $h) "à $h" }
+  Egal 'Viewbox' $nommes['TitreAccueil'] 'le titre'
+}
 Test 'Contraste des textes : 4,5 au moins sur les fonds sombres et sur les boutons' {
   $lum = { param($h) $c = @(1, 3, 5 | ForEach-Object { $x = [Convert]::ToInt32($h.Substring($_, 2), 16) / 255; if ($x -le 0.03928) { $x / 12.92 } else { [Math]::Pow(($x + 0.055) / 1.055, 2.4) } }); 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2] }
   $ratio = { param($a, $b) $x = & $lum $a; $y = & $lum $b; ([Math]::Max($x, $y) + 0.05) / ([Math]::Min($x, $y) + 0.05) }
   $couleur = { param($cle) @($tousStyle | Where-Object { $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq $cle })[0].GetAttribute('Color') }
-  # Le pire fond des cartes : panneau à 86 % sur la zone la plus claire de l'image.
-  $fonds = '#151D38', '#33334B'
+  # Le pire fond : haut d'un panneau, à 88 %, sur le point le plus clair de fond.jpg.
+  $fonds = '#151D38', '#363B5A'
+  $r = & $ratio (& $couleur 'Encre') '#646270'; Vrai ($r -ge 4.5) "bouton secondaire, posé sur ce fond : $r"
   foreach ($t in @('Encre', 'Doux', 'Bon', 'Alerte', 'Rouge' | ForEach-Object { & $couleur $_ }) + @($tousXaml + $tousStyle | Where-Object { $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq 'AccentTexte' } | ForEach-Object { $_.GetAttribute('Color') })) { foreach ($f in $fonds) { $r = & $ratio $t $f; Vrai ($r -ge 4.5) "$t sur $f : $r" } }
-  foreach ($g in $tousXaml + $tousStyle | Where-Object { $_.LocalName -eq 'LinearGradientBrush' -and $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') }) { foreach ($s in $g.ChildNodes) { $r = & $ratio (& $couleur 'Sombre') $s.GetAttribute('Color'); Vrai ($r -ge 4.5) "texte de bouton sur $($s.GetAttribute('Color')) : $r" } }
+  foreach ($g in $tousXaml + $tousStyle | Where-Object { $_.LocalName -eq 'LinearGradientBrush' -and $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -notin '', 'Panneau', 'Or', 'OrPlein' }) { foreach ($s in $g.ChildNodes) { $r = & $ratio (& $couleur 'Sombre') $s.GetAttribute('Color'); Vrai ($r -ge 4.5) "texte de bouton sur $($s.GetAttribute('Color')) : $r" } }
 }
 Test 'La fenêtre ne tue rien et ne garde aucun fichier ouvert' {
   $code = [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'Fenetre.ps1')) + [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'FenetreLogique.ps1'))

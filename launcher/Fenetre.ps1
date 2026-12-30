@@ -49,6 +49,7 @@ function New-Fenetre {
   $fond = New-Object Windows.Media.ImageBrush (Read-Image 'fond.jpg')
   $fond.Stretch = 'UniformToFill'; $fond.AlignmentX = 'Right'; $fond.AlignmentY = 'Center'
   $script:F.FindName('Fond').Background = $fond
+  $script:R.Add_SizeChanged({ param($qui, $e) $script:F.FindName('TitreAccueil').MaxHeight = Get-HauteurTitre $e.NewSize.Height })
   $script:F.FindName('Blason').Source = Read-Image 'icone.png'
   $flux = New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes([IO.Path]::Combine($PSScriptRoot, 'images', 'icone.ico')))
   $icone = [Windows.Media.Imaging.BitmapFrame]::Create($flux, 'None', 'OnLoad'); $icone.Freeze(); $script:F.Icon = $icone
@@ -224,7 +225,8 @@ if ($Capture) {
       $script:R.UpdateLayout()
       [void]$script:R.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::ContextIdle, [Action] { })
     }
-    if ($scene.Bas) { foreach ($p in (Get-Element 'Pages').Children) { foreach ($z in @($p) + @(if ($p -is [Windows.Controls.Panel]) { $p.Children })) { if ($z -is [Windows.Controls.ScrollViewer]) { $z.ScrollToEnd() } } }; $script:R.UpdateLayout() }
+    foreach ($p in (Get-Element 'Pages').Children) { foreach ($z in @($p) + @(if ($p -is [Windows.Controls.Panel]) { $p.Children })) { if ($z -is [Windows.Controls.ScrollViewer]) { if ($scene.Bas) { $z.ScrollToEnd() } else { $z.ScrollToTop() } } } }
+    $script:R.UpdateLayout()
     $image = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]($scene.Largeur * $scene.Echelle), [int]($scene.Hauteur * $scene.Echelle), (96 * $scene.Echelle), (96 * $scene.Echelle), [Windows.Media.PixelFormats]::Pbgra32)
     $image.Render($script:R)
     $png = New-Object Windows.Media.Imaging.PngBitmapEncoder
