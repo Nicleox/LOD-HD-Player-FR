@@ -91,7 +91,7 @@ Test 'Disques : des images rangées dans un dossier que le launcher gère sont r
     Vrai ($x.texte.Contains("disque 1") -and $x.texte.Contains("« $n »") -and $x.texte.Contains('Déplace') -and $x.texte.Contains('C:\Jeux\Disques')) $x.texte
   }
   # Ailleurs dans le dossier du jeu, ou dans un dossier au nom voisin, rien n'est effacé.
-  foreach ($n in 'LOD/Mes disques/x.bin', 'LOD/x.bin', 'LOD/disques2/x.bin', 'LOD2/disques/x.bin') { Egal 1 (Get-Disque (New-Image "$d/$n" 'SCES03044') $c).numero $n }
+  foreach ($n in 'LOD/Mes disques/x.bin', 'LOD/x.bin', 'LOD/launcher.bin', 'LOD/disques2/x.bin', 'LOD2/disques/x.bin') { Egal 1 (Get-Disque (New-Image "$d/$n" 'SCES03044') $c).numero $n }
   # Un chemin tordu, et un lien qui mène au dossier.
   Egal 0 (Get-Disque "$d/LOD/../LOD/Mes disques/../Disques/a moi/CD1.bin" $c).numero
   $lien = [IO.Path]::Combine($d, 'raccourci'); $sorte = if ([IO.Path]::DirectorySeparatorChar -eq '/') { 'SymbolicLink' } else { 'Junction' }

@@ -130,7 +130,7 @@ Test 'Reprise : la fenêtre ne touche pas aux images, une tâche les relit seule
   $vue = Read-Reprise $c; Egal $loin @($vue.disques)
   foreach ($nom in 'Read-Reprise', 'New-Modele', 'Set-Etat', 'Get-Vue') { Vrai ((Get-Command $nom).ScriptBlock.ToString() -notmatch 'IO\.File\]::|IO\.Directory\]::|Test-Path|Get-Item') $nom }
   # Installé : aucune tâche ne les relit.
-  $m = New-Modele; $m.DerniereDemande = $vue; Egal @('tache chercher-maj') (Types (Finir $m (Add-Tache $m 'etat') $finOk)); Egal $null $m.Reprise
+  $m = New-Modele; $m.DerniereDemande = $vue; Egal @('tache chercher-maj') (Types (Finir $m (Add-Tache $m 'etat') $finOk)); Egal $null $m.Reprise; Egal @() (Types (Finir $m (Add-Relecture $m) $finOk)) 'relecture'
   # Incomplet : une tâche discrète, et le choix d'un dossier reste possible pendant qu'elle attend le réseau.
   $m = New-Modele; $m.DerniereDemande = $vue; $e = Finir $m (Add-Tache $m 'etat') "{`"type`":`"fin`",`"ok`":true,`"resultat`":$etatVideJson}"
   Egal @('tache chercher-reprise') (Types $e); Egal $loin @($e.Valeur.Demande.disques); Egal 'disques' $m.Page; Egal $null (Get-Travail $m)
