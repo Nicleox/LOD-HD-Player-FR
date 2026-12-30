@@ -27,10 +27,15 @@ function New-Monde([string]$Dossier, [string]$De = '1.0', [string]$A = '2.0', [s
 }
 function Set-Json($Serveur, [string]$Chemin, $Objet) { $Serveur.Etat.Fichiers[$Chemin] = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $Objet -Depth 9)) }
 function Set-Publiees($Serveur, $Pub) { Set-Json $Serveur '/versions.json' $Pub }
-function Poser($Chemins, [string]$Relatif) { $d = Join-Sur $Chemins.Racine $Relatif; New-Dossier $d; [IO.File]::WriteAllText([IO.Path]::Combine($d, 'complet'), 'oui') }
+function Poser($Chemins, [string]$Relatif) {
+  $d = Join-Sur $Chemins.Racine $Relatif; New-Dossier $d; [IO.File]::WriteAllText([IO.Path]::Combine($d, 'complet'), 'oui')
+  # Comme Install-Composant : le nom de la version et la liste de ses fichiers.
+  if ($Relatif -cmatch '^(java|severed|hd|moteur)/(.+)$') { Write-Pose $d $Matches[1] $Matches[2]; Write-Empreintes $d }
+}
 function Ecrire-Partie($Chemins, [string]$Nom, [string]$Texte) { $f = Join-Sur $Chemins.Etat "saves/$Nom"; New-Dossier ([IO.Path]::GetDirectoryName($f)); [IO.File]::WriteAllText($f, $Texte) }
 function Lire-Partie($Chemins, [string]$Nom) { return [IO.File]::ReadAllText((Join-Sur $Chemins.Etat "saves/$Nom")) }
 function Get-Noms([string]$Dossier) { return @(Get-ChildItem -LiteralPath $Dossier -ErrorAction SilentlyContinue | ForEach-Object Name | Sort-Object) }
+function Get-Dossiers([string]$Dossier) { return @(Get-ChildItem -LiteralPath $Dossier -Directory | ForEach-Object Name | Sort-Object) }
 function Avec-Monde([string]$Dossier, [scriptblock]$Corps) {
   # Doublures du lot A, avec les signatures du contrat.
   function Install-Composant($Chemins, $Id, $Composant) { [void](Receive-Fichier $Chemins $Composant $Id); Poser $Chemins "$Id/$($Composant.version)" }
@@ -98,7 +103,7 @@ Test 'Mettre à jour : tout l''ensemble passe, l''ancien reste à côté, les pa
     Controle-Ensemble $c '2.0' 'h2'; Egal @('1.0', '2.0') (Get-Noms $c.Moteur); Egal @('h1', 'h2') (Get-Noms $c.Hd)
     Egal (Get-ShaOctets $m.S.Etat.Fichiers['/versions.json']) (Get-Empreinte $c.Versions) 'versions.json publié'
     Egal '1.0' (Read-Json (Join-Sur $c.Racine 'launcher.precedent/versions.json')).version
-    $p = (Read-Json $c.Installation).precedent; Egal '1.0' $p.moteur; Egal 'h1' $p.hd; Egal @($p.sauvegarde) @(Get-Noms $c.Sauvegardes); Egal 'partie 1' ([IO.File]::ReadAllText((Join-Sur $c.Sauvegardes "$($p.sauvegarde)/Campagne/un.dsav")))
+    $p = (Read-Json $c.Installation).precedent; Egal '1.0' $p.moteur; Egal 'h1' $p.hd; Egal @($p.sauvegarde) @(Get-Dossiers $c.Sauvegardes); Egal 'partie 1' ([IO.File]::ReadAllText((Join-Sur $c.Sauvegardes "$($p.sauvegarde)/Campagne/un.dsav")))
     foreach ($n in 'launcher.nouveau', 'launcher.ancien', 'launcher.tmp') { Vrai (![IO.Directory]::Exists((Join-Sur $c.Racine $n))) $n }
     Vrai (![IO.File]::Exists((Join-Sur $c.Racine 'mise-a-jour.json'))) 'journal effacé'; Vrai (@(Get-Noms $c.Telechargements) -cnotcontains 'moteur-2.0.zip') 'archive effacée'
     $r = Update-Composants $c $tout; Egal $false $r.relancer 'rien de neuf'
@@ -142,12 +147,12 @@ Test 'Mettre à jour : une annulation pendant la bascule est ignorée, avant ell
 Test 'Mettre à jour : un échec pendant la bascule remet l''ancienne version' {
   param($d)
   Avec-Monde $d { param($m, $c)
-    $vrai = ${function:Update-EtatGere}; $f = Join-Sur $c.Racine 'launcher.precedent'; New-Dossier $f; [IO.File]::WriteAllText([IO.Path]::Combine($f, 'encore'), '')
+    $vrai = ${function:Update-EtatGere}; $f = Join-Sur $c.Racine 'launcher.precedent'; New-Dossier $f; [IO.File]::WriteAllText([IO.Path]::Combine($f, 'encore.txt'), '')
     function Update-EtatGere($Chemins, $VersionHd, $VersionMoteur) { if ($VersionMoteur -ceq '2.0') { throw 'disque plein' }; & $vrai $Chemins $VersionHd $VersionMoteur }
     $saves = [IO.Path]::Combine($c.Etat, 'saves'); $parties = Get-Contenu $saves
     $texte = ''; try { [void](Update-Composants $c $tout) } catch { $texte = $_.Exception.Message }; Egal 'disque plein' $texte; Egal $parties (Get-Contenu $saves) 'parties'
     Controle-Ensemble $c '1.0' 'h1'; Vrai (![IO.File]::Exists((Join-Sur $c.Racine 'mise-a-jour.json'))) 'journal'; Vrai (![IO.Directory]::Exists((Join-Sur $c.Racine 'launcher.nouveau'))) 'restes'
-    Vrai ([IO.File]::Exists([IO.Path]::Combine($f, 'encore'))) 'le launcher d''avant encore est toujours là'
+    Vrai ([IO.File]::Exists([IO.Path]::Combine($f, 'encore.txt'))) 'le launcher d''avant encore est toujours là'
   }
 }
 Test 'Revenir : un échec pendant la bascule garde la version actuelle et les parties' {
@@ -189,7 +194,7 @@ Test 'Sauvegardes : les dix dernières, et jamais de copie en double' {
   Avec-Monde $d { param($m, $c)
     foreach ($i in 1..12) { New-Dossier (Join-Sur $c.Sauvegardes ('2026-01-{0:00}_10-00-00' -f $i)) }; New-Dossier (Join-Sur $c.Sauvegardes 'à moi')
     $i = Read-Json $c.Installation; $i.precedent = @{ moteur = '0'; hd = 'h0'; sauvegarde = '2026-01-01_10-00-00' }; Write-Json $c.Installation $i
-    $n = Save-Parties $c; $l = @(Get-Noms $c.Sauvegardes); Egal 12 $l.Count; Vrai ($l -ccontains $n -and $l -ccontains 'à moi' -and $l -ccontains '2026-01-01_10-00-00' -and $l -cnotcontains '2026-01-03_10-00-00' -and $l -ccontains '2026-01-04_10-00-00') "$l"
+    $n = Save-Parties $c; $l = @(Get-Dossiers $c.Sauvegardes); Egal 12 $l.Count; Vrai ($l -ccontains $n -and $l -ccontains 'à moi' -and $l -ccontains '2026-01-01_10-00-00' -and $l -cnotcontains '2026-01-03_10-00-00' -and $l -ccontains '2026-01-04_10-00-00') "$l"
     Egal $n (Save-Parties $c); Ecrire-Partie $c 'Campagne/un.dsav' 'plus loin'; $n2 = Save-Parties $c; Vrai ($n2 -cne $n) 'nouvelle copie'
     Remove-DossierSur $c.Etat 'saves'; Egal $null (Save-Parties $c)
   }
@@ -203,7 +208,7 @@ Test 'Revenir : ancienne version, parties inchangées, et la copie d''avant la m
     $r = Restore-Precedent $c; Egal $true $r.relancer; Controle-Ensemble $c '1.0' 'h1'; Egal $null (Read-Json $c.Installation).precedent
     Egal $jouees (Get-Contenu ([IO.Path]::Combine($c.Etat, 'saves'))) 'parties inchangées'; Egal 'partie 1' ([IO.File]::ReadAllText((Join-Sur $c.Sauvegardes "$avant/Campagne/un.dsav")))
     $t = @(Get-Infos $d)[-1]; Vrai ($t.StartsWith('Tes parties sont inchangées.') -and $t.EndsWith("sauvegardes\$avant.")) $t
-    $l = @(Get-Noms $c.Sauvegardes); Egal 2 $l.Count; Egal 'partie 1, bien plus loin' ([IO.File]::ReadAllText((Join-Sur $c.Sauvegardes "$($l[1])/Campagne/un.dsav")))
+    $l = @(Get-Dossiers $c.Sauvegardes); Egal 2 $l.Count; Egal 'partie 1, bien plus loin' ([IO.File]::ReadAllText((Join-Sur $c.Sauvegardes "$($l[1])/Campagne/un.dsav")))
     Vrai (![IO.Directory]::Exists((Join-Sur $c.Racine 'launcher.precedent'))) 'plus de précédent'
     # Et on peut remettre la nouvelle sans tout reprendre.
     $m.S.Etat.Demandes.Clear(); [void](Update-Composants $c $tout); Controle-Ensemble $c '2.0' 'h2'; Egal 0 @($m.S.Etat.Demandes | Where-Object { $_ -like '/hd.zip*' }).Count
@@ -324,4 +329,52 @@ Test 'Retour coupé à chaque étape : rien n''est perdu' {
     Controle-Ensemble $c '1.0' 'h1'
   }
   Vrai ($n -ge 10) "seulement $n coupures"
+}
+Test 'Ménage des versions : un dossier ou un fichier du joueur reste, une vieille version part' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    # Un dossier à lui, une copie d'une de nos versions, et un fichier glissé dans une version qui va partir.
+    foreach ($n in 'hd/Perso', 'java/mes trucs') { New-Dossier (Join-Sur $c.Racine $n); [IO.File]::WriteAllText((Join-Sur $c.Racine "$n/a.txt"), 'à moi') }
+    Copy-Dossier (Join-Sur $c.Hd 'h1') (Join-Sur $c.Hd 'copie de h1'); [IO.File]::WriteAllText((Join-Sur $c.Moteur '1.0/note.txt'), 'à moi')
+    # Une version quittée après un retour, et le reste d'une installation coupée : à nous, donc effacés.
+    Poser $c 'moteur/0.7'; New-Dossier (Join-Sur $c.Hd 'h0.tmp'); Write-Pose (Join-Sur $c.Hd 'h0.tmp') 'hd' 'h0'
+    # Posée avant que les versions portent leur nom : installation.json la connaît.
+    [IO.File]::Delete((Join-Sur $c.Java 'j1/pose.json')); Poser $c 'severed/s0'; [IO.File]::Delete((Join-Sur $c.Racine 'severed/s0/pose.json'))
+    $i = Read-Json $c.Installation; $i.precedent = @{ moteur = '0.7'; hd = 'h0'; java = 'j1'; severed = 's0'; sauvegarde = $null }; Write-Json $c.Installation $i
+    [void](Update-Composants $c $tout); Controle-Ensemble $c '2.0' 'h2'
+    Egal @('copie de h1', 'h1', 'h2', 'Perso') @(Get-Noms $c.Hd); Egal @('1.0', '2.0') @(Get-Noms $c.Moteur); Egal @('j1', 'mes trucs') @(Get-Noms $c.Java); Egal @('s1') @(Get-Noms (Join-Sur $c.Racine 'severed'))
+    Egal 'à moi' ([IO.File]::ReadAllText((Join-Sur $c.Hd 'Perso/a.txt')))
+    # Plus tard, la version 1.0 sort, mais elle contient sa note.
+    $zip = New-ZipMoteur '3.0' 'h2'; $m.S.Etat.Fichiers['/moteur.zip'] = $zip; $m.Pub.version = '3.0'; $k = $m.Pub.composants.moteur; $k.version = '3.0'; $k.nom = 'moteur-3.0.zip'; $k.octets = $zip.Length; $k.sha256 = Get-ShaOctets $zip; Set-Publiees $m.S $m.Pub
+    [void](Update-Composants $c $tout); Egal @('1.0', '2.0', '3.0') @(Get-Noms $c.Moteur); Egal @('copie de h1', 'h2', 'Perso') @(Get-Noms $c.Hd)
+    Egal 1 @(Lire-Suivi ([IO.Path]::Combine($d, 's.jsonl')) | Where-Object { $_.type -eq 'attention' -and $_.texte.Contains('moteur/1.0') -and $_.texte.Contains('note.txt') }).Count
+  }
+}
+Test 'Mettre à jour, revenir : un fichier du joueur dans un launcher à effacer arrête tout avant de commencer' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    foreach ($f in 'launcher.precedent/photo.bmp', 'launcher.nouveau/Mes jeux/a.txt') {
+      $x = Join-Sur $c.Racine $f; New-Dossier ([IO.Path]::GetDirectoryName($x)); [IO.File]::WriteAllText($x, 'à moi')
+      Refuse 'fichiers-a-toi' { Update-Composants $c $tout }; Controle-Ensemble $c '1.0' 'h1'; Egal 'à moi' ([IO.File]::ReadAllText($x)); Egal @('1.0') @(Get-Noms $c.Moteur)
+      Remove-Item -LiteralPath (Join-Sur $c.Racine $f.Split('/')[0]) -Recurse
+    }
+    [void](Update-Composants $c $tout)
+    # Revenir efface le launcher quitté.
+    [IO.File]::WriteAllText((Join-Sur $c.Launcher 'photo.bmp'), 'à moi'); Refuse 'fichiers-a-toi' { Restore-Precedent $c }; Controle-Ensemble $c '2.0' 'h2'; [IO.File]::Delete((Join-Sur $c.Launcher 'photo.bmp'))
+    [void](Restore-Precedent $c); Controle-Ensemble $c '1.0' 'h1'
+  }
+}
+Test 'Sauvegardes : ce que le joueur ajoute dans ce dossier reste' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    $s = $c.Sauvegardes; New-Dossier (Join-Sur $s 'en-cours'); [IO.File]::WriteAllText((Join-Sur $s 'en-cours/a.dsav'), 'à moi')
+    # Nos copies, les plus vieilles : une intacte, une où il a ajouté une partie, une qu'il a faite lui-même.
+    $une = Save-Parties $c; Ecrire-Partie $c 'Campagne/un.dsav' 'plus loin'; $deux = Save-Parties $c; Ecrire-Partie $c 'Campagne/un.dsav' 'encore plus loin'
+    [IO.File]::WriteAllText((Join-Sur $s "$deux/ajoutee.dsav"), 'à moi'); New-Dossier (Join-Sur $s '2020-01-01_10-00-00'); [IO.File]::WriteAllText((Join-Sur $s '2020-01-01_10-00-00/a.dsav'), 'à moi')
+    New-Dossier (Join-Sur $s '2020-01-01_10-00-00.tmp')
+    foreach ($i in 1..10) { New-Dossier (Join-Sur $s ('2099-01-{0:00}_10-00-00' -f $i)) }
+    [void](Save-Parties $c); $l = @(Get-Noms $s)
+    foreach ($n in 'en-cours', $deux, '2020-01-01_10-00-00') { Vrai ($l -ccontains $n) "$n gardé : $l" }
+    foreach ($n in $une, '2020-01-01_10-00-00.tmp') { Vrai ($l -cnotcontains $n) "$n effacé : $l" }
+  }
 }

@@ -143,9 +143,12 @@ function Get-Contenu([string]$Dossier) {
   return (@($racine.GetFiles('*', [IO.SearchOption]::AllDirectories) | ForEach-Object { $_.FullName.Substring($debut) + '|' + (Get-Empreinte $_.FullName) } | Sort-Object) -join "`n")
 }
 
+$script:NomCopie = '^\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d(_\d+)?'
+function Get-EmpreinteCopie($Chemins, [string]$Nom) { return Get-EmpreinteOctets ($script:Utf8.GetBytes((Get-Contenu ([IO.Path]::Combine($Chemins.Sauvegardes, $Nom))))) }
+
 function Get-Copies($Chemins) {
   if (![IO.Directory]::Exists($Chemins.Sauvegardes)) { return }
-  return @([IO.Directory]::GetDirectories($Chemins.Sauvegardes) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $_ -cmatch '^\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d(_\d+)?$' } | Sort-Object -Descending)
+  return @([IO.Directory]::GetDirectories($Chemins.Sauvegardes) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $_ -cmatch "$script:NomCopie$" } | Sort-Object -Descending)
 }
 
 # Copie etat/saves dans sauvegardes/<date>. Rend le nom de la copie, ou $null s'il n'y a pas encore de partie.
@@ -159,14 +162,27 @@ function Save-Parties($Chemins) {
   $nom = $date
   for ($i = 2; [IO.Directory]::Exists([IO.Path]::Combine($Chemins.Sauvegardes, $nom)); $i++) { $nom = "${date}_$i" }
   # Copiée sous un autre nom puis renommée : une copie qui porte une date est toujours entière.
-  Remove-DossierSur $Chemins.Sauvegardes 'en-cours'
-  $enCours = [IO.Path]::Combine($Chemins.Sauvegardes, 'en-cours')
+  if ([IO.Directory]::Exists($Chemins.Sauvegardes)) {
+    foreach ($d in [IO.Directory]::GetDirectories($Chemins.Sauvegardes)) { $n = [IO.Path]::GetFileName($d); if ($n -cmatch "$script:NomCopie\.tmp$") { Remove-DossierSur $Chemins.Sauvegardes $n } }
+  }
+  $enCours = [IO.Path]::Combine($Chemins.Sauvegardes, "$nom.tmp")
   Copy-Dossier $parties $enCours
   Move-Dossier $enCours ([IO.Path]::Combine($Chemins.Sauvegardes, $nom))
 
+  # copies.json garde l'empreinte de chaque copie : une copie faite ou complétée par le joueur ne s'efface pas.
+  $liste = [IO.Path]::Combine($Chemins.Sauvegardes, 'copies.json')
+  $notees = [ordered]@{}
+  $lu = Get-Champ (Read-JsonTolerant $liste) 'copies'
+  if ($lu) { foreach ($p in $lu.PSObject.Properties) { $notees[$p.Name] = $p.Value } }
+  $notees[$nom] = Get-EmpreinteCopie $Chemins $nom
   $utile = Get-Champ (Get-Champ (Read-Json $Chemins.Installation) 'precedent') 'sauvegarde'
   $copies = @(Get-Copies $Chemins)
-  for ($i = $script:SauvegardesGardees; $i -lt $copies.Count; $i++) { if ($copies[$i] -cne $utile) { Remove-DossierSur $Chemins.Sauvegardes $copies[$i] } }
+  for ($i = $script:SauvegardesGardees; $i -lt $copies.Count; $i++) {
+    if ($copies[$i] -ceq $utile) { continue }
+    $vide = ![IO.Directory]::GetFiles([IO.Path]::Combine($Chemins.Sauvegardes, $copies[$i]), '*', [IO.SearchOption]::AllDirectories).Length
+    if ($vide -or $notees[$copies[$i]] -ceq (Get-EmpreinteCopie $Chemins $copies[$i])) { Remove-DossierSur $Chemins.Sauvegardes $copies[$i]; $notees.Remove($copies[$i]) }
+  }
+  Write-Json $liste ([ordered]@{ schema = 1; copies = $notees })
   return $nom
 }
 
@@ -246,14 +262,21 @@ function New-LauncherNouveau($Chemins, [string]$Archive, $Publiees) {
 function Clear-Restes($Chemins) { foreach ($n in 'launcher.tmp', 'launcher.nouveau', 'launcher.ancien') { Remove-DossierSur $Chemins.Racine $n } }
 
 # Le ménage vient après : un fichier encore ouvert ne doit pas faire échouer une mise à jour réussie.
-function Clear-Versions($Chemins, $Installation) {
+# N'efface que des versions posées par le launcher : elles portent leur nom dans pose.json, ou $Avant (l'installation d'avant) les connaît.
+function Clear-Versions($Chemins, $Installation, $Avant) {
   try {
     Clear-Restes $Chemins
     foreach ($id in $script:Ensemble) {
       $garder = @((Get-Champ $Installation.versions $id), (Get-Champ $Installation.precedent $id))
+      $connues = @((Get-Champ (Get-Champ $Avant 'versions') $id), (Get-Champ (Get-Champ $Avant 'precedent') $id))
       $parent = Get-DossierRacine $Chemins $id
       if (![IO.Directory]::Exists($parent)) { continue }
-      foreach ($d in [IO.Directory]::GetDirectories($parent)) { $n = [IO.Path]::GetFileName($d); if ($garder -cnotcontains $n) { Remove-DossierSur $parent $n } }
+      foreach ($d in [IO.Directory]::GetDirectories($parent)) {
+        $n = [IO.Path]::GetFileName($d)
+        if ($garder -ccontains $n -or !($connues -ccontains $n -or (Test-Pose $d $id ($n -creplace '\.(tmp|old)$', '')))) { continue }
+        try { Remove-Version $Chemins $id $n }
+        catch { if ($_.Exception.Data['code'] -cne 'fichiers-a-toi') { throw }; Write-Suivi 'attention' @{ texte = $_.Exception.Message } }
+      }
     }
   } catch { Write-Suivi 'attention' @{ texte = "D'anciens fichiers n'ont pas pu être effacés. Ils le seront la prochaine fois." } }
 }
@@ -272,6 +295,7 @@ function Update-Ensemble($Chemins, $Installation, $Publiees, [bool]$AvecLauncher
   # Un dossier de version n'a son nom qu'une fois complet : ce qui est là n'est pas repris.
   $aPoser = @($script:Ensemble | Where-Object { !(Test-DossierRacine $Chemins ([IO.Path]::Combine($_, $c.$_.version))) })
 
+  Assert-Notre $Chemins.Racine @('launcher.tmp', 'launcher.nouveau', 'launcher.ancien', 'launcher.precedent')
   Write-Etape 'sauvegarde' 'Copie de tes sauvegardes' 1 4
   $copie = Save-Parties $Chemins
   Write-Etape 'telechargement' 'Téléchargement' 2 4
@@ -296,7 +320,7 @@ function Update-Ensemble($Chemins, $Installation, $Publiees, [bool]$AvecLauncher
   $neuve = New-Installation $Installation $apres $precedent
   Start-Bascule $Chemins ([ordered]@{ schema = 1; launcher = $AvecLauncher; avant = $avant; apres = $apres; installation = $neuve })
   if ($archive) { [IO.File]::Delete($archive) }
-  Clear-Versions $Chemins $neuve
+  Clear-Versions $Chemins $neuve $Installation
 }
 
 function Add-Relancer($Etat, [bool]$Relancer) {
@@ -351,6 +375,8 @@ function Restore-Precedent($Chemins) {
   }
   if (!$complet) { Stop-Tache 'precedent-incomplet' 'La version précédente n''est plus complète sur ce PC.' 'Garde la version actuelle, ou télécharge l''ancienne sur la page du projet.' }
 
+  # Le launcher quitté sera effacé à la fin.
+  Assert-Notre $Chemins.Racine @('launcher.tmp', 'launcher.nouveau', 'launcher.ancien', 'launcher.precedent', 'launcher')
   Write-Etape 'sauvegarde' 'Copie de tes sauvegardes' 1 2
   $sauvegarde = Get-Champ $precedent 'sauvegarde'
   if ($sauvegarde -and ![IO.Directory]::Exists([IO.Path]::Combine($Chemins.Sauvegardes, $sauvegarde))) { $sauvegarde = $null }

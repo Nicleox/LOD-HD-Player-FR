@@ -247,6 +247,17 @@ Test 'Retirer : le pack disparaît, le reste non' {
     $e = Get-EtatPack4K $c; Egal $false $e.present; Egal $false $e.complet; [void](Remove-Pack4K $c)
   }
 }
+Test 'Retirer : les fichiers du joueur rangés dans pack4k/ restent' {
+  param($d)
+  Avec-Pack $d { param($c)
+    Write-Json $c.Installation @{ schema = 1; versions = @{ moteur = '1' } }; [void](Install-Pack4K $c (Get-DemandePack @('arenes', 'decors', 'monde')))
+    $miens = 'Mon pack.zip', 'mods/MonMod.jar', 'mods/Decor1.jar'; foreach ($n in $miens) { [IO.File]::WriteAllText((Join-Sur $c.Pack4k $n), 'à moi') }
+    # Un fichier d'un catalogue précédent : posé et noté par nous.
+    $vieux = Join-Sur $c.Pack4k 'Disc1-4K/vieux.zip'; [IO.File]::WriteAllText($vieux, 'v'); $e = Read-Etat4K $c; $e.Verifies['Disc1-4K/vieux.zip'] = Get-Marque (New-Object IO.FileInfo($vieux)) ('a' * 64); Save-Etat4K $c $e
+    [void](Remove-Pack4K $c); Egal @($miens | Sort-Object) @(Get-Relatifs $c.Pack4k | Sort-Object); Egal @('mods') @(Get-ChildItem -LiteralPath $c.Pack4k -Directory | ForEach-Object Name)
+    $e = Get-EtatPack4K $c; Egal $false $e.present; Egal 1 @(Lire-Suivi ([IO.Path]::Combine($d, 's.jsonl')) | Where-Object { $_.type -eq 'attention' -and $_.texte -cmatch '3 fichiers' }).Count
+  }
+}
 Test 'pack4k.json livré : les groupes du contrat, sans les parties exclues' {
   param($d)
   $c = Get-Chemins ([IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot))); $k = Read-Catalogue4K $c

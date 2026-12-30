@@ -13,7 +13,7 @@ Test 'Installer : tout, puis de nouveau sans rien refaire' {
   # Le paquet : seulement ce qui sert.
   $hd = "$($c.Hd)/0.3-beta"
   Egal @('assets', 'lib', 'notices') @(Get-ChildItem -LiteralPath "$hd/runtime" | Sort-Object Name | ForEach-Object Name)
-  Egal @('distribution-index.json', 'runtime', 'state') @(Get-ChildItem -LiteralPath $hd | Sort-Object Name | ForEach-Object Name)
+  Egal @('distribution-index.json', 'pose.json', 'runtime', 'state') @(Get-ChildItem -LiteralPath $hd | Sort-Object Name | ForEach-Object Name)
   Egal 'modele' ([IO.File]::ReadAllText("$hd/runtime/assets/b/mesh.bin")); Egal 'chester' ([IO.File]::ReadAllText("$hd/state/patches/replacements/chester.tim"))
   # L'état : fichiers gérés, textes français, sauvegarde intacte.
   foreach ($f in @('.hd-state-v1', 'sc-hd-m3-2b'), @('lang/core.fr.lang', 'fr'), @('gfx/intro.mp4', 'intro'), @('saves/a.dsav', 'partie')) { Egal $f[1] ([IO.File]::ReadAllText("$($c.Etat)/$($f[0])")) $f[0] }
@@ -184,7 +184,7 @@ Test 'Composants : moteur depuis l''archive publiée, gardée pour le launcher' 
   $c = (New-FausseRacine $d).C; $z = "$($c.Telechargements)/m.zip"
   New-Zip $z ([ordered]@{ 'LOD-FR/launcher/Tache.ps1' = 'non'; 'LOD-FR/moteur/2.0/lod-fr.jar' = 'neuf'; 'LOD-FR/moteur/2.0/lang/core.fr.lang' = 'fr2' })
   Install-Composant $c 'moteur' (New-Composant $z '2.0')
-  Egal @('empreintes.json', 'lang', 'lod-fr.jar') @(Get-ChildItem -LiteralPath "$($c.Moteur)/2.0" | Sort-Object Name | ForEach-Object Name); Egal $true ([IO.File]::Exists($z)); Egal $false ([IO.File]::Exists($c.Installation))
+  Egal @('empreintes.json', 'lang', 'lod-fr.jar', 'pose.json') @(Get-ChildItem -LiteralPath "$($c.Moteur)/2.0" | Sort-Object Name | ForEach-Object Name); Egal $true ([IO.File]::Exists($z)); Egal $false ([IO.File]::Exists($c.Installation))
   Refuse 'archive' { Install-Composant $c 'moteur' (New-Composant $z '3.0') }; Egal $false ([IO.Directory]::Exists("$($c.Moteur)/3.0"))
   Refuse 'moteur-absent' { Install-Composant $c 'moteur' @{ version = '4.0'; nom = 'x' } }; Refuse 'version' { Install-Composant $c 'java' @{ version = '../x' } }; Refuse 'composant' { Install-Composant $c 'autre' @{ version = '1' } }
 }
@@ -242,4 +242,19 @@ Test 'Installer : un fichier du joueur dans disques/ arrête tout, sans rien eff
   # Réparer efface aussi disques/.
   [IO.File]::WriteAllText("$($c.Disques)/CD1.bin", 'à moi'); Set-Panne $d 'disques'
   Refuse 'fichiers-a-toi' { Test-Installation $c @{ reparer = $true } }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Disques)/CD1.bin")); Egal $true (Test-DonneesDisques $c)
+}
+Test 'Composants : ce que le joueur a mis dans une version à remplacer reste' {
+  param($d)
+  . $script:SansAutres
+  $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c; [IO.File]::Copy("$($c.Telechargements)/java.zip", "$d/java.zip")
+  $remettre = { [IO.File]::Copy("$d/java.zip", "$($c.Telechargements)/java.zip", $true) }
+  Install-Composant $c 'java' $v.java; Egal '25.0+2' (Read-Json "$($c.Java)/25.0+2/pose.json").version
+  [IO.File]::WriteAllText("$($c.Java)/25.0+2/bin/CD1.bin", 'à moi'); & $remettre
+  $e = $null; try { Install-Composant $c 'java' $v.java -Remplacer } catch { $e = $_.Exception }
+  Egal 'fichiers-a-toi' (Get-Champ $e 'Data')['code']; Vrai ($e.Message.Contains('bin/CD1.bin')) $e.Message; Egal @('25.0+2') @(Get-ChildItem -LiteralPath $c.Java | ForEach-Object Name)
+  [IO.File]::Delete("$($c.Java)/25.0+2/bin/CD1.bin"); & $remettre; Install-Composant $c 'java' $v.java -Remplacer
+  # Un reste de coupure est à nous et part. Un dossier du même nom, sans notre marque, non.
+  New-Dossier "$($c.Java)/25.0+2.tmp"; [IO.File]::WriteAllText("$($c.Java)/25.0+2.tmp/a.txt", 'à moi'); & $remettre
+  Refuse 'fichiers-a-toi' { Install-Composant $c 'java' $v.java -Remplacer }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Java)/25.0+2.tmp/a.txt"))
+  Write-Pose "$($c.Java)/25.0+2.tmp" 'java' '25.0+2'; Install-Composant $c 'java' $v.java -Remplacer; Egal @('25.0+2') @(Get-ChildItem -LiteralPath $c.Java | ForEach-Object Name)
 }
