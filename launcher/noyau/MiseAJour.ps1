@@ -191,7 +191,18 @@ function Save-Parties($Chemins) {
 # après une coupure. launcher.nouveau/ n'existe qu'entier : si launcher/ manque, il suffit de le renommer.
 
 function Get-JournalMaj($Chemins) { return [IO.Path]::Combine($Chemins.Racine, 'mise-a-jour.json') }
-function Remove-JournalMaj($Chemins) { [IO.File]::Delete((Get-JournalMaj $Chemins)) }
+function Remove-JournalMaj($Chemins) { $journal = Get-JournalMaj $Chemins; Invoke-Patient { [IO.File]::Delete($journal) } }
+
+# installation.json écrit, la bascule est validée : on ne revient plus en arrière. Un journal encore tenu par un autre programme s'effacera à la tâche suivante.
+function Clear-JournalMaj($Chemins) { try { Remove-JournalMaj $Chemins } catch { } }
+
+# Avant la validation, installation.json donne encore les versions de départ. Sinon, le journal n'est qu'un reste.
+function Test-BasculeValidee($Chemins, $Journal) {
+  $i = Read-JsonTolerant $Chemins.Installation
+  if (!$i) { return $false }
+  foreach ($id in $script:Ensemble) { if ((Get-Champ $i.versions $id) -cne (Get-Champ $Journal.avant $id)) { return $true } }
+  return $false
+}
 
 function Switch-Launcher($Chemins) {
   if (!(Test-DossierRacine $Chemins 'launcher.nouveau')) { return }
@@ -208,7 +219,7 @@ function Complete-Bascule($Chemins, $Journal) {
   if ($Journal.launcher) { Switch-Launcher $Chemins }
   Update-EtatGere $Chemins $Journal.apres.hd $Journal.apres.moteur
   Write-Json $Chemins.Installation $Journal.installation
-  Remove-JournalMaj $Chemins
+  Clear-JournalMaj $Chemins
 }
 
 function Undo-Bascule($Chemins, $Journal) {
@@ -238,6 +249,7 @@ function Start-Bascule($Chemins, $Journal) {
 function Resume-MiseAJour($Chemins) {
   $journal = Read-Json (Get-JournalMaj $Chemins)
   if (!$journal) { return }
+  if (Test-BasculeValidee $Chemins $journal) { Clear-JournalMaj $Chemins; return }
   Write-Suivi 'info' @{ texte = 'La mise à jour avait été coupée. Elle se termine maintenant.' }
   try { Complete-Bascule $Chemins $journal }
   catch {

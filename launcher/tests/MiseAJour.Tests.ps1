@@ -387,3 +387,26 @@ Test 'Mettre à jour, revenir : un lien dans etat/ est refusé avant de commence
     [void](Update-Composants $c $tout); & $poser; Refuse 'lien-refuse' { Restore-Precedent $c }; Controle-Ensemble $c '2.0' 'h2'; [IO.Directory]::Delete($lien)
   }
 }
+Test 'Bascule validée : un journal impossible à effacer ne fait plus revenir en arrière' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    $journal = Join-Sur $c.Racine 'mise-a-jour.json'
+    & {
+      function Remove-JournalMaj { throw (New-Object IO.IOException 'tenu par l''antivirus') }
+      $r = Update-Composants $c $tout; Egal $true $r.relancer; Controle-Ensemble $c '2.0' 'h2'; Vrai ([IO.File]::Exists($journal)) 'journal resté'
+      # Toujours tenu à la tâche suivante : rien ne bouge, et la tâche continue.
+      Resume-MiseAJour $c; Controle-Ensemble $c '2.0' 'h2'
+    }
+    # Ce qui a changé depuis ne recule pas quand le ménage se fait enfin.
+    $i = Read-Json $c.Installation; $i.versions.pack4k = '1816'; $i.precedent = $null; Write-Json $c.Installation $i; $avant = Get-Empreinte $c.Installation
+    Resume-MiseAJour $c; Egal $false ([IO.File]::Exists($journal)); Egal $avant (Get-Empreinte $c.Installation) 'installation.json'; Controle-Ensemble $c '2.0' 'h2'
+  }
+}
+Test 'Bascule validée : un vieux journal n''est jamais rejoué sur une version plus récente' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    & { function Remove-JournalMaj { throw 'tenu' }; [void](Update-Composants $c $tout) }
+    Poser $c 'moteur/3.0'; $i = Read-Json $c.Installation; $i.versions.moteur = '3.0'; Write-Json $c.Installation $i
+    Resume-MiseAJour $c; Egal '3.0' (Read-Json $c.Installation).versions.moteur; Egal $false ([IO.File]::Exists((Join-Sur $c.Racine 'mise-a-jour.json')))
+  }
+}
