@@ -307,6 +307,7 @@ public final class Unpacker {
         all.forEach(node -> destination(node.fullPath));
 
         final long writeTime = System.nanoTime();
+        final AtomicReference<Throwable> writeThrowable = new AtomicReference<>();
 
         try(final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
           final AtomicInteger remaining = new AtomicInteger(all.size());
@@ -322,10 +323,21 @@ public final class Unpacker {
           while((node = all.poll()) != null) {
             final PathNode finalNode = node;
             executor.execute(() -> {
-              writeFile(finalNode);
-              remaining.decrementAndGet();
+              try {
+                if(writeThrowable.get() == null) {
+                  writeFile(finalNode);
+                }
+              } catch(final Throwable t) {
+                writeThrowable.compareAndSet(null, t);
+              } finally {
+                remaining.decrementAndGet();
+              }
             });
           }
+        }
+
+        if(writeThrowable.get() != null) {
+          throw writeThrowable.get();
         }
 
         LOGGER.info("Files written in %fs", (System.nanoTime() - writeTime) / 1_000_000_000.0f);

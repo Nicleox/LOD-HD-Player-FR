@@ -1,5 +1,6 @@
 package legend.game.unpacker;
 
+import legend.game.i18n.I18n;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -7,16 +8,21 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /** Runs with -Dlod.discs=french. Every disc image here is synthetic: one small file and the empty directory that the unpacker expects. */
 class FrenchExtractionTest {
@@ -97,6 +103,29 @@ class FrenchExtractionTest {
   @ValueSource(strings = {"../OUT.TXT", "OVL/../../OUT.TXT", "/OUT.TXT", ".", "OVL/.."})
   void nothingIsEverWrittenOutsideTheOutput(final String path) {
     assertThrows(UnpackerException.class, () -> Unpacker.destination(path));
+  }
+
+  /** Like a full disk: a directory takes the file's place just before the files are written */
+  @Test
+  void aFileThatCannotBeWrittenStopsTheExtractionInsteadOfWaitingForever() {
+    Unpacker.setStatusListener(status -> {
+      if(!status.equals(I18n.translate("unpacker.transforming_directories"))) {
+        return;
+      }
+
+      try {
+        Files.createDirectories(Unpacker.ROOT.resolve("README"));
+      } catch(final IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    });
+
+    try {
+      assertTimeoutPreemptively(Duration.ofSeconds(20), () -> assertThrows(UnpackerException.class, () -> this.extract("README")));
+      assertFalse(Files.exists(Unpacker.ROOT.resolve("version")), "It must not look complete");
+    } finally {
+      Unpacker.setStatusListener(status -> { });
+    }
   }
 
   @Test
