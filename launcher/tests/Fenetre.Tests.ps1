@@ -112,6 +112,7 @@ Test 'Annuler puis reprendre : même demande, page gardée' {
   [void](Wait-Taches $c $m (Invoke-Action $m 'installer') { param($m) $t = Get-Travail $m; if ($t -and $t.Etape -and !$t.Annulation) { Invoke-Action $m 'annuler' } })
   Egal 'installation' $m.Page; Egal $true $m.ErreurInstallation.Annule
   $v = Get-Vue $m; Egal 'Visible' $v['BoutonReprendre.Visibility']; Egal 'Collapsed' $v['InstallationErreur.Visibility']; Egal 'Collapsed' $v['BoutonAnnulerInstallation.Visibility']
+  Egal 'Partie 1 sur 2' $v['InstallationCompte.Text'] 'où elle en était'; Egal 'A' $v['InstallationEtape.Text']; Egal 2 @($v['InstallationPas.ItemsSource']).Count
   $avant = $m.DemandeInstallation; $m.Option4K = $false; $e = Invoke-Action $m 'installer'
   Egal @('tache installer') (Types $e); Egal $true $e.Valeur.Demande.pack4k.choisi; Vrai ([object]::ReferenceEquals($avant, $e.Valeur.Demande)) 'même demande'; Egal $null $m.ErreurInstallation
 }

@@ -61,7 +61,7 @@ function Get-Scenes {
 {"type":"info","texte":"Lecture des 4 disques. La barre ne bougera que plus tard, à l''écriture des fichiers."}
 {"type":"attention","texte":"Le dossier provisoire disques.tmp n''a pas pu être effacé. Il le sera à la prochaine installation."}
 {"type":"progres","id":"disques","fait":0,"total":111000,"unite":"elements","debit":0,"reste":null}'); & $ajoute '10-installation-inconnu' $m
-  $m = New-ModeleFactice 'installation' (New-EtatFactice $rien); $m.ErreurInstallation = @{ Annule = $false; Texte = 'Le téléchargement de LOD-HD-Player-v0.3.2-beta-win64.zip a échoué : le serveur ne répond plus.'; Aide = 'Vérifie ta connexion, puis recommence. Le téléchargement reprendra où il en était.' }; & $ajoute '11-installation-erreur' $m
+  $m = New-ModeleFactice 'installation' (New-EtatFactice $rien); [void](Add-TacheFactice $m 'installer' $avance); $t = Get-Travail $m; [void]$m.Taches.Remove($t); $m.ErreurInstallation = @{ Tache = $t; Annule = $false; Texte = 'Le téléchargement de LOD-HD-Player-v0.3.2-beta-win64.zip a échoué : le serveur ne répond plus.'; Aide = 'Vérifie ta connexion, puis recommence. Le téléchargement reprendra où il en était.' }; & $ajoute '11-installation-erreur' $m
   $m = New-ModeleFactice 'installation' (New-EtatFactice $rien); $m.ErreurInstallation = @{ Annule = $true; Texte = ''; Aide = '' }; & $ajoute '12-installation-pause' $m
 
   $m = New-ModeleFactice 'accueil'; & $ajoute '20-accueil' $m

@@ -742,7 +742,9 @@ function Get-Vue($M) {
 
   # Installation
   $inst = if ($travail -and $travail.Action -eq 'installer') { $travail } else { $null }
-  $a = Get-Avancement $inst; $err = $M.ErreurInstallation; $arrete = [bool](!$inst)
+  # Arrêtée, elle montre encore où elle en était.
+  $err = $M.ErreurInstallation; $arrete = [bool](!$inst); $vue = $(if ($inst) { $inst } elseif ($err) { $err['Tache'] }); $a = Get-Avancement $vue
+  if ($arrete) { $a.Reste = ''; $a.Detail = ($a.Detail -split ' · ')[0] }
   $v['InstallationTitre.Text'] = $(if ($inst -and $inst.Annulation) { 'On s''arrête…' } elseif ($inst) { 'Ton jeu s''installe' } elseif ($err -and $err.Annule) { 'Installation en pause' } else { 'L''installation s''est arrêtée' })
   $v['InstallationSous.Text'] = $(if ($inst) { 'Tu peux continuer à utiliser ton PC. Si tu arrêtes, ce qui est téléchargé est gardé.' } else { 'Ce qui est déjà téléchargé est gardé. Tu peux reprendre où ça en était.' })
   $v['InstallationCompte.Text'] = $a.Compte
@@ -750,7 +752,7 @@ function Get-Vue($M) {
   $v['InstallationPourcent.Text'] = $(if ($a.Pourcent -ge 0) { "$([int]$a.Pourcent) %" } else { '' })
   $v['InstallationBarre.Value'] = [double][Math]::Max(0, $a.Pourcent); $v['InstallationBarre.Tag'] = $(if ($inst -and $a.Pourcent -lt 0) { 'inconnu' } else { '' })
   $v['InstallationDetail.Text'] = $a.Detail; $v['InstallationReste.Text'] = $(if ($a.Reste) { "Encore $($a.Reste)" + $(if ($a.Compte) { ' pour cette partie' }) } else { '' })
-  $pas = @(); if ($inst -and $inst.Etape -and $inst.Etape.Sur -gt 1) { $pas = @(foreach ($n in 1..$inst.Etape.Sur) { New-Element @{ Plein = [double]$(if ($n -lt $inst.Etape.N) { 1 } elseif ($n -eq $inst.Etape.N) { 0.55 } else { 0 }) } }) }
+  $pas = @(); if ($vue -and $vue.Etape -and $vue.Etape.Sur -gt 1) { $pas = @(foreach ($n in 1..$vue.Etape.Sur) { New-Element @{ Plein = [double]$(if ($n -lt $vue.Etape.N) { 1 } elseif ($n -eq $vue.Etape.N) { 0.55 } else { 0 }) } }) }
   $v['InstallationPas.ItemsSource'] = [object[]]$pas
   $v['InstallationErreur.Visibility'] = Visible ($arrete -and $err -and !$err.Annule); $v['InstallationErreurTexte.Text'] = $(if ($err) { $err.Texte } else { '' }); $v['InstallationErreurAide.Text'] = $(if ($err) { $err.Aide } else { '' })
   $v['InstallationInfo.Text'] = $(if ($inst) { $inst.Info } else { '' }); $v['InstallationInfo.Visibility'] = Visible ($inst -and $inst.Info)
