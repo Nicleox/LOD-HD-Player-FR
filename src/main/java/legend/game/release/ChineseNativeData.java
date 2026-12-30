@@ -28,8 +28,8 @@ final class ChineseNativeData {
   private ChineseNativeData() { }
 
   private static final int FILES = 113_406;
-  private static final String NAMES_AND_SIZES_SHA = "6c9fd6c1a9006f51f7a0cf5ac3c0be7c574a5ec37251dce8d28d8ab563cdc8da";
-  private static final String CONTENTS_SHA = "92a8c2018beb00c4f63d20f5b3578e3964ac6e0a8007939baf46f6dccaff6c77";
+  private static final String NAMES_AND_SIZES_SHA = "d76992083c62d70fa3f38ccae6bd7e28cab36d7bc8237d0d8598bed2e72604ac";
+  private static final String CONTENTS_SHA = "8c9c095a219e77e7736a8753e7d46c9e1024bcc29a492a2802263d51f42c8856";
   private static final String EXECUTABLE_SHA = "b6873cd146d1385d36af67374468572205f535ac97bf9325f3f369a9f46defd6";
   private static final String COMBAT_SCRIPT_SHA = "0f24cd26638b67e658c206ed49bc9f8cc52f87197b021f427fcd9fb0c6fb836b";
   private static final String AGAIN = " To fix this, run Uninstall (your saves are kept), delete the extracted data folder, then run Setup with your four v1.0 Chinese discs.";
@@ -47,6 +47,47 @@ final class ChineseNativeData {
   private static final String GARBAGE_BROKEN_SHA = "6800e28101788489c363bf1c24f17e76f3b7946a0152da263b79436cd9ad6800";
   private static final String GARBAGE_FIXED_SHA = "24f65427ea9506c96d25592157fd30c715306e27767cd5230c126ab34fee5d5c";
 
+  private static final String FUENO = "SECT/DRGN22.BIN/942/1";
+  private static final String FUENO_BROKEN_SHA = "344b76a3163ce81846ca59bd4125bb1968fafc8791179f0dcd31d1eba38f22d1";
+  private static final String FUENO_FIXED_SHA = "4663ecdbfbc1fdbe6a1dfadd7c8a684c5cc5f5859b17db0e44dde128be7b507a";
+
+  static void repairFueno(final Path root, final String name, final String brokenSha, final String fixedSha) throws IOException {
+    repairResized(root, name, brokenSha, fixedSha, ChineseNativeData::restoreFuenoTextboxSizes);
+  }
+
+  /** The disc-2 translation omitted 36 size records; their pointers address the next string instead. */
+  static byte[] restoreFuenoTextboxSizes(final byte[] original) {
+    final byte[] fixed = java.util.Arrays.copyOf(original, original.length + 36 * 8);
+    final var script = java.nio.ByteBuffer.wrap(fixed).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+    for(int entry = 0; entry < 36; entry++) {
+      int cursor = 0x458c + script.getInt(0x458c + entry * 4) * 4;
+      int column = 0;
+      int width = 1;
+      int lines = 1;
+      while(true) {
+        // Read only the original text, never the newly appended size records.
+        if(cursor < 0x46ac || cursor + 2 > original.length) throw new IllegalArgumentException("Invalid Fueno string");
+        final int chr = script.getShort(cursor) & 0xffff;
+        cursor += 2;
+        if(chr == 0xa0ff) break;
+        if(chr >>> 8 == 0xa1) {
+          width = Math.max(width, column);
+          column = 0;
+          lines++;
+        } else if(chr < 0xa000) {
+          column++;
+        } else if(chr >>> 8 != 0xa7 && chr >>> 8 != 0xb0) {
+          throw new IllegalArgumentException("Unexpected Fueno text control");
+        }
+      }
+      final int size = original.length + entry * 8;
+      script.putInt(0x461c + entry * 4, (size - 0x461c) / 4);
+      script.putInt(size, Math.max(width, column));
+      script.putInt(size + 4, lines);
+    }
+    return fixed;
+  }
+
   static void repair(final Path root, final String name, final String brokenSha, final String fixedSha) throws IOException {
     repair(root, name, brokenSha, fixedSha, data -> data[SEWER_DOOR_POINTER] = 7);
   }
@@ -62,13 +103,19 @@ final class ChineseNativeData {
   }
 
   private static void repair(final Path root, final String name, final String brokenSha, final String fixedSha, final java.util.function.Consumer<byte[]> correction) throws IOException {
+    repairResized(root, name, brokenSha, fixedSha, data -> {
+      correction.accept(data);
+      return data;
+    });
+  }
+
+  private static void repairResized(final Path root, final String name, final String brokenSha, final String fixedSha, final java.util.function.UnaryOperator<byte[]> correction) throws IOException {
     final Path file = ReleaseFiles.member(root, name);
     if(!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || !ReleaseFiles.sha256(file).equals(brokenSha)) {
       return;
     }
 
-    final byte[] data = Files.readAllBytes(file);
-    correction.accept(data);
+    final byte[] data = correction.apply(Files.readAllBytes(file));
     require(ReleaseFiles.sha256(data).equals(fixedSha), "Could not repair " + name);
 
     // Not next to the script, where a leftover would count as an extra file
@@ -94,6 +141,7 @@ final class ChineseNativeData {
     for(final String name : GARBAGE_ROOM) {
       repairGarbageRoom(root, name, GARBAGE_BROKEN_SHA, GARBAGE_FIXED_SHA);
     }
+    repairFueno(root, FUENO, FUENO_BROKEN_SHA, FUENO_FIXED_SHA);
     ReleaseFiles.verifiedMember(root, RetailNativeProfile.DART, RetailNativeProfile.DART_SHA);
     ReleaseFiles.verifiedMember(root, "player_combat_script", COMBAT_SCRIPT_SHA);
     for(final String name : ChineseDiscs.EXECUTABLES) {
