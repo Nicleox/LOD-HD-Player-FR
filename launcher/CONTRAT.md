@@ -8,7 +8,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 - Textes affichés : français simple, « tu », phrases courtes, sans tiret long.
 - Rien n'est écrit hors de la racine, sauf le raccourci du Bureau si l'utilisateur le demande. Aucun droit administrateur. Aucune donnée envoyée.
 - Tout ce qui est téléchargé puis exécuté a une empreinte SHA-256 dans `versions.json` ou `pack4k.json`, contrôlée avant usage.
-- Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans le dépôt ou dans l'archive publiée.
+- Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans l'archive publiée. Le dépôt contient en plus deux fichiers repris tels quels de Severed Chains, `gfx/intro.mp4` et `patches/replacements/chester.tim` : voir `THIRD_PARTY.md`.
 - Chemins avec espaces, accents et apostrophes acceptés partout.
 
 ## Dossiers (la racine est le dossier décompressé par l'utilisateur)
