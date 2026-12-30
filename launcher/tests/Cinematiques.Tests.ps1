@@ -16,6 +16,7 @@ $FausseInstallation = {
     @{ nom = 'DEUXH'; titre = 'Cinématique 2, CD 1'; cd = 1; images = 50; groupes = 2 })
   Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) @{ modeles = @(@{ nom = 'm.bin'; octets = 4 }); paquets = @(@{ octets = 10 }); uv = @{ octets = 1 }; python = @{ octets = 2; version = '3.12.13' }; seedvr2 = @{ octets = 3 }; installe = @{ paquets = 100; cheminLePlusLong = 20 } }
   [IO.File]::WriteAllText([IO.Path]::Combine($c.modeles, 'm.bin'), '1234')
+  $ffmpeg = [IO.Path]::Combine($c.paquets, 'imageio_ffmpeg', 'binaries', 'ffmpeg-win-x86_64-v7.1.exe'); New-Dossier ([IO.Path]::GetDirectoryName($ffmpeg)); [IO.File]::WriteAllText($ffmpeg, 'x')
   Write-Json $c.Marque @{ outils = (Get-Empreinte ([IO.Path]::Combine($c.Scripts, 'outils.json'))) }
   foreach ($n in 'UNH', 'DEUXH') { [IO.File]::WriteAllText([IO.Path]::Combine($ch.Fichiers, 'STR', "$n.IKI"), $n) }
   $s = [IO.Path]::Combine($d, 's.jsonl'); Initialize-Suivi $s
@@ -105,6 +106,16 @@ Test 'Cinématiques : ce qui empêche, dit clairement' {
   function Get-CartesNvidia($Delai) { return , @() }; Vrai ((Raison) -match 'carte graphique NVIDIA') (Raison)
   Refuse 'cinematiques-impossible' { Invoke-Cinematiques $ch $null }
   Refuse 'cinematiques-impossible' { Initialize-Cinematiques $ch }
+}
+Test 'Cinématiques : sans le ffmpeg du paquet, les outils sont à réinstaller' {
+  param($d)
+  . $FausseInstallation
+  Egal $true (Test-OutilsPrets $c); [IO.File]::WriteAllText($ffmpeg, ''); Egal $false (Test-OutilsPrets $c) 'vide'; [IO.File]::Delete($ffmpeg); Egal $false (Test-OutilsPrets $c)
+  $e = Get-EtatCinematiques $ch; Egal $false $e.outils; Egal 20 $e.aTelecharger
+  Remove-Item -LiteralPath $c.paquets -Recurse; Egal $false (Test-OutilsPrets $c)
+  # Un clic sur « Améliorer » passe par la préparation : elle réinstalle au lieu de dire que tout est prêt.
+  $o = Read-OutilsCinematiques $c; $o.python | Add-Member -NotePropertyName dossier -NotePropertyValue '2026'; Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) $o
+  $script:Recus = 0; function Receive-Outil { $script:Recus++; throw 'réinstallation' }; try { [void](Initialize-Cinematiques $ch) } catch { }; Egal 1 $script:Recus
 }
 Test 'Cinématiques : tout va jusqu''au bout, dans l''ordre' {
   param($d)
@@ -222,7 +233,7 @@ Test 'Cinématiques : installation dans le dossier isolé, hors ligne une fois t
   Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) @{ uv = $f.uv; python = $f.python; seedvr2 = $f.seedvr2; paquets = @($f.roue); modeles = @($f.modele); installe = @{ paquets = 100; cheminLePlusLong = 20 } }
   # Le faux uv note ses arguments et son environnement
   $fauxUv = [IO.Path]::Combine($d, 'uv.ps1')
-  [IO.File]::WriteAllText($fauxUv, '[IO.File]::AppendAllText("$PSScriptRoot/uv.txt", "$args | $env:UV_OFFLINE $env:UV_NO_CONFIG $env:UV_PYTHON_INSTALL_REGISTRY $env:UV_PYTHON_INSTALL_BIN | $env:UV_CACHE_DIR | $env:UV_PYTHON_INSTALL_MIRROR | $env:UV_INDEX_URL`n"); if (Test-Path "$PSScriptRoot/uv.echec") { exit 2 }')
+  [IO.File]::WriteAllText($fauxUv, '[IO.File]::AppendAllText("$PSScriptRoot/uv.txt", "$args | $env:UV_OFFLINE $env:UV_NO_CONFIG $env:UV_PYTHON_INSTALL_REGISTRY $env:UV_PYTHON_INSTALL_BIN | $env:UV_CACHE_DIR | $env:UV_PYTHON_INSTALL_MIRROR | $env:UV_INDEX_URL`n"); if (Test-Path "$PSScriptRoot/uv.echec") { exit 2 }; if ($args[0] -eq "pip") { $b = [IO.Path]::Combine((Get-Location).ProviderPath, "paquets/imageio_ffmpeg/binaries"); [void][IO.Directory]::CreateDirectory($b); [IO.File]::WriteAllText("$b/ffmpeg-win-x86_64-v7.1.exe", "x") }')
   function Get-CommandeUv($C) { return , @((Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $fauxUv) }
   $env:UV_INDEX_URL = 'https://ailleurs.example'
   try {

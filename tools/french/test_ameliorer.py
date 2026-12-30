@@ -82,7 +82,11 @@ class Traitement(unittest.TestCase):
         self.addCleanup(self.temporaire.cleanup)
         racine = Path(self.temporaire.name) / "l'essai é"
         self.outils = racine / 'outils'
-        (self.outils / 'paquets').mkdir(parents=True)
+        self.binaires = self.outils / 'paquets' / 'imageio_ffmpeg' / 'binaries'
+        self.binaires.mkdir(parents=True)
+        (self.binaires / 'README.md').write_text('x')
+        self.programme = self.binaires / 'ffmpeg-essai-v1'
+        self.programme.symlink_to(shutil.which('ffmpeg'))
         (self.outils / 'seedvr2').mkdir()
         (self.outils / 'seedvr2' / 'inference_cli.py').write_text(FAUX_SEEDVR2, encoding='utf-8')
         self.mode('')
@@ -160,6 +164,17 @@ class Traitement(unittest.TestCase):
         self.mode('')
         self.lancer('plan', self.dossier, 0)
         self.assertEqual(len(self.couleurs('000.mkv')), 20)
+
+    def test_seul_le_ffmpeg_du_paquet_installe_est_accepte(self):
+        """Ni celui du PATH, ni celui que désigne la variable d'imageio_ffmpeg."""
+        self.programme.unlink()
+        os.environ['IMAGEIO_FFMPEG_EXE'] = shutil.which('ffmpeg')
+        self.addCleanup(os.environ.pop, 'IMAGEIO_FFMPEG_EXE')
+        # Le vrai paquet se rabat lui aussi sur le PATH.
+        (self.binaires.parent / '__init__.py').write_text("def get_ffmpeg_exe():\n    return 'ffmpeg'\n")
+        self.assertIn('ffmpeg manque dans cinematiques-outils', self.lancer('plans', self.dossier, code=1))
+        self.assertFalse((self.dossier / 'video.json').exists())
+        self.assertIn('ffmpeg manque dans cinematiques-outils', self.lancer('controle', code=1))
 
     def test_des_images_coupees_sont_vues(self):
         with open(self.dossier / 'images.rgba', 'r+b') as f:

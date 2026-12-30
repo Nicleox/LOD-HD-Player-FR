@@ -40,14 +40,20 @@ SANS_FENETRE = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 # ---- ffmpeg ----
 
+PROGRAMME = None
+
+
+def trouver_ffmpeg(outils):
+    """Celui du paquet installé et contrôlé, aucun autre. imageio_ffmpeg accepterait aussi une variable d'environnement ou le PATH."""
+    trouves = [f for f in (outils / 'paquets' / 'imageio_ffmpeg' / 'binaries').glob('ffmpeg-*') if f.is_file() and f.stat().st_size]
+    if len(trouves) != 1:
+        raise RuntimeError('ffmpeg manque dans cinematiques-outils : il faut réinstaller les outils')
+    return str(trouves[0])
+
+
 def ffmpeg(dossier, *arguments, sortie=None):
     """Toujours lancé dans le dossier avec des noms courts : ses listes n'aiment ni les apostrophes ni les accents."""
-    try:
-        import imageio_ffmpeg
-        programme = imageio_ffmpeg.get_ffmpeg_exe()
-    except ImportError:
-        programme = shutil.which('ffmpeg')
-    r = subprocess.run([programme, '-nostdin', '-v', 'error', '-y', *map(str, arguments)], cwd=dossier, stdin=subprocess.DEVNULL, stdout=sortie or subprocess.DEVNULL,
+    r = subprocess.run([PROGRAMME, '-nostdin', '-v', 'error', '-y', *map(str, arguments)], cwd=dossier, stdin=subprocess.DEVNULL, stdout=sortie or subprocess.DEVNULL,
                        stderr=subprocess.PIPE, creationflags=SANS_FENETRE)
     if r.returncode:
         raise RuntimeError('ffmpeg : ' + r.stderr.decode('utf-8', 'replace')[-1500:])
@@ -264,6 +270,7 @@ def surveiller_parent(pid):
 
 
 def main():
+    global PROGRAMME
     p = argparse.ArgumentParser()
     p.add_argument('commande', choices=['controle', 'plans', 'plan', 'assembler'])
     p.add_argument('dossier', nargs='?', type=Path)
@@ -274,6 +281,7 @@ def main():
     surveiller_parent(a.parent)
     outils = a.outils.resolve()
     preparer(outils)
+    PROGRAMME = trouver_ffmpeg(outils)
     if os.name == 'nt':
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # pas de veille tant que ce programme tourne
     if a.commande == 'controle':

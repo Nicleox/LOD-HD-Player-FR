@@ -142,6 +142,9 @@ function Get-TailleOutils($Outils) {
 
 function Test-OutilsPrets($C) {
   if ((Get-Champ (Read-Json $C.Marque) 'outils') -cne (Get-Empreinte ([IO.Path]::Combine($C.Scripts, 'outils.json')))) { return $false }
+  # Sans lui, rien d'autre ne sera pris à sa place : on réinstalle.
+  $binaires = [IO.Path]::Combine($C.paquets, 'imageio_ffmpeg', 'binaries')
+  if (![IO.Directory]::Exists($binaires) -or @([IO.Directory]::GetFiles($binaires, 'ffmpeg-*') | Where-Object { (New-Object IO.FileInfo($_)).Length }).Count -ne 1) { return $false }
   foreach ($m in @((Read-OutilsCinematiques $C).modeles)) {
     $f = New-Object IO.FileInfo([IO.Path]::Combine($C.modeles, $m.nom))
     if (!$f.Exists -or $f.Length -ne $m.octets) { return $false }
