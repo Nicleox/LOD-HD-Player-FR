@@ -13,8 +13,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FrenchImprovedVideoTest {
   private static final int WIDTH = 64;
@@ -78,6 +80,23 @@ class FrenchImprovedVideoTest {
   void videosWithoutAnImprovedVersionAreNotReplaced() {
     assertNull(ImprovedVideo.open(this.directory, "STR/OPENH.IKI", 8));
     assertNull(ImprovedVideo.open(this.directory.resolve("missing"), "STR/OPENH.IKI", 8));
+  }
+
+  @Test
+  void aVersionWithThePicturesFromBeforeTheMixingIsUsedOnlyWhereTheyWereMixed() throws IOException {
+    this.record("OPENH.mp4", 48);
+
+    try(final ImprovedVideo video = ImprovedVideo.open(this.directory, "STR/OPENH.IKI", 40, 48)) {
+      assertNotNull(video);
+      assertTrue(video.isUnmixed());
+    }
+
+    try(final ImprovedVideo video = ImprovedVideo.open(this.directory, "STR/OPENH.IKI", 48, 57)) {
+      assertNotNull(video);
+      assertFalse(video.isUnmixed());
+    }
+
+    assertNull(ImprovedVideo.open(this.directory, "STR/OPENH.IKI", 40, 0));
   }
 
   @Test

@@ -34,6 +34,26 @@ record FmvTiming(int sectorsPerFrame, int ticksPerSecond, int ticksPerFrame) {
     return new FmvTiming(sectorsPerFrame, sectorsPerSecond * ticksPerFrame / sectorsPerFrame, ticksPerFrame);
   }
 
+  /**
+   * The PAL videos with 12.5 frames per second were made from 15 per second by mixing neighbouring pictures, which leaves a ghost behind everything
+   * that moves. An improved video can have the pictures from before that.
+   *
+   * @return how many there were, or 0 if this video wasn't mixed
+   */
+  int unmixedPictures(final int frames) {
+    return this.ticksPerSecond == 25 && this.ticksPerFrame == 2 ? frames * 6 / 5 : 0;
+  }
+
+  /** For a video with the pictures from before the mixing. They'd be uneven at 25 per second, and 75 is more than many screens can show. */
+  FmvTiming unmixed() {
+    return new FmvTiming(this.sectorsPerFrame, this.ticksPerSecond * 2, this.ticksPerFrame * 2);
+  }
+
+  /** Whether the next one of 15 pictures per second starts at this tick */
+  boolean isPictureDue(final int tick) {
+    return tick == 0 || tick * USUAL_FRAMES_PER_SECOND / this.ticksPerSecond != (tick - 1) * USUAL_FRAMES_PER_SECOND / this.ticksPerSecond;
+  }
+
   private static int sectorsPerFrame(final FileData file, final int fallback) {
     final byte[] data = new byte[SECTOR_SIZE];
     final SectorHeader header = new SectorHeader(data);

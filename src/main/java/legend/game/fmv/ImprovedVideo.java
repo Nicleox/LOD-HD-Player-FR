@@ -12,7 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * A larger version of a video's pictures. Only the pictures come from here, one for each of the original ones. The sound, the frame rate and
+ * A larger version of a video's pictures. Only the pictures come from here, one for each of the original ones, or 6 for 5 if they're the ones from before
+ * the disc's were mixed (see {@link FmvTiming#unmixedPictures}). The sound, the frame rate and
  * the shape of the picture are still those of the disc's video, which is also what is shown if anything is wrong with this one.
  * Works with any discs, and does nothing if there's no "videos" directory.
  */
@@ -25,15 +26,23 @@ final class ImprovedVideo implements AutoCloseable {
   private static final int TOLERANCE = 3;
 
   private final FFmpegFrameGrabber grabber;
+  private final boolean unmixed;
   private boolean ended;
 
-  private ImprovedVideo(final FFmpegFrameGrabber grabber) {
+  private ImprovedVideo(final FFmpegFrameGrabber grabber, final boolean unmixed) {
     this.grabber = grabber;
+    this.unmixed = unmixed;
   }
 
   /** @return null if there isn't one that fits, or with -Dlod.videos=false */
   @Nullable
   static ImprovedVideo open(final Path directory, final String file, final int frames) {
+    return open(directory, file, frames, 0);
+  }
+
+  /** @param unmixedFrames how many pictures there were before they were mixed, or 0 */
+  @Nullable
+  static ImprovedVideo open(final Path directory, final String file, final int frames, final int unmixedFrames) {
     if("false".equals(System.getProperty("lod.videos"))) {
       return null;
     }
@@ -52,9 +61,10 @@ final class ImprovedVideo implements AutoCloseable {
       grabber.start();
 
       final int found = grabber.getLengthInVideoFrames();
-      if(Math.abs(found - frames) <= TOLERANCE) {
+      final boolean unmixed = unmixedFrames != 0 && Math.abs(found - unmixedFrames) < Math.abs(found - frames);
+      if(Math.abs(found - (unmixed ? unmixedFrames : frames)) <= TOLERANCE) {
         LOGGER.info("Showing %s, %dx%d", path, grabber.getImageWidth(), grabber.getImageHeight());
-        return new ImprovedVideo(grabber);
+        return new ImprovedVideo(grabber, unmixed);
       }
 
       LOGGER.warn("%s has %d frames instead of %d, showing the original", path, found, frames);
@@ -64,6 +74,14 @@ final class ImprovedVideo implements AutoCloseable {
 
     release(grabber);
     return null;
+  }
+
+  boolean isUnmixed() {
+    return this.unmixed;
+  }
+
+  boolean hasEnded() {
+    return this.ended;
   }
 
   int width() {
