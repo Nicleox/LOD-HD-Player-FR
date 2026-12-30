@@ -13,3 +13,5 @@ text.Unknown\ Location=Lieu inconnu
 text.Yes=Oui
 text.Intro\ Forest=Forêt
 lod.items.enemy_healing_potion.name=Potion ennemie
+# These discs' memory cards are put away instead of deleted
+lod_core.ui.title.ps1_memcard_delete_confirm=Ranger ensuite chaque carte mémoire\ndans le dossier d'archives ?

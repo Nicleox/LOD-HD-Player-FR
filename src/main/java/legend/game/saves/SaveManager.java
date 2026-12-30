@@ -282,11 +282,35 @@ public final class SaveManager {
       ConfigStorage.saveConfig(campaign.config, ConfigStorageLocation.CAMPAIGN, campaign.path.resolve("campaign_config.dcnf"));
 
       if(deleteFile) {
-        for(final Path memcard : memcards) {
-          Files.delete(memcard);
-        }
+        putAwayMemcards(memcards);
       }
     }
+  }
+
+  static void putAwayMemcards(final List<Path> memcards) throws IOException {
+    for(final Path memcard : memcards) {
+      if(FrenchDiscs.enabled()) {
+        archiveMemcard(memcard);
+      } else {
+        Files.delete(memcard);
+      }
+    }
+  }
+
+  /** Only this game's saves were converted, and the card can have others. The hyphens keep the folder apart from those of campaigns. */
+  private static void archiveMemcard(final Path memcard) throws IOException {
+    final Path archive = Files.createDirectories(memcard.resolveSibling("cartes-memoire-converties"));
+    final String name = memcard.getFileName().toString();
+    final int dot = name.lastIndexOf('.');
+    final int end = dot > 0 ? dot : name.length();
+
+    Path destination = archive.resolve(name);
+    for(int i = 2; Files.exists(destination); i++) {
+      destination = archive.resolve(name.substring(0, end) + " (" + i + ')' + name.substring(end));
+    }
+
+    Files.move(memcard, destination);
+    LOGGER.info("Moved converted memcard to %s", destination);
   }
 
   private void splitMemcard(final Campaign campaign, final FileData memcard, final List<MemcardSavedGame> saves) throws InvalidSaveException {

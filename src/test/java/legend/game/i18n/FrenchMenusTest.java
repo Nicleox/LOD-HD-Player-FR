@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Checks lang/*.fr.lang against the English texts */
@@ -85,6 +86,14 @@ class FrenchMenusTest {
   void frenchDiscsStartInFrenchWhateverTheComputersLanguage() throws IOException {
     assertEquals("introuvable", shown(Main.ORIGINAL_LOCALE, "unpacker.disk_not_found"));
     assertEquals("Charger", shown(Main.ORIGINAL_LOCALE, "lod_core.ui.ingame_menu.load"));
+  }
+
+  /** With these discs, converted memory cards are put away. The question in lang/core.fr.lang is for the others, where they're deleted. */
+  @Test
+  void theMemoryCardQuestionDoesNotSpeakOfDeleting() throws IOException {
+    final String question = shown(Main.ORIGINAL_LOCALE, "lod_core.ui.title.ps1_memcard_delete_confirm");
+    assertTrue(question.startsWith("Ranger"), question);
+    assertFalse(question.toLowerCase(Locale.ROOT).contains("supprimer"), question);
   }
 
   @Test
