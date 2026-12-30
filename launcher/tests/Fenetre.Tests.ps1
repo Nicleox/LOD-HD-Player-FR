@@ -143,6 +143,24 @@ Test 'Réglages : un seul enregistrement à la fois, Jouer attend le dernier' {
   $e3 = Finir $m $e2 ('{"type":"fin","ok":true,"resultat":{"reglages":' + (ConvertTo-Json $e2.Valeur.Demande.reglages -Compress -Depth 5) + '}}')
   Egal @('tache jouer') (Types $e3); Egal 'origine' $e3.Valeur.Demande.mode
 }
+Test 'Décocher le dernier groupe 4K : la liste vide tient de la fenêtre au noyau, et au retour' {
+  param($d)
+  $c = Get-Chemins $d; $m = New-ModeleFactice 'pack4k'
+  foreach ($g in @(Get-TousGroupes | ForEach-Object { $_ })) {
+    $e = Invoke-Action $m "groupe:$g"
+    # Le même trajet que la vraie tâche : demande en JSON, noyau, suivi en JSON.
+    Write-Json "$d/demande.json" $e.Valeur.Demande; $r = Set-Reglages $c (Read-Json "$d/demande.json"); Initialize-Suivi "$d/s.jsonl"; Write-Suivi 'fin' ([ordered]@{ ok = $true; resultat = $r })
+    $t = $e.Valeur; $t.Fin = @(Lire-Suivi "$d/s.jsonl")[-1]; Egal @() (Types (Complete-Tache $m $t))
+    Vrai (@($m.Reglages.pack4k.groupes) -cnotcontains $g) $g
+  }
+  Egal @() $m.Reglages.pack4k.groupes; Egal @() (Get-Reglages $c).pack4k.groupes; Egal 0 @((Get-LignesGroupes $m $true) | Where-Object { $_.Coche }).Count; Vrai ([IO.File]::ReadAllText($c.Reglages) -match '"groupes":\s*\[\s*\]') 'un tableau vide sur le disque'
+  # Relu à l'ouverture, puis recoché : le premier groupe revient seul.
+  Set-Etat $m (ConvertFrom-Json (ConvertTo-Json -Depth 9 -InputObject @{ installe = $true; reglages = (Get-Reglages $c) })); Egal @() $m.Reglages.pack4k.groupes
+  Egal @('boss') (Invoke-Action $m 'groupe:boss').Valeur.Demande.reglages.pack4k.groupes
+  # Un champ absent donne toujours les neuf groupes, sous toutes les formes.
+  foreach ($x in @{}, @{ pack4k = @{ actif = $true } }, (ConvertFrom-Json '{"pack4k":{"actif":true}}')) { Egal 9 @((ConvertTo-Reglages $x).pack4k.groupes).Count }
+  foreach ($x in @{ pack4k = @{ groupes = @() } }, (ConvertFrom-Json '{"pack4k":{"groupes":[]}}')) { Egal @() (ConvertTo-Reglages $x).pack4k.groupes }
+}
 Test 'Réglage refusé : l''ancien revient et le jeu ne part pas' {
   $m = New-ModeleFactice 'accueil'; $e = Invoke-Action $m 'reglage:effetsHD'; [void](Invoke-Action $m 'jouer')
   Egal @() (Types (Finir $m $e '{"type":"erreur","code":"occupe","texte":"Occupé.","aide":""}')); Egal $true $m.Reglages.effetsHD; Vrai $m.Dialogue 'dialogue'; Egal $true (Get-Vue $m)['BoutonJouer.IsEnabled']

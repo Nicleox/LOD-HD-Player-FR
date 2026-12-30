@@ -201,8 +201,9 @@ function ConvertTo-Reglages($Source) {
   foreach ($nom in 'effetsHD', 'videosHD', 'chercherMaj') { $v = Get-Champ $Source $nom; if ($v -is [bool]) { $r[$nom] = $v } }
   $p = Get-Champ $Source 'pack4k'
   $v = Get-Champ $p 'actif'; if ($v -is [bool]) { $r.pack4k.actif = $v }
-  $g = Get-Champ $p 'groupes'
-  if ($null -ne $g) { $r.pack4k.groupes = [object[]]@($script:Groupes4K | ForEach-Object { $_.Id } | Where-Object { @($g) -contains $_ }) }
+  # Une liste vide est un choix, mais PowerShell la rend comme une valeur absente : la valeur de départ se donne ici.
+  $g = @(Get-Champ $p 'groupes' $r.pack4k.groupes)
+  $r.pack4k.groupes = [object[]]@($script:Groupes4K | ForEach-Object { $_.Id } | Where-Object { $g -contains $_ })
   return $r
 }
 
