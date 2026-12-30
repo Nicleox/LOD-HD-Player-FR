@@ -36,6 +36,8 @@ L'archive `LOD-FR-v<version>.zip` contient le launcher et le moteur de ce dépô
 
 **Code source.** Les sources complètes de chaque version (moteur, launcher, scripts de construction) sont sur sa page de [téléchargement](https://github.com/Nicleox/LOD-HD-Player-FR/releases), dans « Source code (zip) », prises à l'étiquette de la version. Le fichier `META-INF/MANIFEST.MF` du JAR donne le commit exact.
 
+**Repris tels quels de Severed Chains.** Le dépôt contient, comme ceux de [Severed Chains](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains) et de LOD HD Player, `gfx/intro.mp4` (leur vidéo d'ouverture) et `patches/replacements/chester.tim` (une petite texture corrigée). L'archive `LOD-FR-v<version>.zip` ne les contient pas : le launcher les prend dans la version officielle de Severed Chains.
+
 **Dessiné avec des polices libres**, qui ne sont pas incluses :
 
 - `src/main/resources/french/title_menu.png`, les mots du menu titre : [Noto Serif Regular](https://github.com/notofonts/latin-greek-cyrillic), SIL Open Font License 1.1, par `tools/lang/title_menu_fr.py`. Les icônes de la dernière ligne viennent de `gfx/ui/title_menu.png` (Severed Chains).
