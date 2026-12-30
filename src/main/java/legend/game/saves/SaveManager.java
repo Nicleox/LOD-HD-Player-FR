@@ -396,7 +396,14 @@ public final class SaveManager {
   }
 
   public Path newSave(final String saveName, final CampaignType campaignType, final EngineState<?> engineState, final GameState52c gameState) throws SaveFailedException {
-    return this.overwriteSave(IoHelper.slugName(saveName), saveName, campaignType, engineState, gameState);
+    // The name can be new and its file taken, for example by a save from a newer version, which only shows its file name
+    final String slug = IoHelper.slugName(saveName);
+    String fileName = slug;
+    for(int i = 2; Files.exists(gameState.campaign.path.resolve(fileName + ".dsav")); i++) {
+      fileName = slug + '_' + i;
+    }
+
+    return this.overwriteSave(fileName, saveName, campaignType, engineState, gameState);
   }
 
   public Path newSave(final CampaignType campaignType, final EngineState<?> engineState, final GameState52c gameState) throws SaveFailedException {
