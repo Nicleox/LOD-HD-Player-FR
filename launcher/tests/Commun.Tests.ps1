@@ -30,6 +30,23 @@ Test 'Join-Sur refuse de sortir de la racine' {
   foreach ($r in '../a', 'a/../../b', 'C:/x', '/x', 'a//b', 'a:flux', 'nul', 'COM1.txt', 'a/. ', 'a.', '') { Refuse 'chemin-refuse' { Join-Sur $d $r } }
   Egal ([IO.Path]::Combine($d, 'mods', "l'été.jar")) (Join-Sur $d "mods\l'été.jar")
 }
+Test 'Liens : toute la chaîne depuis la racine est contrôlée, pas la racine elle-même' {
+  param($d)
+  $sorte = if ([IO.Path]::DirectorySeparatorChar -eq '/') { 'SymbolicLink' } else { 'Junction' }
+  New-Dossier "$d/ailleurs/b"; New-Dossier "$d/vraie"; $r = [IO.Path]::Combine($d, 'racine'); [void](New-Item -ItemType $sorte -Path $r -Value ([IO.Path]::Combine($d, 'vraie')))
+  try {
+    $c = Get-Chemins $r; New-Dossier $c.Etat; Write-Json $c.Reglages @{ a = 1 }
+    $l = [IO.Path]::Combine($r, 'sauvegardes'); [void](New-Item -ItemType $sorte -Path $l -Value ([IO.Path]::Combine($d, 'ailleurs')))
+    try {
+      Refuse 'lien-refuse' { Join-Sur $c.Sauvegardes 'b' }; Refuse 'lien-refuse' { Join-Sur "$($c.Sauvegardes)/b" 'c' }; Refuse 'lien-refuse' { New-Dossier "$($c.Sauvegardes)/n" }
+      Refuse 'lien-refuse' { Write-Json "$($c.Sauvegardes)/b/x.json" @{} }; Refuse 'lien-refuse' { Remove-DossierSur $c.Sauvegardes 'b' }
+    } finally { [IO.Directory]::Delete($l) }
+    Egal @('b') @(Get-ChildItem -LiteralPath "$d/ailleurs" -Recurse | ForEach-Object Name)
+    # Un lien rangé dans un dossier à effacer : le lien part, pas ce qu'il désigne.
+    New-Dossier "$($c.Racine)/telechargements/x"; [IO.File]::WriteAllText("$d/ailleurs/b/a.txt", 'à moi'); [void](New-Item -ItemType $sorte -Path ([IO.Path]::Combine($c.Telechargements, 'x', 'l')) -Value ([IO.Path]::Combine($d, 'ailleurs')))
+    Remove-DossierSur $c.Telechargements 'x'; Egal 'à moi' ([IO.File]::ReadAllText("$d/ailleurs/b/a.txt")); Egal $false ([IO.Directory]::Exists("$($c.Telechargements)/x"))
+  } finally { [IO.Directory]::Delete($r) }
+}
 Test 'Suivi : une ligne JSON par événement, avec les accents' {
   param($d)
   $s = [IO.Path]::Combine($d, 's.jsonl'); Initialize-Suivi $s

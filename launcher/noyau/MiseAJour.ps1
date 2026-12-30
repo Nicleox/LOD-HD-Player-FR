@@ -261,6 +261,9 @@ function New-LauncherNouveau($Chemins, [string]$Archive, $Publiees) {
 
 function Clear-Restes($Chemins) { foreach ($n in 'launcher.tmp', 'launcher.nouveau', 'launcher.ancien') { Remove-DossierSur $Chemins.Racine $n } }
 
+# Un lien arrêterait la bascule au milieu, puis le retour en arrière aussi.
+function Assert-EtatSansLien($Chemins) { foreach ($n in 'lang', 'patches', 'gfx') { Assert-SansLien ([IO.Path]::Combine($Chemins.Etat, $n)) } }
+
 # Le ménage vient après : un fichier encore ouvert ne doit pas faire échouer une mise à jour réussie.
 # N'efface que des versions posées par le launcher : elles portent leur nom dans pose.json, ou $Avant (l'installation d'avant) les connaît.
 function Clear-Versions($Chemins, $Installation, $Avant) {
@@ -296,6 +299,7 @@ function Update-Ensemble($Chemins, $Installation, $Publiees, [bool]$AvecLauncher
   $aPoser = @($script:Ensemble | Where-Object { !(Test-DossierRacine $Chemins ([IO.Path]::Combine($_, $c.$_.version))) })
 
   Assert-Notre $Chemins.Racine @('launcher.tmp', 'launcher.nouveau', 'launcher.ancien', 'launcher.precedent')
+  Assert-EtatSansLien $Chemins
   Write-Etape 'sauvegarde' 'Copie de tes sauvegardes' 1 4
   $copie = Save-Parties $Chemins
   Write-Etape 'telechargement' 'Téléchargement' 2 4
@@ -375,6 +379,7 @@ function Restore-Precedent($Chemins) {
   }
   if (!$complet) { Stop-Tache 'precedent-incomplet' 'La version précédente n''est plus complète sur ce PC.' 'Garde la version actuelle, ou télécharge l''ancienne sur la page du projet.' }
 
+  Assert-EtatSansLien $Chemins
   # Le launcher quitté sera effacé à la fin.
   Assert-Notre $Chemins.Racine @('launcher.tmp', 'launcher.nouveau', 'launcher.ancien', 'launcher.precedent', 'launcher')
   Write-Etape 'sauvegarde' 'Copie de tes sauvegardes' 1 2

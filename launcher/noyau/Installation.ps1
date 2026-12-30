@@ -239,18 +239,26 @@ function Update-EtatGere($Chemins, [string]$VersionHd, [string]$VersionMoteur) {
   $noms = @{}
   foreach ($g in $geres) { $noms[$g.path] = $true }
   # Un correctif abandonné par la nouvelle version serait encore appliqué. N'efface que ce qu'une autre version avait posé, à l'identique.
-  $parent = [IO.Path]::Combine($Chemins.Racine, 'hd')
-  foreach ($d in [IO.Directory]::GetDirectories($parent)) {
+  $retirer = {
+    param($relatif, $sha256)
+    $chemin = Join-Sur $Chemins.Etat $relatif
+    if ([IO.File]::Exists($chemin) -and (Get-Empreinte $chemin) -ceq $sha256) { [IO.File]::Delete($chemin) }
+  }
+  foreach ($d in [IO.Directory]::GetDirectories($Chemins.Hd)) {
     $autre = [IO.Path]::GetFileName($d)
     if ($autre -ceq $VersionHd -or $autre -cmatch '\.(tmp|old)$' -or !(Test-Composant $Chemins 'hd' $autre)) { continue }
     foreach ($e in (Get-IndexHd $Chemins $autre)) {
       if ($e.path -cnotlike 'state/*' -or $noms.ContainsKey($e.path.Substring(6))) { continue }
-      $chemin = Join-Sur $Chemins.Etat $e.path.Substring(6)
-      if ([IO.File]::Exists($chemin) -and (Get-Empreinte $chemin) -ceq $e.sha256) { [IO.File]::Delete($chemin) }
+      & $retirer $e.path.Substring(6) $e.sha256
     }
   }
-  $lang = [IO.Path]::Combine($Chemins.Etat, 'lang')
-  if ([IO.Directory]::Exists($lang)) { foreach ($f in [IO.Directory]::GetFiles($lang, '*.fr.lang')) { if (!$noms.ContainsKey('lang/' + [IO.Path]::GetFileName($f))) { [IO.File]::Delete($f) } } }
+  foreach ($d in [IO.Directory]::GetDirectories($Chemins.Moteur)) {
+    $autre = [IO.Path]::GetFileName($d)
+    if ($autre -ceq $VersionMoteur -or $autre -cmatch '\.(tmp|old)$') { continue }
+    $liste = Get-Champ (Read-JsonTolerant ([IO.Path]::Combine($d, 'empreintes.json'))) 'fichiers'
+    if ($null -eq $liste) { continue }
+    foreach ($p in $liste.PSObject.Properties) { if ($p.Name -clike 'lang/*.fr.lang' -and !$noms.ContainsKey($p.Name)) { & $retirer $p.Name $p.Value } }
+  }
   foreach ($g in $geres) {
     Test-Annulation
     $chemin = Join-Sur $Chemins.Etat $g.path

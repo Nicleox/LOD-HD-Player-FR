@@ -55,6 +55,7 @@ function Test-Annulation {
 
 function Get-Chemins([string]$Racine) {
   $r = [IO.Path]::GetFullPath($Racine).TrimEnd('\', '/')
+  $script:RacineJeu = $r
   $c = @{ Racine = $r }
   foreach ($nom in 'launcher', 'moteur', 'java', 'hd', 'etat', 'disques', 'pack4k', 'telechargements', 'sauvegardes', 'journaux') {
     $c[$nom.Substring(0, 1).ToUpperInvariant() + $nom.Substring(1)] = [IO.Path]::Combine($r, $nom)
@@ -66,6 +67,22 @@ function Get-Chemins([string]$Racine) {
   return $c
 }
 
+$script:RacineJeu = $null
+function Stop-SiLien([string]$Chemin) {
+  if (([IO.File]::Exists($Chemin) -or [IO.Directory]::Exists($Chemin)) -and ([IO.File]::GetAttributes($Chemin) -band [IO.FileAttributes]::ReparsePoint)) {
+    Stop-Tache 'lien-refuse' "Ce chemin est un lien, il est refusé : $Chemin" 'Remplace ce lien par un vrai dossier, puis recommence.'
+  }
+}
+
+# Contrôle tous les dossiers entre la racine du jeu et ce chemin : un lien posé là ferait écrire ou effacer ailleurs.
+# La racine elle-même est contrôlée par Assert-Racine, avec un texte à elle.
+function Assert-SansLien([string]$Chemin) {
+  if (!$script:RacineJeu) { return }
+  $c = [IO.Path]::GetFullPath($Chemin).TrimEnd('\', '/')
+  if (!$c.StartsWith($script:RacineJeu + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { return }
+  for (; $c.Length -gt $script:RacineJeu.Length; $c = [IO.Path]::GetDirectoryName($c)) { Stop-SiLien $c }
+}
+
 # Assemble une racine et un chemin relatif venu d'un fichier ou d'une archive. Refuse tout ce qui en sortirait.
 function Join-Sur([string]$Racine, [string]$Relatif) {
   $morceaux = $Relatif.Replace('\', '/').Split('/')
@@ -75,18 +92,16 @@ function Join-Sur([string]$Racine, [string]$Relatif) {
     }
   }
   $base = [IO.Path]::GetFullPath($Racine).TrimEnd('\', '/')
+  Assert-SansLien $base
   $chemin = $base
   foreach ($m in $morceaux) {
     $chemin = [IO.Path]::Combine($chemin, $m)
-    # Un lien placé dans la racine ferait écrire ailleurs.
-    if (([IO.File]::Exists($chemin) -or [IO.Directory]::Exists($chemin)) -and ([IO.File]::GetAttributes($chemin) -band [IO.FileAttributes]::ReparsePoint)) {
-      Stop-Tache 'lien-refuse' "Ce chemin est un lien, il est refusé : $chemin"
-    }
+    Stop-SiLien $chemin
   }
   return $chemin
 }
 
-function New-Dossier([string]$Chemin) { [void][IO.Directory]::CreateDirectory($Chemin) }
+function New-Dossier([string]$Chemin) { Assert-SansLien $Chemin; [void][IO.Directory]::CreateDirectory($Chemin) }
 
 # Windows retient parfois un fichier tout neuf quelques instants (antivirus, indexation). On insiste un peu avant d'abandonner.
 $script:Patience = 5000
@@ -186,6 +201,7 @@ function Get-Empreinte([string]$Chemin, $Progres = $null) {
 }
 
 function Write-Atomique([string]$Chemin, [byte[]]$Octets) {
+  Assert-SansLien $Chemin
   New-Dossier ([IO.Path]::GetDirectoryName($Chemin))
   $temporaire = $Chemin + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
   try {

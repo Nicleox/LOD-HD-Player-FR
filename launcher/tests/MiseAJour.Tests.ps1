@@ -378,3 +378,12 @@ Test 'Sauvegardes : ce que le joueur ajoute dans ce dossier reste' {
     foreach ($n in $une, '2020-01-01_10-00-00.tmp') { Vrai ($l -cnotcontains $n) "$n effacé : $l" }
   }
 }
+Test 'Mettre à jour, revenir : un lien dans etat/ est refusé avant de commencer' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    $sorte = if ([IO.Path]::DirectorySeparatorChar -eq '/') { 'SymbolicLink' } else { 'Junction' }; New-Dossier ([IO.Path]::Combine($d, 'loin')); $lien = [IO.Path]::Combine($c.Etat, 'lang')
+    $poser = { [void](New-Item -ItemType $sorte -Path $lien -Value ([IO.Path]::Combine($d, 'loin'))) }
+    & $poser; Refuse 'lien-refuse' { Update-Composants $c $tout }; Controle-Ensemble $c '1.0' 'h1'; Egal @('1.0') @(Get-Noms $c.Moteur); [IO.Directory]::Delete($lien)
+    [void](Update-Composants $c $tout); & $poser; Refuse 'lien-refuse' { Restore-Precedent $c }; Controle-Ensemble $c '2.0' 'h2'; [IO.Directory]::Delete($lien)
+  }
+}

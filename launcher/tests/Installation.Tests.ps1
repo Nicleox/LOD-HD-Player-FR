@@ -194,11 +194,15 @@ Test 'État géré : nouvelle version, anciens correctifs retirés, le reste int
   $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c; $z = "$($c.Telechargements)/n.zip"
   New-PaquetHd $z @{ 'state/patches/vieux.diff' = 'vieux'; 'state/patches/change.diff' = 'vieux' }; Install-Composant $c 'hd' (New-Composant $z '0.1'); Update-EtatGere $c '0.1' '1.0'
   Egal 'vieux' ([IO.File]::ReadAllText("$($c.Etat)/patches/vieux.diff"))
-  [IO.File]::WriteAllText("$($c.Etat)/patches/change.diff", 'à moi'); [IO.File]::WriteAllText("$($c.Etat)/config.dcnf", 'reglages'); [IO.File]::WriteAllText("$($c.Etat)/lang/vieux.fr.lang", 'x'); [IO.File]::WriteAllText("$($c.Etat)/log4j2.xml", 'abîmé')
+  [IO.File]::WriteAllText("$($c.Etat)/patches/change.diff", 'à moi'); [IO.File]::WriteAllText("$($c.Etat)/config.dcnf", 'reglages'); [IO.File]::WriteAllText("$($c.Etat)/lang/fan.fr.lang", 'fan'); [IO.File]::WriteAllText("$($c.Etat)/log4j2.xml", 'abîmé')
   New-Dossier "$($c.Etat)/videos"; [IO.File]::WriteAllText("$($c.Etat)/videos/v.mp4", 'v')
   Install-Composant $c 'hd' $v.hd; Update-EtatGere $c '0.3-beta' '1.0'
-  Egal $false ([IO.File]::Exists("$($c.Etat)/patches/vieux.diff")); Egal $false ([IO.File]::Exists("$($c.Etat)/lang/vieux.fr.lang"))
-  foreach ($f in @('patches/change.diff', 'à moi'), @('config.dcnf', 'reglages'), @('videos/v.mp4', 'v'), @('log4j2.xml', '<x/>')) { Egal $f[1] ([IO.File]::ReadAllText("$($c.Etat)/$($f[0])")) $f[0] }
+  Egal $false ([IO.File]::Exists("$($c.Etat)/patches/vieux.diff"))
+  # Un texte français de la version d'avant part, celui du joueur reste, même s'il a le même genre de nom.
+  foreach ($n in '0.9', 'Perso') { New-Dossier "$($c.Moteur)/$n/lang"; foreach ($f in 'lod-fr.jar', 'lang/core.fr.lang', 'lang/vieux.fr.lang', 'lang/touche.fr.lang') { [IO.File]::WriteAllText("$($c.Moteur)/$n/$f", 'v') } }
+  Write-Empreintes "$($c.Moteur)/0.9"; [IO.File]::WriteAllText("$($c.Moteur)/Perso/lang/fan.fr.lang", 'fan'); Update-EtatGere $c '0.3-beta' '0.9'; Egal 'v' ([IO.File]::ReadAllText("$($c.Etat)/lang/vieux.fr.lang")); [IO.File]::WriteAllText("$($c.Etat)/lang/touche.fr.lang", 'à moi')
+  Update-EtatGere $c '0.3-beta' '1.0'; Egal $false ([IO.File]::Exists("$($c.Etat)/lang/vieux.fr.lang"))
+  foreach ($f in @('lang/fan.fr.lang', 'fan'), @('lang/touche.fr.lang', 'à moi'), @('lang/core.fr.lang', 'fr'), @('patches/change.diff', 'à moi'), @('config.dcnf', 'reglages'), @('videos/v.mp4', 'v'), @('log4j2.xml', '<x/>')) { Egal $f[1] ([IO.File]::ReadAllText("$($c.Etat)/$($f[0])")) $f[0] }
 }
 Test 'Vérifier et réparer : modèles, Java, état, moteur, disques' {
   param($d)
@@ -257,4 +261,17 @@ Test 'Composants : ce que le joueur a mis dans une version à remplacer reste' {
   New-Dossier "$($c.Java)/25.0+2.tmp"; [IO.File]::WriteAllText("$($c.Java)/25.0+2.tmp/a.txt", 'à moi'); & $remettre
   Refuse 'fichiers-a-toi' { Install-Composant $c 'java' $v.java -Remplacer }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Java)/25.0+2.tmp/a.txt"))
   Write-Pose "$($c.Java)/25.0+2.tmp" 'java' '25.0+2'; Install-Composant $c 'java' $v.java -Remplacer; Egal @('25.0+2') @(Get-ChildItem -LiteralPath $c.Java | ForEach-Object Name)
+}
+Test 'État géré : un lien n''importe où sur le chemin est refusé avant d''écrire ou d''effacer' {
+  param($d)
+  . $script:SansAutres
+  $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c; Install-Composant $c 'hd' $v.hd; Update-EtatGere $c '0.3-beta' '1.0'
+  $sorte = if ([IO.Path]::DirectorySeparatorChar -eq '/') { 'SymbolicLink' } else { 'Junction' }; $loin = [IO.Path]::Combine($d, 'Traductions')
+  foreach ($n in 'etat/lang', 'etat', 'etat/patches') {
+    New-Dossier "$loin/lang"; foreach ($f in 'fan.fr.lang', 'core.fr.lang', 'lang/fan.fr.lang', 'lang/core.fr.lang') { [IO.File]::WriteAllText("$loin/$f", 'à moi') }
+    $lien = [IO.Path]::Combine($c.Racine, $n.Replace('/', [IO.Path]::DirectorySeparatorChar)); Remove-Item -LiteralPath $lien -Recurse -Force; [void](New-Item -ItemType $sorte -Path $lien -Value $loin)
+    try { Refuse 'lien-refuse' { Update-EtatGere $c '0.3-beta' '1.0' } } finally { [IO.Directory]::Delete($lien) }
+    Egal 4 @(Get-ChildItem -LiteralPath $loin -Recurse -File).Count $n; foreach ($f in 'fan.fr.lang', 'core.fr.lang', 'lang/fan.fr.lang', 'lang/core.fr.lang') { Egal 'à moi' ([IO.File]::ReadAllText("$loin/$f")) "$n $f" }
+    Update-EtatGere $c '0.3-beta' '1.0'
+  }
 }
