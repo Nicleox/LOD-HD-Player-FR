@@ -248,6 +248,7 @@ public final class Fmv {
   private static int rumbleFrames;
 
   private static InputClass currentInputSource;
+  private static int skipTextFrames = 60;
   private static int skipTextFramesRemained;
   private static String skipText;
   private static InputButton skipButton;
@@ -281,7 +282,7 @@ public final class Fmv {
   private static void setSkipText(final String text, final InputClass inputSource) {
     skipText = text;
     currentInputSource = inputSource;
-    skipTextFramesRemained = 60;
+    skipTextFramesRemained = skipTextFrames;
   }
 
   private static void handleSkipText() {
@@ -321,12 +322,16 @@ public final class Fmv {
     final VideoSector video = new VideoSector(data);
 
     final FileData fileData = Loader.loadFileSync(file);
-    final FmvTiming timing = FmvTiming.forGame(fileData, doubleSpeed ? 150 : 75);
-    final int sectorCount = timing.sectorsPerFrame();
+    final FmvTiming discTiming = FmvTiming.forGame(fileData, doubleSpeed ? 150 : 75);
+    final int sectorCount = discTiming.sectorsPerFrame();
     final byte[] demuxedRaw = new byte[2016 * sectorCount];
     final FrameHeader frameHeader = new FrameHeader(demuxedRaw);
 
-    improved = ImprovedVideo.open(ImprovedVideo.DIRECTORY, file, fileData.size() / data.length / sectorCount);
+    final int frames = fileData.size() / data.length / sectorCount;
+    improved = ImprovedVideo.open(ImprovedVideo.DIRECTORY, file, frames, discTiming.unmixedPictures(frames));
+    final boolean unmixed = improved != null && improved.isUnmixed();
+    final FmvTiming timing = unmixed ? discTiming.unmixed() : discTiming;
+    skipTextFrames = unmixed ? 120 : 60;
 
     sector = 0;
     frame = 0;
@@ -402,8 +407,19 @@ public final class Fmv {
       RENDERER.window().setFpsLimit(timing.ticksPerSecond() * Config.getGameSpeedMultiplier());
       PLATFORM.setInputTickRate(timing.ticksPerSecond() * Config.getGameSpeedMultiplier());
 
+      final int currentTick = tick++;
+
       // Show the same frame again
-      if(tick++ % timing.ticksPerFrame() != 0) {
+      if(currentTick % timing.ticksPerFrame() != 0) {
+        if(unmixed && timing.isPictureDue(currentTick)) {
+          final ByteBuffer picture = improved.next();
+
+          if(picture != null) {
+            displayTexture.use();
+            displayTexture.data(0, 0, improved.width(), improved.height(), TextureDataType.UBYTE, picture);
+          }
+        }
+
         RENDERER.queueOrthoModel(texturedObj, transforms, QueuedModelStandard.class)
           .texture(displayTexture)
         ;
@@ -452,18 +468,6 @@ public final class Fmv {
 
       final int[] framePixels = decodeFrame(demuxedRaw, demuxedSize, frameHeader);
 
-      final ByteBuffer improvedPixels = improved == null ? null : improved.next();
-      final int textureWidth = improvedPixels == null ? frameHeader.getWidth() : improved.width();
-      final int textureHeight = improvedPixels == null ? frameHeader.getHeight() : improved.height();
-
-      if(displayTexture == null || displayTexture.width != textureWidth || displayTexture.height != textureHeight) {
-        if(displayTexture != null) {
-          displayTexture.delete();
-        }
-
-        displayTexture = Texture.filteredEmpty("FMV", textureWidth, textureHeight);
-      }
-
       if(texturedObj == null) {
         texturedObj = new QuadBuilder("FMV")
           .bpp(Bpp.BITS_24)
@@ -471,11 +475,26 @@ public final class Fmv {
           .build();
       }
 
-      displayTexture.use();
-      if(improvedPixels == null) {
-        displayTexture.data(0, 0, textureWidth, textureHeight, TextureDataType.UBYTE, framePixels);
-      } else {
-        displayTexture.data(0, 0, textureWidth, textureHeight, TextureDataType.UBYTE, improvedPixels);
+      // Pictures from before the mixing have their own pace
+      if(!unmixed || improved.hasEnded() || timing.isPictureDue(currentTick)) {
+        final ByteBuffer improvedPixels = improved == null ? null : improved.next();
+        final int textureWidth = improvedPixels == null ? frameHeader.getWidth() : improved.width();
+        final int textureHeight = improvedPixels == null ? frameHeader.getHeight() : improved.height();
+
+        if(displayTexture == null || displayTexture.width != textureWidth || displayTexture.height != textureHeight) {
+          if(displayTexture != null) {
+            displayTexture.delete();
+          }
+
+          displayTexture = Texture.filteredEmpty("FMV", textureWidth, textureHeight);
+        }
+
+        displayTexture.use();
+        if(improvedPixels == null) {
+          displayTexture.data(0, 0, textureWidth, textureHeight, TextureDataType.UBYTE, framePixels);
+        } else {
+          displayTexture.data(0, 0, textureWidth, textureHeight, TextureDataType.UBYTE, improvedPixels);
+        }
       }
 
       final float windowHeight = RENDERER.getNativeHeight();
