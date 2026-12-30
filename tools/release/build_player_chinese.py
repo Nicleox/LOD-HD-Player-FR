@@ -26,8 +26,8 @@ from stage_player_v016 import build_jar
 # The English v0.3.2-beta release candidate supplies the shared HD payload.
 BASE_SHA = 'bd829c57e184be0e074bc66bc01b7d33ef9436a49f5ae3d294e0b5e58b81e974'
 BASE_RELEASE = 'sc-hd-player-v0.3.2-beta'
-VERSION = '0.3.2-beta'
-SUMMARY = 'Smoother battle animations, upgraded HD effects, updated HD Dart, and a fix for the Black Castle elevator crash.'
+VERSION = '0.3.3-beta'
+SUMMARY = 'Fixes the Fueno bar crash and keeps Rose, Shana and Kongol in HD during the conversation.'
 # Setup takes these from the player's own Severed Chains 3.0.0 folder.
 HELD = ('gfx/intro.mp4', 'patches/replacements/chester.tim')
 # Pictures and tables made for this build, and the licences of what they were made from

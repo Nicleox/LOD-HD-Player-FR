@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.3-beta",
+    "zh": [
+      "修复了休诺酒吧剧情中的崩溃问题。更新后会自动修复已解包的相关文件。",
+      "修复了酒吧对话中罗丝、席娜和刚戈尔切换回原版模型的问题。"
+    ],
+    "tw": [
+      "修復了休諾酒吧劇情中的當機問題。更新後會自動修復已解包的相關檔案。",
+      "修復了酒吧對話中羅絲、席娜和剛戈爾切換回原版模型的問題。"
+    ],
+    "en": [
+      "Fixed a crash during the Fueno bar scene. Existing extracted files are repaired automatically.",
+      "Rose, Shana and Kongol now stay in HD throughout the bar conversation."
+    ]
+  },
+  {
     "version": "0.3.2-beta",
     "zh": [
       "高清战斗动作更流畅，攻击时的武器位置也更准确。",

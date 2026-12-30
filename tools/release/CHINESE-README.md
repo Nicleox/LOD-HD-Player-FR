@@ -1,4 +1,4 @@
-# LOD HD Player 简体中文光盘版（v0.3.2-beta） / LOD HD Player for the Simplified Chinese discs (v0.3.2-beta)
+# LOD HD Player 简体中文光盘版（v0.3.3-beta） / LOD HD Player for the Simplified Chinese discs (v0.3.3-beta)
 
 用 LOD HD Player 玩《龙骑士传说》简体中文汉化版：高清人物、高清战斗特效、可选的 4K 背景、菜单和特效，以及中文菜单。
 
@@ -11,6 +11,12 @@ Play the Simplified Chinese fan translation of The Legend of Dragoon with LOD HD
 - **没有从头到尾通关测试过**。请经常存档，并看看下面的“测试情况”。/ **Nobody has played it from start to finish.** Save often, and see "What has been tested" below.
 
 [下载中文版（Windows） / Download the Chinese Windows ZIP](https://github.com/daemon2007/LOD-HD-Player-Chinese/releases/latest) · [项目主页 / Project website](https://daemon2007.github.io/LOD-HD-Player/?lang=zh)
+
+## v0.3.3-beta 更新内容 / What’s new in v0.3.3-beta
+
+修复了休诺酒吧剧情中的崩溃问题，三位同伴在对话中会保持高清模型。更新后会自动修复已解包的相关文件。
+
+Fixed the Fueno bar crash. Rose, Shana and Kongol stay in HD throughout the conversation. Existing extracted files are repaired automatically.
 
 ## v0.3.2-beta 更新内容 / What’s new in v0.3.2-beta
 
