@@ -57,16 +57,16 @@
    "sha256": "c5d528e1daa9c17c71d7a600c31e1a0983ca739a20dd014159b2b7431b0b1ea7"
   },
   {
-   "nom": "numpy-2.6.0-cp312-cp312-win_amd64.whl",
-   "url": "https://files.pythonhosted.org/packages/ae/11/23aa5d640f133b5927b5a013c2b1f05952e12b9ecd35ddc10026864119c9/numpy-2.6.0-cp312-cp312-win_amd64.whl",
-   "octets": 14049458,
-   "sha256": "ab5d5c7f89194f1d0dc7c3595ec2394e47e3ff2633d954393bf2a2de84e209e4"
-  },
-  {
    "nom": "transformers-5.27.1-py3-none-any.whl",
    "url": "https://files.pythonhosted.org/packages/07/b3/ddfec4c96dec0665e71b5d3df9137959e934888d392fa491532b90e8ba12/transformers-5.27.1-py3-none-any.whl",
    "octets": 14024846,
    "sha256": "fa82934c056b7cbec8f5db14b2a9ed6ea80ca9e61594f35e434ce208ed5f3ca8"
+  },
+  {
+   "nom": "numpy-2.5.5-cp312-cp312-win_amd64.whl",
+   "url": "https://files.pythonhosted.org/packages/d1/71/b1ce51834c21020d189332979d38ba7350eb6cd7ca8c8ec424a663b0ca6f/numpy-2.5.5-cp312-cp312-win_amd64.whl",
+   "octets": 12580189,
+   "sha256": "919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30"
   },
   {
    "nom": "torchvision-0.26.0+cu128-cp312-cp312-win_amd64.whl",
@@ -135,16 +135,16 @@
    "sha256": "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0"
   },
   {
+   "nom": "setuptools-78.1.0-py3-none-any.whl",
+   "url": "https://files.pythonhosted.org/packages/54/21/f43f0a1fa8b06b32812e0975981f4677d28e0f3271601dc88ac5a5b83220/setuptools-78.1.0-py3-none-any.whl",
+   "octets": 1256108,
+   "sha256": "3e386e96793c8702ae83d17b853fb93d3e09ef82ec62722e61da5cd22376dcd8"
+  },
+  {
    "nom": "pygments-2.21.1-py3-none-any.whl",
    "url": "https://files.pythonhosted.org/packages/1e/69/7571ad1e4f4bc84a53d917d18e4cf0b75c2c71b2ee5baeb44637a91c47f6/pygments-2.21.1-py3-none-any.whl",
    "octets": 1256096,
    "sha256": "25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6"
-  },
-  {
-   "nom": "setuptools-81.0.0-py3-none-any.whl",
-   "url": "https://files.pythonhosted.org/packages/e1/e3/c164c88b2e5ce7b24d667b9bd83589cf4f3520d97cad01534cd3c4f55fdb/setuptools-81.0.0-py3-none-any.whl",
-   "octets": 1062021,
-   "sha256": "fdd925d5c5d9f62e4b74b30d6dd7828ce236fd6ed998a08d81de62ce5a6310d6"
   },
   {
    "nom": "peft-0.22.0-py3-none-any.whl",
@@ -195,10 +195,10 @@
    "sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"
   },
   {
-   "nom": "regex-2026.12.32-cp312-cp312-win_amd64.whl",
-   "url": "https://files.pythonhosted.org/packages/47/17/80ce6924c1c2e70b1ddd448e5d21864c36c955f3b652c6a19fbdd988587d/regex-2026.12.32-cp312-cp312-win_amd64.whl",
-   "octets": 293096,
-   "sha256": "eeb5ce9cee8647d6cf3aa633d328d6f69dc9af8f94816763aff991926a00a1d4"
+   "nom": "regex-2026.12.31-cp312-cp312-win_amd64.whl",
+   "url": "https://files.pythonhosted.org/packages/c9/0b/e654080bd760a40bd1ae1a8799b9f07ebb6d0dd33980042bafe94b3bc5e9/regex-2026.12.31-cp312-cp312-win_amd64.whl",
+   "octets": 292543,
+   "sha256": "3bdf7f08ed4e0ca3547dec5a2fd367da9e12c9c28ea433dc9840781054c406e7"
   },
   {
    "nom": "omegaconf-2.4.0-py3-none-any.whl",
@@ -207,10 +207,10 @@
    "sha256": "f141a664c777582405e3cc6e0545ecc79429e79f844995b1a6e71c35946a025c"
   },
   {
-   "nom": "filelock-4.7.0-py3-none-any.whl",
-   "url": "https://files.pythonhosted.org/packages/98/67/9a25620cfe8714d1cbc824dfa137726f51c3f96907d03481d59dc4b9a826/filelock-4.7.0-py3-none-any.whl",
-   "octets": 250968,
-   "sha256": "4683ff145006a0a568ae9ebcacedab5b7c36974ff1852beb8d24eb543b68769b"
+   "nom": "filelock-4.6.1-py3-none-any.whl",
+   "url": "https://files.pythonhosted.org/packages/27/2d/cbdad25dc8ade52160e1fae87031eec54e819efe1e8d2ea59e7c48428c22/filelock-4.6.1-py3-none-any.whl",
+   "octets": 250431,
+   "sha256": "0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091"
   },
   {
    "nom": "contourpy-1.4.0-cp312-cp312-win_amd64.whl",
@@ -261,10 +261,10 @@
    "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67"
   },
   {
-   "nom": "anyio-4.17.0-py3-none-any.whl",
-   "url": "https://files.pythonhosted.org/packages/7f/91/e3093099b1b5fc519da2d0a3c08068408f0e9693481ae7bce5ccfd444280/anyio-4.17.0-py3-none-any.whl",
-   "octets": 134670,
-   "sha256": "211f4001d0faeb9c51acbb0555f063aa074a1b19f93ae577af258c1a4b6db765"
+   "nom": "anyio-4.16.0-py3-none-any.whl",
+   "url": "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl",
+   "octets": 134521,
+   "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
   },
   {
    "nom": "certifi-2026.11.20-py3-none-any.whl",
@@ -393,16 +393,16 @@
    "sha256": "c57891f82e6d73981d46b08ea22e2944d217bc3b463612e336498c9f32d69d16"
   },
   {
+   "nom": "markupsafe-3.0.3-cp312-cp312-win_amd64.whl",
+   "url": "https://files.pythonhosted.org/packages/aa/5b/bec5aa9bbbb2c946ca2733ef9c4ca91c91b6a24580193e891b5f7dbe8e1e/markupsafe-3.0.3-cp312-cp312-win_amd64.whl",
+   "octets": 15105,
+   "sha256": "26a5784ded40c9e318cfc2bdb30fe164bdb8665ded9cd64d500a34fb42067b1c"
+  },
+  {
    "nom": "typing_inspection-0.4.5-py3-none-any.whl",
    "url": "https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl",
    "octets": 14874,
    "sha256": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39"
-  },
-  {
-   "nom": "markupsafe-3.0.4-cp312-cp312-win_amd64.whl",
-   "url": "https://files.pythonhosted.org/packages/3f/bf/62495e180b7000aaf30000fff849e933f74264638057176cf46852500adc/markupsafe-3.0.4-cp312-cp312-win_amd64.whl",
-   "octets": 14303,
-   "sha256": "11935df9bf455ed0c04eb87bcd720f02b1fe5e02128a9430f23aed6f93336fc7"
   },
   {
    "nom": "annotated_types-0.9.0-py3-none-any.whl",
@@ -448,7 +448,7 @@
   }
  ],
  "installe": {
-  "paquets": 4925115442,
+  "paquets": 4920468824,
   "cheminLePlusLong": 119
  }
 }

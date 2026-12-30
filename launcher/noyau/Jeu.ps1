@@ -29,14 +29,14 @@ function Get-CheminCourt([string]$Dossier) {
 function Get-TmpJava([string]$Dossier) {
   $tmp = [IO.Path]::Combine($Dossier, '.launch', 'tmp')
   New-Dossier $tmp
-  if (Test-Ascii $tmp) { return @{ Option = '.launch/tmp'; Chemin = $tmp; Externe = $false } }
+  if (Test-Ascii $tmp) { return @{ Option = '.launch/tmp'; Chemin = $tmp; Externe = $false; Cache = '.launch/javacpp' } }
   $court = Get-CheminCourt $tmp
-  if (Test-Ascii $court) { return @{ Option = $court; Chemin = $court; Externe = $false } }
+  if (Test-Ascii $court) { return @{ Option = $court; Chemin = $court; Externe = $false; Cache = [IO.Path]::Combine([IO.Path]::GetDirectoryName($court), 'javacpp') } }
   $temp = Get-CheminCourt ([IO.Path]::GetTempPath().TrimEnd('\', '/'))
-  if (!(Test-Ascii $temp)) { return @{ Option = '.launch/tmp'; Chemin = $tmp; Externe = $false } }
+  if (!(Test-Ascii $temp)) { return @{ Option = '.launch/tmp'; Chemin = $tmp; Externe = $false; Cache = $null } }
   $externe = [IO.Path]::Combine($temp, 'lod-fr-' + [Guid]::NewGuid().ToString('N'))
   New-Dossier $externe
-  return @{ Option = $externe; Chemin = $externe; Externe = $true }
+  return @{ Option = $externe; Chemin = $externe; Externe = $true; Cache = $null }
 }
 
 function Get-OptionsJava([string]$Memoire) {
@@ -59,7 +59,9 @@ function Invoke-Java([string]$Java, [string]$Dossier, [string[]]$Arguments, [str
   if (!$Rappels.ContainsKey('Annulable')) { $Rappels.Annulable = $true }
   $tmp = Get-TmpJava $Dossier
   $i = New-Object Diagnostics.ProcessStartInfo($Java)
-  $i.Arguments = (@("-Djava.io.tmpdir=$($tmp.Option)") + $Arguments | ForEach-Object { Format-Argument $_ }) -join ' '
+  # Le décodeur vidéo du jeu dépose sinon ses fichiers dans le profil Windows.
+  $dossiers = @("-Djava.io.tmpdir=$($tmp.Option)") + @(if ($tmp.Cache) { "-Dorg.bytedeco.javacpp.cachedir=$($tmp.Cache)" })
+  $i.Arguments = ($dossiers + $Arguments | ForEach-Object { Format-Argument $_ }) -join ' '
   $i.WorkingDirectory = $Dossier
   $i.UseShellExecute = $false
   $i.CreateNoWindow = $true

@@ -35,6 +35,8 @@ Test 'Jouer : mode HD, options 4K, dossier courant, chemins en Base64' {
 Test 'Jouer : mode d''origine sans 4K ni effets, réglages respectés' {
   param($d)
   . $script:SansAutres
+  # Sans accent dans le chemin, tout ce que Java dépose reste dans le dossier du jeu.
+  $t = Get-TmpJava ([IO.Path]::GetDirectoryName($d)); Egal '.launch/tmp' $t.Option; Egal '.launch/javacpp' $t.Cache
   $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   function Get-Options4K { return @('-Dscenery.a=1') }
   [void](Set-Reglages $c @{ reglages = @{ videosHD = $false; effetsHD = $false } })
