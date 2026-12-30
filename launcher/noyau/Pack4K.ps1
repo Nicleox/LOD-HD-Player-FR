@@ -455,9 +455,32 @@ function Install-Pack4K($Chemins, $Demande) {
   return (Get-EtatOuVide $Chemins)
 }
 
+# Efface les fichiers du pack et les dossiers devenus vides. Un joueur range parfois son ZIP ou ses propres modules ici : ils restent.
+function Remove-FichiersPack4K($Chemins) {
+  [void](Join-Sur $Chemins.Racine 'pack4k')
+  if (![IO.Directory]::Exists($Chemins.Pack4k)) { return }
+  $catalogue = Read-Catalogue4K $Chemins
+  $verifies = (Read-Etat4K $Chemins).Verifies
+  $octets = @{ $catalogue.titres.chemin = $catalogue.titres.octets }
+  foreach ($f in $catalogue.fichiers) { $octets[$f.chemin] = $f.octets }
+  $presents = Get-Presents4K $Chemins
+  $restes = @(foreach ($n in $presents.Keys) {
+    $info = $presents[$n]
+    # La taille du catalogue, ou la taille et la date notées après contrôle pour un fichier d'un catalogue plus ancien.
+    $aNous = $n -ceq 'etat.json' -or ($octets.ContainsKey($n) -and $octets[$n] -eq $info.Length) -or ($verifies.ContainsKey($n) -and ([string]$verifies[$n]).StartsWith((Get-Marque $info '')))
+    if (!$aNous) { $n; continue }
+    $chemin = Join-Sur $Chemins.Pack4k $n
+    Invoke-Patient { [IO.File]::Delete($chemin) }
+  })
+  foreach ($d in @([IO.Directory]::GetDirectories($Chemins.Pack4k, '*', [IO.SearchOption]::AllDirectories) | Sort-Object Length -Descending) + $Chemins.Pack4k) {
+    if (![IO.Directory]::GetFileSystemEntries($d).Length) { Invoke-Patient { [IO.Directory]::Delete($d) } }
+  }
+  if ($restes.Count) { Write-Suivi 'attention' @{ texte = "Le pack 4K est effacé. Le dossier pack4k garde ce que le launcher n'y a pas posé ($(if ($restes.Count -gt 1) { "$($restes.Count) fichiers" } else { '1 fichier' })), par exemple $(@($restes | Sort-Object)[0])." } }
+}
+
 function Remove-Pack4K($Chemins) {
   Set-VersionPack4K $Chemins $null
-  Remove-DossierSur $Chemins.Racine 'pack4k'
+  Remove-FichiersPack4K $Chemins
   if ([IO.Directory]::Exists($Chemins.Telechargements)) { foreach ($f in [IO.Directory]::GetFiles($Chemins.Telechargements, 'pack4k-*.partiel*')) { [IO.File]::Delete($f) } }
   return (Get-EtatOuVide $Chemins)
 }

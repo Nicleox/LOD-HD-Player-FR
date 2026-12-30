@@ -122,14 +122,44 @@ Test 'Une tâche tuée devient une erreur expliquée' {
   $m = New-ModeleFactice 'outils'; [void](Wait-Taches $c $m (Invoke-Action $m 'verifier'))
   Vrai ($m.Dialogue -and $m.Dialogue.Texte -like '*sans prévenir*') 'dialogue'; Egal 'journal' $m.Dialogue.Boutons[0].Action
 }
-Test 'Reprise proposée seulement si les 4 fichiers sont encore là' {
+Test 'Reprise : la fenêtre ne touche pas aux images, une tâche les relit seulement si l''installation est incomplète' {
+  param($d)
+  $c = New-RacineEssai $d @{ 'chercher-reprise' = '{"type":"fin","ok":true,"resultat":{"ok":true}}' }; New-Dossier $c.Journaux
+  $loin = @(1..4 | ForEach-Object { "\\serveur-eteint\jeux\CD$_.bin" }); Write-Json ([IO.Path]::Combine($c.Journaux, 'installer.demande.json')) @{ disques = $loin; pack4k = @{ choisi = $false } }
+  # Lue sans regarder si les fichiers existent.
+  $vue = Read-Reprise $c; Egal $loin @($vue.disques)
+  foreach ($nom in 'Read-Reprise', 'New-Modele', 'Set-Etat', 'Get-Vue') { Vrai ((Get-Command $nom).ScriptBlock.ToString() -notmatch 'IO\.File\]::|IO\.Directory\]::|Test-Path|Get-Item') $nom }
+  # Installé : aucune tâche ne les relit.
+  $m = New-Modele; $m.DerniereDemande = $vue; Egal @('tache chercher-maj') (Types (Finir $m (Add-Tache $m 'etat') $finOk)); Egal $null $m.Reprise; Egal @() (Types (Finir $m (Add-Relecture $m) $finOk)) 'relecture'
+  # Incomplet : une tâche discrète, et le choix d'un dossier reste possible pendant qu'elle attend le réseau.
+  $m = New-Modele; $m.DerniereDemande = $vue; $e = Finir $m (Add-Tache $m 'etat') "{`"type`":`"fin`",`"ok`":true,`"resultat`":$etatVideJson}"
+  Egal @('tache chercher-reprise') (Types $e); Egal $loin @($e.Valeur.Demande.disques); Egal 'disques' $m.Page; Egal $null (Get-Travail $m)
+  $v = Get-Vue $m; Egal 'Collapsed' $v['BandeauReprise.Visibility']; Egal $true $v['BoutonDossier.IsEnabled']; Egal @('tache chercher-disques') (Types (Invoke-Action $m 'dossier-choisi' 'D:\x')); $m.Taches.RemoveAt(1)
+  [void](Wait-Taches $c $m $e); Egal 'Visible' (Get-Vue $m)['BandeauReprise.Visibility']; Egal $loin @((Invoke-Action $m 'reprendre-installation').Valeur.Demande.disques)
+  # Images absentes ou tâche en panne : rien n'est proposé, rien ne dérange.
+  foreach ($fin in '{"type":"fin","ok":true,"resultat":{"ok":false}}', '{"type":"erreur","code":"x","texte":"Panne.","aide":""}') {
+    $m = New-Modele; $m.DerniereDemande = $vue; $e = Finir $m (Add-Tache $m 'etat') "{`"type`":`"fin`",`"ok`":true,`"resultat`":$etatVideJson}"
+    Egal @() (Types (Finir $m $e $fin)); Egal $null $m.Reprise; Egal $null $m.Dialogue; Egal @() (Types (Finir $m (Add-Relecture $m) "{`"type`":`"fin`",`"ok`":true,`"resultat`":$etatVideJson}")) 'une seule fois'
+  }
+  # Installé au départ, puis des fichiers disparaissent.
+  $m = New-Modele; $m.DerniereDemande = $vue; [void](Finir $m (Add-Tache $m 'etat') $finOk); Egal @('tache chercher-reprise') (Types (Finir $m (Add-Relecture $m) "{`"type`":`"fin`",`"ok`":true,`"resultat`":$etatVideJson}"))
+}
+Test 'Reprise : les vraies images, relues par le noyau' {
+  param($d)
+  . ([IO.Path]::Combine($PSScriptRoot, 'Faux.ps1'))
+  $c = Get-Chemins "$d/LOD"; $i = @(New-Images "$d/mes disques")
+  Egal $true (Test-Reprise $c @{ disques = $i }).ok; [IO.File]::Delete($i[2]); Egal $false (Test-Reprise $c @{ disques = $i }).ok
+  Egal $false (Test-Reprise $c @{ disques = @(New-Images "$d/LOD/disques") }).ok 'dans le dossier du jeu'; Egal $false (Test-Reprise $c $null).ok
+  $x = Invoke-Tache $d $c.Racine 'chercher-reprise' @{ disques = $i }; Egal 0 $x.code; Egal $false $x.derniere.resultat.ok; Egal $false ([IO.Directory]::Exists($c.Journaux)) 'sans verrou ni écriture'
+}
+Test 'Reprise proposée seulement si la dernière demande est complète' {
   param($d)
   $c = Get-Chemins $d; New-Dossier $c.Journaux; Egal $null (Read-Reprise $c)
   $f = @(1..4 | ForEach-Object { $x = [IO.Path]::Combine($d, "d$_.bin"); [IO.File]::WriteAllText($x, ''); $x })
   Write-Json ([IO.Path]::Combine($c.Journaux, 'installer.demande.json')) @{ disques = $f; pack4k = @{ choisi = $true; archive = $null; groupes = @('decors') }; raccourci = $false }
   $m = New-ModeleFactice 'disques' (ConvertFrom-Json $etatVideJson); $m.Reprise = Read-Reprise $c
   $e = Invoke-Action $m 'reprendre-installation'; Egal @('tache installer') (Types $e); Egal $f @($e.Valeur.Demande.disques)
-  [IO.File]::Delete($f[2]); Egal $null (Read-Reprise $c)
+  Write-Json ([IO.Path]::Combine($c.Journaux, 'installer.demande.json')) @{ disques = $f[0..2] }; Egal $null (Read-Reprise $c)
 }
 
 Test 'Réglages : un seul enregistrement à la fois, Jouer attend le dernier' {
@@ -142,6 +172,24 @@ Test 'Réglages : un seul enregistrement à la fois, Jouer attend le dernier' {
   Egal @('tache regler') (Types $e2); Egal 'origine' $e2.Valeur.Demande.reglages.mode; Egal 8 $e2.Valeur.Demande.reglages.pack4k.groupes.Count; Egal 'origine' $m.Reglages.mode
   $e3 = Finir $m $e2 ('{"type":"fin","ok":true,"resultat":{"reglages":' + (ConvertTo-Json $e2.Valeur.Demande.reglages -Compress -Depth 5) + '}}')
   Egal @('tache jouer') (Types $e3); Egal 'origine' $e3.Valeur.Demande.mode
+}
+Test 'Décocher le dernier groupe 4K : la liste vide tient de la fenêtre au noyau, et au retour' {
+  param($d)
+  $c = Get-Chemins $d; $m = New-ModeleFactice 'pack4k'
+  foreach ($g in @(Get-TousGroupes | ForEach-Object { $_ })) {
+    $e = Invoke-Action $m "groupe:$g"
+    # Le même trajet que la vraie tâche : demande en JSON, noyau, suivi en JSON.
+    Write-Json "$d/demande.json" $e.Valeur.Demande; $r = Set-Reglages $c (Read-Json "$d/demande.json"); Initialize-Suivi "$d/s.jsonl"; Write-Suivi 'fin' ([ordered]@{ ok = $true; resultat = $r })
+    $t = $e.Valeur; $t.Fin = @(Lire-Suivi "$d/s.jsonl")[-1]; Egal @() (Types (Complete-Tache $m $t))
+    Vrai (@($m.Reglages.pack4k.groupes) -cnotcontains $g) $g
+  }
+  Egal @() $m.Reglages.pack4k.groupes; Egal @() (Get-Reglages $c).pack4k.groupes; Egal 0 @((Get-LignesGroupes $m $true) | Where-Object { $_.Coche }).Count; Vrai ([IO.File]::ReadAllText($c.Reglages) -match '"groupes":\s*\[\s*\]') 'un tableau vide sur le disque'
+  # Relu à l'ouverture, puis recoché : le premier groupe revient seul.
+  Set-Etat $m (ConvertFrom-Json (ConvertTo-Json -Depth 9 -InputObject @{ installe = $true; reglages = (Get-Reglages $c) })); Egal @() $m.Reglages.pack4k.groupes
+  Egal @('boss') (Invoke-Action $m 'groupe:boss').Valeur.Demande.reglages.pack4k.groupes
+  # Un champ absent donne toujours les neuf groupes, sous toutes les formes.
+  foreach ($x in @{}, @{ pack4k = @{ actif = $true } }, (ConvertFrom-Json '{"pack4k":{"actif":true}}')) { Egal 9 @((ConvertTo-Reglages $x).pack4k.groupes).Count }
+  foreach ($x in @{ pack4k = @{ groupes = @() } }, (ConvertFrom-Json '{"pack4k":{"groupes":[]}}')) { Egal @() (ConvertTo-Reglages $x).pack4k.groupes }
 }
 Test 'Réglage refusé : l''ancien revient et le jeu ne part pas' {
   $m = New-ModeleFactice 'accueil'; $e = Invoke-Action $m 'reglage:effetsHD'; [void](Invoke-Action $m 'jouer')

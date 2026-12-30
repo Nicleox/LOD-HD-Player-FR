@@ -76,7 +76,35 @@ Test 'Journaux : les dix derniers de chaque sorte' {
   param($d)
   . $script:SansAutres
   $c = Get-Chemins $d; New-Dossier $c.Journaux
-  foreach ($n in 10..25) { [IO.File]::WriteAllText("$($c.Journaux)/jeu-$n.log", '') }; [IO.File]::WriteAllText("$($c.Journaux)/disques-1.log", '')
+  foreach ($n in 10..25) { [IO.File]::WriteAllText("$($c.Journaux)/jeu-20260101-0000$n-000.log", '') }; [IO.File]::WriteAllText("$($c.Journaux)/jeu-0 mes notes.log", 'à moi'); [IO.File]::WriteAllText("$($c.Journaux)/disques-1.log", '')
   [IO.File]::WriteAllText((New-Journal $c 'jeu'), ''); $f = @([IO.Directory]::GetFiles($c.Journaux) | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object)
-  Egal 11 $f.Count; Vrai ($f -ccontains 'disques-1.log') 'autre sorte'; Vrai ($f -ccontains 'jeu-17.log' -and $f -cnotcontains 'jeu-16.log') ($f -join ' ')
+  Egal 12 $f.Count; Vrai ($f -ccontains 'jeu-0 mes notes.log') 'à moi'; Vrai ($f -ccontains 'disques-1.log') 'autre sorte'; Vrai ($f -ccontains 'jeu-20260101-000017-000.log' -and $f -cnotcontains 'jeu-20260101-000016-000.log') ($f -join ' ')
+}
+Test 'Corrections du jeu : coupées au milieu, elles sont refaites même après un retour à la version d''avant' {
+  param($d)
+  . $script:SansAutres
+  $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"; $m = "$($c.Fichiers)/patches/moteur.txt"; $vrai = ${function:Invoke-Java}
+  $ancienne = @{ moteur = '1.0'; hd = '0.3-beta'; java = '25.0+2' }; $nouvelle = @{ moteur = '1.1'; hd = '0.3-beta'; java = '25.0+2' }
+  # Le courant est coupé pendant que FrenchScripts remet les originaux.
+  & { function Invoke-Java { throw 'coupure' }; $vu = ''; try { Update-Scripts $c $nouvelle } catch { $vu = "$_" }; Egal 'coupure' $vu }
+  Update-Scripts $c $ancienne; Egal @('FrenchScripts') @(Get-Appels); Egal '1.0|0.3-beta' ([IO.File]::ReadAllText($m))
+  Update-Scripts $c $ancienne; Egal 1 @(Get-Appels).Count
+  # Pareil quand FrenchScripts échoue.
+  Set-Panne $d 'corrections'; Refuse 'corrections' { Update-Scripts $c $nouvelle }; Egal $false ([IO.File]::Exists($m)); Set-Panne $d ''
+  [IO.Directory]::Delete("$($c.Fichiers)/patches"); Update-Scripts $c $ancienne; Egal 3 @(Get-Appels).Count
+}
+Test 'Jouer : un journal impossible à écrire (disque plein) ne libère pas le verrou et ne coupe pas la partie' {
+  param($d)
+  . $script:SansAutres
+  if (!('LodFr.FluxPlein' -as [type])) {
+    Add-Type -TypeDefinition 'namespace LodFr { public class FluxPlein : System.IO.MemoryStream { public override void Write(byte[] b, int o, int n) { throw new System.IO.IOException("Espace insuffisant sur le disque."); } public override void Flush() { throw new System.IO.IOException("Espace insuffisant sur le disque."); } } }'
+  }
+  function Open-Journal { return New-Object IO.StreamWriter((New-Object LodFr.FluxPlein), $script:Utf8) }
+  $c = New-FauxJeu $d; Set-Panne $d 'partie'; Initialize-Suivi "$d/s.jsonl"
+  Egal 0 (Start-Jeu $c $null).code; Egal $true ([IO.File]::Exists("$env:FAUX_NOTES.fini")) 'rendu après la fermeture du jeu'
+  Egal 1 @(Lire-Suivi "$d/s.jsonl" | Where-Object { $_.type -eq 'attention' -and $_.texte -cmatch 'journal' }).Count
+  # Le suivi est sur le même disque : sa panne ne coupe pas la partie non plus.
+  [IO.File]::Delete("$env:FAUX_NOTES.fini"); [IO.File]::Delete("$d/s.jsonl.annuler"); $vrai = ${function:Write-Suivi}
+  function Write-Suivi($Type, $Donnees) { if ($Type -ceq 'attention') { throw (New-Object IO.IOException 'plein') }; & $vrai $Type $Donnees }
+  Egal 0 (Start-Jeu $c $null).code; Egal $true ([IO.File]::Exists("$env:FAUX_NOTES.fini"))
 }

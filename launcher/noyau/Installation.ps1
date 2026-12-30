@@ -21,13 +21,55 @@ function Move-DossierSur([string]$Source, [string]$Cible) {
   }
 }
 
+# ---- À nous ou pas ----
+
+# pose.json dit quelle version le launcher a posée dans ce dossier. Une copie sous un autre nom, ou un dossier du joueur, n'est donc jamais prise pour une vieille version.
+function Write-Pose([string]$Dossier, [string]$Id, [string]$Version) { Write-Json ([IO.Path]::Combine($Dossier, 'pose.json')) ([ordered]@{ schema = 1; composant = $Id; version = $Version }) }
+
+function Test-Pose([string]$Dossier, [string]$Id, [string]$Version) {
+  $p = Read-JsonTolerant ([IO.Path]::Combine($Dossier, 'pose.json'))
+  return (Get-Champ $p 'composant') -ceq $Id -and (Get-Champ $p 'version') -ceq $Version
+}
+
+# Les fichiers de ce dossier absents de $Connus. Les nôtres et ceux de l'explorateur ne comptent pas.
+function Find-Inconnus([string]$Dossier, [string[]]$Connus) {
+  $noms = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  foreach ($n in $Connus) { [void]$noms.Add($n) }
+  foreach ($f in [IO.Directory]::GetFiles($Dossier, '*', [IO.SearchOption]::AllDirectories)) {
+    $relatif = $f.Substring($Dossier.Length + 1).Replace('\', '/')
+    if (!$noms.Contains($relatif) -and $script:Preuves -cnotcontains $relatif -and 'desktop.ini', 'Thumbs.db' -notcontains [IO.Path]::GetFileName($f)) { $relatif }
+  }
+}
+
+# Ce qui ne vient pas du launcher dans un dossier de version, d'après la liste écrite quand il a été posé.
+# Sans liste, un dossier que nous savons être à nous est le reste d'une coupure ; un autre ne l'est pas.
+function Find-EtrangersVersion([string]$Dossier, [bool]$ANous) {
+  foreach ($l in @('distribution-index.json', 'files'), @('empreintes.json', 'fichiers')) {
+    $f = [IO.Path]::Combine($Dossier, $l[0])
+    if (![IO.File]::Exists($f)) { continue }
+    $lu = Get-Champ (Read-JsonTolerant $f) $l[1]
+    $connus = @(if ($l[1] -ceq 'files') { $lu | Where-Object { $_ } | ForEach-Object { $_.path } } elseif ($lu) { $lu.PSObject.Properties | ForEach-Object { $_.Name } })
+    return Find-Inconnus $Dossier $connus
+  }
+  if (!$ANous) { [IO.Directory]::GetFileSystemEntries($Dossier) | ForEach-Object { [IO.Path]::GetFileName($_) } }
+}
+
+# Efface <composant>/<nom>, où <nom> est une version, ou une version suivie de .tmp ou de .old.
+function Remove-Version($Chemins, [string]$Id, [string]$Nom, [bool]$ANous = $false) {
+  $dossier = Join-Sur $Chemins.Racine "$Id/$Nom"
+  if (![IO.Directory]::Exists($dossier)) { return }
+  $e = @(Find-EtrangersVersion $dossier ($ANous -or (Test-Pose $dossier $Id ($Nom -creplace '\.(tmp|old)$', ''))))
+  if ($e.Count) { Stop-Etrangers "$Id/$Nom" $e }
+  Remove-DossierSur $Chemins.Racine "$Id/$Nom"
+}
+
 # ---- Empreintes ----
 
 function Write-Empreintes([string]$Dossier) {
   $liste = [ordered]@{}
   foreach ($f in @([IO.Directory]::GetFiles($Dossier, '*', [IO.SearchOption]::AllDirectories) | Sort-Object)) {
     $relatif = $f.Substring($Dossier.Length + 1).Replace('\', '/')
-    if ($relatif -cne 'empreintes.json') { $liste[$relatif] = Get-Empreinte $f }
+    if ('empreintes.json', 'pose.json' -cnotcontains $relatif) { $liste[$relatif] = Get-Empreinte $f }
   }
   Write-Json ([IO.Path]::Combine($Dossier, 'empreintes.json')) @{ schema = 1; fichiers = $liste }
 }
@@ -149,8 +191,9 @@ function Install-Composant($Chemins, [string]$Id, $Composant, [switch]$Remplacer
   $archive = Receive-Fichier $Chemins $Composant $Id
   $parent = [IO.Path]::Combine($Chemins.Racine, $Id)
   New-Dossier $parent
-  Remove-DossierSur $parent "$version.tmp"
+  Remove-Version $Chemins $Id "$version.tmp"
   $neuf = Join-Sur $parent "$version.tmp"
+  Write-Pose $neuf $Id $version
   Write-Suivi 'info' @{ texte = 'Mise en place des fichiers.' }
   try {
     switch -CaseSensitive ($Id) {
@@ -161,13 +204,16 @@ function Install-Composant($Chemins, [string]$Id, $Composant, [switch]$Remplacer
     }
     if ($Id -cne 'hd') { Write-Empreintes $neuf }
     if (!(Test-Composant $Chemins $Id "$version.tmp")) { Stop-Tache 'archive' "L'archive $($Composant.nom) ne contient pas ce qui est attendu." 'Mets à jour LOD-FR.' }
-  } catch { Remove-DossierSur $parent "$version.tmp"; throw }
-  if ([IO.Directory]::Exists($dossier)) {
-    Remove-DossierSur $parent "$version.old"
-    Move-DossierSur $dossier "$dossier.old"
-  }
+    if ([IO.Directory]::Exists($dossier)) {
+      $e = @(Find-Inconnus $dossier @([IO.Directory]::GetFiles($neuf, '*', [IO.SearchOption]::AllDirectories) | ForEach-Object { $_.Substring($neuf.Length + 1).Replace('\', '/') }))
+      if ($e.Count) { Stop-Etrangers "$Id/$version" $e }
+      Remove-Version $Chemins $Id "$version.old"
+    }
+  } catch { Remove-Version $Chemins $Id "$version.tmp" $true; throw }
+  $remplace = [IO.Directory]::Exists($dossier)
+  if ($remplace) { Move-DossierSur $dossier "$dossier.old" }
   Move-DossierSur $neuf $dossier
-  Remove-DossierSur $parent "$version.old"
+  if ($remplace) { Remove-Version $Chemins $Id "$version.old" $true }
   # L'archive du moteur contient aussi le launcher : la mise à jour en a encore besoin.
   if ($Id -cne 'moteur') { [IO.File]::Delete($archive) }
 }
@@ -193,18 +239,26 @@ function Update-EtatGere($Chemins, [string]$VersionHd, [string]$VersionMoteur) {
   $noms = @{}
   foreach ($g in $geres) { $noms[$g.path] = $true }
   # Un correctif abandonné par la nouvelle version serait encore appliqué. N'efface que ce qu'une autre version avait posé, à l'identique.
-  $parent = [IO.Path]::Combine($Chemins.Racine, 'hd')
-  foreach ($d in [IO.Directory]::GetDirectories($parent)) {
+  $retirer = {
+    param($relatif, $sha256)
+    $chemin = Join-Sur $Chemins.Etat $relatif
+    if ([IO.File]::Exists($chemin) -and (Get-Empreinte $chemin) -ceq $sha256) { [IO.File]::Delete($chemin) }
+  }
+  foreach ($d in [IO.Directory]::GetDirectories($Chemins.Hd)) {
     $autre = [IO.Path]::GetFileName($d)
     if ($autre -ceq $VersionHd -or $autre -cmatch '\.(tmp|old)$' -or !(Test-Composant $Chemins 'hd' $autre)) { continue }
     foreach ($e in (Get-IndexHd $Chemins $autre)) {
       if ($e.path -cnotlike 'state/*' -or $noms.ContainsKey($e.path.Substring(6))) { continue }
-      $chemin = Join-Sur $Chemins.Etat $e.path.Substring(6)
-      if ([IO.File]::Exists($chemin) -and (Get-Empreinte $chemin) -ceq $e.sha256) { [IO.File]::Delete($chemin) }
+      & $retirer $e.path.Substring(6) $e.sha256
     }
   }
-  $lang = [IO.Path]::Combine($Chemins.Etat, 'lang')
-  if ([IO.Directory]::Exists($lang)) { foreach ($f in [IO.Directory]::GetFiles($lang, '*.fr.lang')) { if (!$noms.ContainsKey('lang/' + [IO.Path]::GetFileName($f))) { [IO.File]::Delete($f) } } }
+  foreach ($d in [IO.Directory]::GetDirectories($Chemins.Moteur)) {
+    $autre = [IO.Path]::GetFileName($d)
+    if ($autre -ceq $VersionMoteur -or $autre -cmatch '\.(tmp|old)$') { continue }
+    $liste = Get-Champ (Read-JsonTolerant ([IO.Path]::Combine($d, 'empreintes.json'))) 'fichiers'
+    if ($null -eq $liste) { continue }
+    foreach ($p in $liste.PSObject.Properties) { if ($p.Name -clike 'lang/*.fr.lang' -and !$noms.ContainsKey($p.Name)) { & $retirer $p.Name $p.Value } }
+  }
   foreach ($g in $geres) {
     Test-Annulation
     $chemin = Join-Sur $Chemins.Etat $g.path
@@ -256,7 +310,7 @@ function Copy-Images($Chemins, [object[]]$Images) {
   }
   foreach ($d in $Images) {
     if (!$d.copie) { $d.chemin; continue }
-    $copie = Join-Sur $Chemins.Racine "disques-copie.tmp/cd$($d.numero).bin"
+    $copie = Join-Sur $Chemins.Racine "disques-copie.tmp/copie-cd$($d.numero).bin"
     $echec = { Stop-Tache 'disque-copie' "Le disque $($d.numero) n'a pas pu être lu : $([IO.Path]::GetFileName($d.chemin))." $script:AideCloud }
     $flux = $null
     $sortie = $null
@@ -337,7 +391,7 @@ function Invoke-Extraction($Chemins, $Versions, [string[]]$Images) {
   Remove-DossierSur $Chemins.Racine 'disques'
   New-Dossier $Chemins.Disques
   Move-DossierSur $files $Chemins.Fichiers
-  Remove-DossierSur $Chemins.Racine 'disques.tmp'
+  Remove-Provisoire $Chemins 'disques.tmp'
 }
 
 # ---- Installation complète ----
@@ -391,7 +445,10 @@ function Install-Tout($Chemins, $Demande) {
   $avecRaccourci = [bool](Get-Champ $Demande 'raccourci' $false)
   Install-Composant $Chemins 'moteur' $c.moteur
   $images = @()
-  if (!(Test-DonneesDisques $Chemins)) { $images = @(Assert-Disques @(Get-Champ $Demande 'disques' @())) }
+  if (!(Test-DonneesDisques $Chemins)) {
+    $images = @(Assert-Disques @(Get-Champ $Demande 'disques' @()) $Chemins)
+    Assert-Notre $Chemins.Racine @('disques')
+  }
   $place = Get-EspaceNecessaire $Chemins $c $Demande $images
   if ($place) { Write-Suivi 'info' @{ texte = ('Place nécessaire sur ce disque : {0:N1} Go.' -f ($place / 1e9)) } }
   Assert-Espace $Chemins.Racine $place
@@ -419,6 +476,7 @@ function Install-Tout($Chemins, $Demande) {
     # Le moteur livré dans l'archive n'a pas encore de liste d'empreintes. Il vient de prouver qu'il marche.
     $moteur = Get-DossierVersion $Chemins 'moteur' $versions.moteur
     if (![IO.File]::Exists([IO.Path]::Combine($moteur, 'empreintes.json'))) { Write-Empreintes $moteur }
+    if (!(Test-Pose $moteur 'moteur' $versions.moteur)) { Write-Pose $moteur 'moteur' $versions.moteur }
     foreach ($id in $versions.Keys) { $i.versions[$id] = $versions[$id] }
     $i.disques = $script:MarqueDisques
     Write-Json $Chemins.Installation $i

@@ -45,9 +45,39 @@ function Find-Lien([string]$Chemin) {
   return $null
 }
 
+# Le vrai chemin derrière les liens que Windows sait nommer. Un lien qui ne dit pas sa cible (OneDrive) est laissé tel quel.
+function Resolve-Chemin([string]$Chemin) {
+  $c = [IO.Path]::GetFullPath($Chemin)
+  for ($tour = 0; $tour -lt 20; $tour++) {
+    $lien = Find-Lien $c
+    if (!$lien) { break }
+    $cible = [string]@(Get-Champ (Get-Item -LiteralPath $lien -Force -ErrorAction SilentlyContinue) 'Target')[0]
+    if (!$cible) { break }
+    $c = [IO.Path]::GetFullPath([IO.Path]::Combine([IO.Path]::GetDirectoryName($lien), $cible) + $c.Substring($lien.Length))
+  }
+  return $c
+}
+
+# Le dossier du jeu que le launcher remplace ou efface et où se trouve ce fichier, ou $null. Windows ne distingue pas « Disques » et « disques ».
+$script:DossiersGeres = '^(disques|disques\.tmp|disques-copie\.tmp|hd|java|moteur|severed|launcher|launcher\..*|telechargements|pack4k|etat|cinematiques-outils|sauvegardes|journaux)$'
+function Get-DossierGere($Chemins, [string]$Fichier) {
+  foreach ($racine in $Chemins.Racine, (Resolve-Chemin $Chemins.Racine)) {
+    foreach ($f in [IO.Path]::GetFullPath($Fichier), (Resolve-Chemin $Fichier)) {
+      if (!$f.StartsWith($racine + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { continue }
+      $morceaux = @($f.Substring($racine.Length + 1).Split([char[]]'\/'))
+      if ($morceaux.Count -gt 1 -and $morceaux[0] -match $script:DossiersGeres) { return $morceaux[0] }
+    }
+  }
+  return $null
+}
+
+# Où conseiller de mettre les images : jamais dans le dossier du jeu.
+function Get-AilleursDisques($Chemins) { if ($Chemins.Racine -ieq 'C:\Jeux') { return 'C:\Disques' }; return 'C:\Jeux\Disques' }
+
+# Avec $Chemins, une image rangée dans un dossier que le launcher efface est refusée.
 # Rend {chemin, numero, volume, octets, copie, texte}. numero vaut 0 et texte dit pourquoi quand le fichier ne convient pas.
 # copie est vrai quand le moteur ne peut pas lire l'image là où elle est : Install-Disques lui en donnera une copie.
-function Get-Disque([string]$Chemin) {
+function Get-Disque([string]$Chemin, $Chemins = $null) {
   $d = @{ chemin = $Chemin; numero = 0; volume = $null; octets = [long]0; copie = $false; texte = $null; image = $false }
   $nom = [IO.Path]::GetFileName($Chemin)
   if ([IO.Path]::GetExtension($Chemin) -ieq '.cue') { $d.texte = "$nom n'est que la liste des pistes. Choisis le gros fichier .bin posé à côté."; return $d }
@@ -84,6 +114,8 @@ function Get-Disque([string]$Chemin) {
   }
   if ($e.Decalage -ne 24) { $d.texte = "$nom est bien le disque $numero, mais son format n'est pas celui d'un disque PlayStation. Refais la copie du disque au format BIN/CUE."; return $d }
   if ($e.Octets -lt $e.Secteurs * 2352) { $d.texte = "$nom est bien le disque $numero, mais le fichier est incomplet. Copie-le de nouveau."; return $d }
+  $gere = if ($Chemins) { Get-DossierGere $Chemins $Chemin }
+  if ($gere) { $d.texte = "$nom est bien le disque $numero, mais il est dans « $gere », un dossier du jeu que le launcher remplace ou efface. Déplace tes images ailleurs, par exemple dans $(Get-AilleursDisques $Chemins), puis recommence."; return $d }
   $d.numero = $numero
   $d.octets = $e.Octets
   $d.copie = $cloud -or [bool](Find-Lien $Chemin)
@@ -91,7 +123,7 @@ function Get-Disque([string]$Chemin) {
 }
 
 # Cherche dans le dossier choisi et dans ses sous-dossiers directs : beaucoup de gens rangent un disque par dossier.
-function Find-Disques([string]$Dossier) {
+function Find-Disques([string]$Dossier, $Chemins = $null) {
   if (!$Dossier -or ![IO.Directory]::Exists($Dossier)) { Stop-Tache 'dossier' 'Ce dossier est introuvable.' 'Choisis le dossier qui contient tes 4 images de disque.' }
   $dossiers = @($Dossier) + @(Get-ChildItem -LiteralPath $Dossier -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object FullName)
   $trouves = @{}
@@ -100,7 +132,7 @@ function Find-Disques([string]$Dossier) {
   foreach ($un in $dossiers) {
     foreach ($f in @(Get-ChildItem -LiteralPath $un -File -ErrorAction SilentlyContinue | Where-Object { '.bin', '.img', '.iso' -contains $_.Extension } | Sort-Object Name)) {
       Test-Annulation
-      $d = Get-Disque $f.FullName
+      $d = Get-Disque $f.FullName $Chemins
       if ($d.numero -and $trouves.ContainsKey($d.numero)) {
         [void]$problemes.Add([ordered]@{ chemin = $d.chemin; texte = "$($f.Name) est aussi le disque $($d.numero). J'ai gardé $([IO.Path]::GetFileName($trouves[$d.numero].chemin))." })
       } elseif ($d.numero) { $trouves[$d.numero] = $d }
@@ -119,11 +151,11 @@ function Find-Disques([string]$Dossier) {
 }
 
 # Rend les 4 disques dans l'ordre (voir Get-Disque), ou arrête la tâche en disant tout ce qui ne va pas.
-function Assert-Disques([object[]]$Images) {
+function Assert-Disques([object[]]$Images, $Chemins = $null) {
   $trouves = @{}
   $textes = New-Object System.Collections.Generic.List[string]
   foreach ($image in @($Images | Where-Object { $_ })) {
-    $d = Get-Disque ([IO.Path]::GetFullPath([string]$image))
+    $d = Get-Disque ([IO.Path]::GetFullPath([string]$image)) $Chemins
     if (!$d.numero) { $textes.Add($d.texte) }
     elseif ($trouves.ContainsKey($d.numero)) { $textes.Add("Le disque $($d.numero) est choisi deux fois : $([IO.Path]::GetFileName($trouves[$d.numero].chemin)) et $([IO.Path]::GetFileName($d.chemin)).") }
     else { $trouves[$d.numero] = $d }
@@ -132,4 +164,11 @@ function Assert-Disques([object[]]$Images) {
   if ($manquants.Count -eq 1) { $textes.Add("Il manque le disque $($manquants[0]).") } elseif ($manquants.Count) { $textes.Add("Il manque les disques $($manquants -join ', ').") }
   if ($textes.Count) { Stop-Tache 'disques' ($textes -join "`n") 'Il faut une image brute (.bin ou .img) de chacun des 4 disques français.' }
   return @(1..4 | ForEach-Object { $trouves[$_] })
+}
+# Dit si les images de la dernière demande d'installation sont toujours là. Sur un serveur éteint, la réponse peut tarder : la fenêtre n'y touche pas elle-même.
+# Ne les ouvre pas : OneDrive téléchargerait plusieurs gigaoctets pour une simple question.
+function Test-Reprise($Chemins, $Demande) {
+  $images = @(Get-Champ $Demande 'disques' @() | Where-Object { $_ })
+  $bonnes = @($images | Where-Object { [IO.File]::Exists([string]$_) -and !(Get-DossierGere $Chemins ([string]$_)) })
+  return [ordered]@{ ok = $images.Count -eq 4 -and $bonnes.Count -eq 4 }
 }

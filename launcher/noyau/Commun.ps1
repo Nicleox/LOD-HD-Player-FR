@@ -55,6 +55,7 @@ function Test-Annulation {
 
 function Get-Chemins([string]$Racine) {
   $r = [IO.Path]::GetFullPath($Racine).TrimEnd('\', '/')
+  $script:RacineJeu = $r
   $c = @{ Racine = $r }
   foreach ($nom in 'launcher', 'moteur', 'java', 'hd', 'etat', 'disques', 'pack4k', 'telechargements', 'sauvegardes', 'journaux') {
     $c[$nom.Substring(0, 1).ToUpperInvariant() + $nom.Substring(1)] = [IO.Path]::Combine($r, $nom)
@@ -66,6 +67,22 @@ function Get-Chemins([string]$Racine) {
   return $c
 }
 
+$script:RacineJeu = $null
+function Stop-SiLien([string]$Chemin) {
+  if (([IO.File]::Exists($Chemin) -or [IO.Directory]::Exists($Chemin)) -and ([IO.File]::GetAttributes($Chemin) -band [IO.FileAttributes]::ReparsePoint)) {
+    Stop-Tache 'lien-refuse' "Ce chemin est un lien, il est refusé : $Chemin" 'Remplace ce lien par un vrai dossier, puis recommence.'
+  }
+}
+
+# Contrôle tous les dossiers entre la racine du jeu et ce chemin : un lien posé là ferait écrire ou effacer ailleurs.
+# La racine elle-même est contrôlée par Assert-Racine, avec un texte à elle.
+function Assert-SansLien([string]$Chemin) {
+  if (!$script:RacineJeu) { return }
+  $c = [IO.Path]::GetFullPath($Chemin).TrimEnd('\', '/')
+  if (!$c.StartsWith($script:RacineJeu + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { return }
+  for (; $c.Length -gt $script:RacineJeu.Length; $c = [IO.Path]::GetDirectoryName($c)) { Stop-SiLien $c }
+}
+
 # Assemble une racine et un chemin relatif venu d'un fichier ou d'une archive. Refuse tout ce qui en sortirait.
 function Join-Sur([string]$Racine, [string]$Relatif) {
   $morceaux = $Relatif.Replace('\', '/').Split('/')
@@ -75,18 +92,16 @@ function Join-Sur([string]$Racine, [string]$Relatif) {
     }
   }
   $base = [IO.Path]::GetFullPath($Racine).TrimEnd('\', '/')
+  Assert-SansLien $base
   $chemin = $base
   foreach ($m in $morceaux) {
     $chemin = [IO.Path]::Combine($chemin, $m)
-    # Un lien placé dans la racine ferait écrire ailleurs.
-    if (([IO.File]::Exists($chemin) -or [IO.Directory]::Exists($chemin)) -and ([IO.File]::GetAttributes($chemin) -band [IO.FileAttributes]::ReparsePoint)) {
-      Stop-Tache 'lien-refuse' "Ce chemin est un lien, il est refusé : $chemin"
-    }
+    Stop-SiLien $chemin
   }
   return $chemin
 }
 
-function New-Dossier([string]$Chemin) { [void][IO.Directory]::CreateDirectory($Chemin) }
+function New-Dossier([string]$Chemin) { Assert-SansLien $Chemin; [void][IO.Directory]::CreateDirectory($Chemin) }
 
 # Windows retient parfois un fichier tout neuf quelques instants (antivirus, indexation). On insiste un peu avant d'abandonner.
 $script:Patience = 5000
@@ -103,9 +118,72 @@ function Invoke-Patient([scriptblock]$Geste) {
   }
 }
 
+# ---- Effacer ----
+# Règle : le launcher n'efface jamais un fichier qu'il n'a pas posé. Un joueur range parfois les siens dans nos dossiers.
+
+$script:ImageOuArchive = '\.(bin|img|iso|cue|ccd|sub|mdf|mds|chd|zip|7z|rar)$'
+$script:DossiersLauncher = 'noyau', 'images', 'titres', 'cinematiques', 'tests'
+$script:TypesLauncher = '.ps1', '.xaml', '.json', '.md', '.cmd', '.txt', '.py', '.png', '.jpg', '.ico', '.gz', '.toml', '.lock'
+# Ces fichiers prouvent qu'un dossier est à nous : ils partent en dernier, pour qu'une coupure pendant l'effacement se rattrape.
+$script:Preuves = '.setup-extraction-v1', 'distribution-index.json', 'empreintes.json', 'pose.json'
+
+# Rend ce qui ne vient pas du launcher dans un dossier de la racine qu'il efface.
+function Find-Etrangers([string]$Racine, [string]$Relatif) {
+  $dossier = Join-Sur $Racine $Relatif
+  if (![IO.Directory]::Exists($dossier)) { return }
+  # L'explorateur de Windows pose ces deux-là tout seul.
+  $noms = @([IO.Directory]::GetFileSystemEntries($dossier) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { 'desktop.ini', 'Thumbs.db' -notcontains $_ })
+  switch -Regex ($Relatif.Replace('\', '/')) {
+    '^disques$' {
+      $noms | Where-Object { $_ -ne 'files' }
+      $files = [IO.Path]::Combine($dossier, 'files')
+      if ([IO.Directory]::Exists($files)) { [IO.Directory]::GetFiles($files) | ForEach-Object { 'files/' + [IO.Path]::GetFileName($_) } | Where-Object { $_ -match $script:ImageOuArchive } }
+    }
+    # Le moteur y pose aussi ses propres fichiers de travail, d'où la preuve plutôt qu'une liste.
+    '^disques\.tmp$' { if ($noms -ccontains '.setup-extraction-v1') { $noms | Where-Object { $_ -match $script:ImageOuArchive } } else { $noms } }
+    '^disques-copie\.tmp$' { $noms | Where-Object { $_ -cnotmatch '^copie-cd[1-4]\.bin$' } }
+    '^launcher(\..+)?$' {
+      $noms | Where-Object { [IO.Directory]::Exists([IO.Path]::Combine($dossier, $_)) -and $script:DossiersLauncher -cnotcontains $_ }
+      foreach ($f in [IO.Directory]::GetFiles($dossier, '*', [IO.SearchOption]::AllDirectories)) {
+        $f = $f.Substring($dossier.Length + 1)
+        if ('desktop.ini', 'Thumbs.db' -notcontains [IO.Path]::GetFileName($f) -and $script:TypesLauncher -notcontains [IO.Path]::GetExtension($f)) { $f }
+      }
+    }
+    '^cinematiques-outils/(uv|python|paquets|seedvr2|travail/.+)$' { $noms | Where-Object { $_ -match $script:ImageOuArchive } }
+  }
+}
+
+function Stop-Etrangers([string]$Relatif, [object[]]$Noms) {
+  $liste = @($Noms | Select-Object -First 3) -join ', '
+  if ($Noms.Count -gt 3) { $liste += '...' }
+  Stop-Tache 'fichiers-a-toi' "Le dossier « $Relatif » du jeu contient quelque chose que le launcher n'a pas posé : $liste. Rien n'a été effacé." 'Range-le dans un autre dossier, hors du dossier du jeu, puis recommence.'
+}
+
+# À appeler aussi avant un long travail : autant le dire tout de suite.
+function Assert-Notre([string]$Racine, [string[]]$Relatifs) {
+  foreach ($r in $Relatifs) { $e = @(Find-Etrangers $Racine $r); if ($e.Count) { Stop-Etrangers $r $e } }
+}
+
+# Un lien rangé dans un dossier à effacer : on enlève le lien, jamais ce qu'il désigne, sans compter sur Remove-Item pour cela.
+function Remove-LiensDossier([string]$Dossier) {
+  $pile = New-Object 'System.Collections.Generic.Stack[string]'
+  $pile.Push($Dossier)
+  while ($pile.Count) {
+    foreach ($d in [IO.Directory]::GetDirectories($pile.Pop())) {
+      if ([IO.File]::GetAttributes($d) -band [IO.FileAttributes]::ReparsePoint) { [IO.Directory]::Delete($d) } else { $pile.Push($d) }
+    }
+  }
+}
+
 function Remove-DossierSur([string]$Racine, [string]$Relatif) {
   $chemin = Join-Sur $Racine $Relatif
-  Invoke-Patient { if ([IO.Directory]::Exists($chemin)) { Remove-Item -LiteralPath $chemin -Recurse -Force -ErrorAction Stop } }
+  Assert-Notre $Racine @($Relatif)
+  Invoke-Patient {
+    if (![IO.Directory]::Exists($chemin)) { return }
+    Remove-LiensDossier $chemin
+    foreach ($e in [IO.Directory]::GetFileSystemEntries($chemin)) { if ($script:Preuves -cnotcontains [IO.Path]::GetFileName($e)) { Remove-Item -LiteralPath $e -Recurse -Force -ErrorAction Stop } }
+    Remove-Item -LiteralPath $chemin -Recurse -Force -ErrorAction Stop
+  }
 }
 
 function Assert-Espace([string]$Chemin, [long]$Octets) {
@@ -135,6 +213,7 @@ function Get-Empreinte([string]$Chemin, $Progres = $null) {
 }
 
 function Write-Atomique([string]$Chemin, [byte[]]$Octets) {
+  Assert-SansLien $Chemin
   New-Dossier ([IO.Path]::GetDirectoryName($Chemin))
   $temporaire = $Chemin + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
   try {

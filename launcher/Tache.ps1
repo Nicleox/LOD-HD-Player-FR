@@ -14,9 +14,9 @@ try {
   if (!$Racine) { Stop-Tache 'racine' 'Le dossier du jeu n''est pas indiqué.' }
   $chemins = Get-Chemins $Racine
 
-  # Arguments : c = chemins, d = demande, dossier = le champ dossier de la demande.
+  # Arguments : c = chemins, d = demande, dossier = le champ dossier de la demande, puis les chemins.
   $actions = @{
-    'etat' = 'Get-EtatInstallation', 'c'; 'chercher-disques' = 'Find-Disques', 'dossier'; 'installer' = 'Install-Tout', 'cd'
+    'etat' = 'Get-EtatInstallation', 'c'; 'chercher-disques' = 'Find-Disques', 'dossier'; 'chercher-reprise' = 'Test-Reprise', 'cd'; 'installer' = 'Install-Tout', 'cd'
     'regler' = 'Set-Reglages', 'cd'; 'jouer' = 'Start-Jeu', 'cd'; 'verifier' = 'Test-Installation', 'cd'
     'chercher-maj' = 'Find-MisesAJour', 'c'; 'mettre-a-jour' = 'Update-Composants', 'cd'; 'revenir' = 'Restore-Precedent', 'c'
     'pack4k' = 'Install-Pack4K', 'cd'; 'pack4k-retirer' = 'Remove-Pack4K', 'c'
@@ -30,7 +30,7 @@ try {
     $contenu = Read-Json $Demande
     if ($null -eq $contenu) { Stop-Tache 'demande' "La demande est introuvable : $Demande" }
   }
-  if ('etat', 'chercher-disques', 'chercher-maj' -cnotcontains $Action) {
+  if ('etat', 'chercher-disques', 'chercher-reprise', 'chercher-maj' -cnotcontains $Action) {
     $verrou = Open-Verrou $chemins
     # Une mise à jour coupée laisse des versions mélangées : le jeu refuserait de démarrer.
     if (Get-Command 'Resume-MiseAJour' -CommandType Function -ErrorAction SilentlyContinue) {
@@ -44,7 +44,7 @@ try {
   $resultat = switch ($forme) {
     'c' { @(& $fonction $chemins)[-1] }
     'cd' { @(& $fonction $chemins $contenu)[-1] }
-    'dossier' { @(& $fonction (Get-Champ $contenu 'dossier'))[-1] }
+    'dossier' { @(& $fonction (Get-Champ $contenu 'dossier') $chemins)[-1] }
   }
   # Le verrou d'abord : la fenêtre peut lancer la tâche suivante dès qu'elle lit la dernière ligne.
   if ($verrou) { $verrou.Dispose(); $verrou = $null }

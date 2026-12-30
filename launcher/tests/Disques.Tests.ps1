@@ -83,3 +83,27 @@ Test 'Choix des 4 disques : remis en ordre, ou toutes les raisons à la fois' {
   foreach ($m in 'disque 1 est choisi deux fois', 'américaine', 'Il manque les disques 2, 3, 4') { Vrai ($texte -cmatch $m) "$m dans : $texte" }
   try { Assert-Disques $i[0..2] } catch { Egal 'Il manque le disque 4.' $_.Exception.Message }
 }
+Test 'Disques : des images rangées dans un dossier que le launcher gère sont refusées, avec le remède' {
+  param($d)
+  $c = Get-Chemins "$d/LOD"
+  foreach ($n in 'disques', 'Disques', 'DISQUES.tmp', 'disques-copie.tmp', 'hd', 'java', 'Moteur', 'severed', 'launcher', 'launcher.precedent', 'telechargements', 'pack4k', 'etat', 'cinematiques-outils', 'sauvegardes', 'journaux') {
+    $i = New-Image "$($c.Racine)/$n/a moi/CD1.bin" 'SCES03044'; $x = Get-Disque $i $c; Egal 0 $x.numero $n; Egal $true $x.image
+    Vrai ($x.texte.Contains("disque 1") -and $x.texte.Contains("« $n »") -and $x.texte.Contains('Déplace') -and $x.texte.Contains('C:\Jeux\Disques')) $x.texte
+  }
+  # Ailleurs dans le dossier du jeu, ou dans un dossier au nom voisin, rien n'est effacé.
+  foreach ($n in 'LOD/Mes disques/x.bin', 'LOD/x.bin', 'LOD/launcher.bin', 'LOD/disques2/x.bin', 'LOD2/disques/x.bin') { Egal 1 (Get-Disque (New-Image "$d/$n" 'SCES03044') $c).numero $n }
+  # Un chemin tordu, et un lien qui mène au dossier.
+  Egal 0 (Get-Disque "$d/LOD/../LOD/Mes disques/../Disques/a moi/CD1.bin" $c).numero
+  $lien = [IO.Path]::Combine($d, 'raccourci'); $sorte = if ([IO.Path]::DirectorySeparatorChar -eq '/') { 'SymbolicLink' } else { 'Junction' }
+  [void](New-Item -ItemType $sorte -Path $lien -Value ([IO.Path]::Combine($c.Racine, 'Disques')))
+  try { Egal 0 (Get-Disque "$lien/a moi/CD1.bin" $c).numero 'lien' } finally { [IO.Directory]::Delete($lien) }
+}
+Test 'Chercher : des images dans le dossier « Disques » du jeu bloquent dès la recherche' {
+  param($d)
+  $c = Get-Chemins "$d/LOD"; $i = @(New-Images "$d/LOD/Disques")
+  $r = Find-Disques "$d/LOD/Disques" $c; Egal @() $r.disques; Egal @(1, 2, 3, 4) $r.manquants; Egal 4 @($r.problemes).Count; Vrai ($r.problemes[3].texte -cmatch 'disque 4.*Déplace') $r.problemes[3].texte
+  $r = Find-Disques "$d/LOD" $c; Egal @(1, 2, 3, 4) $r.manquants
+  Refuse 'disques' { Assert-Disques $i $c }
+  # Le conseil ne doit pas renvoyer au même endroit.
+  Vrai ((Get-AilleursDisques @{ Racine = 'C:\Jeux' }) -cne 'C:\Jeux\Disques') 'racine C:\Jeux'
+}

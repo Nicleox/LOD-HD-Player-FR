@@ -7,8 +7,11 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 - Fichiers `.ps1` : UTF-8 avec BOM, fins de ligne CRLF. JSON, XAML, Markdown : UTF-8 sans BOM, lus en UTF-8 explicite.
 - Textes affichés : français simple, « tu », phrases courtes, sans tiret long.
 - Rien n'est écrit hors de la racine, sauf le raccourci du Bureau si l'utilisateur le demande. Aucun droit administrateur. Aucune donnée envoyée.
+- Exception : si le chemin a un accent et que Windows n'en donne pas de nom court, Java reçoit un dossier `lod-fr-…` dans le dossier temporaire de Windows, effacé à la fin, et le décodeur vidéo du jeu garde son cache dans le profil de l'utilisateur (`.javacpp`).
+- Le launcher n'efface que ce qu'il a posé. Avant d'effacer un dossier, il regarde ce qu'il contient : un fichier inconnu arrête la tâche (`fichiers-a-toi`) sans rien effacer, ou reste en place. Des images de disque rangées dans un dossier du tableau ci-dessous sont refusées dès `chercher-disques`.
+- Aucun lien (jonction, lien symbolique) entre la racine et un fichier à écrire ou à effacer : `lien-refuse`.
 - Tout ce qui est téléchargé puis exécuté a une empreinte SHA-256 dans `versions.json` ou `pack4k.json`, contrôlée avant usage.
-- Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans le dépôt ou dans l'archive publiée.
+- Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans l'archive publiée. Le dépôt contient en plus deux fichiers repris tels quels de Severed Chains, `gfx/intro.mp4` et `patches/replacements/chester.tim` : voir `THIRD_PARTY.md`.
 - Chemins avec espaces, accents et apostrophes acceptés partout.
 
 ## Dossiers (la racine est le dossier décompressé par l'utilisateur)
@@ -19,17 +22,17 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `launcher.precedent/` | version d'avant, pour revenir |
 | `launcher.nouveau/` | seulement pendant une mise à jour, toujours entier : si `launcher/` manque, le `.cmd` le renomme en `launcher/` |
 | `cinematiques-outils/` | seulement si le joueur améliore ses vidéos : Python, SeedVR2, ses modèles et le travail en cours. S'efface d'un coup |
-| `mise-a-jour.json` | seulement pendant une mise à jour : `Resume-MiseAJour` la finit après une coupure |
-| `moteur/<version>/` | `lod-fr.jar`, `lang/*.fr.lang` |
+| `mise-a-jour.json` | seulement pendant une mise à jour : `Resume-MiseAJour` la finit après une coupure. `installation.json` écrit, elle est validée : un journal qui reste est seulement effacé |
+| `moteur/<version>/` | `lod-fr.jar`, `lang/*.fr.lang`. Comme les trois suivants, porte `pose.json` (composant et version posés par le launcher) : le ménage laisse tout autre dossier |
 | `java/<version>/` | Java, dossier `bin` directement dedans |
 | `hd/<version>/` | `runtime/` et `state/` dépliés du paquet LOD HD Player |
 | `severed/<version>/` | les deux fichiers de Severed Chains que le paquet HD ne contient pas |
-| `etat/` | dossier d'état du moteur : `saves/`, `videos/`, réglages du jeu, fichiers gérés |
-| `disques/files/` | données extraites des 4 disques. `patches/moteur.txt` dit quelles versions ont corrigé les scripts |
+| `etat/` | dossier d'état du moteur : `saves/`, `videos/`, réglages du jeu, fichiers gérés. `videos/images.json` : le nombre d'images attendu de chaque vidéo améliorée |
+| `disques/files/` | données extraites des 4 disques. `patches/moteur.txt` dit quelles versions ont corrigé les scripts ; il manque pendant qu'elles sont refaites |
 | `disques.tmp/`, `disques-copie.tmp/` | seulement pendant l'installation : extraction en cours, et copie des images que le moteur ne peut pas lire sur place (OneDrive, lien) |
 | `pack4k/` | pack de qmqz : `Disc1-4K/`, `Discs2-4-4K/`, `ArenaHD/`, `mods/`, et `etat.json` (groupes voulus, fichiers déjà contrôlés) |
 | `telechargements/` | téléchargements en cours, reprise possible |
-| `sauvegardes/<date>/` | copies de `etat/saves` faites avant chaque mise à jour |
+| `sauvegardes/<date>/` | copies de `etat/saves` faites avant chaque mise à jour. `copies.json` garde leur empreinte : une copie faite ou changée par le joueur ne s'efface pas |
 | `journaux/` | journaux et fichiers de suivi |
 | `installation.json` | ce qui est installé |
 | `reglages.json` | choix de l'utilisateur |
@@ -42,7 +45,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 - `-Demande` peut manquer quand l'action n'attend rien.
 - Suivi : une ligne JSON par événement, ajoutée à la fin. Annuler : créer le fichier `<Suivi>.annuler`.
 - Code de sortie : 0 réussi, 1 erreur expliquée, 2 annulé.
-- Une seule tâche qui écrit à la fois (verrou). `etat`, `chercher-disques` et `chercher-maj` ne prennent pas le verrou.
+- Une seule tâche qui écrit à la fois (verrou). `etat`, `chercher-disques`, `chercher-reprise` et `chercher-maj` ne prennent pas le verrou.
 
 ### Lignes de suivi
 | `type` | Champs |
@@ -62,6 +65,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 |---|---|---|
 | `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, pack4k:{present,complet,groupes:[...]}, videos:[noms], videosPossibles:{ok,raison}, reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
 | `chercher-disques` | `{dossier}` | `{disques:[{numero,volume,chemin,copie}], manquants:[numeros], problemes:[{chemin,texte}]}` |
+| `chercher-reprise` | `{disques:[4 chemins]}` : la dernière demande, seulement si l'installation est incomplète | `{ok}` : les 4 images sont là |
 | `installer` | `{disques:[4 chemins dans l'ordre], pack4k:{choisi,archive ou null,groupes}, raccourci}` | même objet que `etat` |
 | `regler` | `{reglages}` | `reglages` validés |
 | `jouer` | `{mode:'hd' ou 'origine'}` | `{code}` à la fermeture du jeu |
@@ -104,7 +108,8 @@ Copie livrée dans `launcher/versions.json`. La version publiée est à `https:/
 | Fonction | Lot | Action |
 |---|---|---|
 | `Get-EtatInstallation $Chemins` | A | `etat` |
-| `Find-Disques $Dossier` | A | `chercher-disques` |
+| `Find-Disques $Dossier $Chemins` | A | `chercher-disques` |
+| `Test-Reprise $Chemins $Demande` | A | `chercher-reprise` |
 | `Install-Tout $Chemins $Demande` | A | `installer`, appelle `Install-Pack4K` si choisi |
 | `Set-Reglages $Chemins $Demande` | A | `regler` |
 | `Start-Jeu $Chemins $Demande` | A | `jouer`, appelle `Get-Options4K` |

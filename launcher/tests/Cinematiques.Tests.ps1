@@ -4,6 +4,17 @@ if (!(Get-Command 'Start-Serveur' -ErrorAction SilentlyContinue)) {
   foreach ($fonction in $arbre.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] }) { . ([scriptblock]::Create($fonction.Extent.Text)) }
 }
 
+# Un vrai fichier MP4 en plus petit : les mêmes boîtes que celui de ffmpeg, sans image à regarder.
+function New-Mp4([int]$Images) {
+  $u32 = { param($n) $o = [BitConverter]::GetBytes([uint32]$n); [Array]::Reverse($o); $o }
+  $boite = { param($type, [byte[]]$corps) (& $u32 (8 + $corps.Length)) + [Text.Encoding]::ASCII.GetBytes($type) + $corps }
+  $stsz = & $boite 'stsz' ([byte[]](@(0) * 8 + (& $u32 $Images)))
+  $hdlr = & $boite 'hdlr' ([byte[]](@(0) * 8 + [Text.Encoding]::ASCII.GetBytes('vide') + @(0) * 13))
+  $mdia = & $boite 'mdia' ([byte[]]($hdlr + (& $boite 'minf' ([byte[]](& $boite 'stbl' ([byte[]]$stsz))))))
+  $moov = & $boite 'moov' ([byte[]](& $boite 'trak' ([byte[]]$mdia)))
+  return , [byte[]]((& $boite 'ftyp' ([Text.Encoding]::ASCII.GetBytes('isom'))) + $moov + (& $boite 'mdat' ([byte[]](@(7) * 200))))
+}
+
 # Une installation complète mais fausse : outils, disques, carte, Python et exportateur. À charger avec « . $FausseInstallation » dans un test.
 $FausseInstallation = {
   $script:AttenteReprise = 1; $script:SilenceMaximum = 900
@@ -16,10 +27,12 @@ $FausseInstallation = {
     @{ nom = 'DEUXH'; titre = 'Cinématique 2, CD 1'; cd = 1; images = 50; groupes = 2 })
   Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) @{ modeles = @(@{ nom = 'm.bin'; octets = 4 }); paquets = @(@{ octets = 10 }); uv = @{ octets = 1 }; python = @{ octets = 2; version = '3.12.13' }; seedvr2 = @{ octets = 3 }; installe = @{ paquets = 100; cheminLePlusLong = 20 } }
   [IO.File]::WriteAllText([IO.Path]::Combine($c.modeles, 'm.bin'), '1234')
+  $ffmpeg = [IO.Path]::Combine($c.paquets, 'imageio_ffmpeg', 'binaries', 'ffmpeg-win-x86_64-v7.1.exe'); New-Dossier ([IO.Path]::GetDirectoryName($ffmpeg)); [IO.File]::WriteAllText($ffmpeg, 'x')
   Write-Json $c.Marque @{ outils = (Get-Empreinte ([IO.Path]::Combine($c.Scripts, 'outils.json'))) }
   foreach ($n in 'UNH', 'DEUXH') { [IO.File]::WriteAllText([IO.Path]::Combine($ch.Fichiers, 'STR', "$n.IKI"), $n) }
   $s = [IO.Path]::Combine($d, 's.jsonl'); Initialize-Suivi $s
 
+  [IO.File]::WriteAllBytes([IO.Path]::Combine($d, 'soixante.mp4'), (New-Mp4 60))
   # Le faux Python note chaque appel. Dans UNH.mode ou DEUXH.mode : ce qu'il doit rater.
   $faux = [IO.Path]::Combine($d, 'faux.ps1')
   [IO.File]::WriteAllText($faux, @'
@@ -32,6 +45,7 @@ $mode = if ([IO.File]::Exists($m)) { [IO.File]::ReadAllText($m) } else { '' }
 if ($mode -eq "echec-$commande") { [Console]::Error.WriteLine('panne simulee'); exit 1 }
 if ($commande -eq 'export') { Ecrire 'images.rgba' ('x' * 240); Ecrire 'images.rgba.json' '{"width":1,"height":1,"frames":60,"rate":"25/2"}' }
 if ($commande -eq 'plans') { Ecrire 'video.json' '{"largeur":320,"hauteur":224,"cadence":"25/2","images":60,"plans":[{"debut":0,"fin":40},{"debut":40,"fin":60}]}' }
+if ($commande -eq 'verifier') { foreach ($f in [IO.Directory]::GetFiles($dossier, '*.mkv')) { if ([IO.File]::ReadAllText($f) -ne 'plan') { [IO.File]::Delete($f) } } }
 if ($commande -eq 'plan') {
   Ecrire ('{0:000}.source.mkv' -f [int]$numero) 'x'
   Ecrire 'avancement.txt' "0.0000`n0.5000`n"
@@ -43,7 +57,7 @@ if ($commande -eq 'plan') {
   }
   Ecrire ('{0:000}.mkv' -f [int]$numero) 'plan'
 }
-if ($commande -eq 'assembler') { Ecrire 'video.mp4' 'video finie'; Ecrire 'video.mp4.json' $(if ($mode -eq 'longueur') { '{"images":59}' } else { '{"images":60}' }) }
+if ($commande -eq 'assembler') { foreach ($f in [IO.Directory]::GetFiles($dossier, '*.mkv')) { if ([IO.File]::ReadAllText($f) -ne 'plan') { exit 1 } }; [IO.File]::Copy([IO.Path]::Combine($racine, 'soixante.mp4'), [IO.Path]::Combine($dossier, 'video.mp4'), $true); Ecrire 'video.mp4.json' $(if ($mode -eq 'longueur') { '{"images":59}' } else { '{"images":60}' }) }
 '@, (New-Object Text.UTF8Encoding($true)))
   $coquille = @((Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $faux)
   function Get-CommandePython($C) { return , $coquille }
@@ -106,6 +120,16 @@ Test 'Cinématiques : ce qui empêche, dit clairement' {
   Refuse 'cinematiques-impossible' { Invoke-Cinematiques $ch $null }
   Refuse 'cinematiques-impossible' { Initialize-Cinematiques $ch }
 }
+Test 'Cinématiques : sans le ffmpeg du paquet, les outils sont à réinstaller' {
+  param($d)
+  . $FausseInstallation
+  Egal $true (Test-OutilsPrets $c); [IO.File]::WriteAllText($ffmpeg, ''); Egal $false (Test-OutilsPrets $c) 'vide'; [IO.File]::Delete($ffmpeg); Egal $false (Test-OutilsPrets $c)
+  $e = Get-EtatCinematiques $ch; Egal $false $e.outils; Egal 20 $e.aTelecharger
+  Remove-Item -LiteralPath $c.paquets -Recurse; Egal $false (Test-OutilsPrets $c)
+  # Un clic sur « Améliorer » passe par la préparation : elle réinstalle au lieu de dire que tout est prêt.
+  $o = Read-OutilsCinematiques $c; $o.python | Add-Member -NotePropertyName dossier -NotePropertyValue '2026'; Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) $o
+  $script:Recus = 0; function Receive-Outil { $script:Recus++; throw 'réinstallation' }; try { [void](Initialize-Cinematiques $ch) } catch { }; Egal 1 $script:Recus
+}
 Test 'Cinématiques : tout va jusqu''au bout, dans l''ordre' {
   param($d)
   . $FausseInstallation
@@ -114,8 +138,8 @@ Test 'Cinématiques : tout va jusqu''au bout, dans l''ordre' {
   $r = Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["DEUXH","UNH"]}')
   Egal @('UNH', 'DEUXH') $r.faites; Egal @() $r.echecs
   Egal @('export UNH', 'plans UNH', 'plan UNH 0', 'plan UNH 1', 'assembler UNH', 'export DEUXH', 'plans DEUXH', 'plan DEUXH 0', 'plan DEUXH 1', 'assembler DEUXH') (Appels)
-  Egal 'video finie' ([IO.File]::ReadAllText([IO.Path]::Combine($c.Videos, 'UNH.mp4')))
-  Egal 2 @(Get-ChildItem -LiteralPath $c.Videos).Count; Egal 0 @(Get-ChildItem -LiteralPath $c.travail).Count
+  Egal 60 (Get-ImagesVideo ([IO.Path]::Combine($c.Videos, 'UNH.mp4')))
+  Egal 2 @(Get-ChildItem -LiteralPath $c.Videos -Filter '*.mp4').Count; Egal 0 @(Get-ChildItem -LiteralPath $c.travail).Count
   $l = Lire-Suivi $s; $e = @($l | Where-Object type -eq 'etape'); Egal @('Cinématique 1, CD 1', 'Cinématique 2, CD 1') @($e.titre); Egal 2 $e[1].n
   $p = @($l | Where-Object type -eq 'progres'); Egal 0 $p[0].fait; Egal 110 $p[0].total; Egal 4000 $p[0].reste
   # DEUXH a 60 images et non les 50 prévues
@@ -130,6 +154,40 @@ Test 'Cinématiques : une liste vide ne lance rien' {
   param($d)
   . $FausseInstallation
   $r = Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":[]}'); Egal @() $r.faites; Egal 0 (Appels).Count
+}
+Test 'Cinématiques : une vidéo vide, coupée ou trop courte n''est pas « faite », une bonne sans marque l''est' {
+  param($d)
+  . $FausseInstallation
+  New-Dossier $c.Videos; $f = [IO.Path]::Combine($c.Videos, 'UNH.mp4'); $bonne = New-Mp4 60
+  $coupee = [byte[]]$bonne[0..($bonne.Length - 50)]; $zeros = New-Object byte[] $bonne.Length; $finVide = [byte[]]$bonne.Clone(); [Array]::Clear($finVide, $finVide.Length - 150, 150)
+  foreach ($cas in @('vide', (New-Object byte[] 0)), @('coupée', $coupee), @('zéros', $zeros), @('fin jamais écrite', $finVide), @('texte', [Text.Encoding]::ASCII.GetBytes('pas une vidéo du tout')), @('59 images', (New-Mp4 59))) {
+    [IO.File]::WriteAllBytes($f, $cas[1]); Egal @() (Get-EtatCinematiques $ch).videos $cas[0]
+  }
+  # Posée par une version d'avant : reconnue telle quelle, sans rien refaire ni rien écrire.
+  [IO.File]::WriteAllBytes($f, $bonne); $t = [Diagnostics.Stopwatch]::StartNew(); Egal @('UNH') (Get-EtatCinematiques $ch).videos; Vrai ($t.ElapsedMilliseconds -lt 500) "$($t.ElapsedMilliseconds) ms"
+  Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 0 (Appels).Count; Egal @('UNH.mp4') @(Get-ChildItem -LiteralPath $c.Videos | ForEach-Object Name)
+  # Ces disques donnent 60 images là où la liste en prévoit 50 : le compte du disque fait foi, l'agrandissement n'est pas refait.
+  [IO.File]::WriteAllBytes([IO.Path]::Combine($c.Videos, 'DEUXH.mp4'), $bonne); Egal @('UNH') (Get-EtatCinematiques $ch).videos
+  Egal @('DEUXH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["DEUXH"]}')).faites; Egal @('export DEUXH') (Appels); Egal @('UNH', 'DEUXH') (Get-EtatCinematiques $ch).videos
+}
+Test 'Cinématiques : une mauvaise vidéo est refaite, et celle qui était là n''est pas perdue' {
+  param($d)
+  . $FausseInstallation
+  New-Dossier $c.Videos; $f = [IO.Path]::Combine($c.Videos, 'UNH.mp4')
+  [IO.File]::WriteAllText($f, ''); Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 60 (Get-ImagesVideo $f); Egal 1 @(Get-ChildItem -LiteralPath $c.Videos -Filter '*.mp4').Count
+  [IO.File]::WriteAllText($f, 'sa propre vidéo'); Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 60 (Get-ImagesVideo $f)
+  $autres = @(Get-ChildItem -LiteralPath $c.Videos -Filter 'UNH.avant-*.mp4'); Egal 1 $autres.Count; Egal 'sa propre vidéo' ([IO.File]::ReadAllText($autres[0].FullName))
+}
+Test 'Cinématiques : un plan ou une découpe abîmés sont refaits, pas réutilisés sans fin' {
+  param($d)
+  . $FausseInstallation
+  Mode 'UNH' 'echec-assembler'; [void](Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')); Mode 'UNH' ''
+  $t = [IO.Path]::Combine($c.travail, 'UNH'); [IO.File]::WriteAllText([IO.Path]::Combine($t, '000.mkv'), ''); [IO.File]::Delete([IO.Path]::Combine($d, 'appels.txt'))
+  Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal @('verifier UNH', 'plan UNH 0', 'assembler UNH') (Appels)
+  foreach ($cas in @('video.json', ''), @('video.json', '{"images":60'), @('video.json', '{"images":12,"plans":[]}'), @('images.rgba.json', '')) {
+    [IO.File]::Delete([IO.Path]::Combine($c.Videos, 'UNH.mp4')); Mode 'UNH' 'echec-assembler'; [void](Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')); Mode 'UNH' ''
+    [IO.File]::WriteAllText([IO.Path]::Combine($t, $cas[0]), $cas[1]); Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites "$cas"
+  }
 }
 Test 'Cinématiques : un plan raté est essayé trois fois, et la suite continue' {
   param($d)
@@ -172,7 +230,7 @@ Test 'Cinématiques : annuler tue tout, puis la reprise garde les plans finis' {
   [IO.File]::Delete($s + '.annuler'); [IO.File]::Delete([IO.Path]::Combine($d, 'appels.txt')); Mode 'UNH' ''
   function Test-SurBatterie { return $false }
   [void](Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}'))
-  Egal @('plan UNH 1', 'assembler UNH') (Appels); Vrai (Finie 'UNH') 'finie'
+  Egal @('verifier UNH', 'plan UNH 1', 'assembler UNH') (Appels); Vrai (Finie 'UNH') 'finie'
 }
 Test 'Cinématiques : pause sur batterie, le plan recommence ensuite' {
   param($d)
@@ -222,7 +280,7 @@ Test 'Cinématiques : installation dans le dossier isolé, hors ligne une fois t
   Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) @{ uv = $f.uv; python = $f.python; seedvr2 = $f.seedvr2; paquets = @($f.roue); modeles = @($f.modele); installe = @{ paquets = 100; cheminLePlusLong = 20 } }
   # Le faux uv note ses arguments et son environnement
   $fauxUv = [IO.Path]::Combine($d, 'uv.ps1')
-  [IO.File]::WriteAllText($fauxUv, '[IO.File]::AppendAllText("$PSScriptRoot/uv.txt", "$args | $env:UV_OFFLINE $env:UV_NO_CONFIG $env:UV_PYTHON_INSTALL_REGISTRY $env:UV_PYTHON_INSTALL_BIN | $env:UV_CACHE_DIR | $env:UV_PYTHON_INSTALL_MIRROR | $env:UV_INDEX_URL`n"); if (Test-Path "$PSScriptRoot/uv.echec") { exit 2 }')
+  [IO.File]::WriteAllText($fauxUv, '[IO.File]::AppendAllText("$PSScriptRoot/uv.txt", "$args | $env:UV_OFFLINE $env:UV_NO_CONFIG $env:UV_PYTHON_INSTALL_REGISTRY $env:UV_PYTHON_INSTALL_BIN | $env:UV_CACHE_DIR | $env:UV_PYTHON_INSTALL_MIRROR | $env:UV_INDEX_URL`n"); if (Test-Path "$PSScriptRoot/uv.echec") { exit 2 }; if ($args[0] -eq "pip") { $b = [IO.Path]::Combine((Get-Location).ProviderPath, "paquets/imageio_ffmpeg/binaries"); [void][IO.Directory]::CreateDirectory($b); [IO.File]::WriteAllText("$b/ffmpeg-win-x86_64-v7.1.exe", "x") }')
   function Get-CommandeUv($C) { return , @((Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $fauxUv) }
   $env:UV_INDEX_URL = 'https://ailleurs.example'
   try {
