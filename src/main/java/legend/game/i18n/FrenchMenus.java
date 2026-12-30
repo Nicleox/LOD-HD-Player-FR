@@ -7,6 +7,7 @@ import legend.game.unpacker.FrenchDiscs;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import javax.annotation.Nullable;
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -127,6 +128,7 @@ public final class FrenchMenus {
     return discText;
   }
 
+  /** A text that can't be read is left out, so that only that one is in English */
   static Map<String, String> readDiscText(final Path root) throws IOException {
     final Map<String, String> texts = new HashMap<>();
     final Map<String, FileData> files = new HashMap<>();
@@ -138,20 +140,38 @@ public final class FrenchMenus {
         }
 
         final String[] row = line.split("\t");
-        FileData file = files.get(row[1]);
 
-        if(file == null) {
-          file = new FileData(Files.readAllBytes(FrenchDiscs.ENGINE.equals(row[1]) ? root.resolve(row[1]) : root.resolve("OVL").resolve(row[1] + ".OV_")));
-          files.put(row[1], file);
+        if(!files.containsKey(row[1])) {
+          files.put(row[1], readFile(root, row[1]));
         }
 
-        final String text = decode(file, Integer.parseInt(row[2], 16));
-        final boolean formatted = !row[0].startsWith("text.") && !row[0].startsWith("monster.");
-        texts.put(row[0], formatted ? text.replace("%", "%%") : text);
+        final FileData file = files.get(row[1]);
+
+        if(file == null) {
+          continue;
+        }
+
+        try {
+          final String text = decode(file, Integer.parseInt(row[2], 16));
+          final boolean formatted = !row[0].startsWith("text.") && !row[0].startsWith("monster.");
+          texts.put(row[0], formatted ? text.replace("%", "%%") : text);
+        } catch(final IOException | RuntimeException e) {
+          LOGGER.warn("Failed to read %s from the French discs, it will be in English: %s", row[0], e.getMessage());
+        }
       }
     }
 
     return texts;
+  }
+
+  @Nullable
+  private static FileData readFile(final Path root, final String name) {
+    try {
+      return new FileData(Files.readAllBytes(FrenchDiscs.ENGINE.equals(name) ? root.resolve(name) : root.resolve("OVL").resolve(name + ".OV_")));
+    } catch(final IOException e) {
+      LOGGER.warn("Failed to read " + name + " from the French discs, its names and descriptions will be in English", e);
+      return null;
+    }
   }
 
   private static String decode(final FileData file, final int start) throws IOException {
@@ -162,7 +182,13 @@ public final class FrenchMenus {
 
       if(code == STRING_END) {
         // Most lines have spaces at the end, which would put centred text off centre
-        return out.toString().lines().map(String::strip).collect(Collectors.joining("\n")).strip();
+        final String text = out.toString().lines().map(String::strip).collect(Collectors.joining("\n")).strip();
+
+        if(text.isEmpty()) {
+          break;
+        }
+
+        return text;
       }
 
       out.append(LodString.fromLodChar(code));

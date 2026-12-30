@@ -304,6 +304,7 @@ public final class Unpacker {
 
         final Deque<PathNode> all = new ConcurrentLinkedDeque<>();
         files.flatten(all);
+        all.forEach(node -> destination(node.fullPath));
 
         final long writeTime = System.nanoTime();
 
@@ -550,7 +551,7 @@ public final class Unpacker {
     final String filename = path + root.name();
 
     if(!root.isDirectory()) {
-      if(!Files.exists(ROOT.resolve(filename))) {
+      if(!Files.exists(destination(filename))) {
         final PathNode file = new PathNode(filename, root.name(), readFile(filename, root), parent);
 //        LOGGER.info("Adding file %s", file.fullPath);
         parent.addChild(file);
@@ -581,7 +582,7 @@ public final class Unpacker {
       final byte[] fileData = entry.reader().readSectors(entry.sector(), entry.length(), filename.endsWith(".IKI") || filename.endsWith(".XA"));
 
       if(Config.lowMemoryUnpacker()) {
-        final Path path = ROOT.resolve("tmp").resolve(filename);
+        final Path path = destination("tmp/" + filename);
 
         if(!Files.exists(path)) {
           Files.createDirectories(path.getParent());
@@ -1463,12 +1464,24 @@ public final class Unpacker {
     return data.slice(0x0, imageAddr + data.readUShort(imageAddr));
   }
 
+  /** Refuses paths that aren't inside the output directory */
+  static Path destination(final String path) {
+    final Path root = ROOT.normalize();
+    final Path destination = ROOT.resolve(path);
+
+    if(!destination.normalize().startsWith(root) || destination.normalize().equals(root)) {
+      throw new UnpackerException("Refused to write outside the output directory: " + path);
+    }
+
+    return destination;
+  }
+
   private static void writeFile(final PathNode node) {
     if(node.data.realFileIndex() != -1) {
       return;
     }
 
-    final Path path = ROOT.resolve(node.fullPath);
+    final Path path = destination(node.fullPath);
 
     try {
       if(node.data == EMPTY_DIRECTORY_SENTINEL) {

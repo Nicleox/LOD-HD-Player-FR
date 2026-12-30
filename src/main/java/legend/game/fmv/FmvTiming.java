@@ -2,6 +2,7 @@ package legend.game.fmv;
 
 import legend.core.MathHelper;
 import legend.game.unpacker.FileData;
+import legend.game.unpacker.FrenchDiscs;
 
 /**
  * How fast to play a video. US videos have a frame every 10 sectors (15 per second), but most of those on the PAL discs have one every 12
@@ -16,6 +17,11 @@ record FmvTiming(int sectorsPerFrame, int ticksPerSecond, int ticksPerFrame) {
   private static final int USUAL_FRAMES_PER_SECOND = 15;
   /** A frame can't take longer than this, so there's no point in searching the whole file */
   private static final int MAX_SECTORS = 75;
+
+  /** Only the French discs need this. Videos of the others keep the fixed rate that they've always had here. */
+  static FmvTiming forGame(final FileData file, final int sectorsPerSecond) {
+    return FrenchDiscs.enabled() ? of(file, sectorsPerSecond) : new FmvTiming(sectorsPerSecond / USUAL_FRAMES_PER_SECOND, USUAL_FRAMES_PER_SECOND, 1);
+  }
 
   static FmvTiming of(final FileData file, final int sectorsPerSecond) {
     final int sectorsPerFrame = sectorsPerFrame(file, sectorsPerSecond / USUAL_FRAMES_PER_SECOND);

@@ -6,12 +6,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 import static legend.core.GameEngine.SCRIPTS;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** Runs with -Dlod.discs=french. The scripts are made up: the patch is written for one, and the "French" one has the same code further down. */
 class FrenchScriptPatcherTest {
@@ -61,6 +65,36 @@ class FrenchScriptPatcherTest {
     final byte[] once = Files.readAllBytes(this.files.resolve("talk"));
     this.patch();
     assertArrayEquals(once, Files.readAllBytes(this.files.resolve("talk")));
+  }
+
+  /** Only a patch that doesn't fit is skipped. After any other failure the script could be missing its fix without anyone knowing. */
+  @Test
+  void aScriptThatCannotBeWrittenStopsThePatching() throws Exception {
+    Files.createDirectories(this.dir.resolve("backups"));
+    Files.write(this.dir.resolve("backups/talk"), script("mov 0x1, stor[1]\nmov 0x2, stor[2]\nreturn\n"));
+    Files.createDirectory(this.files.resolve("talk"));
+    assertThrows(Exception.class, this::patch);
+    assertFalse(Files.exists(this.dir.resolve("cache")));
+  }
+
+  @Test
+  void aScriptThatCannotBeReadStopsThePatching() {
+    assertThrows(NoSuchFileException.class, this::patch);
+    assertFalse(Files.exists(this.dir.resolve("cache")));
+  }
+
+  @Test
+  void aDamagedPatchStopsThePatching() throws Exception {
+    Files.write(this.files.resolve("talk"), script("mov 0x1, stor[1]\nmov 0x2, stor[2]\nreturn\n"));
+    Files.writeString(this.patches.resolve("scripts/talk.diff"), PATCH.formatted(3, 3).replace(" return\n", ""));
+    assertThrows(IOException.class, this::patch);
+  }
+
+  @Test
+  void damagedPatchSettingsStopThePatching() throws Exception {
+    Files.write(this.files.resolve("talk"), script("mov 0x1, stor[1]\nmov 0x2, stor[2]\nreturn\n"));
+    Files.writeString(this.patches.resolve("scripts/talk.config.csv"), "branch,\"24");
+    assertThrows(Exception.class, this::patch);
   }
 
   @Test

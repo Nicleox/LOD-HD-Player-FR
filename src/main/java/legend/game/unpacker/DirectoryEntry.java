@@ -20,12 +20,19 @@ public record DirectoryEntry(String name, int entryLength, int sector, int lengt
       name = ".";
     } else if("\1".equals(originalName)) {
       name = "..";
-    } else if(originalName.contains(";")) {
-      name = originalName.substring(0, originalName.lastIndexOf(';'));
     } else {
-      name = originalName;
+      name = originalName.contains(";") ? originalName.substring(0, originalName.lastIndexOf(';')) : originalName;
+
+      if(!isFileName(name)) {
+        throw new UnpackerException("The disc image has an unexpected file name: " + name);
+      }
     }
 
     return new DirectoryEntry(name, entryLength, sector, length, isDirectory, reader, new HashMap<>());
+  }
+
+  /** The files are extracted under these names, so a modified image mustn't be able to choose a place outside the output */
+  private static boolean isFileName(final String name) {
+    return !name.isEmpty() && !".".equals(name) && !"..".equals(name) && name.chars().noneMatch(chr -> chr < ' ' || chr == '/' || chr == '\\' || chr == ':');
   }
 }

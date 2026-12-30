@@ -321,7 +321,7 @@ public final class Fmv {
     final VideoSector video = new VideoSector(data);
 
     final FileData fileData = Loader.loadFileSync(file);
-    final FmvTiming timing = FmvTiming.of(fileData, doubleSpeed ? 150 : 75);
+    final FmvTiming timing = FmvTiming.forGame(fileData, doubleSpeed ? 150 : 75);
     final int sectorCount = timing.sectorsPerFrame();
     final byte[] demuxedRaw = new byte[2016 * sectorCount];
     final FrameHeader frameHeader = new FrameHeader(demuxedRaw);

@@ -282,11 +282,35 @@ public final class SaveManager {
       ConfigStorage.saveConfig(campaign.config, ConfigStorageLocation.CAMPAIGN, campaign.path.resolve("campaign_config.dcnf"));
 
       if(deleteFile) {
-        for(final Path memcard : memcards) {
-          Files.delete(memcard);
-        }
+        putAwayMemcards(memcards);
       }
     }
+  }
+
+  static void putAwayMemcards(final List<Path> memcards) throws IOException {
+    for(final Path memcard : memcards) {
+      if(FrenchDiscs.enabled()) {
+        archiveMemcard(memcard);
+      } else {
+        Files.delete(memcard);
+      }
+    }
+  }
+
+  /** Only this game's saves were converted, and the card can have others. The hyphens keep the folder apart from those of campaigns. */
+  private static void archiveMemcard(final Path memcard) throws IOException {
+    final Path archive = Files.createDirectories(memcard.resolveSibling("cartes-memoire-converties"));
+    final String name = memcard.getFileName().toString();
+    final int dot = name.lastIndexOf('.');
+    final int end = dot > 0 ? dot : name.length();
+
+    Path destination = archive.resolve(name);
+    for(int i = 2; Files.exists(destination); i++) {
+      destination = archive.resolve(name.substring(0, end) + " (" + i + ')' + name.substring(end));
+    }
+
+    Files.move(memcard, destination);
+    LOGGER.info("Moved converted memcard to %s", destination);
   }
 
   private void splitMemcard(final Campaign campaign, final FileData memcard, final List<MemcardSavedGame> saves) throws InvalidSaveException {
@@ -372,7 +396,14 @@ public final class SaveManager {
   }
 
   public Path newSave(final String saveName, final CampaignType campaignType, final EngineState<?> engineState, final GameState52c gameState) throws SaveFailedException {
-    return this.overwriteSave(IoHelper.slugName(saveName), saveName, campaignType, engineState, gameState);
+    // The name can be new and its file taken, for example by a save from a newer version, which only shows its file name
+    final String slug = IoHelper.slugName(saveName);
+    String fileName = slug;
+    for(int i = 2; Files.exists(gameState.campaign.path.resolve(fileName + ".dsav")); i++) {
+      fileName = slug + '_' + i;
+    }
+
+    return this.overwriteSave(fileName, saveName, campaignType, engineState, gameState);
   }
 
   public Path newSave(final CampaignType campaignType, final EngineState<?> engineState, final GameState52c gameState) throws SaveFailedException {

@@ -1212,6 +1212,7 @@ tasks.register('releaseInfrastructureTest', Test) {
   include '**/DartV3BattleTest.class'
   include '**/BattlePromotionTest.class'
   include '**/FieldPromotionTest.class'
+  include '**/OtherDiscs*Test.class'
   ['m32b.package', 'm32b.state', 'm32b.retail', 'm32b.java', 'm32b.development', 'm32b.runtimeLock',
    'release.expectAllSevenDragoons'].each { key ->
     systemProperty key, System.getProperty(key, '')
