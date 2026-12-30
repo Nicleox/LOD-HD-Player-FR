@@ -150,6 +150,9 @@ function Update-Scripts($Chemins, $Versions) {
   Write-Suivi 'info' @{ texte = 'Mise à jour des corrections du jeu...' }
   $journal = New-Journal $Chemins 'corrections'
   $arguments = @(Get-OptionsJava '4g') + @('-cp', (Get-Classpath $Versions.moteur $Versions.hd), 'legend.game.release.FrenchScripts', (ConvertTo-Base64Utf8 $Chemins.Fichiers))
+  # Avant de commencer : coupé au milieu, ce travail laisse des scripts sans corrections, et l'ancienne marque mentirait après un retour en arrière.
+  Assert-SansLien $marque
+  Invoke-Patient { if ([IO.File]::Exists($marque)) { [IO.File]::Delete($marque) } }
   $r = Invoke-Java (Get-CheminJava $Chemins $Versions.java) $Chemins.Etat $arguments $journal
   if ($r.code -ne 0) { Stop-Tache 'corrections' "La mise à jour des corrections du jeu a échoué. Le jeu n'a pas été lancé." "Lance « Vérifier et réparer », puis recommence. Détail : $(Get-RaisonMoteur $r.lignes)`nJournal : $journal" }
   Write-MarqueScripts $Chemins.Fichiers $Versions

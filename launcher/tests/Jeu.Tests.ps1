@@ -80,3 +80,16 @@ Test 'Journaux : les dix derniers de chaque sorte' {
   [IO.File]::WriteAllText((New-Journal $c 'jeu'), ''); $f = @([IO.Directory]::GetFiles($c.Journaux) | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object)
   Egal 11 $f.Count; Vrai ($f -ccontains 'disques-1.log') 'autre sorte'; Vrai ($f -ccontains 'jeu-17.log' -and $f -cnotcontains 'jeu-16.log') ($f -join ' ')
 }
+Test 'Corrections du jeu : coupées au milieu, elles sont refaites même après un retour à la version d''avant' {
+  param($d)
+  . $script:SansAutres
+  $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"; $m = "$($c.Fichiers)/patches/moteur.txt"; $vrai = ${function:Invoke-Java}
+  $ancienne = @{ moteur = '1.0'; hd = '0.3-beta'; java = '25.0+2' }; $nouvelle = @{ moteur = '1.1'; hd = '0.3-beta'; java = '25.0+2' }
+  # Le courant est coupé pendant que FrenchScripts remet les originaux.
+  & { function Invoke-Java { throw 'coupure' }; $vu = ''; try { Update-Scripts $c $nouvelle } catch { $vu = "$_" }; Egal 'coupure' $vu }
+  Update-Scripts $c $ancienne; Egal @('FrenchScripts') @(Get-Appels); Egal '1.0|0.3-beta' ([IO.File]::ReadAllText($m))
+  Update-Scripts $c $ancienne; Egal 1 @(Get-Appels).Count
+  # Pareil quand FrenchScripts échoue.
+  Set-Panne $d 'corrections'; Refuse 'corrections' { Update-Scripts $c $nouvelle }; Egal $false ([IO.File]::Exists($m)); Set-Panne $d ''
+  [IO.Directory]::Delete("$($c.Fichiers)/patches"); Update-Scripts $c $ancienne; Egal 3 @(Get-Appels).Count
+}
