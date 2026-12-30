@@ -94,7 +94,7 @@ function Get-Scenes {
 {"type":"progres","id":"cinematiques","fait":212,"total":22363,"unite":"elements","debit":0.4,"reste":54800}'); & $ajoute '52-cinematiques-en-cours' $m
 
   $m = New-ModeleFactice 'outils'; & $ajoute '60-outils' $m; & $ajoute '60b-outils-200' $m 900 480 2
-  $m = New-ModeleFactice 'outils'; $t = Add-TacheFactice $m 'verifier' '{"type":"fin","ok":true,"resultat":{"problemes":["Fichiers absents ou abîmés dans Java : 2, par exemple bin/java.exe.","Pack 4K, partie « decors » : fichiers manquants ou abîmés (3)."],"repares":["Réinstallé : Java."]}}'; [void](Complete-Tache $m $t); $m.Taches.Clear(); & $ajoute '61-outils-repare' $m
+  $m = New-ModeleFactice 'outils'; $t = Add-TacheFactice $m 'verifier' '{"type":"fin","ok":true,"resultat":{"problemes":["Fichiers absents ou abîmés dans Java : 2, par exemple bin/java.exe.","Pack 4K, partie « Lieux et villes » : fichiers manquants ou abîmés (3)."],"repares":["Réinstallé : Java."]}}'; [void](Complete-Tache $m $t); $m.Taches.Clear(); & $ajoute '61-outils-repare' $m
   $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @() } }); [void](Add-TacheFactice $m 'pack4k' '{"type":"etape","id":"pack4k","titre":"Contrôle","n":2,"sur":3}'); [void](Invoke-Action $m 'fermer'); & $ajoute '62-fermer' $m
   return $scenes.ToArray()
 }

@@ -263,7 +263,7 @@ function Get-EtatPack4K($Chemins) {
 
 function Request-Pack4K($Composant) {
   Write-Suivi 'fichier-requis' ([ordered]@{ id = 'pack4k'; texte = 'Google Drive refuse le téléchargement automatique pour le moment. Télécharge le pack 4K avec ton navigateur, puis choisis le fichier .zip.'; url = $Composant.page; nom = $Composant.nom; octets = $Composant.octets })
-  Stop-Tache 'fichier-requis' 'Google Drive refuse le téléchargement automatique du pack 4K.' 'Télécharge le fichier avec ton navigateur, puis choisis-le ici. Tu peux aussi réessayer demain.'
+  Stop-Tache 'fichier-requis' 'Google Drive refuse le téléchargement automatique du pack 4K.' 'Le plus souvent, trop de joueurs ont pris ce fichier récemment. Réessaie demain, ou télécharge-le avec ton navigateur puis choisis-le ici.'
 }
 
 # Rend les fichiers à prendre : absents, d'une autre taille, ou dont l'empreinte est mauvaise.
@@ -473,9 +473,10 @@ function Get-EspacePack4K($Chemins, $Demande) {
 
 # ---- Contrôle complet ----
 
-# Une ligne par groupe : un pack à moitié effacé donnerait sinon des centaines de lignes.
+# Une ligne par groupe : un pack à moitié effacé donnerait sinon des centaines de lignes. Mêmes noms que dans la fenêtre.
+$script:NomsGroupes4K = @{ decors = 'Lieux et villes'; arenes = 'Arènes de combat'; monde = 'Carte du monde'; terrain = 'Effets dans les lieux'; reperes = 'Repères'; sorts = 'Sorts'; boss = 'Attaques des boss'; ecran = 'Effets d''écran'; titre = 'Image de titre' }
 function Format-Problemes4K($Fichiers) {
-  return @($Fichiers | Group-Object groupe | ForEach-Object { "Pack 4K, partie « $($_.Name) » : fichiers manquants ou abîmés ($($_.Count))." })
+  return @($Fichiers | Group-Object groupe | ForEach-Object { $nom = $script:NomsGroupes4K[$_.Name]; if (!$nom) { $nom = $_.Name }; "Pack 4K, partie « $nom » : fichiers manquants ou abîmés ($($_.Count))." })
 }
 
 function Test-Pack4K($Chemins, $Reparer) {

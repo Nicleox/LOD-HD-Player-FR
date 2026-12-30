@@ -606,7 +606,7 @@ function Set-DialogueRequis($M) {
   $taille = if ($q.Octets -gt 0) { " ($(Format-Octets $q.Octets))" } else { '' }
   # Le bouton mis en avant suit l'étape où l'on en est.
   $boutons = @((New-Bouton 'Plus tard' 'dialogue-fermer'), (New-Bouton 'Ouvrir la page' 'fichier-ouvrir-page' $(if ($q.Ouvert) { '' } else { 'principal' })), (New-Bouton 'Choisir le fichier' 'fichier-choisir' $(if ($q.Ouvert) { 'principal' } else { '' })))
-  $M.Dialogue = New-Dialogue 'Un fichier à télécharger toi-même' "$site refuse le téléchargement automatique aujourd'hui. Tu peux le faire à la main, l'installation reprendra ensuite toute seule." '' $boutons @("Ouvre la page dans ton navigateur.", "Télécharge « $($q.Nom) »$taille.", 'Reviens ici et choisis ce fichier ZIP, sans le décompresser. Il est souvent dans Téléchargements.')
+  $M.Dialogue = New-Dialogue 'Un fichier à télécharger toi-même' "$site refuse le téléchargement automatique pour le moment, le plus souvent parce que trop de joueurs ont pris ce fichier récemment. Réessaie demain, ou prends-le à la main : l'installation reprendra ensuite toute seule." '' $boutons @("Ouvre la page dans ton navigateur.", "Télécharge « $($q.Nom) »$taille. Si la page refuse aussi, il faut attendre, parfois 24 heures. Le jeu marche déjà sans ce fichier.", 'Reviens ici et choisis ce fichier ZIP, sans le décompresser. Il est souvent dans Téléchargements.')
   $M.Dialogue.Numeros = $true
 }
 
