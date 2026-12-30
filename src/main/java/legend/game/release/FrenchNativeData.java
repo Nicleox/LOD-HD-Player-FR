@@ -16,8 +16,8 @@ import java.util.Map;
 import static legend.game.release.ReleaseFiles.require;
 
 /**
- * Checks files extracted from the French discs: that they are from those discs, that none are missing, and that the converted audio isn't
- * damaged. Unlike {@link RetailNativeProfile} it doesn't have the hash of every file.
+ * Checks files extracted from the French discs: that they are from those discs, that none are missing, and that the files with texts and
+ * the converted audio aren't damaged. Unlike {@link RetailNativeProfile} it doesn't have the hash of every file.
  */
 final class FrenchNativeData {
   private FrenchNativeData() { }
@@ -34,6 +34,14 @@ final class FrenchNativeData {
     RetailNativeProfile.DART, RetailNativeProfile.DART_SHA
   );
 
+  /** The files that have names and descriptions, the same on the four discs. The rest of these are in the unpacked main program. */
+  static final Map<String, String> TEXTS = Map.of(
+    "OVL/BTTL.OV_", "0d57d5a27dcc8b12123cff876a91a29a7531ff78d59e5d3436d4a502a035028e",
+    "OVL/S_BTLD.OV_", "008993d70ba915d318739a4861256278d0effd1f200da79c99964571734089c1",
+    "OVL/S_ITEM.OV_", "4719edebaf45b5db19c190069f39d212eeb0b192d067362b9b895aa7592bdd3e",
+    "OVL/WMAP.OV_", "8e8b97025dbc89d5720540f4fdd260e7f0a1d8ab95fc7ad71cf55c95458c9da3"
+  );
+
   static void sentinels(final Path root) throws IOException {
     final Path marker = root.resolve(FrenchDiscs.MARKER);
     require(Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS) && Files.readString(marker).strip().equals(FrenchDiscs.MARKER_VALUE),
@@ -46,9 +54,17 @@ final class FrenchNativeData {
     }
   }
 
+  static void checkTexts(final Path root) throws IOException {
+    for(final var text : TEXTS.entrySet()) {
+      final Path file = root.resolve(text.getKey());
+      require(Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && ReleaseFiles.sha256(file).equals(text.getValue()), text.getKey() + " is missing or damaged." + AGAIN);
+    }
+  }
+
   static RetailNativeProfile.Result verify(final Path root) throws IOException {
     final long start = System.nanoTime();
     sentinels(root);
+    checkTexts(root);
 
     final List<Path> skipped = List.of(root.resolve("patches"), root.resolve("tmp"));
     final int[] files = {0};

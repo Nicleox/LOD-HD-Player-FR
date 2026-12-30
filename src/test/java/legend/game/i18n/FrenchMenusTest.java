@@ -12,6 +12,7 @@ import org.legendofdragoon.modloader.i18n.LangManager;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -129,6 +130,49 @@ class FrenchMenusTest {
     final Map<String, String> texts = FrenchMenus.readDiscText(discs(root, " \u00e9\u00f4 \n\u00fb"));
     assertEquals("\u00e9\u00f4\n\u00fb", texts.get("lod.equipment.broad_sword.name"));
     assertEquals("\u00e9\u00f4\n\u00fb", texts.get("monster.0"));
+  }
+
+  private static final String BROAD_SWORD = "lod.equipment.broad_sword.name";
+
+  private static Set<String> missing(final Path root) throws IOException {
+    final Set<String> keys = Files.readAllLines(Path.of("src/main/resources/french/disc-text.tsv")).stream().filter(row -> !row.startsWith("#")).map(row -> row.split("\t")[0]).collect(Collectors.toCollection(TreeSet::new));
+    keys.removeAll(FrenchMenus.readDiscText(root).keySet());
+    return keys;
+  }
+
+  /** 0xa0ff ends a text, and none of them are empty on the discs */
+  @Test
+  void anEmptyNameIsTheOnlyOneLost(@TempDir final Path root) throws IOException {
+    final Path file = discs(root, "\u00e9").resolve("OVL/S_ITEM.OV_");
+    final byte[] data = Files.readAllBytes(file);
+    data[0x1bf20] = (byte)0xff;
+    data[0x1bf21] = (byte)0xa0;
+    Files.write(file, data);
+    assertEquals(Set.of(BROAD_SWORD), missing(root));
+  }
+
+  @Test
+  void aNameWithoutAnEndIsTheOnlyOneLost(@TempDir final Path root) throws IOException {
+    final Path file = discs(root, "\u00e9").resolve("OVL/S_ITEM.OV_");
+    final byte[] data = Files.readAllBytes(file);
+    data[0x21904 + 3] = 0;
+    Files.write(file, data);
+    assertEquals(Set.of("text.Endiness"), missing(root));
+  }
+
+  @Test
+  void aShortFileOnlyLosesWhatItLacks(@TempDir final Path root) throws IOException {
+    final Path file = discs(root, "\u00e9").resolve("OVL/S_BTLD.OV_");
+    Files.write(file, Arrays.copyOf(Files.readAllBytes(file), 0x16790));
+    assertEquals(Set.of("monster.397"), missing(root));
+  }
+
+  @Test
+  void aMissingFileOnlyLosesItsOwnNames(@TempDir final Path root) throws IOException {
+    Files.delete(discs(root, "\u00e9").resolve("OVL/WMAP.OV_"));
+    final Set<String> expected = Files.readAllLines(Path.of("src/main/resources/french/disc-text.tsv")).stream().map(row -> row.split("\t")).filter(row -> row.length > 1 && row[1].equals("WMAP")).map(row -> row[0]).collect(Collectors.toCollection(TreeSet::new));
+    assertEquals(38, expected.size());
+    assertEquals(expected, missing(root));
   }
 
   @Test
