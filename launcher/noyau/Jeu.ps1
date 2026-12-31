@@ -91,7 +91,7 @@ function Invoke-Java([string]$Java, [string]$Dossier, [string[]]$Arguments, [str
   try {
     Test-Annulation
     try { $p = [Diagnostics.Process]::Start($i) }
-    catch { Stop-Tache 'java' "Java ne démarre pas : $($_.Exception.GetBaseException().Message)" 'Un antivirus bloque peut-être Java : autorise le dossier du jeu, puis recommence.' }
+    catch { Stop-Tache 'java' "Java ne démarre pas : $($_.Exception.GetBaseException().Message)" 'Un antivirus bloque peut-être Java : regarde son historique, puis recommence.' }
     if ($Rappels.ContainsKey('Debut')) { & $Rappels.Debut $p }
     $lecteurs = @($p.StandardOutput, $p.StandardError)
     $attentes = @($lecteurs[0].ReadLineAsync(), $lecteurs[1].ReadLineAsync())
