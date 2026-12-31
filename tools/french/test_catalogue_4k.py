@@ -40,7 +40,7 @@ class CatalogueTest(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.pack = Path(d.name)
         boites = {'warp_fx': 'world_map', 'water_fx': 'field_effects', 'ray_fx': 'battle_spells', 'boss_fx': 'battle_boss', 'iki_cinema': 'battle_screen'}
-        ids = [*boites, 'disc1_scenery', 'later_scenery', 'seraphim_arenas', 'hd_markers', 'save_point_fx', 'screen_fx', 'transition_fx', 'addition_fx', 'title_background_4k', 'hd_menus', 'hd_dialogue', 'legacy_ui']
+        ids = [*boites, 'disc1_scenery', 'later_scenery', 'seraphim_arenas', 'hd_markers', 'save_point_fx', 'screen_fx', 'transition_fx', 'addition_fx', 'title_background_4k', 'hd_menus', 'hd_dialogue', 'battle_hud_hd', 'battle_text', 'legacy_ui']
         self.approuves = []
         for i, nom in k.PERSONNAGES.items():
             self.pose('mods/' + nom, jar(ENTREES | {'id': i.encode()}))
@@ -62,7 +62,7 @@ class CatalogueTest(unittest.TestCase):
     def test_seulement_les_groupes_proposes(self):
         c = k.catalogue(self.pack, self.approuves, '1816', TITRES)
         chemins = {f['chemin'] for f in c['fichiers']}
-        self.assertTrue({'Disc1-4K/1.zip', 'Discs2-4-4K/2.zip', 'ArenaHD/Sky/3.png', 'mods/warp_fx.jar', 'mods/hd_menus.jar', 'mods/BattleActors-v01.jar'} <= chemins)
+        self.assertTrue({'Disc1-4K/1.zip', 'Discs2-4-4K/2.zip', 'ArenaHD/Sky/3.png', 'mods/warp_fx.jar', 'mods/hd_menus.jar', 'mods/battle_text.jar', 'mods/BattleActors-v01.jar'} <= chemins)
         self.assertEqual(c['modules']['later_npcs'], 'mods/Discs2-4NPCs-v01.jar')
         self.assertFalse(chemins & {'mods/iki_cinema.jar', 'mods/legacy_ui.jar', 'mods/Inconnu.jar', 'Lisez.txt'})
         self.assertEqual({t['dossier']: t['entier'] for t in c['options']['textures']}, {'Disc1-4K': False, 'Discs2-4-4K': False, 'ArenaHD': True})

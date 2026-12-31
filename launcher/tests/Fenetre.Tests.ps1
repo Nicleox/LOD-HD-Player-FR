@@ -66,7 +66,7 @@ Test 'Typographie et chemins' {
 Test 'Réglages : un contenu inattendu donne des valeurs sûres' {
   $r = ConvertTo-Reglages (ConvertFrom-Json '{"mode":"autre","effetsHD":"oui","videosHD":false,"pack4k":{"actif":false,"groupes":["boss","cinema","decors"]}}')
   Egal 'hd' $r.mode; Egal $true $r.effetsHD; Egal $false $r.videosHD; Egal $false $r.pack4k.actif; Egal @('decors', 'boss') $r.pack4k.groupes
-  Egal 11 (ConvertTo-Reglages $null).pack4k.groupes.Count
+  Egal 12 (ConvertTo-Reglages $null).pack4k.groupes.Count
 }
 
 Test 'Première installation : pas d''options sans les 4 disques' {
@@ -100,7 +100,7 @@ Test 'Tâche entière, dans un dossier avec espace, accent et apostrophe' {
   }
   $m = New-ModeleFactice 'options' (ConvertFrom-Json $etatVideJson); $m.Disques = New-DisquesFactices 1, 2, 3, 4; $vu = @{ Pourcent = '' }
   [void](Wait-Taches $c $m (Invoke-Action $m 'installer') { param($m) $p = (Get-Vue $m)['InstallationPourcent.Text']; if ($p) { $vu.Pourcent = $p; [IO.File]::WriteAllText([IO.Path]::Combine($d, 'scenario', 'suite'), '') } })
-  Egal 'accueil' $m.Page; Vrai $m.Avis 'message de fin'; Egal ('50' + [char]0xA0 + '%') $vu.Pourcent; Egal 1 @($m.Composants).Count; Egal @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'sorts', 'boss', 'ecran', 'titre') (Get-TousGroupes)
+  Egal 'accueil' $m.Page; Vrai $m.Avis 'message de fin'; Egal ('50' + [char]0xA0 + '%') $vu.Pourcent; Egal 1 @($m.Composants).Count; Egal @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'combats', 'sorts', 'boss', 'ecran', 'titre') (Get-TousGroupes)
   $recu = Read-Json ([IO.Path]::Combine($d, 'scenario', 'installer.recu.json')); Egal 4 @($recu.disques).Count; Egal "D:\Mes jeux\L'été\Legend of Dragoon (France) (Disc 1).bin" $recu.disques[0]
   # La recherche discrète a effacé son suivi, l'installation a gardé le sien.
   Egal 0 @(Get-ChildItem -LiteralPath $c.Journaux -Filter '*chercher-maj*').Count; Egal 1 @(Get-ChildItem -LiteralPath $c.Journaux -Filter '*installer.jsonl').Count
@@ -167,9 +167,9 @@ Test 'Réglages : un seul enregistrement à la fois, Jouer attend le dernier' {
   $e = Invoke-Action $m 'reglage:effetsHD'; Egal @('tache regler') (Types $e); Egal $false $e.Valeur.Demande.reglages.effetsHD
   Egal @() (Types (Invoke-Action $m 'reglage:mode')); Egal @() (Types (Invoke-Action $m 'groupe:boss')); Egal @() (Types (Invoke-Action $m 'jouer')); Egal $false (Get-Vue $m)['BoutonJouer.IsEnabled']
   # La première demande n'a pas bougé avec les clics suivants.
-  Egal 'hd' $e.Valeur.Demande.reglages.mode; Egal 11 $e.Valeur.Demande.reglages.pack4k.groupes.Count
+  Egal 'hd' $e.Valeur.Demande.reglages.mode; Egal 12 $e.Valeur.Demande.reglages.pack4k.groupes.Count
   $e2 = Finir $m $e ('{"type":"fin","ok":true,"resultat":' + (ConvertTo-Json $e.Valeur.Demande.reglages -Compress -Depth 5) + '}')
-  Egal @('tache regler') (Types $e2); Egal 'origine' $e2.Valeur.Demande.reglages.mode; Egal 10 $e2.Valeur.Demande.reglages.pack4k.groupes.Count; Egal 'origine' $m.Reglages.mode
+  Egal @('tache regler') (Types $e2); Egal 'origine' $e2.Valeur.Demande.reglages.mode; Egal 11 $e2.Valeur.Demande.reglages.pack4k.groupes.Count; Egal 'origine' $m.Reglages.mode
   $e3 = Finir $m $e2 ('{"type":"fin","ok":true,"resultat":{"reglages":' + (ConvertTo-Json $e2.Valeur.Demande.reglages -Compress -Depth 5) + '}}')
   Egal @('tache jouer') (Types $e3); Egal 'origine' $e3.Valeur.Demande.mode
 }
@@ -187,8 +187,8 @@ Test 'Décocher le dernier groupe 4K : la liste vide tient de la fenêtre au noy
   # Relu à l'ouverture, puis recoché : le premier groupe revient seul.
   Set-Etat $m (ConvertFrom-Json (ConvertTo-Json -Depth 9 -InputObject @{ installe = $true; reglages = (Get-Reglages $c) })); Egal @() $m.Reglages.pack4k.groupes
   Egal @('boss') (Invoke-Action $m 'groupe:boss').Valeur.Demande.reglages.pack4k.groupes
-  # Un champ absent donne toujours les onze groupes, sous toutes les formes.
-  foreach ($x in @{}, @{ pack4k = @{ actif = $true } }, (ConvertFrom-Json '{"pack4k":{"actif":true}}')) { Egal 11 @((ConvertTo-Reglages $x).pack4k.groupes).Count }
+  # Un champ absent donne toujours les douze groupes, sous toutes les formes.
+  foreach ($x in @{}, @{ pack4k = @{ actif = $true } }, (ConvertFrom-Json '{"pack4k":{"actif":true}}')) { Egal 12 @((ConvertTo-Reglages $x).pack4k.groupes).Count }
   foreach ($x in @{ pack4k = @{ groupes = @() } }, (ConvertFrom-Json '{"pack4k":{"groupes":[]}}')) { Egal @() (ConvertTo-Reglages $x).pack4k.groupes }
 }
 Test 'Réglage refusé : l''ancien revient et le jeu ne part pas' {

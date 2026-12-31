@@ -497,7 +497,7 @@ function Get-EspacePack4K($Chemins, $Demande) {
 # ---- Contrôle complet ----
 
 # Une ligne par groupe : un pack à moitié effacé donnerait sinon des centaines de lignes. Mêmes noms que dans la fenêtre.
-$script:NomsGroupes4K = @{ decors = 'Lieux et villes'; arenes = 'Arènes de combat'; monde = 'Carte du monde'; terrain = 'Effets dans les lieux'; reperes = 'Repères'; personnages = 'Personnages et ennemis'; menus = 'Menus et dialogues'; sorts = 'Sorts'; boss = 'Attaques des boss'; ecran = 'Effets d''écran'; titre = 'Image de titre' }
+$script:NomsGroupes4K = @{ decors = 'Lieux et villes'; arenes = 'Arènes de combat'; monde = 'Carte du monde'; terrain = 'Effets dans les lieux'; reperes = 'Repères'; personnages = 'Personnages et ennemis'; menus = 'Menus et dialogues'; combats = 'Affichage des combats'; sorts = 'Sorts'; boss = 'Attaques des boss'; ecran = 'Effets d''écran'; titre = 'Image de titre' }
 function Format-Problemes4K($Fichiers) {
   return @($Fichiers | Group-Object groupe | ForEach-Object { $nom = $script:NomsGroupes4K[$_.Name]; if (!$nom) { $nom = $_.Name }; "Pack 4K, partie « $nom » : fichiers manquants ou abîmés ($($_.Count))." })
 }

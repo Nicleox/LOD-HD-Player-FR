@@ -43,7 +43,7 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 | Sorts, effets d'écran, image de titre | Améliorés avec le pack |
 | Titres des chapitres | HD |
 | Menus et dialogues | HD avec le pack, d'origine sans. En français dans les deux cas |
-| Affichage de combat | Aspect d'origine, en français |
+| Affichage pendant les combats | HD avec le pack, d'origine sans |
 | Cinématiques | D'origine. Si ton PC le permet, le launcher peut les redessiner en HD, sans l'effet fantôme des disques européens |
 
 ![Le choix des décors 4K dans le launcher](docs/francais/images/decors-4k.png)

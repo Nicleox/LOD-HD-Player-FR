@@ -77,6 +77,14 @@
       "octets": 44760066
     },
     {
+      "id": "combats",
+      "modules": [
+        "battle_hud_hd",
+        "battle_text"
+      ],
+      "octets": 11824279
+    },
+    {
       "id": "sorts",
       "modules": [
         "magic_fx",
@@ -149,6 +157,8 @@
     "battle_actors": "mods/BattleActors-v01.jar",
     "hd_menus": "mods/HDMenus-v09.jar",
     "hd_dialogue": "mods/HDDialogue-v02.jar",
+    "battle_hud_hd": "mods/BattleHudHD-v02.jar",
+    "battle_text": "mods/BattleText-v01.jar",
     "magic_fx": "mods/MagicFX-v01.jar",
     "trail_fx": "mods/TrailFX-v01.jar",
     "bitmap_fx": "mods/BitmapFX-v02.jar",
@@ -203,6 +213,8 @@
     {"chemin": "mods/ArenaHD-v11.jar", "groupe": "arenes", "octets": 189488372, "sha256": "8cba74c9820fce8da62c3cf7bc908d20ed285973a1c2149beacc967921ec72ce", "crc32": "e974e2b6"},
     {"chemin": "mods/AtmosphereFX-v01.jar", "groupe": "terrain", "octets": 699975, "sha256": "a68e4ff4810b918f3196f72380b76783ad05d2877e03d6f09183573f0151e539", "crc32": "16b41b98"},
     {"chemin": "mods/BattleActors-v01.jar", "groupe": "personnages", "octets": 536015188, "sha256": "e4096743e706f423c897f9ee8181ef2c18e72dd469b3c47f7efbaebc7a202b8e", "crc32": "4aef9881"},
+    {"chemin": "mods/BattleHudHD-v02.jar", "groupe": "combats", "octets": 11813577, "sha256": "c19373ea6a199a03f61e9049db18ef064bdef830164f67b5fba5e8755066abd3", "crc32": "08f997b6"},
+    {"chemin": "mods/BattleText-v01.jar", "groupe": "combats", "octets": 10702, "sha256": "130d12c6647535b5983f7444f9f7169a9de89fb88442ed19982dff4336683e26", "crc32": "f57cd4da"},
     {"chemin": "mods/BitmapFX-v02.jar", "groupe": "sorts", "octets": 10785, "sha256": "de47e04b7a9819dea9b065dbbd0c00b07986b4ddfaaf4b0ef7fb4a8de128cb3b", "crc32": "f1372438"},
     {"chemin": "mods/BossFX-v01.jar", "groupe": "boss", "octets": 13784, "sha256": "2e9346d5f00f79a7817e3c3b705497e5658a3e9eb7a8a80ffa0fd95e435dbb8a", "crc32": "6f30841d"},
     {"chemin": "mods/Disc1NPCs-v01.jar", "groupe": "personnages", "octets": 505909588, "sha256": "b81294195068a71d775e6a8b4c2bf5b86a2e87aaa954dc66eec3c8b7afb13994", "crc32": "4723a3aa"},
