@@ -5,7 +5,7 @@
 # $Etat.Annuler : fichier d'annulation créé à la demande numéro AnnulerA.
 function Start-ServeurPlages([hashtable]$Fichiers) {
   $ecoute = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $ecoute.Start()
-  $etat = [hashtable]::Synchronized(@{ Fichiers = $Fichiers; Demandes = (New-Object System.Collections.ArrayList); Coupes = @{}; Html = @(); HtmlApres = @(); Annuler = $null; AnnulerA = 0; Decale = 0; Date = 'Sun, 20 Dec 2026 07:46:42 GMT'; Nom = 'Pack 1816.zip' })
+  $etat = [hashtable]::Synchronized(@{ Fichiers = $Fichiers; Demandes = (New-Object System.Collections.ArrayList); Coupes = @{}; Html = @(); HtmlApres = @(); Renvois = @{}; Annuler = $null; AnnulerA = 0; Decale = 0; Date = 'Sun, 20 Dec 2026 07:46:42 GMT'; Nom = 'Pack 1816.zip' })
   $ps = [PowerShell]::Create()
   [void]$ps.AddScript({
     param($ecoute, $etat)
@@ -19,6 +19,7 @@ function Start-ServeurPlages([hashtable]$Fichiers) {
         if ($etat.Annuler -and $numero -eq $etat.AnnulerA) { [IO.File]::WriteAllText($etat.Annuler, '') }
         $contenu = $etat.Fichiers[$chemin]; $plus = ''
         if ($etat.Html -contains $chemin) { $tete = '200 OK'; $type = 'text/html; charset=utf-8'; $contenu = [Text.Encoding]::ASCII.GetBytes('<html>Quota</html>'); $debut = 0; $n = $contenu.Length }
+        elseif ($etat.Renvois[$chemin]) { $tete = '302 Found'; $type = 'text/plain'; $plus = "Location: $($etat.Renvois[$chemin])`r`n"; $contenu = New-Object byte[] 0; $debut = 0; $n = 0 }
         elseif ($null -eq $contenu) { $tete = '404 Not Found'; $type = 'text/plain'; $contenu = New-Object byte[] 0; $debut = 0; $n = 0 }
         else {
           $type = 'application/octet-stream'
