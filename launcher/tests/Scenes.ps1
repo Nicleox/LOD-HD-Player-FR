@@ -4,12 +4,18 @@
 function New-EtatFactice([hashtable]$Change = @{}) {
   $e = @{
     installe = $true; versions = @{ moteur = '0.1.0-beta'; hd = '0.3.2-beta'; java = '25.0.5.1+2'; severed = '3.0.0'; pack4k = '1816' }; precedent = $null; disques = $true
-    pack4k = @{ present = $true; complet = $true; groupes = @() }; videos = @('DEMOH', 'OPENH', 'WAR1H'); videosPossibles = @{ ok = $true; raison = '' }
+    pack4k = @{ present = $true; complet = $true; groupes = @() }; videos = @('DEMOH', 'OPENH', 'WAR1H'); videosPossibles = @{ ok = $true; raison = '' }; videosPretes = @{ disponible = $false; octets = 0; videos = @() }
     reglages = @{ schema = 1; mode = 'hd'; effetsHD = $true; pack4k = @{ actif = $true; groupes = @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'combats', 'sorts', 'boss', 'ecran', 'titre') }; videosHD = $true; chercherMaj = $true }; avertissements = @()
   }
   foreach ($c in $Change.Keys) { $e[$c] = $Change[$c] }
   # Le même objet que celui lu dans un suivi.
   return ConvertFrom-Json (ConvertTo-Json -InputObject $e -Depth 12)
+}
+function Get-NomsVideos { return @($script:Videos | ForEach-Object { $_.Noms }) }
+# Le pack des vidéos déjà faites, publié. $Faites : celles que le joueur a déjà.
+function New-PretesFactices([string[]]$Faites = @()) {
+  $v = @(Get-NomsVideos | Where-Object { $Faites -notcontains $_ } | ForEach-Object { @{ nom = $_; octets = [long]150e6 } })
+  return @{ disponible = $true; octets = [long]150e6 * $v.Count; videos = $v }
 }
 function New-ComposantsFactices([hashtable]$Etats) {
   $c = @(
@@ -74,6 +80,7 @@ function Get-Scenes {
   $m = New-ModeleFactice 'accueil'; $m.Volet = $true; $m.Reglages.pack4k.groupes = @('decors', 'arenes', 'monde', 'sorts'); & $ajoute '25-volet-groupes' $m; & $ajoute '25b-volet-groupes-200' $m 900 480 2
   $m = New-ModeleFactice 'accueil' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false; groupes = @() } }); [void](Add-TacheFactice $m 'pack4k' '{"type":"etape","id":"pack4k","titre":"Pack 4K","n":2,"sur":3}
 {"type":"progres","id":"pack4k","fait":5368709120,"total":14580631210,"unite":"octets","debit":9122611,"reste":1010}'); & $ajoute '26-accueil-tache' $m
+  $m = New-ModeleFactice 'accueil' (New-EtatFactice @{ videos = @(); videosPretes = (New-PretesFactices) }); & $ajoute '27-accueil-cinematiques-pretes' $m
 
   $m = New-ModeleFactice 'maj' (New-EtatFactice @{ precedent = @{ moteur = '0.0.9-beta'; hd = '0.3.1-beta' } }); $m.Composants = New-ComposantsFactices @{ moteur = 'disponible'; hd = 'disponible'; pack4k = 'disponible'; severed = 'non-testee' }; & $ajoute '30-maj' $m; & $ajoute '30b-maj-bas' $m 1180 740 1 $true; & $ajoute '30c-maj-200' $m 900 480 2
   $m = New-ModeleFactice 'maj'; $m.Composants = New-ComposantsFactices @{}; & $ajoute '31-maj-a-jour' $m
@@ -92,6 +99,13 @@ function Get-Scenes {
   $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'Il faut une carte graphique NVIDIA avec au moins 16 Go de mémoire.' }; videos = @() }); & $ajoute '51-cinematiques-impossible' $m
   $m = New-ModeleFactice 'cine'; [void](Add-TacheFactice $m 'cinematiques' '{"type":"etape","id":"cinematiques","titre":"Cinématique 4, CD 1","n":1,"sur":15}
 {"type":"progres","id":"cinematiques","fait":212,"total":22363,"unite":"elements","debit":0.4,"reste":54800}'); & $ajoute '52-cinematiques-en-cours' $m
+  $sansCarte = @{ videosPossibles = @{ ok = $false; raison = 'Il faut une carte graphique NVIDIA avec au moins 16 Go de mémoire.' }; videos = @(); videosPretes = (New-PretesFactices) }
+  $m = New-ModeleFactice 'cine' (New-EtatFactice $sansCarte); & $ajoute '53-cinematiques-pretes' $m; & $ajoute '53b-cinematiques-pretes-200' $m 900 480 2
+  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPretes = (New-PretesFactices 'DEMOH', 'OPENH', 'WAR1H') }); & $ajoute '54-cinematiques-pretes-et-carte' $m
+  $m = New-ModeleFactice 'cine' (New-EtatFactice $sansCarte); [void](Add-TacheFactice $m 'cinematiques-telecharger' '{"type":"etape","id":"cinematiques-telecharger","titre":"Cinématique 4, CD 1","n":4,"sur":18}
+{"type":"progres","id":"cinematiques-telecharger","fait":62000000,"total":150000000,"unite":"octets","debit":9122611,"reste":10}'); & $ajoute '55-cinematiques-pretes-en-cours' $m
+  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = $sansCarte.videosPossibles; videos = @(Get-NomsVideos); videosPretes = (New-PretesFactices (Get-NomsVideos)) }); & $ajoute '56-cinematiques-toutes-pretes' $m
+  $m = New-ModeleFactice 'cine' (New-EtatFactice $sansCarte); $t = Add-TacheFactice $m 'cinematiques-telecharger' '{"type":"fin","ok":true,"resultat":{"faites":["DEMOH"],"echecs":[{"nom":"TVRH","texte":"cette vidéo ne s''ouvre pas avec tes disques. Ils sont d''une autre édition, ou leur copie est abîmée. Si tu peux, copie de nouveau ce disque, puis réinstalle le jeu."},{"nom":"GOAST","texte":"Le fichier GOAST.lodv est arrivé abîmé. Il a été effacé. Recommence le téléchargement."}]}}'; [void](Complete-Tache $m $t); $m.Taches.Clear(); & $ajoute '57-cinematiques-pretes-manque' $m
 
   $m = New-ModeleFactice 'outils'; & $ajoute '60-outils' $m; & $ajoute '60b-outils-200' $m 900 480 2
   $m = New-ModeleFactice 'outils'; $t = Add-TacheFactice $m 'verifier' '{"type":"fin","ok":true,"resultat":{"problemes":["Fichiers absents ou abîmés dans Java : 2, par exemple bin/java.exe.","Pack 4K, partie « Lieux et villes » : fichiers manquants ou abîmés (3)."],"repares":["Réinstallé : Java."]}}'; [void](Complete-Tache $m $t); $m.Taches.Clear(); & $ajoute '61-outils-repare' $m

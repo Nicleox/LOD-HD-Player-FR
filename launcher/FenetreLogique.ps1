@@ -75,7 +75,7 @@ $script:Videos = @(
 $script:TachesDiscretes = 'etat', 'chercher-disques', 'chercher-reprise', 'chercher-maj', 'regler'
 $script:TitresTaches = @{
   'installer' = 'Installation'; 'jouer' = 'Le jeu est ouvert'; 'verifier' = 'Contrôle des fichiers'; 'mettre-a-jour' = 'Mise à jour'; 'revenir' = 'Retour à la version précédente'
-  'pack4k' = 'Décors 4K'; 'pack4k-retirer' = 'Retrait des décors 4K'; 'cinematiques-preparer' = 'Préparation des outils vidéo'; 'cinematiques' = 'Amélioration des vidéos'
+  'pack4k' = 'Décors 4K'; 'pack4k-retirer' = 'Retrait des décors 4K'; 'cinematiques-preparer' = 'Préparation des outils vidéo'; 'cinematiques' = 'Amélioration des vidéos'; 'cinematiques-telecharger' = 'Cinématiques HD'
 }
 
 # ---- Textes ----
@@ -294,6 +294,18 @@ function Get-VideosFaites($M) { return , [object[]]@(@(Get-Champ $M.Etat 'videos
 function Get-VideosRestantes($M) { $faites = Get-VideosFaites $M; return , [object[]]@($script:Videos | ForEach-Object { $_.Noms } | Where-Object { $faites -notcontains $_ }) }
 function Get-VideosChoisies($M) { $r = Get-VideosRestantes $M; if ($null -eq $M.Choix) { return , $r }; return , [object[]]@($r | Where-Object { $M.Choix -contains $_ }) }
 
+# Le pack des vidéos déjà faites. Restantes : combien il peut encore en donner. Choisies : celles qui sont cochées, et leur taille à télécharger.
+function Get-Pretes($M) {
+  $p = Get-Champ $M.Etat 'videosPretes'; $tailles = @{}
+  foreach ($x in @(Get-Champ $p 'videos' @())) { if ($x) { $tailles[[string](Get-Champ $x 'nom')] = [double](Get-Champ $x 'octets' 0) } }
+  $choisies = [object[]]@(Get-VideosChoisies $M | ForEach-Object { $_ } | Where-Object { $tailles.ContainsKey($_) })
+  $octets = [double]0; foreach ($n in $choisies) { $octets += $tailles[$n] }
+  $restantes = $tailles.Count
+  # Le pack n'a plus rien pour ce qui manque : seule la carte graphique peut le faire.
+  $utile = $restantes -or !(Get-VideosRestantes $M).Count
+  return @{ Disponible = [bool]((Get-Champ $p 'disponible' $false) -and $utile); Restantes = $restantes; Total = [double](Get-Champ $p 'octets' 0); Choisies = $choisies; Octets = $octets }
+}
+
 function New-Bouton([string]$Texte, [string]$Action, [string]$Genre = '') { return @{ Texte = $Texte; Action = $Action; Genre = $Genre } }
 # Echap et la croix font la même chose que $Fermer.
 function New-Dialogue([string]$Titre, [string]$Texte, [string]$Aide, [object[]]$Boutons, [object[]]$Liste = @(), [string]$Fermer = 'dialogue-fermer') {
@@ -488,6 +500,11 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
       if ($travail -or !(Get-Champ (Get-Champ $M.Etat 'videosPossibles') 'ok' $false) -or !(Get-VideosChoisies $M).Count) { return }
       return Add-Tache $M 'cinematiques-preparer'
     }
+    'cine-telecharger' {
+      $pretes = Get-Pretes $M
+      if ($travail -or !$pretes.Disponible -or !$pretes.Choisies.Count) { return }
+      return Add-Tache $M 'cinematiques-telecharger' @{ videos = $pretes.Choisies }
+    }
 
     # Outils
     'verifier' { if (!$travail) { $M.Dialogue = $null; return Add-Tache $M 'verifier' @{ reparer = $true } } }
@@ -654,6 +671,19 @@ function Complete-Tache($M, $T) {
       }
       return Add-Relecture $M
     }
+    'cinematiques-telecharger' {
+      if ($type -eq 'erreur') { & $echec 'Le téléchargement des cinématiques s''est arrêté' }
+      elseif ($type -eq 'annule') { $M.Avis = 'En pause. Ça reprendra où ça en était.' }
+      else {
+        $M.Choix = $null; $faites = @(@(Get-Champ $resultat 'faites' @()) | Where-Object { $_ }).Count; $echecs = @(@(Get-Champ $resultat 'echecs' @()) | Where-Object { $_ })
+        if ($echecs.Count) {
+          # Une même raison touche souvent plusieurs vidéos : elle est dite une fois.
+          $raisons = [ordered]@{}; foreach ($x in $echecs) { $r = [string](Get-Champ $x 'texte'); $raisons[$r] = @(@($raisons[$r]) + [string](Get-Champ $x 'nom') | Where-Object { $_ }) }
+          $M.Dialogue = New-Dialogue (Format-Compte $echecs.Count 'vidéo n''a pas pu être ajoutée' 'vidéos n''ont pas pu être ajoutées') 'Le jeu montre la version d''origine à la place.' '' @(New-Bouton 'Fermer' 'dialogue-fermer' 'principal') @($raisons.Keys | ForEach-Object { "$($raisons[$_] -join ', ') : $_" })
+        } else { $M.Avis = (Format-Compte $faites 'cinématique HD prête' 'cinématiques HD prêtes') + '. À voir dans le jeu.' }
+      }
+      return Add-Relecture $M
+    }
   }
 
   # Les actions qui rendent le nouvel état : mettre-a-jour, revenir, pack4k, pack4k-retirer.
@@ -714,7 +744,7 @@ function New-Lignes($Textes) { return , [object[]]@(@($Textes) | Where-Object { 
 function Get-Avancement($T) {
   $a = @{ Titre = ''; Compte = ''; Pourcent = [double]-1; Detail = ''; Reste = '' }
   if (!$T) { return $a }
-  if ($T.Etape) { $a.Titre = $T.Etape.Titre; if ($T.Etape.Sur -gt 1) { $a.Compte = "$(if ($T.Action -eq 'cinematiques') { 'Vidéo' } else { 'Partie' }) $($T.Etape.N) sur $($T.Etape.Sur)" } }
+  if ($T.Etape) { $a.Titre = $T.Etape.Titre; if ($T.Etape.Sur -gt 1) { $a.Compte = "$(if ($T.Action -in 'cinematiques', 'cinematiques-telecharger') { 'Vidéo' } else { 'Partie' }) $($T.Etape.N) sur $($T.Etape.Sur)" } }
   $p = $T.Progres
   # À zéro, une partie longue n'a pas commencé à compter : la barre vivante vaut mieux qu'un 0 % figé.
   if ($p -and $p.Total -gt 0 -and $p.Fait -gt 0) {
@@ -763,13 +793,13 @@ function Get-LignesGroupes($M, [bool]$Actif) {
 }
 
 function Get-LignesVideos($M, $Travail) {
-  $faites = Get-VideosFaites $M; $choisies = Get-VideosChoisies $M; $n = 0
-  $encours = if ($Travail -and $Travail.Action -eq 'cinematiques' -and $Travail.Etape) { $Travail.Etape.Titre } else { '' }
+  $faites = Get-VideosFaites $M; $choisies = Get-VideosChoisies $M; $verbe = $(if ((Get-Pretes $M).Disponible) { 'Choisir' } else { 'Améliorer' }); $n = 0
+  $encours = if ($Travail -and $Travail.Action -in 'cinematiques', 'cinematiques-telecharger' -and $Travail.Etape) { $Travail.Etape.Titre } else { '' }
   return , [object[]]@(foreach ($d in $script:Videos) {
     foreach ($v in $d.Noms) {
       $n++; $faite = $faites -contains $v; $actuelle = !$faite -and $encours -eq "Cinématique $n, CD $($d.Disque)"
       $texte = if ($faite) { 'Améliorée' } elseif ($actuelle) { 'En cours' } elseif ($Travail -and $Travail.Action -like 'cinematiques*' -and $choisies -contains $v) { 'En attente' } else { 'D''origine' }
-      New-Element ([ordered]@{ Nom = "Cinématique $n, CD $($d.Disque)"; Texte = "$texte · $v"; NomComplet = "Améliorer la cinématique $n du CD $($d.Disque)"; Coche = ($choisies -contains $v); Action = "video:$v"; VoirCase = (Visible (!$faite -and !$Travail)); VoirTexte = (Visible ($faite -or $Travail)); VoirFaite = (Visible $faite); VoirEnCours = (Visible $actuelle) })
+      New-Element ([ordered]@{ Nom = "Cinématique $n, CD $($d.Disque)"; Texte = "$texte · $v"; NomComplet = "$verbe la cinématique $n du CD $($d.Disque)"; Coche = ($choisies -contains $v); Action = "video:$v"; VoirCase = (Visible (!$faite -and !$Travail)); VoirTexte = (Visible ($faite -or $Travail)); VoirFaite = (Visible $faite); VoirEnCours = (Visible $actuelle) })
     }
   })
 }
@@ -858,7 +888,9 @@ function Get-Vue($M) {
   $v['BoutonGroupes.Content'] = $(if (!$pack.Present) { 'Les installer' } elseif (!$pack.Complet) { 'Compléter' } else { 'Choisir le détail' }); $v['BoutonGroupes.Tag'] = $(if ($pack.Complet -and $pack.Present) { 'volet' } else { 'page:pack4k' })
   $faites = (Get-VideosFaites $M).Count; $toutes = @($script:Videos | ForEach-Object { $_.Noms }).Count
   $v['ReglageVideos.IsChecked'] = [bool]($faites -and $r.videosHD)
-  $v['ReglageVideosTexte.Text'] = $(if ($faites) { "$(Format-Compte $faites 'vidéo prête' 'vidéos prêtes') sur $toutes." } else { 'Aucune vidéo prête pour l''instant.' })
+  $pretes = Get-Pretes $M; $offre = [bool]($pretes.Disponible -and $pretes.Restantes)
+  $v['ReglageVideosTexte.Text'] = $(if ($faites) { "$(Format-Compte $faites 'vidéo prête' 'vidéos prêtes') sur $toutes." } elseif ($offre) { 'Pas encore téléchargées.' } else { 'Aucune vidéo prête pour l''instant.' })
+  $v['BoutonVoirVideos.Content'] = $(if (!$offre) { 'Voir les vidéos' } elseif ($faites) { 'Compléter' } else { 'Les télécharger' })
   foreach ($e in 'ReglageModeles', 'ReglageEffets', 'ReglageChercherMaj') { $v["$e.IsEnabled"] = $libre }
   $v['Reglage4K.IsEnabled'] = [bool]($libre -and $pack.Present); $v['ReglageVideos.IsEnabled'] = [bool]($libre -and $faites)
 
@@ -890,11 +922,20 @@ function Get-Vue($M) {
   # Cinématiques
   $possible = Get-Champ $M.Etat 'videosPossibles'; $ok = [bool](Get-Champ $possible 'ok' $false); $cine = ($travail -and $travail.Action -like 'cinematiques*'); $choisies = (Get-VideosChoisies $M).Count; $restantes = (Get-VideosRestantes $M).Count
   $v['CineOui.Visibility'] = Visible $ok; $v['CineNon.Visibility'] = Visible (!$ok)
-  $v['CineCondition.Text'] = $(if ($ok) { 'Ta carte graphique convient.' } else { $raison = [string](Get-Champ $possible 'raison' ''); if ($raison) { $raison } else { 'Il faut une carte graphique NVIDIA.' } })
+  # Le pack d'abord : il va à tout le monde. La carte graphique n'est alors qu'un second choix, et son absence n'est plus un refus.
+  $v['CineIntro.Text'] = $(if ($pretes.Disponible) { 'Les vidéos du jeu, redessinées en haute définition. Le son reste celui de tes disques.' } else { 'Ta carte graphique redessine les vidéos du jeu, image par image. Les vidéos restent sur ton PC.' })
+  $v['CineEssai.Visibility'] = Visible (!$pretes.Disponible); $v['CartePretes.Visibility'] = Visible $pretes.Disponible; $v['CarteCine.Visibility'] = Visible (!$pretes.Disponible -or ($ok -and $restantes))
+  $v['PretesFilm.Visibility'] = Visible $offre; $v['PretesOui.Visibility'] = Visible (!$offre)
+  $v['PretesTitre.Text'] = $(if ($offre) { 'Elles sont déjà faites, il reste à les télécharger' } else { 'Tes cinématiques HD sont prêtes' })
+  $v['PretesTexte.Text'] = $(if ($offre) { "$(Format-Octets $pretes.Total) à télécharger et à garder sur ton disque. Pas besoin d'une carte graphique spéciale : tes propres disques, déjà installés, ouvrent les vidéos. Tu peux arrêter et reprendre plus tard." } elseif ($r.videosHD) { 'Le jeu les montre à la place des originales.' } else { 'Elles sont coupées sur l''accueil. Rallume-les pour les voir dans le jeu.' })
+  $v['BoutonPretes.Content'] = $(if (!$pretes.Choisies.Count) { 'Coche au moins une vidéo' } else { $(if ($pretes.Choisies.Count -eq $pretes.Restantes) { 'Télécharger les cinématiques HD' } else { "Télécharger $(Format-Compte $pretes.Choisies.Count 'vidéo' 'vidéos')" }) + $(if ($pretes.Octets -gt 0) { " ($(Format-Octets $pretes.Octets))" }) })
+  $v['BoutonPretes.Visibility'] = Visible ($offre -and !$cine); $v['BoutonPretes.IsEnabled'] = [bool]($libre -and $pretes.Choisies.Count)
+  $v['BoutonCineSecond.Content'] = 'Les faire avec ma carte graphique'; $v['BoutonCineSecond.Visibility'] = Visible (!$cine -and $pretes.Disponible); $v['BoutonCineSecond.IsEnabled'] = [bool]($libre -and $ok -and $choisies)
+  $v['CineCondition.Text'] = $(if ($ok -and $pretes.Disponible) { 'Ta carte graphique peut aussi les faire.' } elseif ($ok) { 'Ta carte graphique convient.' } else { $raison = [string](Get-Champ $possible 'raison' ''); if ($raison) { $raison } else { 'Il faut une carte graphique NVIDIA.' } })
   $v['BoutonCine.Content'] = $(if ($choisies -and $restantes) { "Améliorer $(Format-Compte $choisies 'vidéo' 'vidéos')" } elseif ($restantes) { 'Coche au moins une vidéo' } else { 'Toutes sont faites' })
-  $v['BoutonCine.Visibility'] = Visible (!$cine); $v['BoutonCine.IsEnabled'] = [bool]($libre -and $ok -and $choisies)
+  $v['BoutonCine.Visibility'] = Visible (!$cine -and !$pretes.Disponible); $v['BoutonCine.IsEnabled'] = [bool]($libre -and $ok -and $choisies)
   $v['CineCompte.Text'] = "$(Format-Compte $faites 'vidéo améliorée' 'vidéos améliorées') sur $toutes"
-  $v['BoutonCineTout.Content'] = $(if ($choisies) { 'Tout décocher' } else { 'Tout cocher' }); $v['BoutonCineTout.Visibility'] = Visible ($restantes -and $libre -and $ok)
+  $v['BoutonCineTout.Content'] = $(if ($choisies) { 'Tout décocher' } else { 'Tout cocher' }); $v['BoutonCineTout.Visibility'] = Visible ($restantes -and $libre -and ($ok -or $offre))
   $v['ListeVideos.ItemsSource'] = Get-LignesVideos $M $travail
 
   # Outils
@@ -909,7 +950,7 @@ function Get-Vue($M) {
   if ($bandeau) {
     $a = Get-Avancement $travail; $nomTache = $script:TitresTaches[$travail.Action]
     $v['TacheTitre.Text'] = $(if ($travail.Annulation) { 'On s''arrête…' } elseif ($a.Titre) { "$nomTache · $($a.Titre)" } else { $nomTache })
-    $v['TacheDetail.Text'] = @($(if ($a.Compte) { $a.Compte.ToLowerInvariant() }), $a.Detail, $(if ($a.Reste) { "encore $($a.Reste)$(if ($travail.Action -eq 'cinematiques') { ' en tout' })" }) | Where-Object { $_ }) -join ' · '
+    $v['TacheDetail.Text'] = @($(if ($a.Compte) { $a.Compte.ToLowerInvariant() }), $a.Detail, $(if ($a.Reste) { "encore $($a.Reste)$(if ($travail.Action -eq 'cinematiques') { ' en tout' } elseif ($travail.Action -eq 'cinematiques-telecharger') { ' pour cette vidéo' })" }) | Where-Object { $_ }) -join ' · '
     $v['TacheInfo.Text'] = $travail.Info; $v['TacheInfo.Visibility'] = Visible $travail.Info
     $v['TacheBarre.Value'] = [double][Math]::Max(0, $a.Pourcent); $v['TacheBarre.Tag'] = $(if ($a.Pourcent -lt 0) { 'inconnu' } else { '' })
     # La tâche s'arrête au prochain point sûr. Si ça traîne, on peut partir : elle finira de s'arrêter seule.
