@@ -48,6 +48,8 @@ function Find-EtrangersVersion([string]$Dossier, [bool]$ANous) {
     $f = [IO.Path]::Combine($Dossier, $l[0])
     if (![IO.File]::Exists($f)) { continue }
     $lu = Get-Champ (Read-JsonTolerant $f) $l[1]
+    # Liste illisible, coupée pendant son écriture par exemple : comme s'il n'y en avait pas.
+    if ($null -eq $lu) { continue }
     $connus = @(if ($l[1] -ceq 'files') { $lu | Where-Object { $_ } | ForEach-Object { $_.path } } elseif ($lu) { $lu.PSObject.Properties | ForEach-Object { $_.Name } })
     return Find-Inconnus $Dossier $connus
   }
@@ -58,7 +60,8 @@ function Find-EtrangersVersion([string]$Dossier, [bool]$ANous) {
 function Remove-Version($Chemins, [string]$Id, [string]$Nom, [bool]$ANous = $false) {
   $dossier = Join-Sur $Chemins.Racine "$Id/$Nom"
   if (![IO.Directory]::Exists($dossier)) { return }
-  $e = @(Find-EtrangersVersion $dossier ($ANous -or (Test-Pose $dossier $Id ($Nom -creplace '\.(tmp|old)$', ''))))
+  # Sans liste, pose.json ne suffit que pour un reste de coupure (.tmp, .old) : une version installée a toujours la sienne.
+  $e = @(Find-EtrangersVersion $dossier ($ANous -or ($Nom -cmatch '\.(tmp|old)$' -and (Test-Pose $dossier $Id ($Nom -creplace '\.(tmp|old)$', '')))))
   if ($e.Count) { Stop-Etrangers "$Id/$Nom" $e }
   Remove-DossierSur $Chemins.Racine "$Id/$Nom"
 }
@@ -171,7 +174,7 @@ function Expand-PaquetHd($Chemins, [string]$Archive, [string]$Destination) {
     }
     Step-Progres $progres $total -Force
     # En dernier : sa présence dit que le composant est complet.
-    [IO.File]::WriteAllText([IO.Path]::Combine($Destination, 'distribution-index.json'), $texte, $script:Utf8)
+    Write-Atomique ([IO.Path]::Combine($Destination, 'distribution-index.json')) ($script:Utf8.GetBytes($texte))
   } finally { $zip.Dispose() }
 }
 

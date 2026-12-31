@@ -124,6 +124,8 @@ function Invoke-Patient([scriptblock]$Geste) {
 $script:ImageOuArchive = '\.(bin|img|iso|cue|ccd|sub|mdf|mds|chd|zip|7z|rar)$'
 $script:DossiersLauncher = 'noyau', 'images', 'titres', 'cinematiques', 'tests'
 $script:TypesLauncher = '.ps1', '.xaml', '.json', '.md', '.cmd', '.txt', '.py', '.png', '.jpg', '.ico', '.gz', '.toml', '.lock'
+# Le premier niveau de disques/files, tel que le moteur l'écrit. Un autre nom vient du joueur.
+$script:DonneesDisques = 'characters', 'disc-region', 'encounters', 'engine', 'font.tim', 'goods', 'monsters', 'OHTA', 'OVL', 'patches', 'player_combat_script', 'retail_atlas.png', 'SCES_030.44', 'SCES_130.44', 'SCES_230.44', 'SCES_330.44', 'SECT', 'shadow.anim', 'shadow.ctmd', 'shadow.tim', 'SIM', 'STR', 'SUBMAP', 'SYSTEM.CNF', 'throw_item', 'tmp', 'version', 'XA', '.gitignore', 'desktop.ini', 'Thumbs.db'
 # Ces fichiers prouvent qu'un dossier est à nous : ils partent en dernier, pour qu'une coupure pendant l'effacement se rattrape.
 $script:Preuves = '.setup-extraction-v1', 'distribution-index.json', 'empreintes.json', 'pose.json'
 
@@ -137,16 +139,20 @@ function Find-Etrangers([string]$Racine, [string]$Relatif) {
     '^disques$' {
       $noms | Where-Object { $_ -ne 'files' }
       $files = [IO.Path]::Combine($dossier, 'files')
-      if ([IO.Directory]::Exists($files)) { [IO.Directory]::GetFiles($files) | ForEach-Object { 'files/' + [IO.Path]::GetFileName($_) } | Where-Object { $_ -match $script:ImageOuArchive } }
+      if ([IO.Directory]::Exists($files)) { [IO.Directory]::GetFileSystemEntries($files) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $script:DonneesDisques -notcontains $_ } | ForEach-Object { 'files/' + $_ } }
     }
     # Le moteur y pose aussi ses propres fichiers de travail, d'où la preuve plutôt qu'une liste.
     '^disques\.tmp$' { if ($noms -ccontains '.setup-extraction-v1') { $noms | Where-Object { $_ -match $script:ImageOuArchive } } else { $noms } }
     '^disques-copie\.tmp$' { $noms | Where-Object { $_ -cnotmatch '^copie-cd[1-4]\.bin$' } }
     '^launcher(\..+)?$' {
-      $noms | Where-Object { [IO.Directory]::Exists([IO.Path]::Combine($dossier, $_)) -and $script:DossiersLauncher -cnotcontains $_ }
+      # fichiers.json, écrit avec l'archive, donne ce que nous y avons mis. Sans lui, c'est une mise en place coupée : on regarde les types.
+      $livres = @(Get-Champ (Read-JsonTolerant ([IO.Path]::Combine($dossier, 'fichiers.json'))) 'fichiers' | Where-Object { $_ })
+      if (!$livres.Count) { $noms | Where-Object { [IO.Directory]::Exists([IO.Path]::Combine($dossier, $_)) -and $script:DossiersLauncher -cnotcontains $_ } }
       foreach ($f in [IO.Directory]::GetFiles($dossier, '*', [IO.SearchOption]::AllDirectories)) {
-        $f = $f.Substring($dossier.Length + 1)
-        if ('desktop.ini', 'Thumbs.db' -notcontains [IO.Path]::GetFileName($f) -and $script:TypesLauncher -notcontains [IO.Path]::GetExtension($f)) { $f }
+        $f = $f.Substring($dossier.Length + 1).Replace('\', '/')
+        # Python range parfois une copie compilée à côté de nos scripts.
+        if ('desktop.ini', 'Thumbs.db' -contains [IO.Path]::GetFileName($f) -or $f -cmatch '^cinematiques/__pycache__/[^/]+\.pyc$') { continue }
+        if ($(if ($livres.Count) { $livres -notcontains $f } else { $script:TypesLauncher -notcontains [IO.Path]::GetExtension($f) })) { $f }
       }
     }
     '^cinematiques-outils/(uv|python|paquets|seedvr2|travail/.+)$' { $noms | Where-Object { $_ -match $script:ImageOuArchive } }

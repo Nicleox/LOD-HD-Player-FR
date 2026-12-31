@@ -55,16 +55,21 @@ public class ScriptPatcher {
 
   public ScriptPatcher(final Path patchDir, final Path filesDir, final Path cacheDir, final Path backupsDir) {
     this.backupsDir = backupsDir;
-    this.patches = this.loadPatchList(filesDir, patchDir.resolve("scripts.csv"));
+    this.patches = this.loadPatchList(filesDir, patchDir.resolve("scripts.csv"), FrenchDiscs.enabled());
     this.patchesDir = patchDir;
     this.filesDir = filesDir;
     this.cacheDir = cacheDir;
   }
 
-  private ScriptPatchList loadPatchList(final Path filesDir, final Path patchListFile) {
+  /** @param required without its patches the game would still start, but with the faults they fix, so a list that can't be read isn't an empty one */
+  private ScriptPatchList loadPatchList(final Path filesDir, final Path patchListFile, final boolean required) {
     try {
       return ScriptPatchList.load(filesDir, patchListFile);
     } catch(final InvalidPatchListException e) {
+      if(required) {
+        throw new IllegalStateException("Can't read the script patches: " + patchListFile, e);
+      }
+
       if(e.getCause() instanceof NoSuchFileException) {
         LOGGER.warn("Patch cache does not exist");
       } else {
@@ -163,7 +168,7 @@ public class ScriptPatcher {
   public void apply() throws IOException, PatchFailedException {
     LOGGER.info("Applying script patches");
 
-    final ScriptPatchList cacheList = this.loadPatchList(this.filesDir, this.cacheDir.resolve("scripts.csv"));
+    final ScriptPatchList cacheList = this.loadPatchList(this.filesDir, this.cacheDir.resolve("scripts.csv"), false);
 
     // Apply new or changed patches
     boolean changed = false;

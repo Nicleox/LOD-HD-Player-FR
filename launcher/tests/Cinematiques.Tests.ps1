@@ -134,6 +134,14 @@ Test 'Cinématiques : sans le ffmpeg du paquet, les outils sont à réinstaller'
   $o = Read-OutilsCinematiques $c; $o.python | Add-Member -NotePropertyName dossier -NotePropertyValue '2026'; Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) $o
   $script:Recus = 0; function Receive-Outil { $script:Recus++; throw 'réinstallation' }; try { [void](Initialize-Cinematiques $ch) } catch { }; Egal 1 $script:Recus
 }
+Test 'Cinématiques : un ffmpeg derrière un lien est refusé' {
+  param($d)
+  . $FausseInstallation
+  Egal $true (Test-OutilsPrets $c)
+  $b = [IO.Path]::Combine($c.paquets, 'imageio_ffmpeg', 'binaries'); $loin = [IO.Path]::Combine($d, 'loin'); [IO.Directory]::Move($b, $loin)
+  [void](New-Item -ItemType $(if ([IO.Path]::DirectorySeparatorChar -eq '/') { 'SymbolicLink' } else { 'Junction' }) -Path $b -Value $loin)
+  try { Refuse 'lien-refuse' { Test-OutilsPrets $c } } finally { [IO.Directory]::Delete($b) }
+}
 Test 'Cinématiques : tout va jusqu''au bout, dans l''ordre' {
   param($d)
   . $FausseInstallation

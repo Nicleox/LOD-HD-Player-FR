@@ -143,8 +143,11 @@ function Get-TailleOutils($Outils) {
 function Test-OutilsPrets($C) {
   if ((Get-Champ (Read-Json $C.Marque) 'outils') -cne (Get-Empreinte ([IO.Path]::Combine($C.Scripts, 'outils.json')))) { return $false }
   # Sans lui, rien d'autre ne sera pris à sa place : on réinstalle.
-  $binaires = [IO.Path]::Combine($C.paquets, 'imageio_ffmpeg', 'binaries')
-  if (![IO.Directory]::Exists($binaires) -or @([IO.Directory]::GetFiles($binaires, 'ffmpeg-*') | Where-Object { (New-Object IO.FileInfo($_)).Length }).Count -ne 1) { return $false }
+  $binaires = Join-Sur $C.paquets 'imageio_ffmpeg/binaries'
+  if (![IO.Directory]::Exists($binaires)) { return $false }
+  $ffmpeg = @([IO.Directory]::GetFiles($binaires, 'ffmpeg-*') | Where-Object { (New-Object IO.FileInfo($_)).Length })
+  if ($ffmpeg.Count -ne 1) { return $false }
+  Stop-SiLien $ffmpeg[0]
   foreach ($m in @((Read-OutilsCinematiques $C).modeles)) {
     $f = New-Object IO.FileInfo([IO.Path]::Combine($C.modeles, $m.nom))
     if (!$f.Exists -or $f.Length -ne $m.octets) { return $false }
@@ -288,7 +291,7 @@ function Initialize-Cinematiques($Chemins) {
   Write-Suivi 'info' @{ texte = ("{0:N1} Go à télécharger, {1:N1} Go une fois installés. Tout est dans le dossier cinematiques-outils, que tu peux effacer quand tu as fini." -f ($tailles.Telecharge / 1e9), ($tailles.Installe / 1e9)) }
 
   Write-Etape 'cinematiques-telecharger' 'Téléchargement de l''outil' 1 4
-  $miroir = [IO.Path]::Combine($c.miroir, $o.python.dossier)
+  $miroir = Join-Sur $c.miroir $o.python.dossier
   $zipUv = Receive-Outil $Chemins $c.miroir $o.uv 'cinematiques-telecharger'
   $zipSeedvr2 = Receive-Outil $Chemins $c.miroir $o.seedvr2 'cinematiques-telecharger'
   [void](Receive-Outil $Chemins $miroir $o.python 'cinematiques-telecharger')
@@ -404,7 +407,9 @@ function Get-EnvironnementCarte($Carte) { return @{ CUDA_DEVICE_ORDER = 'PCI_BUS
 # Chemins relatifs au dossier de travail : java.exe lit mal les noms que la page de code de Windows n'a pas.
 function Get-CommandeExport($Chemins, [string]$Nom) {
   $v = (Read-Json $Chemins.Installation).versions
-  $java = [IO.Path]::Combine($Chemins.Java, $v.java, 'bin', 'java.exe')
+  $java = Get-CheminJava $Chemins $v.java
+  # Ces deux-là sont relatifs dans la commande, mais leur numéro est contrôlé pareil.
+  foreach ($id in 'moteur', 'hd') { [void](Get-DossierVersion $Chemins $id $v.$id) }
   $classes = "../../../moteur/$($v.moteur)/lod-fr.jar" + [IO.Path]::PathSeparator + "../../../hd/$($v.hd)/runtime/lib/*"
   return , @($java, '-Xmx2g', '-cp', $classes, 'legend.game.fmv.VideoExport', "../../../disques/files/STR/$Nom.IKI", 'images.rgba')
 }

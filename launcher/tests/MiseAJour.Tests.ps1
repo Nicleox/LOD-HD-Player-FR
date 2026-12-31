@@ -1,9 +1,10 @@
 ﻿. ([IO.Path]::Combine($PSScriptRoot, 'Aides-Pack.ps1'))
 
+$script:ListeLauncher = '{"schema":1,"fichiers":["Tache.ps1","Fenetre.ps1","noyau/Commun.ps1","versions.json","fichiers.json"]}'
 function New-ZipMoteur([string]$Version, [string]$Hd, [string]$Java = 'j1') {
   $m = New-Object IO.MemoryStream; $z = New-Object IO.Compression.ZipArchive($m, [IO.Compression.ZipArchiveMode]::Create, $true)
   $v = ConvertTo-Json -Depth 5 -Compress -InputObject @{ schema = 1; version = $Version; composants = @{ moteur = @{ version = $Version }; hd = @{ version = $Hd }; java = @{ version = $Java }; severed = @{ version = 's1' } } }
-  $contenus = [ordered]@{ 'LOD-FR/launcher/Tache.ps1' = $Version; 'LOD-FR/launcher/Fenetre.ps1' = $Version; 'LOD-FR/launcher/noyau/Commun.ps1' = $Version; 'LOD-FR/launcher/versions.json' = $v; "LOD-FR/moteur/$Version/lod-fr.jar" = $Version; 'LOD-FR/LICENSE' = 'x' }
+  $contenus = [ordered]@{ 'LOD-FR/launcher/Tache.ps1' = $Version; 'LOD-FR/launcher/Fenetre.ps1' = $Version; 'LOD-FR/launcher/noyau/Commun.ps1' = $Version; 'LOD-FR/launcher/versions.json' = $v; 'LOD-FR/launcher/fichiers.json' = $script:ListeLauncher; "LOD-FR/moteur/$Version/lod-fr.jar" = $Version; 'LOD-FR/LICENSE' = 'x' }
   foreach ($n in $contenus.Keys) { $w = New-Object IO.StreamWriter($z.CreateEntry($n).Open()); $w.Write($contenus[$n]); $w.Dispose() }
   $z.Dispose(); return , $m.ToArray()
 }
@@ -18,7 +19,7 @@ function New-Monde([string]$Dossier, [string]$De = '1.0', [string]$A = '2.0', [s
   Set-Publiees $s $pub; Set-Json $s '/latest.json' @{ version = $HdA; bytes = 77 }
   $loc = ConvertFrom-Json (ConvertTo-Json $pub -Depth 9); $loc.version = $De; $loc.composants.moteur = @{ version = $De; nom = 'x' }; $loc.composants.hd.version = $HdDe
   New-Dossier ([IO.Path]::Combine($c.Launcher, 'noyau')); foreach ($f in 'Tache.ps1', 'Fenetre.ps1', 'noyau/Commun.ps1') { [IO.File]::WriteAllText([IO.Path]::Combine($c.Launcher, $f), $De) }
-  Write-Json $c.Versions $loc
+  Write-Json $c.Versions $loc; [IO.File]::WriteAllText([IO.Path]::Combine($c.Launcher, 'fichiers.json'), $script:ListeLauncher)
   foreach ($p in "moteur/$De", "hd/$HdDe", 'java/j1', 'severed/s1') { Poser $c $p }
   New-Dossier $c.Etat; [IO.File]::WriteAllText([IO.Path]::Combine($c.Etat, 'gere.txt'), "$HdDe|$De"); [IO.File]::WriteAllText([IO.Path]::Combine($c.Etat, 'config.dcnf'), 'réglages')
   Ecrire-Partie $c 'Campagne/un.dsav' 'partie 1'; Ecrire-Partie $c 'Campagne/deux.dsav' 'partie 2'
@@ -377,6 +378,21 @@ Test 'Mettre à jour, revenir : un fichier du joueur dans un launcher à effacer
     [void](Restore-Precedent $c); Controle-Ensemble $c '1.0' 'h1'
   }
 }
+Test 'Revenir : une note ou une photo rangée dans le launcher reste, le cache de Python ne bloque rien' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    [void](Update-Composants $c $tout)
+    foreach ($f in 'notes.txt', 'images/photo.jpg', 'noyau/a-moi.ps1') {
+      $x = Join-Sur $c.Launcher $f; New-Dossier ([IO.Path]::GetDirectoryName($x)); [IO.File]::WriteAllText($x, 'à moi')
+      $e = $null; try { [void](Restore-Precedent $c) } catch { $e = $_.Exception }
+      Vrai ($e -and $e.Data['code'] -ceq 'fichiers-a-toi' -and $e.Message.Contains([IO.Path]::GetFileName($f))) "$f : $e"; Egal 'à moi' ([IO.File]::ReadAllText($x)); Controle-Ensemble $c '2.0' 'h2'
+      [IO.File]::Delete($x)
+    }
+    # Laissé dans le launcher par l'amélioration des vidéos.
+    $x = Join-Sur $c.Launcher 'cinematiques/__pycache__/nettoyer.cpython-312.pyc'; New-Dossier ([IO.Path]::GetDirectoryName($x)); [IO.File]::WriteAllText($x, 'x')
+    [void](Restore-Precedent $c); Controle-Ensemble $c '1.0' 'h1'
+  }
+}
 Test 'Sauvegardes : ce que le joueur ajoute dans ce dossier reste' {
   param($d)
   Avec-Monde $d { param($m, $c)
@@ -386,8 +402,9 @@ Test 'Sauvegardes : ce que le joueur ajoute dans ce dossier reste' {
     [IO.File]::WriteAllText((Join-Sur $s "$deux/ajoutee.dsav"), 'à moi'); New-Dossier (Join-Sur $s '2020-01-01_10-00-00'); [IO.File]::WriteAllText((Join-Sur $s '2020-01-01_10-00-00/a.dsav'), 'à moi')
     New-Dossier (Join-Sur $s '2020-01-01_10-00-00.tmp')
     foreach ($i in 1..10) { New-Dossier (Join-Sur $s ('2099-01-{0:00}_10-00-00' -f $i)) }
-    [void](Save-Parties $c); $l = @(Get-Noms $s)
-    foreach ($n in 'en-cours', $deux, '2020-01-01_10-00-00') { Vrai ($l -ccontains $n) "$n gardé : $l" }
+    $neuve = Save-Parties $c; $l = @(Get-Noms $s)
+    # Une horloge déréglée ne doit pas faire effacer la copie qu'on vient de faire.
+    foreach ($n in 'en-cours', $deux, '2020-01-01_10-00-00', $neuve) { Vrai ($l -ccontains $n) "$n gardé : $l" }
     foreach ($n in $une, '2020-01-01_10-00-00.tmp') { Vrai ($l -cnotcontains $n) "$n effacé : $l" }
   }
 }

@@ -227,7 +227,12 @@ def seedvr2(outils, dossier, source, sortie, hauteur, images, journal):
 
 def nettoyer_plan(dossier, infos, t, debut, fin):
     """Les images du plan sans leurs doubles. Chaque étape finie est notée : un long silence voudrait dire que le calcul est bloqué."""
-    import nettoyer
+    # Python rangerait une copie compilée dans launcher/, où il n'y a que des fichiers livrés.
+    avant, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        import nettoyer
+    finally:
+        sys.dont_write_bytecode = avant
     n = nettoyer.Nettoyage(dossier, infos, t)
     etapes, faites = sum(map(len, n.etapes(debut, fin))), 0
 
