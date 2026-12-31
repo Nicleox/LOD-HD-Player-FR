@@ -423,11 +423,12 @@ Test 'Pack de cinématiques : absent, pas publié ou douteux, il n''est pas prop
 Test 'Pack de cinématiques : coupé puis annulé, il reprend où il en était' {
   param($d)
   Avec-PackVideos $d {
-    $serveur.Etat.Coupes[1] = 200000; $serveur.Etat.Annuler = $s + '.annuler'; $serveur.Etat.AnnulerA = 2
+    # Il reste alors plus qu'une lecture (256 Ko) : l'annulation arrive toujours avant la fin.
+    $serveur.Etat.Coupes[1] = 100000; $serveur.Etat.Annuler = $s + '.annuler'; $serveur.Etat.AnnulerA = 2
     $annule = $false; try { [void](Receive-Cinematiques $ch $null) } catch [OperationCanceledException] { $annule = $true }; Vrai $annule 'annulation'
     Egal $false ([IO.Directory]::Exists($c.Videos)); $f = $catalogue.fichiers[0]; $partiel = [IO.Path]::Combine($ch.Telechargements, $f.sha256 + '.partiel'); $garde = (New-Object IO.FileInfo($partiel)).Length
     [IO.File]::Delete($s + '.annuler')
-    Vrai ($garde -ge 200000 -and $garde -lt $f.octets) "gardé : $garde"; Egal ($f.octets - $garde) (Get-EtatCinematiques $ch).pretes.videos[0].octets
+    Vrai ($garde -ge 100000 -and $garde -lt $f.octets) "gardé : $garde"; Egal ($f.octets - $garde) (Get-EtatCinematiques $ch).pretes.videos[0].octets
     $serveur.Etat.Demandes.Clear(); $serveur.Etat.Coupes.Clear(); $serveur.Etat.Annuler = $null
     Egal @('UNH', 'DEUXH') (Receive-Cinematiques $ch $null).faites; Egal "/UNH.lodv $garde--1" $serveur.Etat.Demandes[0]; Egal (Get-ShaOctets $clairs.UNH) (Get-Empreinte (Video 'UNH'))
   }
