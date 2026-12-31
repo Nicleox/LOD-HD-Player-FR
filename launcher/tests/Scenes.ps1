@@ -5,7 +5,7 @@ function New-EtatFactice([hashtable]$Change = @{}) {
   $e = @{
     installe = $true; versions = @{ moteur = '0.1.0-beta'; hd = '0.3.2-beta'; java = '25.0.5.1+2'; severed = '3.0.0'; pack4k = '1816' }; precedent = $null; disques = $true
     pack4k = @{ present = $true; complet = $true; groupes = @() }; videos = @('DEMOH', 'OPENH', 'WAR1H'); videosPossibles = @{ ok = $true; raison = '' }
-    reglages = @{ schema = 1; mode = 'hd'; effetsHD = $true; pack4k = @{ actif = $true; groupes = @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'sorts', 'boss', 'ecran', 'titre') }; videosHD = $true; chercherMaj = $true }; avertissements = @()
+    reglages = @{ schema = 1; mode = 'hd'; effetsHD = $true; pack4k = @{ actif = $true; groupes = @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'sorts', 'boss', 'ecran', 'titre') }; videosHD = $true; chercherMaj = $true }; avertissements = @()
   }
   foreach ($c in $Change.Keys) { $e[$c] = $Change[$c] }
   # Le même objet que celui lu dans un suivi.

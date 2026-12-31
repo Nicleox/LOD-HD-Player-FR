@@ -10,8 +10,8 @@ $script:PageProjet = 'https://github.com/Nicleox/LOD-HD-Player-FR'
 $script:Go = [double]1000000000
 # Place demandée : archives téléchargées plus dossiers dépliés, arrondi au-dessus.
 $script:PlaceBase = [long](10 * $script:Go)
-# Le pack est pris fichier par fichier : la place des 9 groupes, rien de plus.
-$script:Place4K = [long](15 * $script:Go)
+# Le pack est pris fichier par fichier : la place des 11 groupes, rien de plus.
+$script:Place4K = [long](18 * $script:Go)
 # Le ZIP entier, seulement quand il faut le télécharger à la main.
 $script:OctetsZip4K = [long]17373067734
 $script:Groupes4K = @(
@@ -20,6 +20,8 @@ $script:Groupes4K = @(
   @{ Id = 'monde'; Nom = 'Carte du monde'; Texte = 'Le relief et les routes.' }
   @{ Id = 'terrain'; Nom = 'Effets dans les lieux'; Texte = 'Eau, feu, fumée, lumière.' }
   @{ Id = 'reperes'; Nom = 'Repères'; Texte = 'Flèches et points de sauvegarde.' }
+  @{ Id = 'personnages'; Nom = 'Personnages et ennemis'; Texte = 'Ceux qui n''ont pas encore de modèle HD.' }
+  @{ Id = 'menus'; Nom = 'Menus et dialogues'; Texte = 'Parchemin, portraits, écriture.' }
   @{ Id = 'sorts'; Nom = 'Sorts'; Texte = 'La magie pendant les combats.' }
   @{ Id = 'boss'; Nom = 'Attaques des boss'; Texte = 'Les effets des grands combats.' }
   @{ Id = 'ecran'; Nom = 'Effets d''écran'; Texte = 'Transitions et enchaînements de coups.' }

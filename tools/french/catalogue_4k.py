@@ -1,8 +1,9 @@
 """Écrit launcher/pack4k.json : ce que le launcher télécharge et active du pack 4K de qmqz.
 
 Le pack déplié et la liste des modules approuvés (scenery-seed.json, livrée avec LOD HD Player) suffisent : chaque module est retrouvé
-par son empreinte. Seuls les fichiers des groupes proposés sont gardés. Les menus, dialogues, chapitres, affichages de combat et le
-cinéma du pack restent dehors. Aucun fichier du pack n'est copié.
+par son empreinte. Les textures de personnages ne sont pas dans cette liste, elles sont retrouvées par leur nom (PERSONNAGES). Seuls les
+fichiers des groupes proposés sont gardés. Les chapitres, l'affichage de combat et le cinéma du pack restent dehors. Aucun fichier du pack
+n'est copié.
 
     python catalogue_4k.py <pack déplié> [--approuves scenery-seed.json]
 """
@@ -22,6 +23,12 @@ LANCEUR = RACINE / 'launcher'
 # (propriété Java, dossier, module qui le lit)
 TEXTURES = [('disc1.textures', 'Disc1-4K', 'disc1_scenery'), ('later.textures', 'Discs2-4-4K', 'later_scenery'), ('arena.textures', 'ArenaHD', 'seraphim_arenas')]
 MODULE_TITRES = 'warp_fx'
+# LOD HD Player les écarte : ils prenaient la place de ses modèles HD. Notre moteur donne la priorité au modèle HD
+# (UserNpcReplacement.replacesAppearance), ils n'habillent donc que ceux qui n'en ont pas.
+PERSONNAGES = {
+    'disc1_npcs': 'Disc1NPCs-v01.jar', 'later_npcs': 'Discs2-4NPCs-v01.jar', 'seles_residents': 'SelesResidents-v02.jar',
+    'fletz_residents': 'FletzResidents-v01.jar', 'donau_residents': 'DonauResidents-v01.jar', 'battle_actors': 'BattleActors-v01.jar',
+}
 
 
 def groupes(approuves):
@@ -33,6 +40,8 @@ def groupes(approuves):
         'monde': par('box', 'world_map'),
         'terrain': par('box', 'field_effects'),
         'reperes': ['hd_markers', 'save_point_fx'],
+        'personnages': list(PERSONNAGES),
+        'menus': ['hd_menus', 'hd_dialogue'],
         'sorts': par('box', 'battle_spells'),
         'boss': par('box', 'battle_boss'),
         'ecran': ['screen_fx', 'transition_fx', 'addition_fx'],
@@ -92,12 +101,13 @@ def controle_module(origine, produit, titres):
 
 def catalogue(pack, approuves, version, titres):
     par_empreinte = {m['sha256']: m['id'] for m in approuves}
+    par_nom = {nom: i for i, nom in PERSONNAGES.items()}
     voulus = groupes(approuves)
     groupe_de = {i: g for g, ids in voulus.items() for i in ids}
     modules, fichiers = {}, []
     for jar in sorted((pack / 'mods').glob('*.jar')):
         m = mesure(jar)
-        i = par_empreinte.get(m['sha256'])
+        i = par_empreinte.get(m['sha256'], par_nom.get(jar.name))
         if i in groupe_de:
             modules[i] = f'mods/{jar.name}'
             fichiers.append({'chemin': modules[i], 'groupe': groupe_de[i], **m})

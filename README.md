@@ -21,7 +21,7 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 - Windows 10 ou 11, 64 bits.
 - Tes quatre disques français, SCES-03044, SCES-13044, SCES-23044 et SCES-33044, en images `.bin` ou `.img`. Elles peuvent être dans OneDrive : le launcher les copie le temps de l'installation. Voir le [guide de la communauté](https://legendofdragoon.org/guides/disc-ripping/) (en anglais).
 - De la place : environ 10 Go sans le pack 4K, une trentaine avec.
-- Une connexion à Internet pour l'installation : environ 1,4 Go à télécharger, et 15 Go de plus pour le pack 4K.
+- Une connexion à Internet pour l'installation : environ 1,4 Go à télécharger, et 17 Go de plus pour le pack 4K.
 
 ## Installer
 
@@ -36,11 +36,12 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 | Partie du jeu | Aspect |
 |---|---|
 | Héros | Modèles HD |
-| Monstres | Modèles HD pour une partie, d'origine pour les autres |
-| Villageois | Modèles HD pour une partie, d'origine pour les autres |
+| Monstres et villageois | Modèles HD pour une partie. Les autres gardent leur forme d'origine, avec des textures plus fines si tu prends le pack |
 | Décors, arènes de combat, carte du monde | 4K avec le pack, d'origine sans |
 | Sorts, effets d'écran, image de titre | Améliorés avec le pack |
-| Menus, dialogues, affichage de combat | Aspect d'origine, en français |
+| Titres des chapitres | HD |
+| Menus et dialogues | HD avec le pack, d'origine sans. En français dans les deux cas |
+| Affichage de combat | Aspect d'origine, en français |
 | Cinématiques | D'origine. Le launcher peut les améliorer si ton PC le permet |
 
 ![Le choix des décors 4K dans le launcher](docs/francais/images/decors-4k.png)

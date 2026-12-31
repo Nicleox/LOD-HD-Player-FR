@@ -57,6 +57,26 @@
       "octets": 13517
     },
     {
+      "id": "personnages",
+      "modules": [
+        "disc1_npcs",
+        "later_npcs",
+        "seles_residents",
+        "fletz_residents",
+        "donau_residents",
+        "battle_actors"
+      ],
+      "octets": 2629623439
+    },
+    {
+      "id": "menus",
+      "modules": [
+        "hd_menus",
+        "hd_dialogue"
+      ],
+      "octets": 44760066
+    },
+    {
       "id": "sorts",
       "modules": [
         "magic_fx",
@@ -121,6 +141,14 @@
     "field_props": "mods/FieldProps-v01.jar",
     "hd_markers": "mods/HDMarkers-v05.jar",
     "save_point_fx": "mods/SavePointFX-v01.jar",
+    "disc1_npcs": "mods/Disc1NPCs-v01.jar",
+    "later_npcs": "mods/Discs2-4NPCs-v01.jar",
+    "seles_residents": "mods/SelesResidents-v02.jar",
+    "fletz_residents": "mods/FletzResidents-v01.jar",
+    "donau_residents": "mods/DonauResidents-v01.jar",
+    "battle_actors": "mods/BattleActors-v01.jar",
+    "hd_menus": "mods/HDMenus-v09.jar",
+    "hd_dialogue": "mods/HDDialogue-v02.jar",
     "magic_fx": "mods/MagicFX-v01.jar",
     "trail_fx": "mods/TrailFX-v01.jar",
     "bitmap_fx": "mods/BitmapFX-v02.jar",
@@ -174,11 +202,15 @@
     {"chemin": "mods/ArcLight-v01.jar", "groupe": "sorts", "octets": 8942, "sha256": "9889057c8fde441cea95681919bbbdd94c7bddf97aafe0983421a5122e5ab933", "crc32": "814a3fe0"},
     {"chemin": "mods/ArenaHD-v11.jar", "groupe": "arenes", "octets": 189488372, "sha256": "8cba74c9820fce8da62c3cf7bc908d20ed285973a1c2149beacc967921ec72ce", "crc32": "e974e2b6"},
     {"chemin": "mods/AtmosphereFX-v01.jar", "groupe": "terrain", "octets": 699975, "sha256": "a68e4ff4810b918f3196f72380b76783ad05d2877e03d6f09183573f0151e539", "crc32": "16b41b98"},
+    {"chemin": "mods/BattleActors-v01.jar", "groupe": "personnages", "octets": 536015188, "sha256": "e4096743e706f423c897f9ee8181ef2c18e72dd469b3c47f7efbaebc7a202b8e", "crc32": "4aef9881"},
     {"chemin": "mods/BitmapFX-v02.jar", "groupe": "sorts", "octets": 10785, "sha256": "de47e04b7a9819dea9b065dbbd0c00b07986b4ddfaaf4b0ef7fb4a8de128cb3b", "crc32": "f1372438"},
     {"chemin": "mods/BossFX-v01.jar", "groupe": "boss", "octets": 13784, "sha256": "2e9346d5f00f79a7817e3c3b705497e5658a3e9eb7a8a80ffa0fd95e435dbb8a", "crc32": "6f30841d"},
+    {"chemin": "mods/Disc1NPCs-v01.jar", "groupe": "personnages", "octets": 505909588, "sha256": "b81294195068a71d775e6a8b4c2bf5b86a2e87aaa954dc66eec3c8b7afb13994", "crc32": "4723a3aa"},
     {"chemin": "mods/Disc1Scenery-v01.jar", "groupe": "decors", "octets": 12638, "sha256": "13f447ed56b07c11393c382f18535413db96640464b87de056e1cdcc5b87f7d2", "crc32": "f23a9c76"},
+    {"chemin": "mods/Discs2-4NPCs-v01.jar", "groupe": "personnages", "octets": 1161501075, "sha256": "f2a26e9611452174fa415883417ad69d669206c2f0b541271206eaf0b2514b6f", "crc32": "92d71228"},
     {"chemin": "mods/Discs2-4Scenery-v03.jar", "groupe": "decors", "octets": 65955, "sha256": "549216a7abff67373c0675c04b3ef5ac06f8ad123a526e39394ee2994044cdb2", "crc32": "f2536b28"},
     {"chemin": "mods/DonauCity-v01.jar", "groupe": "decors", "octets": 324569248, "sha256": "0a7f159b05c715d1b12327c2011ac7d5b19d5d50df0deda9de66dceeeab2568f", "crc32": "5da061a6"},
+    {"chemin": "mods/DonauResidents-v01.jar", "groupe": "personnages", "octets": 155771923, "sha256": "c13065b7b7beecec95cb2229d34571eaa794d49bb189ec29012d843a1b6826af", "crc32": "a9f45758"},
     {"chemin": "mods/EndinessScenery-v05.jar", "groupe": "monde", "octets": 410697206, "sha256": "0526f71698c293871c5ae643c50969a49eb41787b42b627ab47c6b7822aca517", "crc32": "cbdb7614"},
     {"chemin": "mods/FieldFlow-v02.jar", "groupe": "terrain", "octets": 3411455, "sha256": "6e951054221d72bc20b94b2044093656b9c8085168d8461c12a896ef83e159ca", "crc32": "9bf7307a"},
     {"chemin": "mods/FieldProps-v01.jar", "groupe": "terrain", "octets": 277448520, "sha256": "f943fe2862bbcb6723b0f4e163a8efd95e6e558cf05e4de69035ef97cdf59eaa", "crc32": "295a6127"},
@@ -188,7 +220,10 @@
     {"chemin": "mods/FletzCity-v02.jar", "groupe": "decors", "octets": 772070688, "sha256": "9ba572afc0dc576a5b64536f5e5df9702d451c6a20dbe195386a2345ff739565", "crc32": "0489600f"},
     {"chemin": "mods/FletzCrystalShop-v01.jar", "groupe": "decors", "octets": 27572782, "sha256": "56f95daa91ddb7c5e75b5cffe01ec227fc6cd8ce0443ede9f584b025185b759b", "crc32": "fbb25fec"},
     {"chemin": "mods/FletzEntrance-v01.jar", "groupe": "decors", "octets": 31760604, "sha256": "e8b833c03236e06330c0bd993dd272d8ff022ba7433903cdd49767e74fe99f1c", "crc32": "26f3b88d"},
+    {"chemin": "mods/FletzResidents-v01.jar", "groupe": "personnages", "octets": 223006279, "sha256": "f71a32da4c7c5d3d052dada49a976265ee38b41021790909172cad113490e5b9", "crc32": "fa07843c"},
+    {"chemin": "mods/HDDialogue-v02.jar", "groupe": "menus", "octets": 18489, "sha256": "c4928523b6a38f1cd72a9e9ec3e38fd6831c4fea070fbd4ad339451860b4b18f", "crc32": "b1869588"},
     {"chemin": "mods/HDMarkers-v05.jar", "groupe": "reperes", "octets": 5535, "sha256": "1deedd08ebe81edfb111c2f39018c599fb9835206867ae7a0b816634ed77566c", "crc32": "e262e88a"},
+    {"chemin": "mods/HDMenus-v09.jar", "groupe": "menus", "octets": 44741577, "sha256": "b12a07c20f3897e38401594daf7f8f4a0896729fa7af15d16961ce1b08577f08", "crc32": "028bbe2b"},
     {"chemin": "mods/LavaFX-v04.jar", "groupe": "terrain", "octets": 5621468, "sha256": "f25b4ce87ec3ba0adc8bf464f5b2fd9f2f11e25496ea1107ac9dae81935e6ad5", "crc32": "c72fb49c"},
     {"chemin": "mods/MagicFX-v01.jar", "groupe": "sorts", "octets": 14793, "sha256": "6a6f1b9bfb5e1048d0a244c4b65800184e8a8579633127aa8164cedae965292c", "crc32": "1d67fc72"},
     {"chemin": "mods/ParticleAlpha-v01.jar", "groupe": "sorts", "octets": 17888, "sha256": "068b7e2d63df587774c353fd913e5a2be7b900600fe10b814cc0d7e40bd61464", "crc32": "4cc14d7a"},
@@ -198,6 +233,7 @@
     {"chemin": "mods/ScreenFX-v01.jar", "groupe": "ecran", "octets": 7606, "sha256": "628b05314532cef4babf7cb6342e5c7482244187abe3e11fc12fdc88208bb9d0", "crc32": "8d3dc29d"},
     {"chemin": "mods/SelesOverlook-v01.jar", "groupe": "decors", "octets": 41147185, "sha256": "b78131450653db1cd3db4b7a59bbe8a3713eee3be1423610ccd628d598e4fd3b", "crc32": "e40d66e5"},
     {"chemin": "mods/SelesParents-v01.jar", "groupe": "decors", "octets": 20345559, "sha256": "4bb9822f879d2d9982dc24b3f419b2e10b35ad0ad9c0dffa24bc770dd7d7837c", "crc32": "ca57938a"},
+    {"chemin": "mods/SelesResidents-v02.jar", "groupe": "personnages", "octets": 47419386, "sha256": "9f58e5bfadd2d3ddf315a6cb1d99b7258d2830238e83662b2b6e4cfb1ca77ad1", "crc32": "34df5af1"},
     {"chemin": "mods/SelesVillage-v01.jar", "groupe": "decors", "octets": 20624354, "sha256": "3ed14287bed48b7d9922219dd79ccbd292fcfd30978d2b96cf052a7b54699b6b", "crc32": "1d887f46"},
     {"chemin": "mods/SpellLight-v01.jar", "groupe": "sorts", "octets": 11456, "sha256": "8bdb829a40f89deda9a7de6dc95fc30c8085b594b888b666179b141528fa29cb", "crc32": "9fce185c"},
     {"chemin": "mods/SummonFX-v01.jar", "groupe": "boss", "octets": 42448164, "sha256": "8aa260f9377c1ce236db125bd17db6d42417d28f0bd1de38bc702978b420c7eb", "crc32": "4664109b"},

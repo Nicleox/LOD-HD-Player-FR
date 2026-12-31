@@ -261,10 +261,10 @@ Test 'Retirer : les fichiers du joueur rangés dans pack4k/ restent' {
 Test 'pack4k.json livré : les groupes du contrat, sans les parties exclues' {
   param($d)
   $c = Get-Chemins ([IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot))); $k = Read-Catalogue4K $c
-  Egal @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'sorts', 'boss', 'ecran', 'titre') @($k.groupes | ForEach-Object { $_.id })
+  Egal @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'sorts', 'boss', 'ecran', 'titre') @($k.groupes | ForEach-Object { $_.id })
   Egal (Read-Json $c.Versions).composants.pack4k.version $k.version
-  $ids = @($k.groupes | ForEach-Object { $_.modules }); Egal 39 $ids.Count
-  foreach ($x in 'hd_menus', 'hd_dialogue', 'legacy_ui', 'battle_hud_hd', 'battle_text', 'iki_cinema') { Vrai ($ids -cnotcontains $x -and !$k.modules.PSObject.Properties[$x]) $x }
+  $ids = @($k.groupes | ForEach-Object { $_.modules }); Egal 47 $ids.Count
+  foreach ($x in 'legacy_ui', 'battle_hud_hd', 'battle_text', 'iki_cinema') { Vrai ($ids -cnotcontains $x -and !$k.modules.PSObject.Properties[$x]) $x }
   $chemins = @{}; foreach ($f in $k.fichiers) { Vrai ($f.sha256 -cmatch '^[0-9a-f]{64}$' -and $f.crc32 -cmatch '^[0-9a-f]{8}$' -and $f.octets -gt 0) $f.chemin; [void](Join-Sur $d $f.chemin); $chemins[$f.chemin] = 1 }
   foreach ($id in $ids) { Vrai $chemins.ContainsKey($k.modules.$id) $id }
 }

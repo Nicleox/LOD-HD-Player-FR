@@ -40,8 +40,10 @@ class CatalogueTest(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.pack = Path(d.name)
         boites = {'warp_fx': 'world_map', 'water_fx': 'field_effects', 'ray_fx': 'battle_spells', 'boss_fx': 'battle_boss', 'iki_cinema': 'battle_screen'}
-        ids = [*boites, 'disc1_scenery', 'later_scenery', 'seraphim_arenas', 'hd_markers', 'save_point_fx', 'screen_fx', 'transition_fx', 'addition_fx', 'title_background_4k', 'hd_menus', 'legacy_ui']
+        ids = [*boites, 'disc1_scenery', 'later_scenery', 'seraphim_arenas', 'hd_markers', 'save_point_fx', 'screen_fx', 'transition_fx', 'addition_fx', 'title_background_4k', 'hd_menus', 'hd_dialogue', 'legacy_ui']
         self.approuves = []
+        for i, nom in k.PERSONNAGES.items():
+            self.pose('mods/' + nom, jar(ENTREES | {'id': i.encode()}))
         for i in ids:
             self.pose(f'mods/{i}.jar', octets := jar(ENTREES | {'id': i.encode()}))
             m = {'id': i, 'sha256': hashlib.sha256(octets).hexdigest(), 'category': 'background' if 'scenery' in i else 'autre'}
@@ -60,11 +62,16 @@ class CatalogueTest(unittest.TestCase):
     def test_seulement_les_groupes_proposes(self):
         c = k.catalogue(self.pack, self.approuves, '1816', TITRES)
         chemins = {f['chemin'] for f in c['fichiers']}
-        self.assertTrue({'Disc1-4K/1.zip', 'Discs2-4-4K/2.zip', 'ArenaHD/Sky/3.png', 'mods/warp_fx.jar'} <= chemins)
-        self.assertFalse(chemins & {'mods/iki_cinema.jar', 'mods/hd_menus.jar', 'mods/legacy_ui.jar', 'mods/Inconnu.jar', 'Lisez.txt'})
+        self.assertTrue({'Disc1-4K/1.zip', 'Discs2-4-4K/2.zip', 'ArenaHD/Sky/3.png', 'mods/warp_fx.jar', 'mods/hd_menus.jar', 'mods/BattleActors-v01.jar'} <= chemins)
+        self.assertEqual(c['modules']['later_npcs'], 'mods/Discs2-4NPCs-v01.jar')
+        self.assertFalse(chemins & {'mods/iki_cinema.jar', 'mods/legacy_ui.jar', 'mods/Inconnu.jar', 'Lisez.txt'})
         self.assertEqual({t['dossier']: t['entier'] for t in c['options']['textures']}, {'Disc1-4K': False, 'Discs2-4-4K': False, 'ArenaHD': True})
         self.assertEqual(json.loads(k.texte(c)), c)
         self.assertEqual(sum(g['octets'] for g in c['groupes']), sum(f['octets'] for f in c['fichiers']))
+
+    def test_textures_de_personnages_absentes_refuse(self):
+        (self.pack / 'mods/BattleActors-v01.jar').unlink()
+        self.assertRaises(SystemExit, k.catalogue, self.pack, self.approuves, '1816', TITRES)
 
     def test_module_change_refuse(self):
         self.pose('mods/water_fx.jar', b'autre chose')
@@ -78,7 +85,10 @@ class LivreTest(unittest.TestCase):
         fichiers = {f['chemin']: f for f in c['fichiers']}
         self.assertEqual({g['id']: g['modules'] for g in c['groupes']}, k.groupes(approuves.values()))
         for i, chemin in c['modules'].items():
-            self.assertEqual(fichiers[chemin]['sha256'], approuves[i]['sha256'], i)
+            if i in k.PERSONNAGES:
+                self.assertEqual(chemin, 'mods/' + k.PERSONNAGES[i])
+            else:
+                self.assertEqual(fichiers[chemin]['sha256'], approuves[i]['sha256'], i)
         for ligne in approuves['seraphim_arenas']['folder']['list']:
             nom, octets, sha = ligne.split('|')
             f = fichiers['ArenaHD/' + nom]
