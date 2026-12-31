@@ -477,6 +477,7 @@ public class SMap extends EngineState<SMap> {
 
   @Override
   public void destroy() {
+    WideScreen.reset();
     sssqResetStuff();
   }
 
@@ -1306,7 +1307,7 @@ public class SMap extends EngineState<SMap> {
 
     RENDERER
       .queueModel(modelPart.tmd_08.getObj(), this.smapShadowLw, QueuedModelTmd.class)
-      .screenspaceOffset(GPU.getOffsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
+      .screenspaceOffset(WideScreen.offsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
       .depthOffset(shadowModel_800bda10.zOffset_a0 * 4)
       .lightDirection(lightDirectionMatrix_800c34e8)
       .lightColour(lightColourMatrix_800c3508)
@@ -1331,7 +1332,7 @@ public class SMap extends EngineState<SMap> {
         GsGetLw(dobj2.coord2_04, this.smapModelLw);
 
         final QueuedModelTmd queue = RENDERER.queueModel(dobj2.tmd_08.getObj(), this.smapModelLw, QueuedModelTmd.class)
-          .screenspaceOffset(GPU.getOffsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
+          .screenspaceOffset(WideScreen.offsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
           .depthOffset(model.zOffset_a0 * 4)
           .usePs1Depth(model.usePs1Depth)
           .lightDirection(lightDirectionMatrix_800c34e8)
@@ -3150,7 +3151,7 @@ public class SMap extends EngineState<SMap> {
       .addVertex(v1.x, v1.y, 0.0f)
       .build();
     final MV transforms = new MV();
-    transforms.transfer.set(GPU.getOffsetX(), GPU.getOffsetY(), 148.0f);
+    transforms.transfer.set(WideScreen.offsetX(), GPU.getOffsetY(), 148.0f);
     RENDERER.queueOrthoModel(obj, transforms, QueuedModelStandard.class);
     obj.delete();
   }
@@ -3159,7 +3160,7 @@ public class SMap extends EngineState<SMap> {
     RENDERER.queueLine(new Matrix4f(), 148.0f, v0, v1)
       .translucency(Translucency.B_PLUS_F)
       .colour(r, g, b)
-      .screenspaceOffset(GPU.getOffsetX(), GPU.getOffsetY());
+      .screenspaceOffset(WideScreen.offsetX(), GPU.getOffsetY());
   }
 
   @Method(0x800e123cL)
@@ -3523,16 +3524,16 @@ public class SMap extends EngineState<SMap> {
     GTE.setTransforms(ls);
 
     GTE.perspectiveTransform(0, 0, 0);
-    caches.bottomMiddle_70.set(GTE.getScreenX(2) + 192, GTE.getScreenY(2) + 128);
+    caches.bottomMiddle_70.set(GTE.getScreenX(2) + 192 + WideScreen.shift(), GTE.getScreenY(2) + 128);
 
     GTE.perspectiveTransform(0, -130, 0);
-    caches.topMiddle_78.set(GTE.getScreenX(2) + 192, GTE.getScreenY(2) + 128);
+    caches.topMiddle_78.set(GTE.getScreenX(2) + 192 + WideScreen.shift(), GTE.getScreenY(2) + 128);
 
     GTE.perspectiveTransform(-20, 0, 0);
-    caches.bottomLeft_68.set(GTE.getScreenX(2) + 192, GTE.getScreenY(2) + 128);
+    caches.bottomLeft_68.set(GTE.getScreenX(2) + 192 + WideScreen.shift(), GTE.getScreenY(2) + 128);
 
     GTE.perspectiveTransform(20, 0, 0);
-    caches.bottomRight_60.set(GTE.getScreenX(2) + 192, GTE.getScreenY(2) + 128);
+    caches.bottomRight_60.set(GTE.getScreenX(2) + 192 + WideScreen.shift(), GTE.getScreenY(2) + 128);
   }
 
   @Method(0x800e3df4L)
@@ -3693,7 +3694,7 @@ public class SMap extends EngineState<SMap> {
     final float sx = GTE.getScreenX(2);
     final float sy = GTE.getScreenY(2);
 
-    this.mapIndicator.renderAlertIndicator(GPU.getOffsetX() + this.alertIndicatorMetrics_800f64b0.x0_00 + sx, GPU.getOffsetY() + this.alertIndicatorMetrics_800f64b0.y0_04 + sy, 37, this.alertIndicatorMetrics_800f64b0.u0_08, this.alertIndicatorMetrics_800f64b0.v0_0c);
+    this.mapIndicator.renderAlertIndicator(WideScreen.offsetX() + this.alertIndicatorMetrics_800f64b0.x0_00 + sx, GPU.getOffsetY() + this.alertIndicatorMetrics_800f64b0.y0_04 + sy, 37, this.alertIndicatorMetrics_800f64b0.u0_08, this.alertIndicatorMetrics_800f64b0.v0_0c);
   }
 
   @Method(0x800e49f0L)
@@ -3899,7 +3900,7 @@ public class SMap extends EngineState<SMap> {
 
         final QueuedModelStandard model = RENDERER.queueModel(this.collisionGeometry_800cbe08.debugObj, lw, QueuedModelStandard.class)
           .vertices(primitiveInfo.vertexInfoOffset_02, primitiveInfo.vertexCount_00)
-          .screenspaceOffset(GPU.getOffsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
+          .screenspaceOffset(WideScreen.offsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
           .depthOffset(-1.0f)
           ;
 
@@ -3950,7 +3951,7 @@ public class SMap extends EngineState<SMap> {
 
         RENDERER.queueModel(this.collisionGeometry_800cbe08.debugLines, QueuedModelStandard.class)
           .colour(1.0f, 0.0f, 0.0f)
-          .screenspaceOffset(GPU.getOffsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
+          .screenspaceOffset(WideScreen.offsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
           .vertices(collidedPrimitive.vertexInfoOffset_02 * 2, collidedPrimitive.vertexCount_00 * 2)
           .depthOffset(-1.0f);
       }
@@ -4127,6 +4128,12 @@ public class SMap extends EngineState<SMap> {
   @Method(0x800e5914L)
   public void tick() {
     super.tick();
+
+    if(this.submap != null) {
+      this.submap.fitScreen();
+    } else {
+      WideScreen.reset();
+    }
 
     this.playerFacingOrigin.renderTick();
 
@@ -5439,7 +5446,7 @@ public class SMap extends EngineState<SMap> {
         s0.z_40++;
       }
 
-      s0.transforms.transfer.set(GPU.getOffsetX() + x0, GPU.getOffsetY() + y0, s0.z_40 * 4.0f);
+      s0.transforms.transfer.set(WideScreen.offsetX() + x0, GPU.getOffsetY() + y0, s0.z_40 * 4.0f);
       RENDERER.queueOrthoModel(this.savepointObj, s0.transforms, QueuedModelStandard.class)
         .vertices(i * 4, 4)
         .monochrome(s0.colour_34);
@@ -5488,7 +5495,7 @@ public class SMap extends EngineState<SMap> {
       for(int s4 = 0; s4 < 4; s4++) {
         final SavePointRenderData44 struct = this.savePoint_800d5630[fp * 4 + s4];
 
-        struct.transforms.transfer.set(GPU.getOffsetX() + struct.vert0_00.x, GPU.getOffsetY() + struct.vert0_00.y, 164.0f);
+        struct.transforms.transfer.set(WideScreen.offsetX() + struct.vert0_00.x, GPU.getOffsetY() + struct.vert0_00.y, 164.0f);
         final QueuedModelStandard queuedModel = RENDERER.queueOrthoModel(this.savepointObj, struct.transforms, QueuedModelStandard.class)
           .vertices(8, 4)
           .monochrome(struct.colour_34);
@@ -5632,10 +5639,10 @@ public class SMap extends EngineState<SMap> {
 
         if(indicatorIndex == 0) { // Player indicator
           final int triangleIndex = this.getEncounterTriangleColour();
-          this.mapIndicator.renderPlayerIndicator(GPU.getOffsetX() + x, GPU.getOffsetY() + y, 37.9f, s1.r_24 / 128.0f, s1.g_25 / 128.0f, s1.b_26 / 128.0f, this.playerIndicatorClutXs_800d6cd8[triangleIndex] & 0x3f0, (sprite.cba_04 >>> 6 & 0x1ff) - this._800d6ce4[triangleIndex], u, v);
+          this.mapIndicator.renderPlayerIndicator(WideScreen.offsetX() + x, GPU.getOffsetY() + y, 37.9f, s1.r_24 / 128.0f, s1.g_25 / 128.0f, s1.b_26 / 128.0f, this.playerIndicatorClutXs_800d6cd8[triangleIndex] & 0x3f0, (sprite.cba_04 >>> 6 & 0x1ff) - this._800d6ce4[triangleIndex], u, v);
         } else { // Door indicators
           //LAB_800f3884
-          this.mapIndicator.renderDoorIndicator(GPU.getOffsetX() + x, GPU.getOffsetY() + y, 38, s1.r_24 / 128.0f, s1.g_25 / 128.0f, s1.b_26 / 128.0f, 992, (sprite.cba_04 >>> 6 & 0x1ff) - this.indicatorTypeClutXs_800d6cc8[indicator.indicatorType_18[indicatorIndex - 1]], u, v);
+          this.mapIndicator.renderDoorIndicator(WideScreen.offsetX() + x, GPU.getOffsetY() + y, 38, s1.r_24 / 128.0f, s1.g_25 / 128.0f, s1.b_26 / 128.0f, 992, (sprite.cba_04 >>> 6 & 0x1ff) - this.indicatorTypeClutXs_800d6cc8[indicator.indicatorType_18[indicatorIndex - 1]], u, v);
         }
 
         //LAB_800f38b0

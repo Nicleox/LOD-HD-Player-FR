@@ -171,7 +171,7 @@ public class SnowEffect {
         inst.y_18 += inst.stepY_20 / (2.0f / vsyncMode_8007a3b8);
 
         this.transforms.scaling(inst.size_14);
-        this.transforms.transfer.set(GPU.getOffsetX() + inst.x_16, GPU.getOffsetY() + inst.y_18, 160.0f);
+        this.transforms.transfer.set(WideScreen.offsetX() + inst.x_16, GPU.getOffsetY() + inst.y_18, 160.0f);
         final QueuedModelStandard model = RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
           .monochrome(inst.brightness_34);
         if(HdEffects.isSmooth()) {
