@@ -375,7 +375,7 @@ public class AttachedSobjEffect {
         GsGetLw(this.tmdDustModel_800d4d40.modelParts_00[0].coord2_04, inst.transforms);
 
         RENDERER.queueModel(this.tmdDust, inst.transforms, QueuedModelTmd.class)
-          .screenspaceOffset(GPU.getOffsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
+          .screenspaceOffset(WideScreen.offsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
           .depthOffset(this.tmdDustModel_800d4d40.zOffset_a0)
           .usePs1Depth(this.tmdDustModel_800d4d40.usePs1Depth)
           .lightDirection(lightDirectionMatrix_800c34e8)
@@ -410,7 +410,7 @@ public class AttachedSobjEffect {
         final QueuedModelStandard fpModel = RENDERER.queueModel(this.footprints, inst.transforms, QueuedModelStandard.class)
           .vertices(inst.textureIndex_02 * 4, 4)
           .monochrome(inst.brightness_48)
-          .screenspaceOffset(GPU.getOffsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120);
+          .screenspaceOffset(WideScreen.offsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120);
         if(HdEffects.isSmooth()) {
           if(inst.textureIndex_02 == 0) {
             fpModel.smoothSprite(96.0f, 0.0f, 16.0f, 32.0f);
@@ -448,7 +448,7 @@ public class AttachedSobjEffect {
         inst.centerY_2e -= 0.25f / (3 - vsyncMode_8007a3b8);
 
         inst.transforms.scaling(inst.size_08);
-        inst.transforms.transfer.set(GPU.getOffsetX() + screenOffsetX - inst.x_18 + inst.sxy0_20.x, GPU.getOffsetY() + screenOffsetY - inst.y_1c + inst.sxy0_20.y, inst.z_4c * 4.0f);
+        inst.transforms.transfer.set(WideScreen.offsetX() + screenOffsetX - inst.x_18 + inst.sxy0_20.x, GPU.getOffsetY() + screenOffsetY - inst.y_1c + inst.sxy0_20.y, inst.z_4c * 4.0f);
         final QueuedModelStandard dustModel = RENDERER.queueOrthoModel(this.quadDust, inst.transforms, QueuedModelStandard.class)
           .monochrome(inst.brightness_48);
         if(HdEffects.isSmooth()) {
@@ -541,7 +541,7 @@ public class AttachedSobjEffect {
       }
     }
 
-    this.transforms.transfer.set(GPU.getOffsetX() + screenOffsetX, GPU.getOffsetY() + screenOffsetY, averageZ);
+    this.transforms.transfer.set(WideScreen.offsetX() + screenOffsetX, GPU.getOffsetY() + screenOffsetY, averageZ);
     if(useProcedural) {
       for(final StreamingPolyBuffer buf : this.lawPodBuffers) {
         if(buf != null && !buf.isEmpty()) {

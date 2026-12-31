@@ -36,6 +36,11 @@ public abstract class Submap {
   public abstract void prepareSobjModel(final SubmapObject210 sobj);
   public abstract void finishLoading();
 
+  /** Before each frame: moves the place to fill a screen that is wider than the original one */
+  public void fitScreen() {
+    WideScreen.reset();
+  }
+
   public abstract void preDraw();
   public abstract void draw();
   public abstract void drawEnv(final MV[] sobjMatrices);

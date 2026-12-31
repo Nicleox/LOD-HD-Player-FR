@@ -1399,9 +1399,19 @@ public class RetailSubmap extends Submap {
   }
 
   @Override
+  public void fitScreen() {
+    if(this.drawnRect == null) {
+      WideScreen.reset();
+      return;
+    }
+
+    WideScreen.update(this.submapOffsetX_800cb560 + this.drawnRect.x + this.screenOffset.x, this.drawnRect.w, this.screenOffset.x, this._800cb574, this._800cb570);
+  }
+
+  @Override
   public void preDraw() {
     RENDERER.scissorStack.push();
-    RENDERER.scissorStack.setRescale(this.drawnRect.x + Math.round(GPU.getOffsetX() + this.submapOffsetX_800cb560 + this.screenOffset.x), this.drawnRect.y, this.drawnRect.w, this.drawnRect.h);
+    RENDERER.scissorStack.setRescale(this.drawnRect.x + Math.round(WideScreen.offsetX() + this.submapOffsetX_800cb560 + this.screenOffset.x), this.drawnRect.y, this.drawnRect.w, this.drawnRect.h);
   }
 
   @Override
@@ -1424,7 +1434,7 @@ public class RetailSubmap extends Submap {
     }
 
     this.backgroundTransforms.identity();
-    this.backgroundTransforms.transfer.set(GPU.getOffsetX() + this.submapOffsetX_800cb560 + this.screenOffset.x, GPU.getOffsetY() + this.submapOffsetY_800cb564 + this.screenOffset.y, 0.0f);
+    this.backgroundTransforms.transfer.set(WideScreen.offsetX() + this.submapOffsetX_800cb560 + this.screenOffset.x, GPU.getOffsetY() + this.submapOffsetY_800cb564 + this.screenOffset.y, 0.0f);
 
     RENDERER
       .queueOrthoModel(this.backgroundObj, this.backgroundTransforms, QueuedModelStandard.class)
@@ -1559,7 +1569,7 @@ public class RetailSubmap extends Submap {
         }
 
         this.backgroundTransforms.identity();
-        this.backgroundTransforms.transfer.set(GPU.getOffsetX() + this.submapOffsetX_800cb560 + this.screenOffset.x + x, GPU.getOffsetY() + this.submapOffsetY_800cb564 + this.screenOffset.y + y, z * 4.0f);
+        this.backgroundTransforms.transfer.set(WideScreen.offsetX() + this.submapOffsetX_800cb560 + this.screenOffset.x + x, GPU.getOffsetY() + this.submapOffsetY_800cb564 + this.screenOffset.y + y, z * 4.0f);
         RENDERER
           .queueOrthoModel(metrics.obj, this.backgroundTransforms, QueuedModelStandard.class)
           .texture(this.foregroundTextures[i]);
@@ -1662,7 +1672,7 @@ public class RetailSubmap extends Submap {
       GsGetLw(dobj2.coord2_04, this.submapModelLw);
 
       RENDERER.queueModel(dobj2.tmd_08.getObj(), matrix, this.submapModelLw, QueuedModelTmd.class)
-        .screenspaceOffset(GPU.getOffsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
+        .screenspaceOffset(WideScreen.offsetX() + GTE.getScreenOffsetX() - 184, GPU.getOffsetY() + GTE.getScreenOffsetY() - 120)
         .depthOffset(model.zOffset_a0 * 4)
         .usePs1Depth(model.usePs1Depth)
         .lightDirection(lightDirectionMatrix_800c34e8)

@@ -342,7 +342,7 @@ public class SmokeParticleEffect {
 
         //LAB_800f4084
         this.transforms.scaling(inst.size_28, inst.size_28, 1.0f);
-        this.transforms.transfer.set(GPU.getOffsetX() + x, GPU.getOffsetY() + y, inst.z_34 * 4);
+        this.transforms.transfer.set(WideScreen.offsetX() + x, GPU.getOffsetY() + y, inst.z_34 * 4);
         final QueuedModelStandard model = RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
           .monochrome(brightness);
         if(HdEffects.isSmooth() && this.spriteBpp == Bpp.BITS_4) {
@@ -438,7 +438,7 @@ public class SmokeParticleEffect {
 
         //LAB_800eff7c
         this.transforms.scaling(inst.size_28, inst.size_28, 1.0f);
-        this.transforms.transfer.set(GPU.getOffsetX() + x, GPU.getOffsetY() + y, 160.0f);
+        this.transforms.transfer.set(WideScreen.offsetX() + x, GPU.getOffsetY() + y, 160.0f);
         final QueuedModelStandard model = RENDERER.queueOrthoModel(this.particle, this.transforms, QueuedModelStandard.class)
           .monochrome(inst.brightness_30);
         if(HdEffects.isSmooth() && this.spriteBpp == Bpp.BITS_4) {
