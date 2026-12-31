@@ -53,5 +53,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - name: Bibliothèques du nettoyage des cinématiques
+        run: python3 -m pip install --break-system-packages --only-binary :all: numpy==2.5.5 opencv-python-headless==5.1.0.95
       - name: Tests de tools/french
         run: python3 -m unittest discover -s tools/french
