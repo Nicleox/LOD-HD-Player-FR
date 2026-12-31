@@ -803,7 +803,14 @@ public class RetailSubmap extends Submap {
   private boolean hasHdModel(final int index) {
     final var source = index >= 0 && index < this.objects.size() ? this.objects.get(index) : null;
     return source != null && source.nativeActorModel != null && legend.game.npc.UserNpcReplacement.replacesAppearance(
-      source.nativeActorModel.sha256(), source.nativeActorTexture == null ? null : source.nativeActorTexture.sha256());
+      source.nativeActorModel.sha256(), source.nativeActorTexture == null ? null : source.nativeActorTexture.sha256(),
+      clipSha -> {
+        for(int slot = 0; slot < source.animations.size(); slot++) {
+          final var clip = NpcFieldRenderer.owned(source, index, slot);
+          if(clip != null && clipSha.equals(clip.sourceHash())) return true;
+        }
+        return false;
+      });
   }
 
   private void calculateTextureLocations() {

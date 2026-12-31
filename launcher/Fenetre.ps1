@@ -114,6 +114,7 @@ function Set-Vue($Vue) {
   foreach ($cle in $Vue.Keys) {
     $i = $cle.IndexOf('.'); $nom = $cle.Substring(0, $i); $propriete = $cle.Substring($i + 1); $valeur = $Vue[$cle]
     $e = Get-Element $nom
+    if ($propriete -eq 'IsChecked') { $script:Vus[$cle] = $valeur }
     if ($propriete -eq 'ItemsSource') {
       $texte = ConvertTo-Json -InputObject $valeur -Compress -Depth 6
       if ($script:Vus[$cle] -ceq $texte) { continue }
@@ -345,7 +346,16 @@ try {
   $script:Anime = [Windows.SystemParameters]::ClientAreaAnimation
   New-Etincelles $script:F.Width $script:F.Height
 
-  $script:F.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] { param($s, $e) if ($e.OriginalSource.Tag) { $e.Handled = $true; Invoke-Clic ([string]$e.OriginalSource.Tag) } })
+  $script:F.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] { param($s, $e) $script:Bascule = $null; if ($e.OriginalSource.Tag) { $e.Handled = $true; Invoke-Clic ([string]$e.OriginalSource.Tag) } })
+  # Un lecteur d'écran n'envoie que Checked ou Unchecked. À la souris et au clavier, Click suit aussitôt et enlève cette attente.
+  $bascule = [Windows.RoutedEventHandler] {
+    param($s, $e)
+    $b = $e.OriginalSource
+    if (!(Test-Bascule $script:M $script:Vus $b.GetType().Name $b.Name ([string]$b.Tag) ([bool]$b.IsChecked) $b.DataContext)) { return }
+    $script:Bascule = [string]$b.Tag
+    [void]$script:F.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Input, [Action] { $a = $script:Bascule; $script:Bascule = $null; if ($a) { Invoke-Clic $a } })
+  }
+  foreach ($evenement in [Windows.Controls.Primitives.ToggleButton]::CheckedEvent, [Windows.Controls.Primitives.ToggleButton]::UncheckedEvent) { $script:F.AddHandler($evenement, $bascule) }
   $script:F.Add_PreviewKeyDown({ param($s, $e) if ($e.Key -eq 'Escape' -and ($script:M.Dialogue -or $script:M.Volet)) { $e.Handled = $true; Invoke-Clic 'echap' } })
   $script:F.Add_Closing({
     param($s, $e)

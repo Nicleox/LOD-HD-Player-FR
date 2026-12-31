@@ -5,6 +5,8 @@
 Joue à The Legend of Dragoon en français sur ton PC, avec tes quatre disques français, des personnages en HD et, si tu veux, des décors en 4K.
 Un launcher t'aide à choisir tes disques, puis télécharge et installe le reste.
 
+**Créé par [Nicleox](https://github.com/Nicleox)**, à partir du travail des projets cités dans les [crédits](#crédits).
+
 ![Le launcher, prêt à jouer](docs/francais/images/accueil.png)
 
 > [!WARNING]
@@ -41,8 +43,8 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 | Sorts, effets d'écran, image de titre | Améliorés avec le pack |
 | Titres des chapitres | HD |
 | Menus et dialogues | HD avec le pack, d'origine sans. En français dans les deux cas |
-| Affichage de combat | Aspect d'origine, en français |
-| Cinématiques | D'origine. Le launcher peut les améliorer si ton PC le permet |
+| Affichage pendant les combats | HD avec le pack, d'origine sans |
+| Cinématiques | D'origine. Si ton PC le permet, le launcher peut les redessiner en HD, sans l'effet fantôme des disques européens |
 
 ![Le choix des décors 4K dans le launcher](docs/francais/images/decors-4k.png)
 
@@ -84,6 +86,8 @@ Non. Après l'installation, il contient les données de tes disques. Partage plu
 Les problèmes de cette version se signalent ici, pas à Severed Chains, à daemon2007 ou à qmqz : ils n'y sont pour rien.
 
 ## Crédits
+
+**[Nicleox](https://github.com/Nicleox)** est le créateur de Legend of Dragoon FR : la version française, le launcher, les titres HD et le nettoyage des cinématiques. Rien de tout cela n'existerait sans :
 
 - **[Severed Chains](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains)** : le moteur qui fait tourner le jeu sur PC, par Monoxide et la communauté Legend of Dragoon.
 - **[LOD HD Player](https://github.com/daemon2007/LOD-HD-Player)** et sa [version chinoise](https://github.com/daemon2007/LOD-HD-Player-Chinese), par daemon2007 : les modèles HD, et la base de cette version.

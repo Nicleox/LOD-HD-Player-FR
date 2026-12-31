@@ -23,8 +23,8 @@ $FausseInstallation = {
   New-Dossier $c.Scripts; New-Dossier ([IO.Path]::Combine($ch.Fichiers, 'STR')); New-Dossier $c.modeles
   $vrais = [IO.Path]::Combine([IO.Path]::GetDirectoryName($PSScriptRoot), 'cinematiques')
   Write-Json ([IO.Path]::Combine($c.Scripts, 'liste.json')) @(
-    @{ nom = 'UNH'; titre = 'Cinématique 1, CD 1'; cd = 1; images = 60; groupes = 2 },
-    @{ nom = 'DEUXH'; titre = 'Cinématique 2, CD 1'; cd = 1; images = 50; groupes = 2 })
+    @{ nom = 'UNH'; titre = 'Cinématique 1, CD 1'; cd = 1; images = 60; rendues = 72; groupes = 2 },
+    @{ nom = 'DEUXH'; titre = 'Cinématique 2, CD 1'; cd = 1; images = 50; rendues = 50; groupes = 2 })
   Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) @{ modeles = @(@{ nom = 'm.bin'; octets = 4 }); paquets = @(@{ octets = 10 }); uv = @{ octets = 1 }; python = @{ octets = 2; version = '3.12.13' }; seedvr2 = @{ octets = 3 }; installe = @{ paquets = 100; cheminLePlusLong = 20 } }
   [IO.File]::WriteAllText([IO.Path]::Combine($c.modeles, 'm.bin'), '1234')
   $ffmpeg = [IO.Path]::Combine($c.paquets, 'imageio_ffmpeg', 'binaries', 'ffmpeg-win-x86_64-v7.1.exe'); New-Dossier ([IO.Path]::GetDirectoryName($ffmpeg)); [IO.File]::WriteAllText($ffmpeg, 'x')
@@ -32,7 +32,7 @@ $FausseInstallation = {
   foreach ($n in 'UNH', 'DEUXH') { [IO.File]::WriteAllText([IO.Path]::Combine($ch.Fichiers, 'STR', "$n.IKI"), $n) }
   $s = [IO.Path]::Combine($d, 's.jsonl'); Initialize-Suivi $s
 
-  [IO.File]::WriteAllBytes([IO.Path]::Combine($d, 'soixante.mp4'), (New-Mp4 60))
+  [IO.File]::WriteAllBytes([IO.Path]::Combine($d, 'UNH.finie'), (New-Mp4 72)); [IO.File]::WriteAllBytes([IO.Path]::Combine($d, 'DEUXH.finie'), (New-Mp4 60))
   # Le faux Python note chaque appel. Dans UNH.mode ou DEUXH.mode : ce qu'il doit rater.
   $faux = [IO.Path]::Combine($d, 'faux.ps1')
   [IO.File]::WriteAllText($faux, @'
@@ -44,7 +44,11 @@ $m = [IO.Path]::Combine($racine, [IO.Path]::GetFileName($dossier) + '.mode')
 $mode = if ([IO.File]::Exists($m)) { [IO.File]::ReadAllText($m) } else { '' }
 if ($mode -eq "echec-$commande") { [Console]::Error.WriteLine('panne simulee'); exit 1 }
 if ($commande -eq 'export') { Ecrire 'images.rgba' ('x' * 240); Ecrire 'images.rgba.json' '{"width":1,"height":1,"frames":60,"rate":"25/2"}' }
-if ($commande -eq 'plans') { Ecrire 'video.json' '{"largeur":320,"hauteur":224,"cadence":"25/2","images":60,"plans":[{"debut":0,"fin":40},{"debut":40,"fin":60}]}' }
+if ($commande -eq 'plans') {
+  # UNH est rendue sans ses doubles, 6 images pour 5. DEUXH garde les siennes.
+  if ([IO.Path]::GetFileName($dossier) -eq 'UNH') { Ecrire 'video.json' '{"largeur":320,"hauteur":224,"cadence":"15/1","disque":60,"images":72,"plans":[{"debut":0,"fin":40},{"debut":40,"fin":72}]}' }
+  else { Ecrire 'video.json' '{"largeur":320,"hauteur":224,"cadence":"25/2","disque":60,"images":60,"plans":[{"debut":0,"fin":40},{"debut":40,"fin":60}]}' }
+}
 if ($commande -eq 'verifier') { foreach ($f in [IO.Directory]::GetFiles($dossier, '*.mkv')) { if ([IO.File]::ReadAllText($f) -ne 'plan') { [IO.File]::Delete($f) } } }
 if ($commande -eq 'plan') {
   Ecrire ('{0:000}.source.mkv' -f [int]$numero) 'x'
@@ -57,7 +61,7 @@ if ($commande -eq 'plan') {
   }
   Ecrire ('{0:000}.mkv' -f [int]$numero) 'plan'
 }
-if ($commande -eq 'assembler') { foreach ($f in [IO.Directory]::GetFiles($dossier, '*.mkv')) { if ([IO.File]::ReadAllText($f) -ne 'plan') { exit 1 } }; [IO.File]::Copy([IO.Path]::Combine($racine, 'soixante.mp4'), [IO.Path]::Combine($dossier, 'video.mp4'), $true); Ecrire 'video.mp4.json' $(if ($mode -eq 'longueur') { '{"images":59}' } else { '{"images":60}' }) }
+if ($commande -eq 'assembler') { foreach ($f in [IO.Directory]::GetFiles($dossier, '*.mkv')) { if ([IO.File]::ReadAllText($f) -ne 'plan') { exit 1 } }; $nom = [IO.Path]::GetFileName($dossier); [IO.File]::Copy([IO.Path]::Combine($racine, "$nom.finie"), [IO.Path]::Combine($dossier, 'video.mp4'), $true); Ecrire 'video.mp4.json' $(if ($mode -eq 'longueur') { '{"images":59}' } elseif ($nom -eq 'UNH') { '{"images":72}' } else { '{"images":60}' }) }
 '@, (New-Object Text.UTF8Encoding($true)))
   $coquille = @((Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $faux)
   function Get-CommandePython($C) { return , $coquille }
@@ -109,7 +113,7 @@ Test 'Cinématiques : ce qui empêche, dit clairement' {
   $e = Get-EtatCinematiques $ch; Egal $true $e.possible.ok; Egal '' $e.possible.raison; Egal $true $e.outils; Egal 0 $e.aTelecharger; Egal @() $e.videos
   function Raison { return (Get-EtatCinematiques $ch).possible.raison }
   function Get-PlaceLibre($Chemin) { return [long]10e9 }; Vrai ((Raison) -match '^Il faut 11 Go libres') (Raison)
-  function Get-PlaceLibre($Chemin) { return [long]10.022e9 }; Egal '' (Raison)
+  function Get-PlaceLibre($Chemin) { return [long]10.0244e9 }; Egal '' (Raison)
   [IO.File]::Delete($c.Marque); Vrai ((Raison) -match 'Go libres') 'la place des outils compte'; Egal 20 (Get-EtatCinematiques $ch).aTelecharger
   function Get-PlaceLibre($Chemin) { return [long]900e9 }
   [IO.File]::Delete([IO.Path]::Combine($ch.Fichiers, 'STR', 'DEUXH.IKI')); Vrai ((Raison) -match '4 disques') (Raison)
@@ -138,13 +142,13 @@ Test 'Cinématiques : tout va jusqu''au bout, dans l''ordre' {
   $r = Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["DEUXH","UNH"]}')
   Egal @('UNH', 'DEUXH') $r.faites; Egal @() $r.echecs
   Egal @('export UNH', 'plans UNH', 'plan UNH 0', 'plan UNH 1', 'assembler UNH', 'export DEUXH', 'plans DEUXH', 'plan DEUXH 0', 'plan DEUXH 1', 'assembler DEUXH') (Appels)
-  Egal 60 (Get-ImagesVideo ([IO.Path]::Combine($c.Videos, 'UNH.mp4')))
+  Egal 72 (Get-ImagesVideo ([IO.Path]::Combine($c.Videos, 'UNH.mp4')))
   Egal 2 @(Get-ChildItem -LiteralPath $c.Videos -Filter '*.mp4').Count; Egal 0 @(Get-ChildItem -LiteralPath $c.travail).Count
   $l = Lire-Suivi $s; $e = @($l | Where-Object type -eq 'etape'); Egal @('Cinématique 1, CD 1', 'Cinématique 2, CD 1') @($e.titre); Egal 2 $e[1].n
-  $p = @($l | Where-Object type -eq 'progres'); Egal 0 $p[0].fait; Egal 110 $p[0].total; Egal 4000 $p[0].reste
+  $p = @($l | Where-Object type -eq 'progres'); Egal 0 $p[0].fait; Egal 122 $p[0].total; Egal 4000 $p[0].reste
   # DEUXH a 60 images et non les 50 prévues
-  Egal 120 $p[-1].fait; Egal 120 $p[-1].total; Egal 'elements' $p[-1].unite; Egal 0 $p[-1].reste
-  foreach ($cas in @(40, 3), @(60, 2), @(100, 1)) { $x = @($p | Where-Object { $_.fait -eq $cas[0] })[0]; Vrai ([Math]::Abs($x.reste - 1000 * $cas[1]) -lt 30) "reste $($x.reste) à $($cas[0]) images" }
+  Egal 132 $p[-1].fait; Egal 132 $p[-1].total; Egal 'elements' $p[-1].unite; Egal 0 $p[-1].reste
+  foreach ($cas in @(40, 3), @(72, 2), @(112, 1)) { $x = @($p | Where-Object { $_.fait -eq $cas[0] })[0]; Vrai ([Math]::Abs($x.reste - 1000 * $cas[1]) -lt 30) "reste $($x.reste) à $($cas[0]) images" }
   Egal @('DEUXH', 'UNH') @((Get-EtatCinematiques $ch).videos | Sort-Object)
   # Rien n'est refait
   $avant = (Appels).Count; Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal $avant (Appels).Count
@@ -188,8 +192,8 @@ Test 'Cinématiques : une mauvaise vidéo est refaite, et celle qui était là n
   param($d)
   . $FausseInstallation
   New-Dossier $c.Videos; $f = [IO.Path]::Combine($c.Videos, 'UNH.mp4')
-  [IO.File]::WriteAllText($f, ''); Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 60 (Get-ImagesVideo $f); Egal 1 @(Get-ChildItem -LiteralPath $c.Videos -Filter '*.mp4').Count
-  [IO.File]::WriteAllText($f, 'sa propre vidéo'); Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 60 (Get-ImagesVideo $f)
+  [IO.File]::WriteAllText($f, ''); Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 72 (Get-ImagesVideo $f); Egal 1 @(Get-ChildItem -LiteralPath $c.Videos -Filter '*.mp4').Count
+  [IO.File]::WriteAllText($f, 'sa propre vidéo'); Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal 72 (Get-ImagesVideo $f)
   $autres = @(Get-ChildItem -LiteralPath $c.Videos -Filter 'UNH.avant-*.mp4'); Egal 1 $autres.Count; Egal 'sa propre vidéo' ([IO.File]::ReadAllText($autres[0].FullName))
 }
 Test 'Cinématiques : un plan ou une découpe abîmés sont refaits, pas réutilisés sans fin' {
@@ -198,7 +202,7 @@ Test 'Cinématiques : un plan ou une découpe abîmés sont refaits, pas réutil
   Mode 'UNH' 'echec-assembler'; [void](Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')); Mode 'UNH' ''
   $t = [IO.Path]::Combine($c.travail, 'UNH'); [IO.File]::WriteAllText([IO.Path]::Combine($t, '000.mkv'), ''); [IO.File]::Delete([IO.Path]::Combine($d, 'appels.txt'))
   Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites; Egal @('verifier UNH', 'plan UNH 0', 'assembler UNH') (Appels)
-  foreach ($cas in @('video.json', ''), @('video.json', '{"images":60'), @('video.json', '{"images":12,"plans":[]}'), @('images.rgba.json', '')) {
+  foreach ($cas in @('video.json', ''), @('video.json', '{"images":60'), @('video.json', '{"disque":12,"images":14,"plans":[]}'), @('video.json', '{"images":60,"plans":[{"debut":0,"fin":60}]}'), @('images.rgba.json', '')) {
     [IO.File]::Delete([IO.Path]::Combine($c.Videos, 'UNH.mp4')); Mode 'UNH' 'echec-assembler'; [void](Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')); Mode 'UNH' ''
     [IO.File]::WriteAllText([IO.Path]::Combine($t, $cas[0]), $cas[1]); Egal @('UNH') (Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')).faites "$cas"
   }
@@ -219,7 +223,7 @@ Test 'Cinématiques : une vidéo de mauvaise longueur n''entre pas dans le jeu' 
   . $FausseInstallation
   Mode 'UNH' 'longueur'
   $r = Invoke-Cinematiques $ch (ConvertFrom-Json '{"videos":["UNH"]}')
-  Egal @() $r.faites; Vrai ($r.echecs[0].texte -match '59 images au lieu de 60') $r.echecs[0].texte; Vrai (!(Finie 'UNH')) 'absente'
+  Egal @() $r.faites; Vrai ($r.echecs[0].texte -match '59 images au lieu de 72') $r.echecs[0].texte; Vrai (!(Finie 'UNH')) 'absente'
 }
 Test 'Cinématiques : exportation, découpe et assemblage ratés' {
   param($d)

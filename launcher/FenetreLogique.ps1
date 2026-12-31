@@ -10,7 +10,7 @@ $script:PageProjet = 'https://github.com/Nicleox/LOD-HD-Player-FR'
 $script:Go = [double]1000000000
 # Place demandée : archives téléchargées plus dossiers dépliés, arrondi au-dessus.
 $script:PlaceBase = [long](10 * $script:Go)
-# Le pack est pris fichier par fichier : la place des 11 groupes, rien de plus.
+# Le pack est pris fichier par fichier : la place des 12 groupes, rien de plus.
 $script:Place4K = [long](18 * $script:Go)
 # Le ZIP entier, seulement quand il faut le télécharger à la main.
 $script:OctetsZip4K = [long]17373067734
@@ -22,6 +22,7 @@ $script:Groupes4K = @(
   @{ Id = 'reperes'; Nom = 'Repères'; Texte = 'Flèches et points de sauvegarde.' }
   @{ Id = 'personnages'; Nom = 'Personnages et ennemis'; Texte = 'Ceux qui n''ont pas encore de modèle HD.' }
   @{ Id = 'menus'; Nom = 'Menus et dialogues'; Texte = 'Parchemin, portraits, écriture.' }
+  @{ Id = 'combats'; Nom = 'Affichage des combats'; Texte = 'Portraits, icônes, chiffres.' }
   @{ Id = 'sorts'; Nom = 'Sorts'; Texte = 'La magie pendant les combats.' }
   @{ Id = 'boss'; Nom = 'Attaques des boss'; Texte = 'Les effets des grands combats.' }
   @{ Id = 'ecran'; Nom = 'Effets d''écran'; Texte = 'Transitions et enchaînements de coups.' }
@@ -632,6 +633,14 @@ function Set-DialogueRequis($M) {
 function Visible($Condition) { if ($Condition) { return 'Visible' }; return 'Collapsed' }
 
 # Un élément de liste pour WPF : valeurs brutes, sans l'enveloppe que PowerShell pose parfois et que les liaisons ne savent pas convertir.
+# Un lecteur d'écran change une case ou un onglet sans « Click ». Vrai si l'état ne vient ni de la page affichée, ni de la dernière vue, ni des données de la ligne.
+function Test-Bascule($M, $Vus, [string]$Genre, [string]$Nom, [string]$Action, [bool]$Coche, $Ligne) {
+  if (!$Action) { return $false }
+  if ($Genre -eq 'RadioButton') { return ($Coche -and $Action -cne "page:$($M.Page)") }
+  $affiche = if ($Nom) { Get-Champ $Vus "$Nom.IsChecked" } else { Get-Champ $Ligne 'Coche' }
+  return ($null -ne $affiche -and [bool]$affiche -ne $Coche)
+}
+
 function New-Element([System.Collections.IDictionary]$Champs) {
   $o = [ordered]@{}
   foreach ($c in $Champs.Keys) {

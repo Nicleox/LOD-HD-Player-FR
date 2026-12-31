@@ -2,11 +2,12 @@
 
   ameliorer.py controle                   vérifie que torch se sert de la carte graphique
   ameliorer.py plans DOSSIER              découpe images.rgba en plans, écrit video.json
-  ameliorer.py plan DOSSIER N             agrandit le plan N, écrit NN.mkv et son avancement dans avancement.txt
+  ameliorer.py plan DOSSIER N             nettoie puis agrandit le plan N, écrit NNN.mkv et son avancement dans avancement.txt
   ameliorer.py verifier DOSSIER           efface les plans déjà faits qui sont abîmés : ils seront refaits
   ameliorer.py assembler DOSSIER          réunit les plans dans video.mp4, écrit le nombre d'images dans video.mp4.json
 
-DOSSIER contient images.rgba et images.rgba.json, faits par legend.game.fmv.VideoExport. --outils est le dossier installé, avec paquets/, seedvr2/ et modeles/.
+DOSSIER porte le nom de la vidéo. Il contient images.rgba et images.rgba.json, faits par legend.game.fmv.VideoExport. Une vidéo que nettoyage.json
+connaît est rendue sans ses doubles : 6 images pour 5, à 15 par seconde au lieu de 12,5 (voir nettoyer.py). --outils est le dossier installé, avec paquets/, seedvr2/ et modeles/.
 Le programme s'arrête quand le processus --parent disparaît.
 """
 import argparse
@@ -24,6 +25,9 @@ import threading
 import time
 from pathlib import Path
 
+# Lancé avec -I, Python ne regarde pas dans le dossier du programme.
+sys.path.append(str(Path(__file__).resolve().parent))
+
 MODELE = 'seedvr2_ema_7b_fp8_e4m3fn_mixed_block35_fp16.safetensors'
 # Essayés sur 16 Go de mémoire vidéo : des carreaux de 1024 la remplissent, et Windows se met alors à ramer sans rien dire.
 REGLAGES = [
@@ -33,6 +37,8 @@ REGLAGES = [
     '--vae_encode_tiled', '--vae_encode_tile_size', '512', '--vae_encode_tile_overlap', '64',
     '--vae_decode_tiled', '--vae_decode_tile_size', '512', '--vae_decode_tile_overlap', '64',
 ]
+# Part du nettoyage dans le temps d'un plan, à peu près
+NETTOYAGE = .2
 # Au-delà, le plan entier ne tient plus en mémoire à la fin du calcul : il passe par morceaux de quatre groupes.
 PLAN_LONG = 250
 MORCEAU = 164
@@ -96,14 +102,39 @@ def entree(infos, debut=0):
             '-skip_initial_bytes', debut * infos['width'] * infos['height'] * 4, '-i', 'images.rgba']
 
 
+def mesures(nom, images):
+    """Ce qu'il faut pour enlever les doubles d'une vidéo (voir nettoyer.py). None si elle n'en a pas, ou si ce ne sont pas ces disques."""
+    t = lire(Path(__file__).with_name('nettoyage.json')).get(nom)
+    return t if t and t['images'] == images else None
+
+
+def rendues(t):
+    return t['images'] * 6 // 5
+
+
+def morceaux(t):
+    """Les plans [début, fin[ d'une vidéo sans doubles."""
+    return list(zip(t['morceaux'], t['morceaux'][1:] + [rendues(t)]))
+
+
 def plans(dossier):
     infos = lire(dossier / 'images.rgba.json')
+    # Des plans faits avec un autre découpage n'iraient pas avec celui-ci.
+    for f in dossier.glob('[0-9][0-9][0-9].mkv'):
+        f.unlink()
+    if t := mesures(dossier.name, infos['frames']):
+        attendu, taille = infos['frames'] * infos['width'] * infos['height'] * 4, (dossier / 'images.rgba').stat().st_size
+        if taille != attendu:
+            raise RuntimeError(f'images.rgba fait {taille} octets au lieu de {attendu}')
+        ecrire(dossier / 'video.json', {'largeur': infos['width'], 'hauteur': infos['height'], 'cadence': '15/1', 'disque': infos['frames'], 'images': rendues(t),
+                                        'plans': [{'debut': a, 'fin': b} for a, b in morceaux(t)]})
+        return
     # Sans format imposé, le canal de transparence compte dans le score, et des coupes sont manquées.
     texte = ffmpeg(dossier, *entree(infos), '-vf', "scale=320:224,format=rgb24,select='gte(scene,0)',metadata=print:file=-", '-f', 'null', '-', sortie=subprocess.PIPE)
     scores = [float(x) for x in re.findall(r'scene_score=([0-9.]+)', texte)]
     if len(scores) != infos['frames']:
         raise RuntimeError(f"{len(scores)} images lues au lieu de {infos['frames']}")
-    ecrire(dossier / 'video.json', {'largeur': infos['width'], 'hauteur': infos['height'], 'cadence': infos['rate'], 'images': infos['frames'],
+    ecrire(dossier / 'video.json', {'largeur': infos['width'], 'hauteur': infos['height'], 'cadence': infos['rate'], 'disque': infos['frames'], 'images': infos['frames'],
                                     'plans': [{'debut': a, 'fin': b} for a, b in couper(scores)]})
 
 
@@ -116,14 +147,20 @@ def tailles(largeur, hauteur):
     return (largeur, hauteur * 2), hauteur * 4
 
 
+def noter(avancement, fraction):
+    """Refermé à chaque fois : sous Windows, le launcher ne peut pas lire un fichier que l'on garde ouvert."""
+    with open(avancement, 'a', encoding='ascii') as f:
+        f.write(f'{fraction:.4f}\n')
+
+
 class Journal(io.TextIOBase):
     """Reçoit ce que SeedVR2 affiche : le garde dans un fichier, et en tire l'avancement."""
 
     # Part de chaque phase dans le temps de calcul, à peu près
     PHASES = {'Encoding': (0, .15), 'Upscaling': (.15, .45), 'Decoding': (.6, .35), 'Post-processing': (.95, .05)}
 
-    def __init__(self, journal, avancement):
-        self.journal, self.avancement = journal, avancement
+    def __init__(self, journal, avancement, debut=0):
+        self.journal, self.avancement, self.debut = journal, avancement, debut
         self.reste, self.morceau, self.morceaux = '', 1, 1
 
     def writable(self):
@@ -145,8 +182,7 @@ class Journal(io.TextIOBase):
         self.journal.flush()
 
     def noter(self, fraction):
-        with open(self.avancement, 'a', encoding='ascii') as f:
-            f.write(f'{fraction:.4f}\n')
+        noter(self.avancement, self.debut + (1 - self.debut) * fraction)
 
 
 def couper_reseau():
@@ -189,6 +225,20 @@ def seedvr2(outils, dossier, source, sortie, hauteur, images, journal):
         sys.stdout, sys.stderr = affichages
 
 
+def nettoyer_plan(dossier, infos, t, debut, fin):
+    """Les images du plan sans leurs doubles. Chaque étape finie est notée : un long silence voudrait dire que le calcul est bloqué."""
+    import nettoyer
+    n = nettoyer.Nettoyage(dossier, infos, t)
+    etapes, faites = sum(map(len, n.etapes(debut, fin))), 0
+
+    def avance():
+        nonlocal faites
+        faites += 1
+        noter(dossier / 'avancement.txt', NETTOYAGE * faites / etapes)
+    n.avance = avance
+    return n.images(debut, fin)
+
+
 def plan(outils, dossier, numero):
     video = lire(dossier / 'video.json')
     infos = lire(dossier / 'images.rgba.json')
@@ -200,10 +250,20 @@ def plan(outils, dossier, numero):
     (dossier / 'avancement.txt').unlink(missing_ok=True)
     (largeur, hauteur), rendu = tailles(video['largeur'], video['hauteur'])
 
-    ffmpeg(dossier, *entree(infos, debut), '-frames:v', images, '-vf', f'scale={largeur}:{hauteur}:flags=lanczos', '-c:v', 'ffv1', '-pix_fmt', 'bgr0', source)
+    vers_source = ['-vf', f'scale={largeur}:{hauteur}:flags=lanczos', '-c:v', 'ffv1', '-pix_fmt', 'bgr0', source]
+    t = mesures(dossier.name, infos['frames'])
+    if t:
+        nettes = nettoyer_plan(dossier, infos, t, debut, fin)
+        brut = f'{nom}.source.rgb'
+        nettes.tofile(dossier / brut)
+        del nettes
+        ffmpeg(dossier, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f"{infos['width']}x{infos['height']}", '-r', video['cadence'], '-i', brut, *vers_source)
+        (dossier / brut).unlink()
+    else:
+        ffmpeg(dossier, *entree(infos, debut), '-frames:v', images, *vers_source)
     couper_reseau()
     with open(dossier / 'journal.txt', 'a', encoding='utf-8') as f:
-        seedvr2(outils, dossier, source, sortie, rendu, images, Journal(f, dossier / 'avancement.txt'))
+        seedvr2(outils, dossier, source, sortie, rendu, images, Journal(f, dossier / 'avancement.txt', NETTOYAGE if t else 0))
 
     fichiers = sorted((dossier / sortie).rglob('*.png'))
     if len(fichiers) != images:
@@ -238,7 +298,7 @@ def assembler(dossier):
     (dossier / 'video.txt').write_text(''.join(f"file '{n:03}.mkv'\n" for n in range(len(video['plans']))), encoding='ascii')
     # Le lecteur du jeu suppose la matrice BT.601 : une autre décalerait les couleurs.
     ffmpeg(dossier, '-f', 'concat', '-safe', '0', '-i', 'video.txt', '-vf', 'scale=out_color_matrix=bt601:out_range=tv,format=yuv420p', '-an', '-r', video['cadence'],
-           '-c:v', 'libx264', '-crf', '15', '-preset', 'slow', '-g', '25', '-movflags', '+faststart', 'video.mp4')
+           '-c:v', 'libx264', '-crf', '15', '-preset', 'slow', '-g', '30', '-movflags', '+faststart', 'video.mp4')
     ecrire(dossier / 'video.mp4.json', {'images': compter(dossier, 'video.mp4')})
 
 

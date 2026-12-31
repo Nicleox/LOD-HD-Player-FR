@@ -243,7 +243,7 @@
               </UniformGrid>
               <Border Style="{DynamicResource Carte}"><StackPanel><TextBlock Style="{DynamicResource Tete}" Text="Merci à"/>
                 <TextBlock Style="{DynamicResource Note}" Margin="0,6,0,0" Text="daemon2007 pour LOD HD Player et ses modèles HD, l’équipe de Severed Chains pour le moteur, qmqz pour les décors 4K."/>
-                <TextBlock Style="{DynamicResource Note}" Margin="0,6,0,0" Text="Logiciel libre sous licence AGPL-3.0. Projet de joueurs, sans lien avec Sony. Le jeu appartient à ses ayants droit&#160;: il faut tes propres disques."/></StackPanel></Border>
+                <TextBlock Style="{DynamicResource Note}" Margin="0,6,0,0" Text="Legend of Dragoon FR est créé par Nicleox. Logiciel libre sous licence AGPL-3.0. Projet de joueurs, sans lien avec Sony. Le jeu appartient à ses ayants droit&#160;: il faut tes propres disques."/></StackPanel></Border>
             </StackPanel>
           </ScrollViewer>
         </Grid>

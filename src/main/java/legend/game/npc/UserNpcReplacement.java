@@ -12,6 +12,9 @@ import java.time.Instant;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /** Release session, rule selection and per-frame submission evidence. Receipts cover user rules only; built-in NPCs write nothing. */
 public final class UserNpcReplacement {
@@ -31,6 +34,8 @@ public final class UserNpcReplacement {
     Object scene;
     final BuiltInNpcs builtIn;
     final Map<String, List<NpcRule>> builtInByModel;
+    /** Package to the animations its model can be fitted with */
+    final Map<String, List<String>> references = new ConcurrentHashMap<>();
 
     Session(final Path state, final NpcRegistry.Revision revision, final BuiltInNpcs builtIn) {
       this.state = state;
@@ -105,15 +110,28 @@ public final class UserNpcReplacement {
 
   /**
    * True when an HD model draws this appearance. The rules only accept the picture of the disc, so a texture made for the original model must
-   * not be put on it: the HD model would disappear.
+   * not be put on it: the HD model would disappear. In a few places the character has none of the animations its HD model is fitted with. The
+   * original is drawn there, and keeps its texture.
    */
-  public static boolean replacesAppearance(final String modelSha, final String timSha) {
+  public static boolean replacesAppearance(final String modelSha, final String timSha, final Predicate<String> hasClip) {
+    final var active = session;
+    return replacesAppearance(modelSha, timSha, hasClip, rule -> active.references.computeIfAbsent(rule.packageSha(), ignored -> {
+      try {
+        return load(rule).profile().references().stream().map(NpcAnalysisProfile.ReferenceClip::clipSha).toList();
+      } catch(final IOException e) {
+        LOGGER.warn("NPC package {} cannot be read", rule.packageId(), e);
+        return List.of();
+      }
+    }));
+  }
+
+  static boolean replacesAppearance(final String modelSha, final String timSha, final Predicate<String> hasClip, final Function<NpcRule, List<String>> references) {
     final var active = session;
     if(active == null || modelSha == null) return false;
     if(NpcTargetSnapshot.reservedModel(modelSha)) return true;
     final var user = active.byModel.getOrDefault(modelSha, List.of()).stream().filter(rule -> rule.timSha().equals(timSha)).toList();
     final var rules = user.isEmpty() ? active.builtInByModel.getOrDefault(modelSha, List.of()) : user;
-    return rules.stream().anyMatch(rule -> rule.packageId() != null && rule.timSha().equals(timSha));
+    return rules.stream().anyMatch(rule -> rule.packageId() != null && rule.timSha().equals(timSha) && references.apply(rule).stream().anyMatch(hasClip));
   }
 
   private static NpcRule selected(final List<NpcRule> rules, final NpcResolver.Decision decision) {

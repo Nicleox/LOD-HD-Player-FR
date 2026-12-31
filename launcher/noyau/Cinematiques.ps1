@@ -206,8 +206,8 @@ function Write-CompteVideo($C, [string]$Nom, [int]$Images) {
   Write-Json ([IO.Path]::Combine($C.Videos, 'images.json')) $comptes
 }
 
-# Entière : toutes les images du disque, ou 6 pour 5. Les disques européens mélangent des images voisines pour passer de 15 à 12,5 par seconde.
-# Une vidéo rendue sans ces doubles en a donc plus, et le jeu la lit à sa vraie vitesse (FmvTiming.unmixedPictures).
+# Entière : 6 images pour 5 du disque, ou autant. Les disques européens mélangent des images voisines pour passer de 15 à 12,5 par seconde.
+# Une vidéo rendue sans ces doubles (nettoyer.py) en a donc plus, et le jeu la lit à sa vraie vitesse (FmvTiming.unmixedPictures).
 function Test-VideoEntiere([string]$Fichier, [int]$Attendues) {
   if ($Attendues -le 0 -or ![IO.File]::Exists($Fichier)) { return $false }
   $n = Get-ImagesVideo $Fichier
@@ -242,7 +242,7 @@ function Get-PossibiliteCinematiques($Chemins, [int]$Delai) {
   }
   $faites = Get-VideosFaites $c
   $images = 0
-  foreach ($v in $liste) { if ($faites -notcontains $v.nom) { $images += $v.images } }
+  foreach ($v in $liste) { if ($faites -notcontains $v.nom) { $images += $v.rendues } }
   if ($images) {
     $place = $script:PlaceTravail + $images * $script:PlaceParImage
     if (!(Test-OutilsPrets $c)) { $place += (Get-TailleOutils (Read-OutilsCinematiques $c)).Installe }
@@ -438,7 +438,7 @@ function Invoke-Plan($Chemins, $C, [string]$Dossier, [string]$Journal, $Environn
       try {
         $r = Invoke-Calcul $Chemins ((Get-CommandePython $C) + @('plan', $Dossier, [string]$Numero, '--outils', $C.Outils, '--parent', [string]$PID)) $Dossier $Journal $Environnement $suivre
       } finally {
-        foreach ($reste in '.images', '.source.mkv', '.part.mkv', '.txt') { Remove-Item -LiteralPath ([IO.Path]::Combine($Dossier, ('{0:000}' -f $Numero) + $reste)) -Recurse -Force -ErrorAction SilentlyContinue }
+        foreach ($reste in '.images', '.source.rgb', '.source.mkv', '.part.mkv', '.txt') { Remove-Item -LiteralPath ([IO.Path]::Combine($Dossier, ('{0:000}' -f $Numero) + $reste)) -Recurse -Force -ErrorAction SilentlyContinue }
       }
       if (!$r.Code -and [IO.File]::Exists($fini)) { break }
       if ($essai -ge 3) { throw (New-Object InvalidOperationException("Le plan $($Numero + 1) n'a pas pu être amélioré.")) }
@@ -472,7 +472,7 @@ function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
   }
   $description = [IO.Path]::Combine($dossier, 'video.json')
   $v = Read-JsonTolerant $description
-  if ((Get-Champ $v 'images') -ne $attendues -or !@(Get-Champ $v 'plans' | Where-Object { $_ }).Count) {
+  if ((Get-Champ $v 'disque') -ne $attendues -or !@(Get-Champ $v 'plans' | Where-Object { $_ }).Count) {
     $r = Invoke-Calcul $Chemins ((Get-CommandePython $C) + @('plans', $dossier, '--outils', $C.Outils, '--parent', [string]$PID)) $dossier $journal @{}
     if ($r.Code) { throw (New-Object InvalidOperationException('La vidéo n''a pas pu être découpée.')) }
   }
@@ -486,7 +486,7 @@ function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
   # La liste donne des nombres prévus, pas forcément ceux de ces disques.
   $groupes = 0
   foreach ($p in $plans) { $groupes += Get-Groupes ($p.fin - $p.debut) }
-  $Avance.Total += $v.images - $Video.images
+  $Avance.Total += $v.images - $Video.rendues
   $Avance.GroupesTotal += $groupes - $Video.groupes
   $Avance.GroupesRestants += $groupes - $Video.groupes
   for ($n = 0; $n -lt $plans.Count; $n++) { Invoke-Plan $Chemins $C $dossier $journal $Environnement $plans[$n] $n $Avance }
@@ -535,7 +535,7 @@ function Invoke-Cinematiques($Chemins, $Demande) {
     $environnement = Get-EnvironnementCarte $p.carte
     $mesure = Read-Json $c.Mesure
     $avance = @{ Fait = [long]0; Total = [long]0; GroupesRestants = 0; GroupesTotal = 0; Secondes = [double](Get-Champ $mesure 'secondes' 0); Groupes = [int](Get-Champ $mesure 'groupes' 0) }
-    foreach ($v in $aFaire) { $avance.Total += $v.images; $avance.GroupesTotal += $v.groupes }
+    foreach ($v in $aFaire) { $avance.Total += $v.rendues; $avance.GroupesTotal += $v.groupes }
     $avance.GroupesRestants = $avance.GroupesTotal
     for ($n = 0; $n -lt $aFaire.Count; $n++) {
       $v = $aFaire[$n]
@@ -553,7 +553,7 @@ function Invoke-Cinematiques($Chemins, $Demande) {
       # Ce qui reste après celle-ci, qu'elle soit finie ou ratée
       $avance.Fait = $avance.Total
       $avance.GroupesRestants = 0
-      foreach ($s in @($aFaire | Select-Object -Skip ($n + 1))) { $avance.Fait -= $s.images; $avance.GroupesRestants += $s.groupes }
+      foreach ($s in @($aFaire | Select-Object -Skip ($n + 1))) { $avance.Fait -= $s.rendues; $avance.GroupesRestants += $s.groupes }
     }
     Write-Avance $avance
   }

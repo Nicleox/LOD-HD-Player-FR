@@ -1,5 +1,5 @@
 ﻿# Ce qui est installé, les réglages et les avertissements. Voir CONTRAT.md.
-$script:GroupesPack4K = @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'sorts', 'boss', 'ecran', 'titre')
+$script:GroupesPack4K = @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'combats', 'sorts', 'boss', 'ecran', 'titre')
 $script:MarqueDisques = 'sces-03044-fr-v1'
 # Le plus long chemin que l'installation écrit sous la racine, avec un peu de marge : hd/<version>.tmp/runtime/assets/... et les images du pack 4K.
 $script:CheminLePlusLong = 110

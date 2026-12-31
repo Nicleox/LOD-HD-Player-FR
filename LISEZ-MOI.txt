@@ -5,6 +5,8 @@ Joue à The Legend of Dragoon en français sur ton PC, avec tes quatre disques
 français. C'est une bêta non officielle : personne n'a encore fini le jeu avec
 cette version. Sauvegarde souvent, dans plusieurs emplacements.
 
+Créé par Nicleox : https://github.com/Nicleox
+
 INSTALLER
 1. Décompresse tout le ZIP. Mets le dossier LOD-FR où tu veux, hors de
    OneDrive. Par exemple dans C:\Jeux.

@@ -2,8 +2,7 @@
 
 Le pack déplié et la liste des modules approuvés (scenery-seed.json, livrée avec LOD HD Player) suffisent : chaque module est retrouvé
 par son empreinte. Les textures de personnages ne sont pas dans cette liste, elles sont retrouvées par leur nom (PERSONNAGES). Seuls les
-fichiers des groupes proposés sont gardés. Les chapitres, l'affichage de combat et le cinéma du pack restent dehors. Aucun fichier du pack
-n'est copié.
+fichiers des groupes proposés sont gardés. Les chapitres et le cinéma du pack restent dehors. Aucun fichier du pack n'est copié.
 
     python catalogue_4k.py <pack déplié> [--approuves scenery-seed.json]
 """
@@ -42,6 +41,7 @@ def groupes(approuves):
         'reperes': ['hd_markers', 'save_point_fx'],
         'personnages': list(PERSONNAGES),
         'menus': ['hd_menus', 'hd_dialogue'],
+        'combats': ['battle_hud_hd', 'battle_text'],
         'sorts': par('box', 'battle_spells'),
         'boss': par('box', 'battle_boss'),
         'ecran': ['screen_fx', 'transition_fx', 'addition_fx'],

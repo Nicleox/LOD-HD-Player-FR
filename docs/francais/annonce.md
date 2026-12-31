@@ -1,5 +1,7 @@
 Première version publique. The Legend of Dragoon se joue en français sur PC, avec tes quatre disques français.
 
+Créée par [Nicleox](https://github.com/Nicleox).
+
 C'est une bêta non officielle. Personne n'a encore fini le jeu avec cette version : sauvegarde souvent, dans plusieurs emplacements.
 
 ## Ce qu'elle apporte
@@ -7,13 +9,15 @@ C'est une bêta non officielle. Personne n'a encore fini le jeu avec cette versi
 - Un launcher : tu choisis tes disques, il télécharge et installe le reste, puis lance le jeu.
 - Les textes de tes disques et des menus en français.
 - Des modèles HD pour les héros, une partie des monstres et des villageois.
-- Le pack 4K de qmqz, si tu le veux : décors, arènes, carte du monde, sorts, menus, textures des personnages d'origine.
+- Le pack 4K de qmqz, si tu le veux : décors, arènes, carte du monde, sorts, menus, affichage des combats, textures des personnages d'origine.
+- Les titres des chapitres en HD.
+- Les cinématiques redessinées en HD sur ton PC, si ta carte graphique le permet, sans l'effet fantôme des disques européens.
 - Des mises à jour depuis le launcher, avec une copie des sauvegardes et un retour possible.
 
 ## Limites
 
 - L'installation et le lancement ont été essayés sur un PC sous Windows 11. 684 cartes sur 684 essayées se chargent avec les décors 4K, sous Linux. Un combat complet et les menus ont été vus en français. Le reste n'a pas été joué.
-- L'affichage de combat garde son aspect d'origine. Les monstres et villageois sans modèle HD gardent leur forme anguleuse.
+- Les monstres et villageois sans modèle HD gardent leur forme anguleuse.
 - Quelques corrections de scripts de Severed Chains ne s'appliquent pas aux disques français.
 - Windows affiche un avertissement, car les fichiers ne sont pas signés.
 - Google Drive refuse parfois le pack 4K quand trop de joueurs le prennent. Le jeu marche sans lui, et le launcher reprend plus tard.

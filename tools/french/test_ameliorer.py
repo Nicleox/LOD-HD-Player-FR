@@ -119,7 +119,7 @@ class Traitement(unittest.TestCase):
     def test_du_decoupage_a_la_video(self):
         self.lancer('plans', self.dossier)
         video = json.loads((self.dossier / 'video.json').read_text())
-        self.assertEqual(video, {'largeur': 320, 'hauteur': 224, 'cadence': '25/2', 'images': 35, 'plans': [{'debut': 0, 'fin': 20}, {'debut': 20, 'fin': 35}]})
+        self.assertEqual(video, {'largeur': 320, 'hauteur': 224, 'cadence': '25/2', 'disque': 35, 'images': 35, 'plans': [{'debut': 0, 'fin': 20}, {'debut': 20, 'fin': 35}]})
 
         self.lancer('plan', self.dossier, 0)
         self.lancer('plan', self.dossier, 1)

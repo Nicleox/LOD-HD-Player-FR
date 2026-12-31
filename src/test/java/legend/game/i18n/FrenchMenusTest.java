@@ -191,6 +191,13 @@ class FrenchMenusTest {
   }
 
   @Test
+  void proposedSaveNameIsShownInFrenchAndKeptInEnglish() {
+    assertEquals("Nouvelle partie 3", ChineseMenus.proposedSaveName("New Campaign 3"));
+    assertEquals("New Campaign 3", ChineseMenus.typedSaveName("Nouvelle partie 3", "New Campaign 3"));
+    assertEquals("Avant le dragon", ChineseMenus.typedSaveName("Avant le dragon", "New Campaign 3"));
+  }
+
+  @Test
   void noTypographicPunctuation() throws IOException {
     for(final String name : List.of("core", "lod", "turnorder", "unpacker")) {
       assertTrue(Files.readString(Path.of("lang/" + name + ".fr.lang")).chars().noneMatch(chr -> "\u2014\u2013\u2019\u00a0\u202f\u2026".indexOf(chr) != -1), name);
