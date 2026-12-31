@@ -6,6 +6,16 @@
 #   Get-Vue           ce qu'il faut afficher : « Element.Propriete » = valeur
 # Demande noyau/Commun.ps1.
 
+# Sans identité à lui, le launcher est rangé avec PowerShell dans la barre des tâches, et en porte l'icône.
+# WPF a déjà l'appel qu'il faut : rien à compiler, aucun fichier temporaire. S'il manque un jour, seule l'icône change.
+function Set-Identite([string]$Id) {
+  try {
+    $appel = [Windows.Window].Assembly.GetType('Standard.NativeMethods', $true).GetMethod('SetCurrentProcessExplicitAppUserModelID', [Reflection.BindingFlags]'Static,Public,NonPublic')
+    [void]$appel.Invoke($null, @($Id))
+    return $true
+  } catch { return $false }
+}
+
 $script:PageProjet = 'https://github.com/Nicleox/LOD-HD-Player-FR'
 $script:Go = [double]1000000000
 # Place demandée : archives téléchargées plus dossiers dépliés, arrondi au-dessus.

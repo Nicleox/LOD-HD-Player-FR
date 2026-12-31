@@ -15,6 +15,8 @@ $argumentsFenetre = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File
 if ($Relais) { [void](Start-Cache $script:C $argumentsFenetre); return }
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
+# Avant toute fenêtre, sinon Windows garde l'icône de PowerShell.
+[void](Set-Identite 'Nicleox.LegendOfDragoonFR')
 
 $script:M = New-Modele
 $script:F = $null            # la fenêtre
