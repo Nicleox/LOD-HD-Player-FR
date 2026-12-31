@@ -284,17 +284,20 @@ function Receive-Fichier($Chemins, $Composant, [string]$Id) {
   $progres = New-Progres $Id $Composant.octets 'octets' $deja
   try {
     $echecs = 0
+    $record = $deja
     while ($deja -lt $Composant.octets) {
       Test-Annulation
-      $avant = $deja
       try {
         $requete = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, [string]$Composant.url)
         if ($deja -gt 0) { $requete.Headers.Range = New-Object Net.Http.Headers.RangeHeaderValue($deja, $null) }
         $reponse = $client.SendAsync($requete, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
         try {
+          if ([int]$reponse.StatusCode -eq 404) { Stop-Tache 'absent' "Le fichier $($Composant.nom) n'est pas sur le serveur." 'Réessaie plus tard.' }
           if (!$reponse.IsSuccessStatusCode) { throw (New-Object IO.IOException("Réponse $([int]$reponse.StatusCode) du serveur")) }
+          # Un quota dépassé ou un Wi-Fi à accepter : écrite dans le fichier, cette page ferait perdre ce qui est déjà reçu.
+          if ($reponse.Content.Headers.ContentType -and $reponse.Content.Headers.ContentType.MediaType -eq 'text/html') { throw (New-Object IO.IOException('Une page web est arrivée à la place du fichier')) }
           # Un serveur qui ignore la reprise renvoie tout depuis le début.
-          if ($deja -gt 0 -and [int]$reponse.StatusCode -ne 206) { $deja = [long]0; $avant = [long]0 }
+          if ($deja -gt 0 -and [int]$reponse.StatusCode -ne 206) { $deja = [long]0 }
           $source = $reponse.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
           $mode = if ($deja -gt 0) { [IO.FileMode]::Append } else { [IO.FileMode]::Create }
           $sortie = New-Object IO.FileStream($partiel, $mode, [IO.FileAccess]::Write, [IO.FileShare]::Read)
@@ -312,12 +315,15 @@ function Receive-Fichier($Chemins, $Composant, [string]$Id) {
               Test-Annulation
             }
           } finally { $sortie.Dispose(); $source.Dispose() }
+          if ($deja -lt $Composant.octets) { throw (New-Object IO.IOException('Le fichier s''arrête trop tôt')) }
         } finally { $reponse.Dispose() }
       } catch {
         $e = $_.Exception
         while ($e.InnerException -and $e -isnot [OperationCanceledException]) { $e = $e.InnerException }
+        if ($e.Data['code']) { throw $e }
         if ($script:FichierSuivi -and [IO.File]::Exists($script:FichierSuivi + '.annuler')) { throw (New-Object System.OperationCanceledException('Annulé.')) }
-        if ($deja -gt $avant) { $echecs = 0 }
+        # Recevoir encore les mêmes premiers octets, ce n'est pas avancer.
+        if ($deja -gt $record) { $echecs = 0; $record = $deja }
         $echecs++
         if ($echecs -ge 6) { Stop-Tache 'telechargement' "Le téléchargement de $($Composant.nom) a échoué : $($e.Message)" 'Vérifie ta connexion, puis recommence. Le téléchargement reprendra où il en était.' }
         Start-Sleep -Milliseconds ([Math]::Min(500 * [Math]::Pow(2, $echecs), 15000))

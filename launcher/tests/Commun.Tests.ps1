@@ -108,6 +108,26 @@ Test 'Téléchargement : une mauvaise empreinte est refusée et effacée' {
   try { Refuse 'empreinte' { Receive-Fichier (Get-Chemins $d) @{ nom = 'x.zip'; url = $s.Url; octets = 5000; sha256 = ('0' * 64) } 'x' } } finally { & $s.Arret }
   Egal 0 @(Get-ChildItem -LiteralPath (Get-Chemins $d).Telechargements).Count
 }
+Test 'Téléchargement : un fichier absent du serveur se dit tout de suite' {
+  param($d)
+  . ([IO.Path]::Combine($PSScriptRoot, 'Aides-Pack.ps1')); $s = Start-ServeurPlages @{}
+  try { Refuse 'absent' { Receive-Fichier (Get-Chemins $d) @{ nom = 'x.zip'; url = "$($s.Base)/x"; octets = 5000; sha256 = ('0' * 64) } 'x' }; Egal 1 $s.Etat.Demandes.Count } finally { Stop-ServeurPlages $s }
+}
+Test 'Téléchargement : une page web à la place du fichier finit par une erreur' {
+  param($d)
+  . ([IO.Path]::Combine($PSScriptRoot, 'Aides-Pack.ps1')); $s = Start-ServeurPlages @{}; $s.Etat.Html = @('/x'); Initialize-Suivi "$d/s.jsonl"
+  # Sans limite, la boucle ne finirait jamais : l'annulation l'arrête.
+  $s.Etat.Annuler = "$d/s.jsonl.annuler"; $s.Etat.AnnulerA = 40; function Start-Sleep { }
+  # Et ce qui était déjà reçu reste.
+  $c = Get-Chemins $d; New-Dossier $c.Telechargements; $partiel = [IO.Path]::Combine($c.Telechargements, ('0' * 64) + '.partiel'); [IO.File]::WriteAllText($partiel, 'debut')
+  try { Refuse 'telechargement' { Receive-Fichier $c @{ nom = 'x.zip'; url = "$($s.Base)/x"; octets = 5000; sha256 = ('0' * 64) } 'x' }; Egal 6 $s.Etat.Demandes.Count; Egal 'debut' ([IO.File]::ReadAllText($partiel)) } finally { Stop-ServeurPlages $s }
+}
+Test 'Téléchargement : un fichier toujours trop court finit par une erreur' {
+  param($d)
+  Initialize-Suivi "$d/s.jsonl"; $tours = @{ N = 0 }; function Start-Sleep { $tours.N++; if ($tours.N -gt 20) { [IO.File]::WriteAllText("$d/s.jsonl.annuler", '') } }
+  $s = Start-Serveur (New-Contenu 500) 0 $false
+  try { Refuse 'telechargement' { Receive-Fichier (Get-Chemins $d) @{ nom = 'x.zip'; url = $s.Url; octets = 5000; sha256 = ('0' * 64) } 'x' }; Egal 6 $s.Etat.Demandes } finally { & $s.Arret }
+}
 Test 'Archive : entrées choisies, et refus de sortir du dossier' {
   param($d)
   $a = [IO.Path]::Combine($d, 'a.zip'); $z = [IO.Compression.ZipFile]::Open($a, 'Create')
