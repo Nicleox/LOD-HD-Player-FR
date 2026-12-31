@@ -113,6 +113,19 @@ Test 'Téléchargement : un fichier absent du serveur se dit tout de suite' {
   . ([IO.Path]::Combine($PSScriptRoot, 'Aides-Pack.ps1')); $s = Start-ServeurPlages @{}
   try { Refuse 'absent' { Receive-Fichier (Get-Chemins $d) @{ nom = 'x.zip'; url = "$($s.Base)/x"; octets = 5000; sha256 = ('0' * 64) } 'x' }; Egal 1 $s.Etat.Demandes.Count } finally { Stop-ServeurPlages $s }
 }
+Test 'Téléchargement : https ne peut pas finir en http' {
+  param($d)
+  $script:Fermees = 0
+  function Repond([string]$Fin) { return New-Object PSObject -Property @{ RequestMessage = @{ RequestUri = [Uri]$Fin } } | Add-Member ScriptMethod Dispose { $script:Fermees++ } -PassThru }
+  Assert-ReponseSure (Repond 'https://ailleurs.exemple/f') 'https://exemple/f'; Assert-ReponseSure (Repond 'http://127.0.0.1:1/f') 'http://127.0.0.1:1/f'; Egal 0 $script:Fermees
+  $texte = ''; try { Assert-ReponseSure (Repond 'http://ailleurs.exemple/f') 'HTTPS://exemple/f' } catch { $texte = $_.Exception.Message }; Vrai ($texte -match 'non protégée') "refus : $texte"; Egal 1 $script:Fermees
+}
+Test 'Téléchargement : une reprise mal placée n''est pas écrite' {
+  param($d)
+  . ([IO.Path]::Combine($PSScriptRoot, 'Aides-Pack.ps1')); $s = Start-ServeurPlages @{ '/x' = (New-Contenu 5000) }; $s.Etat.Decale = 10; function Start-Sleep { }
+  $c = Get-Chemins $d; New-Dossier $c.Telechargements; $partiel = [IO.Path]::Combine($c.Telechargements, ('0' * 64) + '.partiel'); [IO.File]::WriteAllText($partiel, 'debut')
+  try { Refuse 'telechargement' { Receive-Fichier $c @{ nom = 'x.zip'; url = "$($s.Base)/x"; octets = 5000; sha256 = ('0' * 64) } 'x' }; Egal 'debut' ([IO.File]::ReadAllText($partiel)) } finally { Stop-ServeurPlages $s }
+}
 Test 'Téléchargement : une page web à la place du fichier finit par une erreur' {
   param($d)
   . ([IO.Path]::Combine($PSScriptRoot, 'Aides-Pack.ps1')); $s = Start-ServeurPlages @{}; $s.Etat.Html = @('/x'); Initialize-Suivi "$d/s.jsonl"

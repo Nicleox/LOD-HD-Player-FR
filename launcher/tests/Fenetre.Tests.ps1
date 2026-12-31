@@ -361,6 +361,9 @@ Test 'Cinématiques prêtes : en cours, en pause, puis fini' {
   $v = Get-Vue $m; $t = { param($cle) $v[$cle].Replace([char]0xA0, [char]' ') }
   Egal 'Cinématiques HD · Cinématique 2, CD 1' (& $t 'TacheTitre.Text'); Egal (Format-Typo 'vidéo 2 sur 18 · 60 Mo sur 150 Mo · 10,0 Mo/s · encore moins d''une minute pour cette vidéo') $v['TacheDetail.Text']; Egal 'Mettre en pause' $v['BoutonAnnuler.Content']; Egal 'Mets les vidéos en pause pour jouer.' $v['EtatTexte.Text']
   $lignes = Get-LignesVideos $m $e.Valeur; Egal @('En attente · DEMOH', 'En cours · OPENH') @($lignes[0..1] | ForEach-Object { $_.Texte }); Egal 'Visible' $lignes[1].VoirEnCours
+  # Une vidéo finie se voit tout de suite, sans attendre la fin de la tâche.
+  [void](Receive-Evenement $m $e.Valeur (ConvertFrom-Json '{"type":"video","nom":"DEMOH"}')); $w = Get-Vue $m; $lignes = Get-LignesVideos $m $e.Valeur
+  Egal @('Améliorée · DEMOH', 'En cours · OPENH', 'En attente · WAR1H') @($lignes[0..2] | ForEach-Object { $_.Texte }); Egal '1 vidéo améliorée sur 18' $w['CineCompte.Text'].Replace([char]0xA0, [char]' '); Egal 17 (Get-Pretes $m).Restantes; Egal ([double]17 * 150e6) (Get-Pretes $m).Total
   Egal @('annuler') (Types (Invoke-Action $m 'annuler')); Egal @('tache etat') (Types (Finir $m $e '{"type":"annule"}')); Vrai ($m.Avis -like 'En pause*') $m.Avis; $m.Taches.Clear()
   $e = Invoke-Action $m 'cine-telecharger'; Egal @('tache etat') (Types (Finir $m $e '{"type":"fin","ok":true,"resultat":{"faites":["DEMOH","OPENH"],"echecs":[]}}')); Egal '2 cinématiques HD prêtes. À voir dans le jeu.' $m.Avis; Egal $null $m.Dialogue; $m.Taches.Clear()
   # Toutes là : plus de bouton, et toujours aucun refus.
@@ -371,7 +374,7 @@ Test 'Cinématiques prêtes : en cours, en pause, puis fini' {
 Test 'Cinématiques prêtes : ce qui manque est dit une fois, avec les vidéos concernées' {
   $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPretes = (New-PretesFactices) }); $e = Invoke-Action $m 'cine-telecharger'
   [void](Finir $m $e '{"type":"fin","ok":true,"resultat":{"faites":["DEMOH"],"echecs":[{"nom":"TVRH","texte":"Pas le bon disque."},{"nom":"GOAST","texte":"Pas le bon disque."},{"nom":"TREEH","texte":"Pas de place."}]}}')
-  Egal '3 vidéos n''ont pas pu être ajoutées' $m.Dialogue.Titre; Egal @('TVRH, GOAST : Pas le bon disque.', 'TREEH : Pas de place.') @($m.Dialogue.Liste); Egal @('dialogue-fermer') @($m.Dialogue.Boutons | ForEach-Object { $_.Action }); $m.Taches.Clear(); $m.Dialogue = $null
+  Egal '3 vidéos n''ont pas pu être ajoutées' $m.Dialogue.Titre; Egal (@('Cinématiques 5 et 6 : Pas le bon disque.', 'Cinématique 8 : Pas de place.') | ForEach-Object { Format-Typo $_ }) (@($m.Dialogue.Liste) | ForEach-Object { Format-Typo $_ }); Egal @('dialogue-fermer') @($m.Dialogue.Boutons | ForEach-Object { $_.Action }); $m.Taches.Clear(); $m.Dialogue = $null
   $e = Invoke-Action $m 'cine-telecharger'; Egal @('tache etat') (Types (Finir $m $e '{"type":"erreur","code":"cinematiques-absentes","texte":"Les cinématiques prêtes ne sont pas encore disponibles.","aide":"Réessaie plus tard."}')); Egal 'Les cinématiques prêtes ne sont pas encore disponibles.' $m.Dialogue.Texte
 }
 Test 'Contrôle : rien à dire, ou la liste de ce qui a été réparé' {

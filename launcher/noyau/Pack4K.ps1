@@ -36,6 +36,7 @@ function Open-Plage($Source, [long]$Debut, [long]$Longueur) {
   $requete.Headers.Range = New-Object Net.Http.Headers.RangeHeaderValue($Debut, ($Debut + $Longueur - 1))
   $reponse = $Source.Client.SendAsync($requete, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
   $Source.Reponse = $reponse
+  Assert-ReponseSure $reponse $Source.Url
   $code = [int]$reponse.StatusCode
   if ($code -ge 500 -or $code -eq 408) { throw (New-Object IO.IOException("Réponse $code du serveur")) }
   $plage = $reponse.Content.Headers.ContentRange

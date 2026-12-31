@@ -36,6 +36,7 @@ function Read-Distant([string]$Url) {
     $client.Timeout = [TimeSpan]::FromSeconds(15)
     $client.MaxResponseContentBufferSize = 2000000
     $reponse = $client.GetAsync($Url).GetAwaiter().GetResult()
+    Assert-ReponseSure $reponse $Url
     if ([int]$reponse.StatusCode -eq 404) { throw (New-Object IO.FileNotFoundException('Page absente (404).')) }
     [void]$reponse.EnsureSuccessStatusCode()
     return $script:Utf8.GetString($reponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()).TrimStart([char]0xFEFF)

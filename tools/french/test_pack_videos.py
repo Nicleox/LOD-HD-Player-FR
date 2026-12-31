@@ -50,7 +50,7 @@ class Pack(unittest.TestCase):
         self.disques.mkdir()
         for v in LISTE:
             self.ecrire(v['nom'], mp4(v['rendues']))
-            (self.disques / f"{v['nom']}.IKI").write_bytes(v['nom'].encode() * 700000)
+            (self.disques / f"{v['nom']}.IKI").write_bytes(v['nom'].encode() * 705600)
         mots = mock.patch.object(pack_videos, 'MOTS_PRIVES', ('jeanmachin', 'pc-j'))
         mots.start()
         self.addCleanup(mots.stop)
@@ -76,7 +76,7 @@ class Verrou(Pack):
         """Refait ici à la main, sans les fonctions de l'outil."""
         self.fabriquer()
         clair = (self.videos / 'UNH.mp4').read_bytes()
-        cle = hmac.new(b'LOD-FR videos 1|UNH', b'UNH' * 700000, hashlib.sha256).digest()
+        cle = hmac.new(b'LOD-FR videos 1|UNH', b'UNH' * 705600, hashlib.sha256).digest()
         iv = hmac.new(cle, b'iv|' + hashlib.sha256(clair).hexdigest().encode(), hashlib.sha256).digest()[:16]
         verrouille = (self.sortie / 'UNH.lodv').read_bytes()
         self.assertEqual(iv, verrouille[:16])
@@ -153,6 +153,17 @@ class Controles(Pack):
     def test_disque_manquant(self):
         (self.disques / 'DEUXH.IKI').unlink()
         self.refuse('DEUXH.IKI')
+
+    def test_disque_vide_ou_coupe(self):
+        for octets in (b'', bytes(2352 * 3 - 1)):
+            with self.subTest(len(octets)):
+                (self.disques / 'DEUXH.IKI').write_bytes(octets)
+                self.refuse('DEUXH.IKI')
+
+    def test_la_cle_ne_sort_pas_dans_une_erreur(self):
+        with mock.patch.object(pack_videos.subprocess, 'run', return_value=mock.Mock(returncode=1)), self.assertRaises(pack_videos.Refus) as contexte:
+            self.fabriquer()
+        self.assertNotRegex(str(contexte.exception), '[0-9a-f]{16}')
 
     def test_nombre_d_images(self):
         self.cas('71 images au lieu de 72', mp4(71))

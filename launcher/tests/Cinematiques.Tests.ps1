@@ -458,7 +458,7 @@ Test 'Pack de cinématiques : sans le bon disque, un message clair, et les autre
   param($d)
   Avec-PackVideos $d {
     $iki = [IO.Path]::Combine($ch.Fichiers, 'STR', 'UNH.IKI'); [IO.File]::WriteAllText($iki, 'UNI')
-    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal 1 $r.echecs.Count; Egal 'UNH' $r.echecs[0].nom; Vrai ($r.echecs[0].texte -match 'ne s''ouvre pas avec tes disques' -and $r.echecs[0].texte -match 'réinstalle') $r.echecs[0].texte
+    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal 1 $r.echecs.Count; Egal 'UNH' $r.echecs[0].nom; Vrai ($r.echecs[0].texte -match 'ne s''ouvre pas avec tes disques' -and $r.echecs[0].texte -match 'copie de nouveau le CD 1' -and $r.echecs[0].texte -match 'nouveau dossier') $r.echecs[0].texte
     Egal $false ([IO.File]::Exists((Video 'UNH'))); Egal @() @(Restes) 'un fichier inutile ne reste pas'
     Vrai (@(Lire-Suivi $s | Where-Object type -eq 'attention')[0].texte -match '^Cinématique 1, CD 1 : .* Le jeu garde l''originale\.$') 'attention'
     # Absent : inutile de télécharger.
@@ -474,6 +474,19 @@ Test 'Pack de cinématiques : une vidéo qui n''est pas celle annoncée n''entre
     Egal 0 @(Get-ChildItem -LiteralPath $c.Videos -ErrorAction SilentlyContinue).Count; Egal @() @(Restes)
     # Abîmée en route : même refus, et la suivante passe.
     $x = [byte[]]$servis['/UNH.lodv'].Clone(); $x[5000] = $x[5000] -bxor 1; $servis['/UNH.lodv'] = $x; $r = Pris 'UNH'; Vrai ($r.echecs[0].texte -match 'abîmé') $r.echecs[0].texte; Egal @() @(Restes)
+  }
+}
+Test 'Pack de cinématiques : chaque vidéo posée est annoncée, et un nettoyage raté n''est pas un échec' {
+  param($d)
+  Avec-PackVideos $d {
+    # Une coupure de courant pendant le déverrouillage a laissé ceci : enlevé avant de mesurer la place.
+    New-Dossier $ch.Telechargements; $reste = [IO.Path]::Combine($ch.Telechargements, $catalogue.fichiers[0].sha256Video + '.mp4'); [IO.File]::WriteAllText($reste, 'coupée')
+    $vus = New-Object System.Collections.ArrayList; function Assert-Espace([string]$Chemin, [long]$Octets) { [void]$vus.Add([IO.File]::Exists($reste)) }
+    # Un antivirus tient les fichiers à effacer.
+    $script:Retenu = $true; function Invoke-Patient([scriptblock]$Geste) { if ($script:Retenu -and "$Geste" -match 'Delete') { throw (New-Object UnauthorizedAccessException('retenu')) }; & $Geste }
+    [void](Pris 'DEUXH'); Egal @('DEUXH') @(Lire-Suivi $s | Where-Object type -eq 'video' | ForEach-Object nom); Egal @() @(Lire-Suivi $s | Where-Object type -eq 'attention'); Egal 2 @(Restes).Count
+    $script:Retenu = $false; $vus.Clear()
+    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH', 'UNH') $r.faites; Egal $false $vus[0] 'reste enlevé avant la mesure'; Egal @() @(Restes)
   }
 }
 Test 'Pack de cinématiques : pas encore en ligne, ou une seule vidéo absente du serveur' {

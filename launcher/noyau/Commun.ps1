@@ -268,6 +268,11 @@ function New-ClientHttp {
   return $client
 }
 
+# .NET Framework suit une redirection de https vers http : la suite arriverait sans protection.
+function Assert-ReponseSure($Reponse, [string]$Url) {
+  if (([Uri]$Url).Scheme -eq 'https' -and $Reponse.RequestMessage.RequestUri.Scheme -ne 'https') { $Reponse.Dispose(); throw (New-Object IO.IOException('Le serveur renvoie vers une adresse non protégée')) }
+}
+
 # Télécharge un composant {nom, url, octets, sha256} avec reprise, puis contrôle son empreinte. Rend le chemin du fichier prêt.
 function Receive-Fichier($Chemins, $Composant, [string]$Id) {
   New-Dossier $Chemins.Telechargements
@@ -292,12 +297,15 @@ function Receive-Fichier($Chemins, $Composant, [string]$Id) {
         if ($deja -gt 0) { $requete.Headers.Range = New-Object Net.Http.Headers.RangeHeaderValue($deja, $null) }
         $reponse = $client.SendAsync($requete, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
         try {
+          Assert-ReponseSure $reponse $Composant.url
           if ([int]$reponse.StatusCode -eq 404) { Stop-Tache 'absent' "Le fichier $($Composant.nom) n'est pas sur le serveur." 'Réessaie plus tard.' }
           if (!$reponse.IsSuccessStatusCode) { throw (New-Object IO.IOException("Réponse $([int]$reponse.StatusCode) du serveur")) }
           # Un quota dépassé ou un Wi-Fi à accepter : écrite dans le fichier, cette page ferait perdre ce qui est déjà reçu.
           if ($reponse.Content.Headers.ContentType -and $reponse.Content.Headers.ContentType.MediaType -eq 'text/html') { throw (New-Object IO.IOException('Une page web est arrivée à la place du fichier')) }
           # Un serveur qui ignore la reprise renvoie tout depuis le début.
           if ($deja -gt 0 -and [int]$reponse.StatusCode -ne 206) { $deja = [long]0 }
+          $plage = $reponse.Content.Headers.ContentRange
+          if ($deja -gt 0 -and $plage -and $plage.From -ne $deja) { throw (New-Object IO.IOException('Le serveur a repris au mauvais endroit')) }
           $source = $reponse.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
           $mode = if ($deja -gt 0) { [IO.FileMode]::Append } else { [IO.FileMode]::Create }
           $sortie = New-Object IO.FileStream($partiel, $mode, [IO.FileAccess]::Write, [IO.FileShare]::Read)

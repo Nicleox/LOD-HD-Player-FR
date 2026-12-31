@@ -55,6 +55,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `progres` | `id`, `fait`, `total` (octets ou éléments), `unite` (`octets` ou `elements`), `debit` (octets/s), `reste` (secondes ou null) |
 | `info` | `texte` |
 | `attention` | `texte` |
+| `video` | `nom` : cette cinématique vient d'entrer dans le jeu |
 | `fichier-requis` | `id`, `texte`, `url`, `nom`, `octets` : le téléchargement automatique est refusé. La tâche finit ensuite avec le code `fichier-requis` ; la fenêtre ouvre l'adresse, demande le fichier et relance avec son chemin. Pendant `mettre-a-jour` et `verifier`, la tâche peut finir par `fin` : le reste a réussi |
 | `jeu` | `pid` : le jeu est lancé |
 | `fin` | `ok` (bool), `resultat` (objet) |
@@ -97,7 +98,7 @@ Les 18 vidéos déjà améliorées, sans leur son, à télécharger une par une.
 `{"schema":1,"version":"1","publie":false,"page":"https://...","fichiers":[{"nom":"DEMOH","url":"https://.../DEMOH.lodv","octets":...,"sha256":"...","octetsVideo":...,"sha256Video":"...","images":1382}]}`
 
 - `octets` et `sha256` décrivent le fichier `.lodv`, `octetsVideo` et `sha256Video` la vidéo déverrouillée, `images` son nombre d'images (`rendues` dans `liste.json`).
-- `publie:false`, un catalogue absent, abîmé ou inattendu : la fenêtre ne propose rien et l'action refuse. Adresses en `https` seulement, sauf `http://127.0.0.1` pour les essais.
+- `publie:false`, un catalogue absent, abîmé ou inattendu : la fenêtre ne propose rien et l'action refuse. Adresses en `https` seulement, sauf `http://127.0.0.1` pour les essais. Une redirection qui finit en `http` est refusée, ici comme pour tous les téléchargements.
 - Clé : HMAC-SHA256 de tout le fichier `disques/files/STR/NOM.IKI`, avec pour clé HMAC le texte UTF-8 `LOD-FR videos 1|NOM`. 32 octets.
 - `NOM.lodv` : 16 octets de départ (IV), puis la vidéo en AES-256-CBC, PKCS7. Départ : les 16 premiers octets de HMAC-SHA256(clé, `iv|` suivi de `sha256Video`).
 - Deux contrôles : `sha256` à l'arrivée, `sha256Video` après le déverrouillage, dans `telechargements/`. Rien d'autre n'entre dans `etat/videos/`.

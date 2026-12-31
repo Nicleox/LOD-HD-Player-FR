@@ -21,6 +21,8 @@ from construire import MOTS_PRIVES, Refus, exiger
 
 LISTE = Path(__file__).resolve().parents[2] / 'launcher' / 'cinematiques' / 'liste.json'
 BLOC = 1 << 20
+# Un secteur entier de CD : le jeu garde les .IKI ainsi, avec leur son.
+SECTEUR = 2352
 
 CONTENEURS = (b'moov', b'trak', b'mdia', b'minf', b'stbl', b'edts', b'dinf', b'udta', b'ilst')
 # Des nombres, sans texte.
@@ -148,7 +150,9 @@ def verrouiller(nom, video, iki, cible, sha256_video):
     with open(cible, 'wb') as sortie:
         sortie.write(depart)
         sortie.flush()
-        subprocess.run(['openssl', 'enc', '-aes-256-cbc', '-K', cle.hex(), '-iv', depart.hex(), '-in', video], stdin=subprocess.DEVNULL, stdout=sortie, check=True)
+        r = subprocess.run(['openssl', 'enc', '-aes-256-cbc', '-K', cle.hex(), '-iv', depart.hex(), '-in', video], stdin=subprocess.DEVNULL, stdout=sortie, stderr=subprocess.DEVNULL)
+    # Sans check=True : son message montrerait la clé.
+    exiger(r.returncode == 0, f'openssl n\'a pas pu verrouiller {nom}')
 
 
 # ---- Pack ----
@@ -173,6 +177,8 @@ def fabriquer(videos, disques, sortie, base, publie, liste):
         video, iki = videos / f'{v["nom"]}.mp4', disques / f'{v["nom"]}.IKI'
         for f in (video, iki):
             exiger(f.is_file(), f'Il manque {f.name}')
+        # La clé vient de ce fichier : vide ou coupé, la vidéo ne serait pas verrouillée, ou ne s'ouvrirait chez personne.
+        exiger(iki.stat().st_size and iki.stat().st_size % SECTEUR == 0, f'{iki.name} n\'est pas fait de secteurs entiers')
         try:
             lues[v['nom']] = controler(video, v['rendues'])
         except (Refus, struct.error) as e:

@@ -558,6 +558,7 @@ function Invoke-Cinematiques($Chemins, $Demande) {
       try {
         Invoke-Cinematique $Chemins $c $v $environnement $avance
         [void]$faites.Add($v.nom)
+        Write-Suivi 'video' @{ nom = $v.nom }
       } catch [OperationCanceledException] { throw }
       catch {
         # Une vidéo ratée garde l'originale dans le jeu. Les autres continuent.
@@ -604,7 +605,9 @@ function Get-DejaRecu($Chemins, $Fichier) {
   $f = Get-FichiersPack $Chemins $Fichier
   return [Math]::Min([long]$Fichier.octets, [Math]::Max((Get-Longueur $f.Recu), (Get-Longueur $f.Partiel)))
 }
-function Remove-RestesPack($Chemins, $Fichier) { foreach ($f in (Get-FichiersPack $Chemins $Fichier).Values) { if ([IO.File]::Exists($f)) { Invoke-Patient { [IO.File]::Delete($f) } } } }
+# Sans insister : un reste retenu par un antivirus ne gâche pas une vidéo réussie. Il partira au téléchargement suivant.
+function Remove-Reste([string]$Reste) { if ([IO.File]::Exists($Reste)) { try { Invoke-Patient { [IO.File]::Delete($Reste) } } catch { } } }
+function Remove-RestesPack($Chemins, $Fichier) { foreach ($f in (Get-FichiersPack $Chemins $Fichier).Values) { Remove-Reste $f } }
 
 # Ce que la fenêtre peut proposer : les vidéos du pack pas encore dans le jeu, et ce qu'il reste à télécharger pour chacune.
 function Get-VideosPretes($Chemins, $C, $Faites) {
@@ -666,19 +669,21 @@ function Receive-Cinematique($Chemins, $C, $Video, $Fichier) {
   $iki = Join-Sur $Chemins.Fichiers "STR/$($Video.nom).IKI"
   if (![IO.File]::Exists($iki)) { Stop-Tache 'disque-manque' 'la vidéo d''origine manque dans les données de tes disques, et c''est elle qui ouvre la version HD.' 'Va dans Outils et clique sur « Vérifier et réparer », puis recommence.' }
   [void](Join-Sur $C.Videos ($Video.nom + '.mp4'))
+  $clair = (Get-FichiersPack $Chemins $Fichier).Clair
+  # Laissé par une coupure de courant : il prendrait la place d'une vidéo.
+  Remove-Reste $clair
   Assert-Espace $Chemins.Racine ($Fichier.octets - (Get-DejaRecu $Chemins $Fichier) + $Fichier.octetsVideo)
   $recu = Receive-Fichier $Chemins @{ nom = $Fichier.nom + '.lodv'; url = $Fichier.url; octets = [long]$Fichier.octets; sha256 = $Fichier.sha256 } 'cinematiques-telecharger'
   Write-Suivi 'info' @{ texte = 'Déverrouillage avec tes disques.' }
-  $clair = (Get-FichiersPack $Chemins $Fichier).Clair
   try {
     if ((Expand-Video $recu (Get-CleVideo $Video.nom $iki) $clair) -cne $Fichier.sha256Video) {
       # Le fichier reçu est le bon : le reprendre ne changerait rien, et il est gros.
       Remove-RestesPack $Chemins $Fichier
-      Stop-Tache 'verrou' 'cette vidéo ne s''ouvre pas avec tes disques. Ils sont d''une autre édition, ou leur copie est abîmée.' 'Si tu peux, copie de nouveau ce disque, puis réinstalle le jeu.'
+      Stop-Tache 'verrou' 'cette vidéo ne s''ouvre pas avec tes disques. Ils sont d''une autre édition, ou leur copie est abîmée.' "Si tu peux, copie de nouveau le CD $($Video.cd), puis installe le jeu dans un nouveau dossier."
     }
     if (!(Test-VideoEntiere $clair $Video.images)) { Remove-RestesPack $Chemins $Fichier; Stop-Tache 'pack' 'la vidéo reçue n''a pas toutes ses images.' 'Cherche une mise à jour du launcher.' }
     Install-Video $C $Video $clair $Video.images
-  } finally { if ([IO.File]::Exists($clair)) { Invoke-Patient { [IO.File]::Delete($clair) } } }
+  } finally { Remove-Reste $clair }
   Remove-RestesPack $Chemins $Fichier
 }
 
@@ -704,6 +709,7 @@ function Receive-Cinematiques($Chemins, $Demande) {
       if (!$f.Count) { Stop-Tache 'absent' 'elle n''est pas encore prête.' 'Réessaie plus tard.' }
       Receive-Cinematique $Chemins $c $v $f[0]
       [void]$faites.Add($v.nom); $pannes = 0
+      Write-Suivi 'video' @{ nom = $v.nom }
     } catch [OperationCanceledException] { throw }
     catch {
       # Une erreur levée dans une méthode .NET arrive emballée.
