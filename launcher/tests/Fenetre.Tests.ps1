@@ -95,9 +95,9 @@ Test 'Options : la place manquante bloque l''installation' {
 Test 'Options : une réinstallation ne demande que la place de ce qui manque' {
   $rien = @{ present = $false; complet = $false; groupes = @() }
   $m = New-ModeleFactice 'options' (New-EtatFactice @{ installe = $false; disques = $false; placeBase = [long]4500000000; pack4k = $rien }); $m.Disques = New-DisquesFactices 1, 2, 3, 4
-  $m.PlaceLibre = [long]4500000000; $v = Get-Vue $m; Egal $true $v['BoutonInstaller.IsEnabled']; Vrai ($v['PlaceTexte.Text'] -like 'Place nécessaire : 4,5 Go*') $v['PlaceTexte.Text']
+  $m.PlaceLibre = [long]4500000000; $v = Get-Vue $m; Egal $true $v['BoutonInstaller.IsEnabled']; Vrai ($v['PlaceTexte.Text'].Replace([char]0xA0, [char]' ').StartsWith('Place nécessaire : 4,5 Go')) $v['PlaceTexte.Text']
   $m.PlaceLibre = [long]4500000000 - 1; Egal $false (Get-Vue $m)['BoutonInstaller.IsEnabled']
-  $m.Etat.placeBase = [long]4510000000; Vrai ((Get-Vue $m)['PlaceTexte.Text'] -like 'Place nécessaire : 4,6 Go*') 'arrondie au-dessus'
+  $m.Etat.placeBase = [long]4510000000; Vrai ((Get-Vue $m)['PlaceTexte.Text'].Replace([char]0xA0, [char]' ').StartsWith('Place nécessaire : 4,6 Go')) 'arrondie au-dessus'
   # Le pack : 18 Go s'il manque, rien s'il est déjà complet.
   $m.Etat.placeBase = [long]4500000000; $m.Option4K = $true; $m.PlaceLibre = [long]20e9; Egal $false (Get-Vue $m)['BoutonInstaller.IsEnabled']
   $m.Etat.pack4k = [pscustomobject]@{ present = $true; complet = $true; groupes = @('boss') }; Egal $true (Get-Vue $m)['BoutonInstaller.IsEnabled']
