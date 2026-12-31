@@ -558,13 +558,13 @@ function Invoke-Cinematiques($Chemins, $Demande) {
       try {
         Invoke-Cinematique $Chemins $c $v $environnement $avance
         [void]$faites.Add($v.nom)
-        Write-Suivi 'video' @{ nom = $v.nom }
       } catch [OperationCanceledException] { throw }
       catch {
         # Une vidéo ratée garde l'originale dans le jeu. Les autres continuent.
         [void]$echecs.Add([ordered]@{ nom = $v.nom; texte = $_.Exception.Message })
         Write-Suivi 'attention' @{ texte = "$($v.titre) : $($_.Exception.Message) Le jeu garde l'originale." }
       }
+      if ($faites -ccontains $v.nom) { Write-Suivi 'video' @{ nom = $v.nom } }
       # Ce qui reste après celle-ci, qu'elle soit finie ou ratée
       $avance.Fait = $avance.Total
       $avance.GroupesRestants = 0
@@ -709,7 +709,6 @@ function Receive-Cinematiques($Chemins, $Demande) {
       if (!$f.Count) { Stop-Tache 'absent' 'elle n''est pas encore prête.' 'Réessaie plus tard.' }
       Receive-Cinematique $Chemins $c $v $f[0]
       [void]$faites.Add($v.nom); $pannes = 0
-      Write-Suivi 'video' @{ nom = $v.nom }
     } catch [OperationCanceledException] { throw }
     catch {
       # Une erreur levée dans une méthode .NET arrive emballée.
@@ -722,6 +721,7 @@ function Receive-Cinematiques($Chemins, $Demande) {
       [void]$echecs.Add([ordered]@{ nom = $v.nom; texte = $texte })
       Write-Suivi 'attention' @{ texte = "$($v.titre) : $texte Le jeu garde l'originale." }
     }
+    if ($faites -ccontains $v.nom) { Write-Suivi 'video' @{ nom = $v.nom } }
   }
   # Rien sur le serveur : le pack n'est pas en ligne, ce n'est pas une affaire de vidéos.
   if ($absentes -and $absentes -eq $tri.AFaire.Count) { & $pasPret }

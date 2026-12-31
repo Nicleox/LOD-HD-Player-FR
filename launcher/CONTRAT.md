@@ -79,7 +79,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `pack4k-retirer` | rien | même objet que `etat` |
 | `cinematiques-preparer` | rien : installe les outils d'amélioration | `{ok}` |
 | `cinematiques` | `{videos:[noms]}` | `{faites:[...], echecs:[{nom,texte}]}` |
-| `cinematiques-telecharger` | `{videos:[noms]}`, ou rien pour toutes : prend les vidéos déjà faites | le même. Une vidéo déjà dans le jeu n'est ni reprise ni remplacée. Une vidéo ratée n'arrête pas les autres, mais deux pannes de connexion de suite arrêtent la tâche. Pack pas publié ou absent du serveur (404) : `cinematiques-absentes`. Jeu ouvert : `jeu-ouvert` |
+| `cinematiques-telecharger` | `{videos:[noms]}`, ou rien pour toutes : prend les vidéos déjà faites | le même. Une vidéo entière déjà dans le jeu n'est ni reprise ni remplacée. Incomplète ou illisible, elle est gardée sous un autre nom avant d'être remplacée. Une vidéo ratée n'arrête pas les autres, mais deux pannes de connexion de suite arrêtent la tâche. Pack pas publié ou absent du serveur (404) : `cinematiques-absentes`. Jeu ouvert : `jeu-ouvert` |
 
 ## `reglages.json`
 `{"schema":1,"mode":"hd","effetsHD":true,"pack4k":{"actif":true,"groupes":["decors","arenes","monde","terrain","reperes","personnages","menus","combats","sorts","boss","ecran","titre"]},"videosHD":true,"chercherMaj":true}`
@@ -98,7 +98,7 @@ Les 18 vidéos déjà améliorées, sans leur son, à télécharger une par une.
 `{"schema":1,"version":"1","publie":false,"page":"https://...","fichiers":[{"nom":"DEMOH","url":"https://.../DEMOH.lodv","octets":...,"sha256":"...","octetsVideo":...,"sha256Video":"...","images":1382}]}`
 
 - `octets` et `sha256` décrivent le fichier `.lodv`, `octetsVideo` et `sha256Video` la vidéo déverrouillée, `images` son nombre d'images (`rendues` dans `liste.json`).
-- `publie:false`, un catalogue absent, abîmé ou inattendu : la fenêtre ne propose rien et l'action refuse. Adresses en `https` seulement, sauf `http://127.0.0.1` pour les essais. Une redirection qui finit en `http` est refusée, ici comme pour tous les téléchargements.
+- `publie:false`, un catalogue absent, abîmé ou inattendu : la fenêtre ne propose rien et l'action refuse. Adresses en `https` seulement, sauf `http://127.0.0.1` pour les essais. Chaque renvoi du serveur est contrôlé avant d'être suivi : jamais de `https` vers `http`, ici comme pour tous les téléchargements.
 - Clé : HMAC-SHA256 de tout le fichier `disques/files/STR/NOM.IKI`, avec pour clé HMAC le texte UTF-8 `LOD-FR videos 1|NOM`. 32 octets.
 - `NOM.lodv` : 16 octets de départ (IV), puis la vidéo en AES-256-CBC, PKCS7. Départ : les 16 premiers octets de HMAC-SHA256(clé, `iv|` suivi de `sha256Video`).
 - Deux contrôles : `sha256` à l'arrivée, `sha256Video` après le déverrouillage, dans `telechargements/`. Rien d'autre n'entre dans `etat/videos/`.
