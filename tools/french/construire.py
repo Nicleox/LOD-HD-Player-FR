@@ -34,6 +34,7 @@ OBLIGATOIRES = (
 # Tout autre fichier de launcher/ arrête la construction : une nouveauté s'ajoute ici après l'avoir regardée.
 FACULTATIFS = re.compile(r'launcher/(images/[\w-]+\.(png|ico|jpg)|titres/(titres\.json|name[0-7]\.rgba\.gz)|cinematiques/[\w-]+\.(py|json|txt|toml|lock))', re.ASCII)
 ECARTES = 'launcher/tests/'
+PACK = 'launcher/cinematiques/pack.json'
 
 # Ce que le moteur peut contenir en plus des classes : les fichiers de src/main/resources, de ces types.
 RESSOURCES = re.compile(r'[\w./-]+\.(png|json|css|fxml|lang|txt|tsv|csv|diff)', re.ASCII)
@@ -125,6 +126,18 @@ def lire_versions(octets, version):
     return v, archive
 
 
+def controler_pack(octets):
+    """Le pack de cinématiques est à côté de l'archive : le launcher n'en connaît que ces adresses et ces empreintes."""
+    pack = json.loads(octets)
+    for f in pack['fichiers']:
+        url = str(f.get('url', ''))
+        exiger(url.startswith('https://') and not (pack['publie'] and '.invalid/' in url), f'pack.json, {f["nom"]} : url')
+        for champ in ('octets', 'octetsVideo'):
+            exiger(type(f.get(champ)) is int and f[champ] > 0, f'pack.json, {f["nom"]} : {champ}')
+        for champ in ('sha256', 'sha256Video'):
+            exiger(re.fullmatch('[0-9a-f]{64}', str(f.get(champ, ''))), f'pack.json, {f["nom"]} : {champ}')
+
+
 def lire_moteur(depot):
     chemin = depot / MOTEUR
     recette = f'Compile-le : gradlew clean jar -PbuildCommit={git(depot, "rev-parse", "HEAD").decode().strip()}'
@@ -186,6 +199,8 @@ def construire(depot, version, sortie):
         exiger(nom in OBLIGATOIRES or FACULTATIFS.fullmatch(nom), f'Fichier non prévu dans l\'archive : {nom}')
         controler(nom, octets)
     versions, archive = lire_versions(livres['launcher/versions.json'], version)
+    if PACK in livres:
+        controler_pack(livres[PACK])
 
     contenu = {place(n, version): o for n, o in livres.items()}
     contenu[f'moteur/{version}/lod-fr.jar'] = lire_moteur(depot)
