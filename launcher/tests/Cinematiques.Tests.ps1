@@ -483,7 +483,7 @@ Test 'Pack de cinématiques : chaque vidéo posée est annoncée, et un nettoyag
     New-Dossier $ch.Telechargements; $reste = [IO.Path]::Combine($ch.Telechargements, $catalogue.fichiers[0].sha256Video + '.mp4'); [IO.File]::WriteAllText($reste, 'coupée')
     $vus = New-Object System.Collections.ArrayList; function Assert-Espace([string]$Chemin, [long]$Octets) { [void]$vus.Add([IO.File]::Exists($reste)) }
     # Un antivirus tient les fichiers à effacer.
-    $script:Retenu = $true; function Invoke-Patient([scriptblock]$Geste) { if ($script:Retenu -and "$Geste" -match 'Delete') { throw (New-Object UnauthorizedAccessException('retenu')) }; & $Geste }
+    $script:Retenu = $true; $vraie = ${function:Invoke-Patient}; function Invoke-Patient([scriptblock]$Geste) { if ($script:Retenu -and "$Geste" -match 'Delete') { throw (New-Object UnauthorizedAccessException('retenu')) }; & $vraie $Geste }
     [void](Pris 'DEUXH'); Egal @('DEUXH') @(Lire-Suivi $s | Where-Object type -eq 'video' | ForEach-Object nom); Egal @() @(Lire-Suivi $s | Where-Object type -eq 'attention'); Egal 2 @(Restes).Count
     $script:Retenu = $false; $vus.Clear()
     $r = Receive-Cinematiques $ch $null; Egal @('DEUXH', 'UNH') $r.faites; Egal $false $vus[0] 'reste enlevé avant la mesure'; Egal @() @(Restes)
