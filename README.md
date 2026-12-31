@@ -50,15 +50,16 @@ Les cinématiques aussi peuvent être refaites en HD, sur ton PC :
 
 <p align="center">
 <img src="docs/francais/images/jeu-combat.webp" width="49%" alt="Un combat, avec l’ordre des tours et les actions en français">
+<img src="docs/francais/images/jeu-dialogue.webp" width="49%" alt="Un dialogue en français, devant la prison d’Héléna">
 <img src="docs/francais/images/jeu-dragoon.webp" width="49%" alt="Shana en Dragoon, en modèle HD">
 <img src="docs/francais/images/jeu-trone.webp" width="49%" alt="Une salle du trône ouverte sur la mer">
-<img src="docs/francais/images/jeu-sort.webp" width="49%" alt="Un sort : colonne de lumière bleue et anneaux">
 </p>
 
 <details>
 <summary><b>Voir plus d’images</b></summary>
 <br>
 <p align="center">
+<img src="docs/francais/images/jeu-sort.webp" width="49%" alt="Un sort : colonne de lumière bleue et anneaux">
 <img src="docs/francais/images/jeu-racines.webp" width="49%" alt="Un arbre géant et ses racines dans la brume">
 <img src="docs/francais/images/jeu-menu.webp" width="49%" alt="Le menu du jeu en français, sur parchemin">
 </p>
