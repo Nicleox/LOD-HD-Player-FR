@@ -92,6 +92,7 @@
 ## 致谢
 
 - **中文翻译：** 龙骑士传说吧、意志之路
+- **中文版协作：** 混沌騎士霍克（Bilibili）
 - **4K 资源包：** qmqz
 - **游戏引擎：** [Severed Chains](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains)
 - **字体：** 游戏中的汉字使用落霞孤鹜文楷 GB（LXGW WenKai GB）绘制，标题菜单和横幅使用 Noto Serif SC 绘制（均为 SIL OFL 1.1）

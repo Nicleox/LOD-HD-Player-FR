@@ -298,7 +298,22 @@ function Get-DemandeInstallation($M) {
   return @{ disques = [object[]](Get-CheminsDisques $M); pack4k = @{ choisi = $choisi; archive = $(if ($choisi) { $M.Archive } else { $null }); groupes = (Get-TousGroupes) }; raccourci = [bool]$M.Raccourci }
 }
 
-function Get-PlaceDemandee($M) { if ($M.Option4K) { return $script:PlaceBase + $script:Place4K }; return $script:PlaceBase }
+# Le même calcul que l'installation : ce qui est déjà en place ou téléchargé n'est pas compté. Les nombres du README si le noyau ne sait pas.
+function Get-PlaceBaseDemandee($M) {
+  $octets = Get-Champ (Get-Champ $M.Etat 'place') 'base'
+  $total = [long]$(if ($null -eq $octets) { $script:PlaceBase } else { $octets })
+  # Une image dans OneDrive ou derrière un lien est d'abord copiée.
+  if (!(Get-Champ $M.Etat 'disques' $false)) { foreach ($d in @(Get-Champ $M.Disques 'disques' @())) { if (Get-Champ $d 'copie' $false) { $total += [long](Get-Champ $d 'octets' 0) } } }
+  return $total
+}
+function Get-PlaceDemandee($M) {
+  $base = Get-PlaceBaseDemandee $M
+  if (!$M.Option4K) { return $base }
+  $octets = Get-Champ (Get-Champ $M.Etat 'place') 'pack4k'
+  return $base + [long]$(if ($null -eq $octets) { $script:Place4K } else { $octets })
+}
+# Un besoin s'affiche au dixième de Go au-dessus : arrondi en dessous, il semblerait suffire.
+function Format-Besoin([long]$Octets) { return Format-Octets ([Math]::Ceiling($Octets / 1e8) * 1e8) }
 
 # ---- Clics ----
 
@@ -313,7 +328,12 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
       if ($param -eq 'options' -and $null -eq (Get-CheminsDisques $M)) { return }
       if ($M.Page -eq 'installation' -and $travail) { return }
       $M.Page = $param; $M.Volet = $false; $M.Rapport = $false
-      if ($param -eq 'options') { $M.ErreurInstallation = $null; return New-Effet 'place' }
+      if ($param -eq 'options') {
+        # Une installation arrêtée a déjà posé une partie : la place demandée a baissé.
+        $relire = [bool]$M.ErreurInstallation; $M.ErreurInstallation = $null
+        if ($relire) { return @((New-Effet 'place'), (Add-Relecture $M)) }
+        return New-Effet 'place'
+      }
       if ($param -eq 'maj' -and $null -eq $M.Composants -and !(Test-EnCours $M 'chercher-maj')) { return Add-Tache $M 'chercher-maj' }
     }
     'reduire' { return New-Effet 'reduire' }
@@ -350,6 +370,8 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
     'reprendre-installation' {
       if (!$M.Reprise -or $travail) { return }
       $M.DemandeInstallation = $M.Reprise; $M.Option4K = [bool](Get-Champ (Get-Champ $M.Reprise 'pack4k') 'choisi' $false)
+      # Sans les disques, « Changer les choix » ne ferait rien si cette installation s'arrête.
+      $n = 0; $M.Disques = [pscustomobject]@{ disques = @($M.Reprise.disques | ForEach-Object { $n++; [pscustomobject]@{ numero = $n; chemin = [string]$_ } }); manquants = @(); problemes = @() }
       return Start-Installation $M
     }
     'installer' {
@@ -770,10 +792,10 @@ function Get-Vue($M) {
   $v['Option4K.IsChecked'] = [bool]$M.Option4K; $v['OptionRaccourci.IsChecked'] = [bool]$M.Raccourci
   $v['Option4KTexte.Text'] = "Lieux, arènes et carte du monde repeints par qmqz. Facultatif : $(Format-Octets $script:Place4K) à télécharger et à garder sur ton disque."
   $manque = ($null -ne $M.PlaceLibre -and $M.PlaceLibre -lt $besoin)
-  $v['PlaceTexte.Text'] = "Place nécessaire : $(Format-Octets $besoin)" + $(if ($null -ne $M.PlaceLibre) { ". Disponible sur ce disque : $(Format-Octets $M.PlaceLibre)." } else { '.' })
+  $v['PlaceTexte.Text'] = "Place nécessaire : $(Format-Besoin $besoin)" + $(if ($null -ne $M.PlaceLibre) { ". Disponible sur ce disque : $(Format-Octets $M.PlaceLibre)." } else { '.' })
   $v['PlaceBarre.Value'] = [double]$(if (!$M.PlaceLibre) { 0 } elseif ($manque) { [Math]::Floor($M.PlaceLibre * 100 / $besoin) } else { [Math]::Ceiling($besoin * 100 / $M.PlaceLibre) })
   $v['PlaceBarre.Tag'] = $(if ($manque) { 'manque' } else { '' }); $v['PlaceBarre.Visibility'] = Visible ($null -ne $M.PlaceLibre); $v['PlaceManque.Visibility'] = Visible $manque
-  $v['PlaceAlerte.Text'] = $(if ($manque) { "Il manque $(Format-Octets ($besoin - $M.PlaceLibre)). " + $(if ($M.Option4K -and $M.PlaceLibre -ge $script:PlaceBase) { "Sans les décors 4K, $(Format-Octets $script:PlaceBase) suffisent. Tu peux aussi libérer de la place." } else { 'Libère de la place, puis reviens dans cette fenêtre.' }) } else { '' })
+  $v['PlaceAlerte.Text'] = $(if ($manque) { "Il manque $(Format-Octets ($besoin - $M.PlaceLibre)). " + $(if ($M.Option4K -and $M.PlaceLibre -ge (Get-PlaceBaseDemandee $M)) { "Sans les décors 4K, $(Format-Besoin (Get-PlaceBaseDemandee $M)) suffisent. Tu peux aussi libérer de la place." } else { 'Libère de la place, puis reviens dans cette fenêtre.' }) } else { '' })
   $v['BoutonInstaller.IsEnabled'] = [bool](!$manque -and $libre)
 
   # Installation

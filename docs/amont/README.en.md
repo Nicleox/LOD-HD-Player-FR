@@ -92,6 +92,7 @@ Extract the pack **outside** the game folder, then double-click `HD Backgrounds`
 ## Credits
 
 - **Chinese translation:** 龙骑士传说吧 and 意志之路
+- **Chinese-version collaborator:** 混沌騎士霍克 (Bilibili)
 - **4K pack:** qmqz
 - **Game engine:** [Severed Chains](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains)
 - **Font:** the Chinese characters in the game were drawn with LXGW WenKai GB, the title menu and banners with Noto Serif SC (both SIL OFL 1.1)

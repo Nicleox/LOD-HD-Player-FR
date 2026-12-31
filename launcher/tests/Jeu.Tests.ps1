@@ -50,7 +50,8 @@ Test 'Jouer : pas installé, fichiers manquants, refus du moteur, plantage' {
   . $script:SansAutres
   $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   Refuse 'pas-installe' { Start-Jeu (Get-Chemins "$d/rien") $null }
-  Set-Panne $d 'refus'; Refuse 'jeu-refuse' { Start-Jeu $c $null }
+  Set-Panne $d 'refus'; $x = $null; try { Start-Jeu $c $null } catch { $x = $_.Exception }; Egal 'jeu-refuse' $x.Data['code']
+  Vrai ($x.Data['aide'].Contains('Le fichier « x » manque ou a changé.') -and $x.Data['aide'] -cnotmatch 'Missing|release file') $x.Data['aide']
   Set-Panne $d 'plante'; $x = $null; try { Start-Jeu $c $null } catch { $x = $_.Exception }; Egal 'jeu' $x.Data['code']; Vrai ($x.Data['aide'] -cmatch 'Journal : .*jeu-.*\.log') $x.Data['aide']
   [IO.File]::Delete("$($c.Fichiers)/version"); $n = @(Get-Appels).Count; Refuse 'incomplet' { Start-Jeu $c $null }; Egal $n @(Get-Appels).Count
 }
@@ -107,4 +108,15 @@ Test 'Jouer : un journal impossible à écrire (disque plein) ne libère pas le 
   [IO.File]::Delete("$env:FAUX_NOTES.fini"); [IO.File]::Delete("$d/s.jsonl.annuler"); $vrai = ${function:Write-Suivi}
   function Write-Suivi($Type, $Donnees) { if ($Type -ceq 'attention') { throw (New-Object IO.IOException 'plein') }; & $vrai $Type $Donnees }
   Egal 0 (Start-Jeu $c $null).code; Egal $true ([IO.File]::Exists("$env:FAUX_NOTES.fini"))
+}
+Test 'Raison du moteur : en français pour le joueur, jamais en anglais' {
+  $suite = ' Use the repair button of the launcher, which keeps your files, then install again with your four French discs (SCES-03044 to SCES-33044).'
+  Egal 'Il y a 3 fichiers au lieu de 114279.' (Format-RaisonMoteur "java.io.IOException: Expected 114279 extracted files, found 3.$suite")
+  Egal 'Le fichier « OVL/BTTL.OV_ » manque ou a changé.' (Format-RaisonMoteur "OVL/BTTL.OV_ is missing or damaged.$suite")
+  Egal 'Le fichier « XA\LODXA00.XA\12.opus » manque ou a changé.' (Format-RaisonMoteur "java.io.IOException: XA\LODXA00.XA\12.opus is damaged (Truncated Ogg page).$suite")
+  Egal 'Le fichier « a b.dat » manque ou a changé.' (Format-RaisonMoteur 'Missing or changed release file: D:\Mes jeux\LOD-FR\etat\a b.dat')
+  Egal 'Les données des disques viennent d''une autre version.' (Format-RaisonMoteur "The extracted files in C:\x are out of date.$suite")
+  Egal 'Le dossier « isos » n''a rien à faire dans le dossier etat : déplace-le ailleurs.' (Format-RaisonMoteur 'Move the isos directory outside release state')
+  Egal '« mods », dans le dossier etat, est un lien : enlève-le.' (Format-RaisonMoteur 'Remove the linked or special entry from release state: C:\Users\x\LOD-FR\etat\mods')
+  foreach ($r in '', $null, 'java.lang.NullPointerException', 'Release roots overlap: a and b') { Egal 'La raison est dans le journal, en anglais.' (Format-RaisonMoteur $r) }
 }

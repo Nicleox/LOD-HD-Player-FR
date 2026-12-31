@@ -389,11 +389,11 @@ function Invoke-Extraction($Chemins, $Versions, [string[]]$Images) {
     $r = Invoke-Java (Get-CheminJava $Chemins $Versions.java) $neuf $arguments $journal $rappels
     if ($r.code -ne 0 -or !(Test-DonneesDisques @{ Fichiers = $files })) {
       $tout = $r.lignes -join "`n"
-      $texte = 'La lecture des disques a échoué.'
-      if ($tout -cmatch 'OutOfMemoryError|Ran out of memory') { $texte = 'La lecture des disques a échoué : le PC manque de mémoire. Ferme les autres programmes, puis recommence.' }
-      elseif ($tout -cmatch 'not enough space|No space left|Espace insuffisant') { $texte = 'La lecture des disques a échoué : il ne reste plus de place.' }
-      elseif ($tout -cmatch 'not the expected French version') { $texte = "La lecture des disques a échoué : le disque 1 n'est pas l'édition française attendue (SCES-03044)." }
-      Stop-Tache 'extraction' $texte "Détail : $(Get-RaisonMoteur $r.lignes)`nJournal : $journal"
+      $texte = 'La lecture des disques a échoué.'; $aide = "$(Format-RaisonMoteur (Get-RaisonMoteur $r.lignes)) Reprends l'installation. Si ça se répète, une de tes images de disque est peut-être abîmée : copie-la à nouveau."
+      if ($tout -cmatch 'OutOfMemoryError|Ran out of memory') { $texte = 'La lecture des disques a échoué : le PC manque de mémoire. Ferme les autres programmes, puis recommence.'; $aide = '' }
+      elseif ($tout -cmatch 'not enough space|No space left|Espace insuffisant') { $texte = 'La lecture des disques a échoué : il ne reste plus de place.'; $aide = 'Libère de la place, puis reprends l''installation.' }
+      elseif ($tout -cmatch 'not the expected French version') { $texte = "La lecture des disques a échoué : le disque 1 n'est pas l'édition française attendue (SCES-03044)."; $aide = 'Choisis un autre disque 1, puis recommence.' }
+      Stop-Tache 'extraction' $texte "$aide`nJournal : $journal"
     }
     Step-Progres $progres ([Math]::Min((Measure-Extraction $files), $progres.Total)) -Force
     # L'extraction vient d'appliquer les corrections de scripts de cette version.
@@ -489,7 +489,7 @@ function Install-Tout($Chemins, $Demande) {
   if ($pareil) { & $deja }
   else {
     $r = Test-Moteur $Chemins $versions 'hd'
-    if (!$r.ok) { Stop-Tache 'controle' "Le contrôle final a échoué. Le jeu n'est pas prêt." "Lance « Vérifier et réparer ». Détail : $($r.raison)`nJournal : $($r.journal)" }
+    if (!$r.ok) { Stop-Tache 'controle' "Le contrôle final a échoué. Le jeu n'est pas prêt." "$(Format-RaisonMoteur $r.raison) Reprends l'installation. Si ça se répète, signale-le sur la page du projet.`nJournal : $($r.journal)" }
     # Le moteur livré dans l'archive n'a pas encore de liste d'empreintes. Il vient de prouver qu'il marche.
     $moteur = Get-DossierVersion $Chemins 'moteur' $versions.moteur
     if (![IO.File]::Exists([IO.Path]::Combine($moteur, 'empreintes.json'))) { Write-Empreintes $moteur }
@@ -570,7 +570,7 @@ function Test-Installation($Chemins, $Demande) {
     $r = Test-Moteur $Chemins $v 'native'
     # Le reste vient d'être contrôlé : un refus qui parle de disques/ ou de l'extraction vise ces données.
     if (!$r.ok -and ($r.raison -cmatch 'extracted|native-data|French discs' -or $r.raison.Contains($Chemins.Fichiers))) { $abimes = $true }
-    elseif (!$r.ok) { $problemes.Add("Le moteur refuse de démarrer. Détail : $($r.raison) Journal : $($r.journal)") }
+    elseif (!$r.ok) { $problemes.Add("Le moteur refuse de démarrer. $(Format-RaisonMoteur $r.raison) Journal : $($r.journal)") }
   }
   if ($abimes) {
     $problemes.Add("Les données de tes disques sont abîmées ou absentes. Relance l'installation et choisis tes 4 disques : seule cette partie sera refaite.")

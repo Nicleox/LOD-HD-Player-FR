@@ -69,6 +69,7 @@ def dessiner(trace, oeil, lisere):
 if __name__ == '__main__':
     sortie = Path(sys.argv[1])
     grande, petite = dessiner(TETE, OEIL, 18), dessiner(TETE_PETITE, OEIL_PETIT, 44)
+    # La fenêtre du jeu a la même : copie-la dans src/main/resources/french/icon.png.
     grande.resize((64, 64), Image.LANCZOS).save(sortie / 'icone.png', optimize=True)
     images = [(petite if t < 32 else grande).resize((t, t), Image.LANCZOS) for t in (256, 128, 64, 48, 40, 32, 24, 20, 16)]
     images[0].save(sortie / 'icone.ico', sizes=[i.size for i in images], append_images=images[1:])

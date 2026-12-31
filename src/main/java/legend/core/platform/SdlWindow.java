@@ -38,6 +38,7 @@ import static org.lwjgl.sdl.SDLMouse.SDL_SetCursor;
 import static org.lwjgl.sdl.SDLMouse.SDL_SetWindowRelativeMouseMode;
 import static org.lwjgl.sdl.SDLMouse.SDL_ShowCursor;
 import static org.lwjgl.sdl.SDLPixels.SDL_PIXELFORMAT_ARGB8888;
+import static org.lwjgl.sdl.SDLPixels.SDL_PIXELFORMAT_RGBA32;
 import static org.lwjgl.sdl.SDLSurface.SDL_CreateSurfaceFrom;
 import static org.lwjgl.sdl.SDLSurface.SDL_DestroySurface;
 import static org.lwjgl.sdl.SDLVideo.SDL_CreateWindow;
@@ -73,9 +74,12 @@ import static org.lwjgl.sdl.SDLVideo.SDL_WINDOW_HIDDEN;
 import static org.lwjgl.sdl.SDLVideo.SDL_WINDOW_OPENGL;
 import static org.lwjgl.sdl.SDLVideo.SDL_WINDOW_RESIZABLE;
 import static org.lwjgl.stb.STBImage.stbi_failure_reason;
+import static org.lwjgl.stb.STBImage.stbi_image_free;
 import static org.lwjgl.stb.STBImage.stbi_load;
+import static org.lwjgl.stb.STBImage.stbi_load_from_memory;
 import static org.lwjgl.system.MemoryStack.stackPush;
 import static org.lwjgl.system.MemoryUtil.NULL;
+import static org.lwjgl.system.MemoryUtil.memAlloc;
 import static org.lwjgl.system.MemoryUtil.memFree;
 
 public class SdlWindow extends Window {
@@ -435,6 +439,37 @@ public class SdlWindow extends Window {
       }
 
       memFree(data);
+    }
+  }
+
+  @Override
+  public void setWindowIcon(final byte[] png) {
+    final ByteBuffer file = memAlloc(png.length).put(png).flip();
+
+    try(final MemoryStack stack = stackPush()) {
+      final IntBuffer w = stack.mallocInt(1);
+      final IntBuffer h = stack.mallocInt(1);
+      final ByteBuffer data = stbi_load_from_memory(file, w, h, stack.mallocInt(1), 4);
+
+      if(data == null) {
+        LOGGER.warn("Failed to load icon: %s", stbi_failure_reason());
+        return;
+      }
+
+      // stb gives red first in memory
+      final SDL_Surface surface = SDL_CreateSurfaceFrom(w.get(0), h.get(0), SDL_PIXELFORMAT_RGBA32, data, w.get(0) * 4);
+
+      if(surface == null || !SDL_SetWindowIcon(this.window, surface)) {
+        LOGGER.warn("Failed to set window icon: %s", SDL_GetError());
+      }
+
+      if(surface != null) {
+        SDL_DestroySurface(surface);
+      }
+
+      stbi_image_free(data);
+    } finally {
+      memFree(file);
     }
   }
 

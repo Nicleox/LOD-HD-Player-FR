@@ -73,9 +73,18 @@ public final class FrenchMenus {
 
   /** The words of the title screen menu are a picture, laid out like gfx/ui/title_menu.png */
   public static byte[] titleMenu() throws IOException {
-    try(final InputStream stream = FrenchMenus.class.getResourceAsStream(RESOURCES + "title_menu.png")) {
+    return picture("title_menu.png");
+  }
+
+  /** The launcher's icon, so that the game's window doesn't look like another program in the taskbar */
+  public static byte[] windowIcon() throws IOException {
+    return picture("icon.png");
+  }
+
+  private static byte[] picture(final String name) throws IOException {
+    try(final InputStream stream = FrenchMenus.class.getResourceAsStream(RESOURCES + name)) {
       if(stream == null) {
-        throw new FileNotFoundException(RESOURCES + "title_menu.png");
+        throw new FileNotFoundException(RESOURCES + name);
       }
 
       return stream.readAllBytes();
