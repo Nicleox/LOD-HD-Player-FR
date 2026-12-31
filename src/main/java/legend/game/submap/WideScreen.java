@@ -53,9 +53,10 @@ public final class WideScreen {
    */
   static float shift(final float start, final float width, final float camera, final float minCamera, final float maxCamera, final float screenLeft, final float screenRight) {
     if(width <= screenRight - screenLeft) {
-      // What goes past the limits is an earthquake: keep it
-      final float usual = start - camera + Math.clamp(camera, Math.min(minCamera, maxCamera), Math.max(minCamera, maxCamera));
-      return (screenLeft + screenRight - width) / 2.0f - usual;
+      // What goes past the limits may be an earthquake: keep it, as long as the whole background is on the screen
+      final float room = (screenRight - screenLeft - width) / 2.0f;
+      final float past = camera - Math.clamp(camera, Math.min(minCamera, maxCamera), Math.max(minCamera, maxCamera));
+      return screenLeft + room + Math.clamp(past, -room, room) - start;
     }
 
     if(start > screenLeft) {

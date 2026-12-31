@@ -60,6 +60,15 @@ class FrenchWideScreenTest {
   }
 
   @Test
+  void aCameraFarFromItsLimitsNeverCutsABackgroundThatFits() {
+    // Scripts take the camera to -75 where it should stop at -64, and it's not an earthquake: a screen as wide as the background shows all of it
+    final float start = start(512, -75.0f);
+    assertEquals(-72.0f, start + WideScreen.shift(start, 512, -75.0f, -64, 64, -72.0f, 440.0f));
+    // Two units of room on each side: it moves by two, not by eleven
+    assertEquals(-74.0f, start + WideScreen.shift(start, 512, -75.0f, -64, 64, -74.0f, 442.0f));
+  }
+
+  @Test
   void everythingDrawnInAPlaceMovesTogether() throws IOException {
     // The chapter titles and "The End" cover the screen: they stay in the middle
     final Set<String> still = Set.of("WideScreen.java", "ChapterTitleCard.java", "TheEndEffectDatab0.java");
