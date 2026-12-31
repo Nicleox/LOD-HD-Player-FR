@@ -435,7 +435,8 @@ Test 'Pack de cinématiques : coupé puis annulé, il reprend où il en était' 
 Test 'Pack de cinématiques : une annulation pendant le déverrouillage garde le fichier reçu' {
   param($d)
   Avec-PackVideos $d {
-    function Write-Suivi([string]$Type, $Donnees) { if ($Type -eq 'info') { [IO.File]::WriteAllText($s + '.annuler', '') } }
+    # Demandée une fois la clé connue : la vidéo est en train d'être écrite.
+    $vraie = ${function:Get-CleVideo}; function Get-CleVideo($Nom, $Iki) { $x = & $vraie $Nom $Iki; [IO.File]::WriteAllText($s + '.annuler', ''); return , $x }
     $annule = $false; try { [void](Pris 'UNH') } catch [OperationCanceledException] { $annule = $true }; Vrai $annule 'annulation'
     [IO.File]::Delete($s + '.annuler'); Egal @('UNH.lodv') @(Restes); Egal $false ([IO.File]::Exists((Video 'UNH'))); Egal 0 (Get-EtatCinematiques $ch).pretes.videos[0].octets
   }
@@ -490,6 +491,10 @@ Test 'Pack de cinématiques : sans connexion, il s''arrête au lieu d''essayer l
     function Start-Sleep { }
     $trois = Read-Json ([IO.Path]::Combine($c.Scripts, 'liste.json')); $trois += @{ nom = 'TROISH'; titre = 'Cinématique 3, CD 1'; cd = 1; images = 50; rendues = 50; groupes = 2 }; Write-Json ([IO.Path]::Combine($c.Scripts, 'liste.json')) $trois
     $f = $catalogue.fichiers[1].Clone(); $f.nom = 'TROISH'; $catalogue.fichiers += $f; Write-Json $pack $catalogue; [IO.File]::WriteAllText([IO.Path]::Combine($ch.Fichiers, 'STR', 'TROISH.IKI'), 'x')
+    # Une page web à la place de la première et de la troisième : la deuxième arrive, ce n'est donc pas la connexion.
+    $f.url = "$($serveur.Base)/TROISH.lodv"; Write-Json $pack $catalogue; $serveur.Etat.Html = @('/UNH.lodv', '/TROISH.lodv')
+    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal @('UNH', 'TROISH') @($r.echecs | ForEach-Object { $_.nom }); Vrai ($r.echecs[0].texte -match 'page web') $r.echecs[0].texte
+    [IO.File]::Delete((Video 'DEUXH')); [IO.File]::Delete($s)
     Stop-ServeurPlages $serveur; Refuse 'telechargement' { Receive-Cinematiques $ch $null }
     Egal @('Cinématique 1, CD 1', 'Cinématique 2, CD 1') @(Lire-Suivi $s | Where-Object type -eq 'etape' | ForEach-Object titre)
   }
