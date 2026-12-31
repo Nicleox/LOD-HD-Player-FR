@@ -51,6 +51,7 @@ import legend.game.textures.TextureAtlas;
 import legend.game.textures.TexturePacker;
 import legend.game.tmd.TmdObjLoader;
 import legend.game.ui.GameOverlay;
+import legend.game.unpacker.FrenchDiscs;
 import legend.game.unpacker.Unpacker;
 import legend.game.unpacker.UnpackerException;
 import legend.game.unpacker.UnpackerStoppedRuntimeException;
@@ -490,7 +491,7 @@ public final class GameEngine {
       .uvSize(1.0f, 1.0f)
       .build();
 
-    RENDERER.window().setWindowIcon(Path.of("gfx/textures/icon.png"));
+    setWindowIcon();
 
     try {
       VideoPlayer.play(Path.of("gfx/intro.mp4"), GameEngine::renderIntro, () -> {
@@ -514,6 +515,19 @@ public final class GameEngine {
     onShutdown = RENDERER.events().onClose(Unpacker::stop);
 
     engineLoading = false;
+  }
+
+  private static void setWindowIcon() {
+    if(FrenchDiscs.enabled()) {
+      try {
+        RENDERER.window().setWindowIcon(FrenchMenus.windowIcon());
+        return;
+      } catch(final IOException e) {
+        LOGGER.warn("Failed to load window icon", e);
+      }
+    }
+
+    RENDERER.window().setWindowIcon(Path.of("gfx/textures/icon.png"));
   }
 
   private static void skip() {

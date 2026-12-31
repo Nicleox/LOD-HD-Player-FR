@@ -92,6 +92,20 @@ Test 'Options : la place manquante bloque l''installation' {
   $m.PlaceLibre = [long]10e9 - 1; $v = Get-Vue $m; Egal $false $v['BoutonInstaller.IsEnabled']; Egal 'Visible' $v['PlaceManque.Visibility']
   $m.PlaceLibre = [long]24e9; [void](Invoke-Action $m 'option:pack4k'); $v = Get-Vue $m; Egal $false $v['BoutonInstaller.IsEnabled']; Vrai ($v['PlaceAlerte.Text'] -like '*Sans les décors 4K*') $v['PlaceAlerte.Text']
 }
+Test 'Options : une réinstallation ne demande que la place de ce qui manque' {
+  $rien = @{ present = $false; complet = $false; groupes = @() }
+  $m = New-ModeleFactice 'options' (New-EtatFactice @{ installe = $false; disques = $false; placeBase = [long]4500000000; pack4k = $rien }); $m.Disques = New-DisquesFactices 1, 2, 3, 4
+  $m.PlaceLibre = [long]4500000000; $v = Get-Vue $m; Egal $true $v['BoutonInstaller.IsEnabled']; Vrai ($v['PlaceTexte.Text'] -like 'Place nécessaire : 4,5 Go*') $v['PlaceTexte.Text']
+  $m.PlaceLibre = [long]4500000000 - 1; Egal $false (Get-Vue $m)['BoutonInstaller.IsEnabled']
+  $m.Etat.placeBase = [long]4510000000; Vrai ((Get-Vue $m)['PlaceTexte.Text'] -like 'Place nécessaire : 4,6 Go*') 'arrondie au-dessus'
+  # Le pack : 18 Go s'il manque, rien s'il est déjà complet.
+  $m.Etat.placeBase = [long]4500000000; $m.Option4K = $true; $m.PlaceLibre = [long]20e9; Egal $false (Get-Vue $m)['BoutonInstaller.IsEnabled']
+  $m.Etat.pack4k = [pscustomobject]@{ present = $true; complet = $true; groupes = @('boss') }; Egal $true (Get-Vue $m)['BoutonInstaller.IsEnabled']
+  # De retour après un arrêt, l'état est relu : une partie est déjà en place.
+  $m.Page = 'installation'; $m.ErreurInstallation = @{ Annule = $true; Texte = ''; Aide = '' }; Egal @('place', 'tache etat') (Types (Invoke-Action $m 'page:options')); Egal @('place') (Types (Invoke-Action $m 'page:options')); $m.Taches.Clear()
+  # Jamais plus que ce que dit le README.
+  $m.Option4K = $false; $m.Etat.placeBase = [long]12e9; $m.PlaceLibre = [long]10e9; Egal $true (Get-Vue $m)['BoutonInstaller.IsEnabled']
+}
 Test 'Tâche entière, dans un dossier avec espace, accent et apostrophe' {
   param($d)
   $c = New-RacineEssai $d @{

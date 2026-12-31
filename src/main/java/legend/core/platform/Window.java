@@ -42,6 +42,11 @@ public abstract class Window {
   public abstract void usePointerCursor();
   public abstract void setWindowIcon(final Path path);
 
+  /** Sets the icon from the contents of a PNG file; a window that has no icon ignores it */
+  public void setWindowIcon(final byte[] png) {
+
+  }
+
   public abstract void setFpsLimit(final int limit);
   public abstract int getFpsLimit();
 

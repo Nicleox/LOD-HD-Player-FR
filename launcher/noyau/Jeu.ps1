@@ -131,7 +131,7 @@ function Invoke-Java([string]$Java, [string]$Dossier, [string[]]$Arguments, [str
   }
 }
 
-# La raison donnée par le moteur, en anglais, pour le journal et l'aide.
+# La raison donnée par le moteur, en anglais. Pour l'afficher : Format-RaisonMoteur.
 function Get-RaisonMoteur([string[]]$Lignes) {
   foreach ($motif in 'preflight failure: (.+)$', '^Caused by: (.+)$', '^Exception in thread "[^"]*" (.+)$') {
     foreach ($l in $Lignes) { if ($l -cmatch $motif) { return $Matches[1] } }
@@ -143,6 +143,15 @@ function Get-ArgumentsMoteur($Chemins, $Versions, [string]$Mode, [string[]]$Opti
   $runtime = [IO.Path]::Combine((Get-DossierVersion $Chemins 'hd' $Versions.hd), 'runtime')
   return @(Get-OptionsJava '4g') + $Options + @('-cp', (Get-Classpath $Versions.moteur $Versions.hd), 'legend.game.release.ReleaseRuntime',
     (ConvertTo-Base64Utf8 $runtime), (ConvertTo-Base64Utf8 $Chemins.Etat), (ConvertTo-Base64Utf8 $Chemins.Fichiers), $Mode)
+}
+
+# La même en français. Ce qu'on ne sait pas traduire reste dans le journal : un conseil en anglais viserait parfois un bouton absent.
+function Format-RaisonMoteur([string]$Raison) {
+  $r = $Raison -creplace '^([\w.$]+(Exception|Error): )+', ''
+  if ($r -cmatch '^Expected (\d+) extracted files, found (\d+)') { return "Il y a $($Matches[2]) fichiers au lieu de $($Matches[1])." }
+  if ($r -cmatch '^Missing or changed release file: (.+)$' -or $r -cmatch '^(.+?) is (missing or )?damaged\b') { return "Le fichier « $(($Matches[1] -split '[\\/]')[-1]) » manque ou a changé." }
+  if ($r -cmatch '^The extracted files in .+ are out of date') { return "Les données des disques viennent d'une autre version." }
+  return 'La raison est dans le journal, en anglais.'
 }
 
 # Demande au moteur de contrôler ce qu'il lira au lancement, sans ouvrir le jeu.
@@ -167,7 +176,7 @@ function Update-Scripts($Chemins, $Versions) {
   Assert-SansLien $marque
   Invoke-Patient { if ([IO.File]::Exists($marque)) { [IO.File]::Delete($marque) } }
   $r = Invoke-Java (Get-CheminJava $Chemins $Versions.java) $Chemins.Etat $arguments $journal
-  if ($r.code -ne 0) { Stop-Tache 'corrections' "La mise à jour des corrections du jeu a échoué. Le jeu n'a pas été lancé." "Lance « Vérifier et réparer », puis recommence. Détail : $(Get-RaisonMoteur $r.lignes)`nJournal : $journal" }
+  if ($r.code -ne 0) { Stop-Tache 'corrections' "La mise à jour des corrections du jeu a échoué. Le jeu n'a pas été lancé." "Lance « Vérifier et réparer », puis recommence. $(Format-RaisonMoteur (Get-RaisonMoteur $r.lignes))`nJournal : $journal" }
   Write-MarqueScripts $Chemins.Fichiers $Versions
 }
 
@@ -196,7 +205,7 @@ function Start-Jeu($Chemins, $Demande) {
   $rappels.Ligne = { param($ligne) if ($ligne -ceq 'Starting game...') { $rappels.Annulable = $false } }
   $r = Invoke-Java (Get-CheminJava $Chemins $v.java) $Chemins.Etat (Get-ArgumentsMoteur $Chemins $v $moteur $options) $journal $rappels
   if ($r.code -ne 0) {
-    if ($rappels.Annulable) { Stop-Tache 'jeu-refuse' "Le jeu n'a pas démarré : un fichier manque ou a changé." "Lance « Vérifier et réparer ». Détail : $(Get-RaisonMoteur $r.lignes)`nJournal : $journal" }
+    if ($rappels.Annulable) { Stop-Tache 'jeu-refuse' "Le jeu n'a pas démarré : un fichier manque ou a changé." "Lance « Vérifier et réparer ». $(Format-RaisonMoteur (Get-RaisonMoteur $r.lignes))`nJournal : $journal" }
     Stop-Tache 'jeu' "Le jeu s'est arrêté à cause d'une erreur." "Journal : $journal"
   }
   return [ordered]@{ code = 0 }

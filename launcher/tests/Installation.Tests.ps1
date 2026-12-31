@@ -46,7 +46,7 @@ Test 'Installer : lecture des disques en échec, puis reprise à cette étape' {
   $x = $null; try { Install-Tout $c @{ disques = @($r.Images) } } catch { $x = $_.Exception }
   Egal 'extraction' $x.Data['code']; Vrai ($x.Message -cmatch 'édition française') $x.Message; Vrai ($x.Data['aide'] -cmatch 'Journal : .*disques-.*\.log') $x.Data['aide']
   Egal $false ([IO.Directory]::Exists("$($c.Racine)/disques.tmp")); Egal $false ([IO.File]::Exists($c.Installation)); Egal $false (Get-EtatInstallation $c).installe
-  Set-Panne $d 'incomplet'; Refuse 'extraction' { Install-Tout $c @{ disques = @($r.Images) } }; Egal $false ([IO.Directory]::Exists($c.Disques))
+  Set-Panne $d 'incomplet'; $x = $null; try { Install-Tout $c @{ disques = @($r.Images) } } catch { $x = $_.Exception }; Egal 'extraction' $x.Data['code']; Vrai ($x.Data['aide'].Contains('Reprends l''installation')) $x.Data['aide']; Egal $false ([IO.Directory]::Exists($c.Disques))
   # Les archives sont effacées et l'adresse ne répond pas : seule la reprise peut réussir.
   Set-Panne $d ''; Egal $true (Install-Tout $c @{ disques = @($r.Images) }).installe
 }
@@ -136,7 +136,9 @@ Test 'Installer : le contrôle final refusé n''inscrit rien' {
   . $script:SansAutres
   $r = New-FausseRacine $d; New-FauxJava "$d/faux/java.exe"; Set-Panne $d 'refus'; Initialize-Suivi "$d/s.jsonl"
   function Get-CheminJava { return "$d/faux/java.exe" }
-  Refuse 'controle' { Install-Tout $r.C @{ disques = @($r.Images) } }; Egal $false ([IO.File]::Exists($r.C.Installation))
+  $x = $null; try { Install-Tout $r.C @{ disques = @($r.Images) } } catch { $x = $_.Exception }; Egal 'controle' $x.Data['code']
+  # « Vérifier et réparer » n'est pas accessible tant que rien n'est installé.
+  Vrai ($x.Data['aide'].Contains('Reprends l''installation') -and $x.Data['aide'] -cnotmatch 'Vérifier et réparer|Missing') $x.Data['aide']; Egal $false ([IO.File]::Exists($r.C.Installation))
 }
 Test 'Installer : pas assez de place, chemin trop long, lien' {
   param($d)
@@ -156,6 +158,15 @@ Test 'Place : moins ce qui est déjà là, plus le pack choisi' {
   [IO.File]::Delete("$($r.C.Telechargements)/hd.zip"); Egal ([long]$v.hd.octets) ((Get-EspaceNecessaire $r.C $v @{}) - $tout)
   New-Dossier $r.C.Fichiers; [IO.File]::WriteAllText("$($r.C.Fichiers)/version", '5'); [IO.File]::WriteAllText("$($r.C.Fichiers)/disc-region", 'sces-03044-fr-v1')
   Vrai ((Get-EspaceNecessaire $r.C $v @{}) -lt 100000) 'disques déjà lus'
+}
+Test 'Place annoncée par l''état : la même que celle demandée à l''installation' {
+  param($d)
+  . $script:SansAutres
+  $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c
+  Egal (Get-EspaceNecessaire $c $v $null) (Get-EtatInstallation $c).placeBase
+  New-Dossier $c.Fichiers; [IO.File]::WriteAllText("$($c.Fichiers)/version", '5'); [IO.File]::WriteAllText("$($c.Fichiers)/disc-region", 'sces-03044-fr-v1')
+  Egal (Get-EspaceNecessaire $c $v $null) (Get-EtatInstallation $c).placeBase; Vrai ((Get-EtatInstallation $c).placeBase -lt 4500000000) 'disques déjà lus'
+  [IO.File]::Delete($c.Versions); $e = Get-EtatInstallation $c; Egal $null $e.placeBase
 }
 Test 'Installer : le pack 4K reçoit sa demande et règle les groupes' {
   param($d)

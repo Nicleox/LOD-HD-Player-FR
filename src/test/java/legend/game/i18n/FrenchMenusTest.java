@@ -9,6 +9,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.legendofdragoon.modloader.i18n.LangManager;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +26,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -195,6 +199,14 @@ class FrenchMenusTest {
     assertEquals("Nouvelle partie 3", ChineseMenus.proposedSaveName("New Campaign 3"));
     assertEquals("New Campaign 3", ChineseMenus.typedSaveName("Nouvelle partie 3", "New Campaign 3"));
     assertEquals("Avant le dragon", ChineseMenus.typedSaveName("Avant le dragon", "New Campaign 3"));
+  }
+
+  @Test
+  void theWindowHasTheIconOfTheLauncher() throws IOException {
+    assertArrayEquals(Files.readAllBytes(Path.of("launcher/images/icone.png")), FrenchMenus.windowIcon());
+    final BufferedImage icon = ImageIO.read(new ByteArrayInputStream(FrenchMenus.windowIcon()));
+    assertEquals(64, icon.getWidth());
+    assertEquals(64, icon.getHeight());
   }
 
   @Test
