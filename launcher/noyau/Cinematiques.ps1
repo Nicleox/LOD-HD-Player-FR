@@ -706,11 +706,13 @@ function Receive-Cinematiques($Chemins, $Demande) {
       [void]$faites.Add($v.nom); $pannes = 0
     } catch [OperationCanceledException] { throw }
     catch {
-      $code = [string]$_.Exception.Data['code']
+      # Une erreur levée dans une méthode .NET arrive emballée.
+      $e = $_.Exception.GetBaseException()
+      $code = [string]$e.Data['code']
       # Deux de suite : c'est la connexion, inutile d'attendre autant pour chacune des autres.
       if ($code -ceq 'telechargement') { $pannes++; if ($pannes -ge 2) { throw } } else { $pannes = 0 }
       if ($code -ceq 'absent') { $absentes++ }
-      $texte = "$($_.Exception.Message) $($_.Exception.Data['aide'])".Trim()
+      $texte = "$($e.Message) $($e.Data['aide'])".Trim()
       [void]$echecs.Add([ordered]@{ nom = $v.nom; texte = $texte })
       Write-Suivi 'attention' @{ texte = "$($v.titre) : $texte Le jeu garde l'originale." }
     }

@@ -478,7 +478,7 @@ Test 'Pack de cinématiques : une vidéo qui n''est pas celle annoncée n''entre
 Test 'Pack de cinématiques : pas encore en ligne, ou une seule vidéo absente du serveur' {
   param($d)
   Avec-PackVideos $d {
-    $unh = $servis['/UNH.lodv']; $servis.Remove('/UNH.lodv')
+    $servis.Remove('/UNH.lodv')
     $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal 'UNH' $r.echecs[0].nom; Egal @('/UNH.lodv 0--1', '/DEUXH.lodv 0--1') @($serveur.Etat.Demandes) 'une seule demande chacune'
     [IO.File]::Delete((Video 'DEUXH')); $servis.Clear()
     $texte = ''; try { [void](Receive-Cinematiques $ch $null) } catch { Egal 'cinematiques-absentes' $_.Exception.Data['code']; $texte = $_.Exception.Message }; Egal 'Les cinématiques prêtes ne sont pas encore disponibles.' $texte
@@ -504,6 +504,13 @@ Test 'Pack de cinématiques : la place est contrôlée avant, pour une vidéo à
     # Trop juste pour la première : elle est dite, l'autre passe.
     [IO.File]::Delete((Video 'UNH')); [IO.File]::Delete((Video 'DEUXH')); function Assert-Espace([string]$Chemin, [long]$Octets) { if ($Octets -gt 100000) { Stop-Tache 'espace' 'Il manque de la place.' 'Libère de la place.' } }
     $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal 'Il manque de la place. Libère de la place.' $r.echecs[0].texte
+  }
+}
+Test 'Pack de cinématiques : une panne de Windows se dit sans jargon de PowerShell' {
+  param($d)
+  Avec-PackVideos $d {
+    function Install-Video { [IO.File]::Move("$d/absent", "$d/ailleurs") }
+    $r = Pris 'DEUXH'; Egal 'DEUXH' $r.echecs[0].nom; Vrai ($r.echecs[0].texte -and $r.echecs[0].texte -notmatch 'argument\(s\)') $r.echecs[0].texte
   }
 }
 Test 'Pack de cinématiques : refusé pendant que le jeu est ouvert' {
