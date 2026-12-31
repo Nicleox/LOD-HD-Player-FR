@@ -30,7 +30,6 @@ $script:Etincelles = @()
 $script:RetourFocus = $null
 $script:AvisDepuis = $null
 $script:Sortie = $false
-$script:Poignee = [IntPtr]::Zero
 
 function Write-JournalFenetre([string]$Texte) {
   try { New-Dossier $script:C.Journaux; [IO.File]::AppendAllText([IO.Path]::Combine($script:C.Journaux, 'fenetre.log'), "$([DateTime]::Now.ToString('s')) $Texte`r`n", (New-Object Text.UTF8Encoding($false))) } catch { }
@@ -364,11 +363,10 @@ try {
     if (@(Invoke-Action $script:M 'fermer').Count) { $script:Sortie = $true } else { $e.Cancel = $true; [void]$script:F.Dispatcher.BeginInvoke([Action] { Update-Fenetre }) }
   })
   $script:F.Add_SourceInitialized({
-    $script:Poignee = (New-Object Windows.Interop.WindowInteropHelper $script:F).Handle
-    [void](Set-Bouton $script:Poignee $identite "`"$([IO.Path]::Combine($script:C.Racine, 'Legend of Dragoon FR.cmd'))`"" 'Legend of Dragoon FR' "$([IO.Path]::Combine($PSScriptRoot, 'images', 'icone.ico')),0")
+    [void](Set-Bouton $script:F $identite "`"$([IO.Path]::Combine($script:C.Racine, 'Legend of Dragoon FR.cmd'))`"" 'Legend of Dragoon FR' "$([IO.Path]::Combine($PSScriptRoot, 'images', 'icone.ico')),0")
   })
   # Après la question posée plus haut : la fermeture peut avoir été refusée.
-  $script:F.Add_Closing({ param($s, $e) if (!$e.Cancel) { [void](Set-Bouton $script:Poignee) } })
+  $script:F.Add_Closing({ param($s, $e) if (!$e.Cancel) { [void](Set-Bouton $script:F) } })
   $script:F.Add_StateChanged({
     # Agrandie, une fenêtre à cadre maison déborde de l'écran de la largeur du cadre.
     $script:R.Margin = New-Object Windows.Thickness $(if ($script:F.WindowState -eq 'Maximized') { 7 } else { 0 })

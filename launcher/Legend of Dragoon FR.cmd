@@ -9,4 +9,7 @@ echo Decompresse tout le fichier ZIP de LOD-FR dans ce dossier, puis recommence.
 pause
 exit /b 1
 :ouvrir
-start "" /b "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "launcher\Fenetre.ps1" -Relais
+title Legend of Dragoon FR
+echo Ouverture de Legend of Dragoon FR...
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "launcher\Fenetre.ps1" -Relais
+if not "%errorlevel%"=="0" pause

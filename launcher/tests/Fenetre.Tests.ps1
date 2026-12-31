@@ -461,11 +461,10 @@ Test 'Barre des tâches : l''icône du jeu, pas celle de PowerShell' {
   $code = [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'Fenetre.ps1')); $i = $code.IndexOf('Set-Identite '); Vrai ($i -gt $code.IndexOf('Add-Type -AssemblyName PresentationFramework') -and $i -lt $code.IndexOf('function New-Fenetre')) 'trop tard'
 }
 Test 'Clic droit et « Épingler » : le nom du jeu, pas PowerShell' {
-  if ([IO.Path]::DirectorySeparatorChar -eq '/') { Egal $false (Set-Bouton ([IntPtr]::Zero) 'Essai.LodFr' 'a' 'b' 'c') 'sans WPF, le launcher s''ouvre quand même' }
+  if ([IO.Path]::DirectorySeparatorChar -eq '/') { Egal $false (Set-Bouton $null 'Essai.LodFr' 'a' 'b' 'c') 'sans WPF, le launcher s''ouvre quand même' }
   else {
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
-    Egal $false (Set-Bouton ([IntPtr]::Zero) 'Essai.LodFr' 'a' 'b' 'c') 'fenêtre absente'
-    $f = New-Object Windows.Window; $p = (New-Object Windows.Interop.WindowInteropHelper $f).EnsureHandle()
+    $f = New-Object Windows.Window; Egal $false (Set-Bouton $f 'Essai.LodFr' 'a' 'b' 'c') 'fenêtre pas encore créée'; $p = (New-Object Windows.Interop.WindowInteropHelper $f).EnsureHandle()
     # Ce que Windows lira, relu par l'appel que Set-Bouton vient de déclarer.
     $lire = {
       $tout = [Reflection.BindingFlags]'Static,Instance,Public,NonPublic'
@@ -474,8 +473,8 @@ Test 'Clic droit et « Épingler » : le nom du jeu, pas PowerShell' {
       $a = [object[]]@($p, $magasin.GUID, [IntPtr]::Zero); Egal 0 $type.GetMethod('SHGetPropertyStoreForWindow').Invoke($null, $a); $objet = [Runtime.InteropServices.Marshal]::GetObjectForIUnknown($a[2]); [void][Runtime.InteropServices.Marshal]::Release($a[2])
       foreach ($n in 'ID', 'RelaunchCommand', 'RelaunchDisplayNameResource', 'RelaunchIconResource') { $v = [Activator]::CreateInstance($valeurs); [void]$magasin.GetMethod('GetValue').Invoke($objet, [object[]]@($cles.GetField("AppUserModel_$n", $tout).GetValue($null), $v)); [string]$valeurs.GetMethod('GetValue', $tout).Invoke($v, $null) }
     }
-    Egal $true (Set-Bouton $p 'Essai.LodFr' '"C:\L''été\jeu.cmd"' 'Le jeu' 'C:\L''été\i.ico,0'); Egal @('Essai.LodFr', '"C:\L''été\jeu.cmd"', 'Le jeu', 'C:\L''été\i.ico,0') @(& $lire)
-    Egal $true (Set-Bouton $p); Egal @('', '', '', '') @(& $lire) 'retiré avant la fermeture'; $f.Close()
+    Egal $true (Set-Bouton $f 'Essai.LodFr' '"C:\L''été\jeu.cmd"' 'Le jeu' 'C:\L''été\i.ico,0'); Egal @('Essai.LodFr', '"C:\L''été\jeu.cmd"', 'Le jeu', 'C:\L''été\i.ico,0') @(& $lire)
+    Egal $true (Set-Bouton $f); Egal @('', '', '', '') @(& $lire) 'retiré avant la fermeture'; $f.Close()
   }
 }
 Test 'Fichiers livrés : images légères, icône multi-tailles, .cmd en ASCII et CRLF' {
@@ -483,7 +482,8 @@ Test 'Fichiers livrés : images légères, icône multi-tailles, .cmd en ASCII e
   $ico = [IO.File]::ReadAllBytes([IO.Path]::Combine($images, 'icone.ico')); Egal 1 ([BitConverter]::ToUInt16($ico, 2)); $tailles = @(for ($i = 0; $i -lt [BitConverter]::ToUInt16($ico, 4); $i++) { [int]$ico[6 + 16 * $i] }); foreach ($t in 0, 16, 32, 48) { Vrai ($tailles -contains $t) "icône $t" }
   $cmd = [IO.File]::ReadAllBytes([IO.Path]::Combine($dossierLauncher, 'Legend of Dragoon FR.cmd')); Egal 0 @($cmd | Where-Object { $_ -gt 126 }).Count
   $t = [Text.Encoding]::ASCII.GetString($cmd); Egal 0 ([regex]::Matches($t, '(?<!\r)\n').Count); Vrai $t.Contains('cd /d "%~dp0"') 'racine'; $n = $t.IndexOf('ren "launcher.nouveau"'); $p = $t.IndexOf('ren "launcher.precedent"'); Vrai ($n -gt 0 -and $p -gt $n -and $t.IndexOf('goto ouvrir') -gt $p) 'le dossier coupé revient avant l''ouverture'
-  Vrai $t.Contains('start "" /b ') 'une fenêtre à part montrerait l''icône de PowerShell au démarrage'
+  # « start » ouvrirait une fenêtre PowerShell à part, visible dans la barre des tâches. Sans elle, un refus de l'antivirus reste lisible.
+  Vrai ($t -notmatch '(?m)^start ' -and $t -notmatch '-WindowStyle' -and $t -match '-File "launcher\\Fenetre\.ps1" -Relais\r\nif not "%errorlevel%"=="0" pause\r\n') 'ouverture'
   foreach ($f in 'Fenetre.ps1', 'FenetreLogique.ps1', 'tests/Scenes.ps1', 'tests/fausse-tache.ps1', 'tests/Fenetre.Tests.ps1') {
     $o = [IO.File]::ReadAllBytes([IO.Path]::Combine($dossierLauncher, $f)); Egal @(239, 187, 191) @([int]$o[0], [int]$o[1], [int]$o[2]) $f
     $erreurs = $null; [void][Management.Automation.Language.Parser]::ParseFile([IO.Path]::Combine($dossierLauncher, $f), [ref]$null, [ref]$erreurs); Egal 0 $erreurs.Count $f

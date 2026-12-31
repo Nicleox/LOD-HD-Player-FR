@@ -17,16 +17,17 @@ function Set-Identite([string]$Id) {
 }
 # L'identité n'a pas de nom : au clic droit, Windows écrit encore « Windows PowerShell », et « Épingler » garde PowerShell. La fenêtre donne donc son nom, son icône et de quoi la rouvrir.
 # WPF sait remplir ces réponses, pas les ouvrir : un seul appel à déclarer, en mémoire. Sans commande, tout est retiré : Windows le demande avant la fermeture.
-function Set-Bouton([IntPtr]$Fenetre, [string]$Id, [string]$Commande, [string]$Nom, [string]$Icone) {
+function Set-Bouton($Fenetre, [string]$Id, [string]$Commande, [string]$Nom, [string]$Icone) {
   $adresse = [IntPtr]::Zero
   try {
+    $poignee = (New-Object Windows.Interop.WindowInteropHelper $Fenetre).Handle
     $wpf = [Windows.Window].Assembly
     $cles = $wpf.GetType('MS.Internal.AppModel.PKEY', $true); $magasin = $wpf.GetType('MS.Internal.AppModel.IPropertyStore', $true)
     $valeurs = [Windows.DependencyObject].Assembly.GetType('MS.Internal.Interop.PROPVARIANT', $true)
-    $type = [AppDomain]::CurrentDomain.DefineDynamicAssembly((New-Object Reflection.AssemblyName 'LodFrBouton'), 'Run').DefineDynamicModule('LodFrBouton').DefineType('Bouton', 'Public')
+    $type = [Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly((New-Object Reflection.AssemblyName 'LodFrBouton'), 'Run').DefineDynamicModule('LodFrBouton').DefineType('Bouton', 'Public')
     $appel = $type.DefinePInvokeMethod('SHGetPropertyStoreForWindow', 'shell32.dll', 'Public,Static,PinvokeImpl', 'Standard', [int], [Type[]]@([IntPtr], [Guid].MakeByRefType(), [IntPtr].MakeByRefType()), 'Winapi', 'Unicode')
     $appel.SetImplementationFlags('PreserveSig')
-    $a = [object[]]@($Fenetre, $magasin.GUID, $adresse)
+    $a = [object[]]@($poignee, $magasin.GUID, $adresse)
     $code = $type.CreateType().GetMethod('SHGetPropertyStoreForWindow').Invoke($null, $a); $adresse = $a[2]
     if ($code -ne 0) { return $false }
     $objet = [Runtime.InteropServices.Marshal]::GetObjectForIUnknown($adresse)
