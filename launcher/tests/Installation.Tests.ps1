@@ -246,6 +246,17 @@ Test 'Installer : un fichier du joueur dans disques/ arrête tout, sans rien eff
   # Réparer efface aussi disques/.
   [IO.File]::WriteAllText("$($c.Disques)/CD1.bin", 'à moi'); Set-Panne $d 'disques'
   Refuse 'fichiers-a-toi' { Test-Installation $c @{ reparer = $true } }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Disques)/CD1.bin")); Egal $true (Test-DonneesDisques $c)
+  [IO.File]::Delete("$($c.Disques)/CD1.bin")
+  # Plus bas, son fichier ne se voit qu'au nombre : il y en a un de trop.
+  $prevu = $script:NombreFichiersDisques
+  try {
+    $script:NombreFichiersDisques = @([IO.Directory]::GetFiles("$($c.Fichiers)/SECT")).Count + 1
+    Start-Sleep -Milliseconds 50; [IO.File]::WriteAllText("$($c.Fichiers)/SECT/ma video.IKI", 'à moi')
+    $e = $null; try { [void](Test-Installation $c @{ reparer = $true }) } catch { $e = $_.Exception }
+    Vrai ($e -and $e.Data['code'] -ceq 'fichiers-a-toi' -and $e.Message.Contains('SECT/ma video.IKI')) "$e"; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Fichiers)/SECT/ma video.IKI")); Egal $true (Test-DonneesDisques $c)
+    [IO.File]::Delete("$($c.Fichiers)/SECT/ma video.IKI")
+    [void](Test-Installation $c @{ reparer = $true }); Egal $false ([IO.Directory]::Exists($c.Disques))
+  } finally { $script:NombreFichiersDisques = $prevu }
 }
 Test 'Composants : ce que le joueur a mis dans une version à remplacer reste' {
   param($d)

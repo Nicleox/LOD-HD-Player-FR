@@ -129,6 +129,19 @@ $script:DonneesDisques = 'characters', 'disc-region', 'encounters', 'engine', 'f
 # Ces fichiers prouvent qu'un dossier est à nous : ils partent en dernier, pour qu'une coupure pendant l'effacement se rattrape.
 $script:Preuves = '.setup-extraction-v1', 'distribution-index.json', 'empreintes.json', 'pose.json'
 
+# Plus bas que le premier niveau, on ne connaît pas les noms, mais on connaît le nombre. S'il y en a trop, rend les derniers arrivés.
+# Compte comme le moteur (FrenchNativeData.verify).
+function Find-DeTrop([string]$Files) {
+  if (!$script:NombreFichiersDisques) { return }
+  $liste = New-Object 'System.Collections.Generic.List[IO.FileInfo]'
+  foreach ($e in (New-Object IO.DirectoryInfo($Files)).GetFileSystemInfos()) {
+    if ('patches', 'tmp' -contains $e.Name) { continue }
+    foreach ($f in $(if ($e -is [IO.DirectoryInfo]) { $e.GetFiles('*', [IO.SearchOption]::AllDirectories) } else { $e })) { if ('version', '.gitignore', 'desktop.ini', 'Thumbs.db' -notcontains $f.Name) { $liste.Add($f) } }
+  }
+  $trop = $liste.Count - $script:NombreFichiersDisques
+  if ($trop -gt 0) { $liste | Sort-Object CreationTimeUtc -Descending | Select-Object -First $trop | ForEach-Object { $_.FullName.Substring($Files.Length + 1).Replace('\', '/') } }
+}
+
 # Rend ce qui ne vient pas du launcher dans un dossier de la racine qu'il efface.
 function Find-Etrangers([string]$Racine, [string]$Relatif) {
   $dossier = Join-Sur $Racine $Relatif
@@ -139,7 +152,11 @@ function Find-Etrangers([string]$Racine, [string]$Relatif) {
     '^disques$' {
       $noms | Where-Object { $_ -ne 'files' }
       $files = [IO.Path]::Combine($dossier, 'files')
-      if ([IO.Directory]::Exists($files)) { [IO.Directory]::GetFileSystemEntries($files) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $script:DonneesDisques -notcontains $_ } | ForEach-Object { 'files/' + $_ } }
+      if ([IO.Directory]::Exists($files)) {
+        $autres = @([IO.Directory]::GetFileSystemEntries($files) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $script:DonneesDisques -notcontains $_ })
+        if (!$autres.Count) { $autres = @(Find-DeTrop $files) }
+        $autres | ForEach-Object { 'files/' + $_ }
+      }
     }
     # Le moteur y pose aussi ses propres fichiers de travail, d'où la preuve plutôt qu'une liste.
     '^disques\.tmp$' { if ($noms -ccontains '.setup-extraction-v1') { $noms | Where-Object { $_ -match $script:ImageOuArchive } } else { $noms } }
@@ -150,8 +167,8 @@ function Find-Etrangers([string]$Racine, [string]$Relatif) {
       if (!$livres.Count) { $noms | Where-Object { [IO.Directory]::Exists([IO.Path]::Combine($dossier, $_)) -and $script:DossiersLauncher -cnotcontains $_ } }
       foreach ($f in [IO.Directory]::GetFiles($dossier, '*', [IO.SearchOption]::AllDirectories)) {
         $f = $f.Substring($dossier.Length + 1).Replace('\', '/')
-        # Python range parfois une copie compilée à côté de nos scripts.
-        if ('desktop.ini', 'Thumbs.db' -contains [IO.Path]::GetFileName($f) -or $f -cmatch '^cinematiques/__pycache__/[^/]+\.pyc$') { continue }
+        # Python range parfois une copie compilée à côté de nos scripts, et une coupure laisse parfois le fichier provisoire de Write-Atomique.
+        if ('desktop.ini', 'Thumbs.db' -contains [IO.Path]::GetFileName($f) -or $f -cmatch '^cinematiques/__pycache__/[^/]+\.pyc$|\.[0-9a-f]{32}\.tmp$') { continue }
         if ($(if ($livres.Count) { $livres -notcontains $f } else { $script:TypesLauncher -notcontains [IO.Path]::GetExtension($f) })) { $f }
       }
     }

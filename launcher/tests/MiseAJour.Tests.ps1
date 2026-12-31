@@ -393,6 +393,13 @@ Test 'Revenir : une note ou une photo rangée dans le launcher reste, le cache d
     [void](Restore-Precedent $c); Controle-Ensemble $c '1.0' 'h1'
   }
 }
+Test 'Mettre à jour : un fichier à nous, resté d''une écriture coupée, ne bloque pas la suite' {
+  param($d)
+  Avec-Monde $d { param($m, $c)
+    $x = Join-Sur $c.Racine 'launcher.tmp'; Copy-Dossier $c.Launcher $x; [IO.File]::WriteAllText((Join-Sur $x "versions.json.$([Guid]::NewGuid().ToString('N')).tmp"), '{')
+    [void](Update-Composants $c $tout); Controle-Ensemble $c '2.0' 'h2'
+  }
+}
 Test 'Sauvegardes : ce que le joueur ajoute dans ce dossier reste' {
   param($d)
   Avec-Monde $d { param($m, $c)
