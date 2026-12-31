@@ -322,6 +322,61 @@ Test 'Cinématiques : préparer, améliorer ce qui est coché, mettre en pause' 
   Egal @('tache etat') (Types (Finir $m $e '{"type":"annule"}')); Egal $null $m.Dialogue; Egal @('TVRH', 'ROZEH') (Get-VideosChoisies $m)
   $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'Pas de carte.' } }); Egal @() (Types (Invoke-Action $m 'cine-demarrer')); Egal 'Pas de carte.' (Get-Vue $m)['CineCondition.Text']
 }
+Test 'Cinématiques prêtes : pas publiées, la page ne change pas' {
+  foreach ($e in (New-EtatFactice), (& { $x = New-EtatFactice; $x.PSObject.Properties.Remove('videosPretes'); $x })) {
+    $m = New-ModeleFactice 'cine' $e; $v = Get-Vue $m
+    Egal 'Collapsed' $v['CartePretes.Visibility']; Egal 'Visible' $v['CarteCine.Visibility']; Egal 'Visible' $v['BoutonCine.Visibility']; Egal 'Collapsed' $v['BoutonCineSecond.Visibility']; Egal 'Visible' $v['CineEssai.Visibility']
+    Vrai $v['CineIntro.Text'].StartsWith('Ta carte graphique redessine les vidéos du jeu') $v['CineIntro.Text']; Egal 'Voir les vidéos' $v['BoutonVoirVideos.Content']; Egal @() (Types (Invoke-Action $m 'cine-telecharger'))
+  }
+  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'Pas de carte.' }; videos = @() }); $v = Get-Vue $m
+  Egal 'Pas de carte.' $v['CineCondition.Text']; Egal 'Visible' $v['CineNon.Visibility']; Egal 'Collapsed' $v['BoutonCineTout.Visibility']; Egal (Format-Typo 'Aucune vidéo prête pour l''instant.') $v['ReglageVideosTexte.Text']
+}
+Test 'Cinématiques prêtes : sans publication ou sans rien d''utile à prendre, rien n''est promis' {
+  # Pas publié, toutes déjà faites : la page d'avant. Puis un pack qui n'a pas ce qui manque : seule la carte graphique peut le faire.
+  foreach ($x in @{ videos = @(Get-NomsVideos); videosPretes = @{ disponible = $false; octets = 0; videos = @() } }, @{ videos = @('DEMOH'); videosPretes = @{ disponible = $true; octets = 0; videos = @() } }) {
+    $v = Get-Vue (New-ModeleFactice 'cine' (New-EtatFactice $x)); Egal 'Collapsed' $v['CartePretes.Visibility']; Egal 'Visible' $v['CarteCine.Visibility']; Egal 'Visible' $v['BoutonCine.Visibility']; Egal 'Voir les vidéos' $v['BoutonVoirVideos.Content']
+  }
+}
+Test 'Cinématiques prêtes : sans carte graphique, le téléchargement à la place du refus' {
+  $sans = @{ videosPossibles = @{ ok = $false; raison = 'Il faut une carte graphique NVIDIA.' }; videos = @(); videosPretes = (New-PretesFactices) }
+  $m = New-ModeleFactice 'cine' (New-EtatFactice $sans); $v = Get-Vue $m; $n = [string][char]0xA0
+  Egal 'Visible' $v['CartePretes.Visibility']; Egal 'Collapsed' $v['CarteCine.Visibility'] 'aucun refus'; Egal 'Collapsed' $v['CineEssai.Visibility']; Egal 'Visible' $v['BoutonPretes.Visibility']; Egal $true $v['BoutonPretes.IsEnabled']
+  Egal "Télécharger les cinématiques HD (2,7${n}Go)" $v['BoutonPretes.Content']; Vrai $v['PretesTexte.Text'].StartsWith("2,7${n}Go") $v['PretesTexte.Text']
+  Egal 'Pas encore téléchargées.' $v['ReglageVideosTexte.Text']; Egal 'Les télécharger' $v['BoutonVoirVideos.Content']; Egal $false $v['ReglageVideos.IsEnabled']; Egal 'Visible' $v['BoutonCineTout.Visibility']
+  # Les cases disent quoi prendre.
+  [void](Invoke-Action $m 'cine-tout'); $v = Get-Vue $m; Egal 'Coche au moins une vidéo' $v['BoutonPretes.Content']; Egal $false $v['BoutonPretes.IsEnabled']; Egal @() (Types (Invoke-Action $m 'cine-telecharger'))
+  [void](Invoke-Action $m 'video:DRAGON2'); [void](Invoke-Action $m 'video:DEMO2'); Egal "Télécharger 2${n}vidéos (300${n}Mo)" (Get-Vue $m)['BoutonPretes.Content']
+  Egal 'Choisir la cinématique 4 du CD 1' (Get-LignesVideos $m $null)[3].NomComplet
+  $e = Invoke-Action $m 'cine-telecharger'; Egal @('tache cinematiques-telecharger') (Types $e); Egal @('DEMO2', 'DRAGON2') $e.Valeur.Demande.videos
+  Egal @() (Types (Invoke-Action $m 'cine-telecharger')) 'une seule à la fois'
+}
+Test 'Cinématiques prêtes : la carte graphique reste un second choix, seulement si elle convient' {
+  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPretes = (New-PretesFactices 'DEMOH', 'OPENH', 'WAR1H') }); $v = Get-Vue $m
+  Egal 'Visible' $v['CartePretes.Visibility']; Egal 'Visible' $v['CarteCine.Visibility']; Egal 'Collapsed' $v['BoutonCine.Visibility']; Egal 'Visible' $v['BoutonCineSecond.Visibility']; Egal 'Les faire avec ma carte graphique' $v['BoutonCineSecond.Content']; Egal $true $v['BoutonCineSecond.IsEnabled']; Egal 'Compléter' $v['BoutonVoirVideos.Content']
+  Egal @('tache cinematiques-preparer') (Types (Invoke-Action $m 'cine-demarrer')); $v = Get-Vue $m; foreach ($b in 'BoutonPretes', 'BoutonCine', 'BoutonCineSecond') { Egal 'Collapsed' $v["$b.Visibility"] $b }
+}
+Test 'Cinématiques prêtes : en cours, en pause, puis fini' {
+  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'x' }; videos = @(); videosPretes = (New-PretesFactices) }); $e = Invoke-Action $m 'cine-telecharger'; Egal 18 $e.Valeur.Demande.videos.Count
+  foreach ($l in '{"type":"etape","id":"cinematiques-telecharger","titre":"Cinématique 2, CD 1","n":2,"sur":18}', '{"type":"progres","id":"cinematiques-telecharger","fait":60000000,"total":150000000,"unite":"octets","debit":10000000,"reste":9}') { [void](Receive-Evenement $m $e.Valeur (ConvertFrom-Json $l)) }
+  $v = Get-Vue $m; $t = { param($cle) $v[$cle].Replace([char]0xA0, [char]' ') }
+  Egal 'Cinématiques HD · Cinématique 2, CD 1' (& $t 'TacheTitre.Text'); Egal (Format-Typo 'vidéo 2 sur 18 · 60 Mo sur 150 Mo · 10,0 Mo/s · encore moins d''une minute pour cette vidéo') $v['TacheDetail.Text']; Egal 'Mettre en pause' $v['BoutonAnnuler.Content']; Egal 'Mets les vidéos en pause pour jouer.' $v['EtatTexte.Text']
+  $lignes = Get-LignesVideos $m $e.Valeur; Egal @('En attente · DEMOH', 'En cours · OPENH') @($lignes[0..1] | ForEach-Object { $_.Texte }); Egal 'Visible' $lignes[1].VoirEnCours
+  # Une vidéo finie se voit tout de suite, sans attendre la fin de la tâche.
+  [void](Receive-Evenement $m $e.Valeur (ConvertFrom-Json '{"type":"video","nom":"DEMOH"}')); $w = Get-Vue $m; $lignes = Get-LignesVideos $m $e.Valeur
+  Egal @('Améliorée · DEMOH', 'En cours · OPENH', 'En attente · WAR1H') @($lignes[0..2] | ForEach-Object { $_.Texte }); Egal '1 vidéo améliorée sur 18' $w['CineCompte.Text'].Replace([char]0xA0, [char]' '); Egal 17 (Get-Pretes $m).Restantes; Egal ([double]17 * 150e6) (Get-Pretes $m).Total
+  Egal @('annuler') (Types (Invoke-Action $m 'annuler')); Egal @('tache etat') (Types (Finir $m $e '{"type":"annule"}')); Vrai ($m.Avis -like 'En pause*') $m.Avis; $m.Taches.Clear()
+  $e = Invoke-Action $m 'cine-telecharger'; Egal @('tache etat') (Types (Finir $m $e '{"type":"fin","ok":true,"resultat":{"faites":["DEMOH","OPENH"],"echecs":[]}}')); Egal '2 cinématiques HD prêtes. À voir dans le jeu.' $m.Avis; Egal $null $m.Dialogue; $m.Taches.Clear()
+  # Toutes là : plus de bouton, et toujours aucun refus.
+  Set-Etat $m (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'x' }; videos = @(Get-NomsVideos); videosPretes = (New-PretesFactices (Get-NomsVideos)) }); $v = Get-Vue $m
+  Egal 'Tes cinématiques HD sont prêtes' $v['PretesTitre.Text']; Egal 'Visible' $v['PretesOui.Visibility']; Egal 'Collapsed' $v['BoutonPretes.Visibility']; Egal 'Collapsed' $v['CarteCine.Visibility']; Egal 'Voir les vidéos' $v['BoutonVoirVideos.Content']; Vrai ($v['PretesTexte.Text'] -like 'Le jeu les montre*') $v['PretesTexte.Text']
+  $m.Reglages.videosHD = $false; Vrai ((Get-Vue $m)['PretesTexte.Text'] -like (Format-Typo '*coupées sur l''accueil*')) 'réglage coupé'
+}
+Test 'Cinématiques prêtes : ce qui manque est dit une fois, avec les vidéos concernées' {
+  $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPretes = (New-PretesFactices) }); $e = Invoke-Action $m 'cine-telecharger'
+  [void](Finir $m $e '{"type":"fin","ok":true,"resultat":{"faites":["DEMOH"],"echecs":[{"nom":"TVRH","texte":"Pas le bon disque."},{"nom":"GOAST","texte":"Pas le bon disque."},{"nom":"TREEH","texte":"Pas de place."}]}}')
+  Egal '3 vidéos n''ont pas pu être ajoutées' $m.Dialogue.Titre; Egal (@('Cinématiques 5 et 6 : Pas le bon disque.', 'Cinématique 8 : Pas de place.') | ForEach-Object { Format-Typo $_ }) (@($m.Dialogue.Liste) | ForEach-Object { Format-Typo $_ }); Egal @('dialogue-fermer') @($m.Dialogue.Boutons | ForEach-Object { $_.Action }); $m.Taches.Clear(); $m.Dialogue = $null
+  $e = Invoke-Action $m 'cine-telecharger'; Egal @('tache etat') (Types (Finir $m $e '{"type":"erreur","code":"cinematiques-absentes","texte":"Les cinématiques prêtes ne sont pas encore disponibles.","aide":"Réessaie plus tard."}')); Egal 'Les cinématiques prêtes ne sont pas encore disponibles.' $m.Dialogue.Texte
+}
 Test 'Contrôle : rien à dire, ou la liste de ce qui a été réparé' {
   $m = New-ModeleFactice 'outils'; [void](Finir $m (Invoke-Action $m 'verifier') '{"type":"fin","ok":true,"resultat":{"problemes":[],"repares":[]}}'); Egal $null $m.Dialogue; Vrai $m.Avis 'avis'
   $m = New-ModeleFactice 'outils'; [void](Finir $m (Invoke-Action $m 'verifier') '{"type":"fin","ok":true,"resultat":{"problemes":["a"],"repares":["b"]}}'); Egal '1 réparation faite' $m.Dialogue.Titre
@@ -460,11 +515,30 @@ Test 'Barre des tâches : l''icône du jeu, pas celle de PowerShell' {
   # Windows ne la prend en compte que si elle est donnée avant la première fenêtre.
   $code = [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'Fenetre.ps1')); $i = $code.IndexOf('Set-Identite '); Vrai ($i -gt $code.IndexOf('Add-Type -AssemblyName PresentationFramework') -and $i -lt $code.IndexOf('function New-Fenetre')) 'trop tard'
 }
+Test 'Clic droit et « Épingler » : le nom du jeu, pas PowerShell' {
+  if ([IO.Path]::DirectorySeparatorChar -eq '/') { Egal $false (Set-Bouton $null 'Essai.LodFr' 'a' 'b' 'c') 'sans WPF, le launcher s''ouvre quand même' }
+  else {
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+    $f = New-Object Windows.Window; Egal $false (Set-Bouton $f 'Essai.LodFr' 'a' 'b' 'c') 'fenêtre pas encore créée'; $p = (New-Object Windows.Interop.WindowInteropHelper $f).EnsureHandle()
+    # Ce que Windows lira, relu par l'appel que Set-Bouton vient de déclarer.
+    $lire = {
+      $tout = [Reflection.BindingFlags]'Static,Instance,Public,NonPublic'
+      $magasin = [Windows.Window].Assembly.GetType('MS.Internal.AppModel.IPropertyStore'); $cles = [Windows.Window].Assembly.GetType('MS.Internal.AppModel.PKEY'); $valeurs = [Windows.DependencyObject].Assembly.GetType('MS.Internal.Interop.PROPVARIANT')
+      $type = @([AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq 'LodFrBouton' })[-1].GetType('Bouton')
+      $a = [object[]]@($p, $magasin.GUID, [IntPtr]::Zero); Egal 0 $type.GetMethod('SHGetPropertyStoreForWindow').Invoke($null, $a); $objet = [Runtime.InteropServices.Marshal]::GetObjectForIUnknown($a[2]); [void][Runtime.InteropServices.Marshal]::Release($a[2])
+      foreach ($n in 'ID', 'RelaunchCommand', 'RelaunchDisplayNameResource', 'RelaunchIconResource') { $v = [Activator]::CreateInstance($valeurs); [void]$magasin.GetMethod('GetValue').Invoke($objet, [object[]]@($cles.GetField("AppUserModel_$n", $tout).GetValue($null), $v)); [string]$valeurs.GetMethod('GetValue', $tout).Invoke($v, $null) }
+    }
+    Egal $true (Set-Bouton $f 'Essai.LodFr' '"C:\L''été\jeu.cmd"' 'Le jeu' 'C:\L''été\i.ico,0'); Egal @('Essai.LodFr', '"C:\L''été\jeu.cmd"', 'Le jeu', 'C:\L''été\i.ico,0') @(& $lire)
+    Egal $true (Set-Bouton $f); Egal @('', '', '', '') @(& $lire) 'retiré avant la fermeture'; $f.Close()
+  }
+}
 Test 'Fichiers livrés : images légères, icône multi-tailles, .cmd en ASCII et CRLF' {
   $images = [IO.Path]::Combine($dossierLauncher, 'images'); $poids = 0; foreach ($f in Get-ChildItem -LiteralPath $images -File) { $poids += $f.Length }; Vrai ($poids -gt 0 -and $poids -lt 2MB) "poids $poids"
   $ico = [IO.File]::ReadAllBytes([IO.Path]::Combine($images, 'icone.ico')); Egal 1 ([BitConverter]::ToUInt16($ico, 2)); $tailles = @(for ($i = 0; $i -lt [BitConverter]::ToUInt16($ico, 4); $i++) { [int]$ico[6 + 16 * $i] }); foreach ($t in 0, 16, 32, 48) { Vrai ($tailles -contains $t) "icône $t" }
   $cmd = [IO.File]::ReadAllBytes([IO.Path]::Combine($dossierLauncher, 'Legend of Dragoon FR.cmd')); Egal 0 @($cmd | Where-Object { $_ -gt 126 }).Count
   $t = [Text.Encoding]::ASCII.GetString($cmd); Egal 0 ([regex]::Matches($t, '(?<!\r)\n').Count); Vrai $t.Contains('cd /d "%~dp0"') 'racine'; $n = $t.IndexOf('ren "launcher.nouveau"'); $p = $t.IndexOf('ren "launcher.precedent"'); Vrai ($n -gt 0 -and $p -gt $n -and $t.IndexOf('goto ouvrir') -gt $p) 'le dossier coupé revient avant l''ouverture'
+  # « start » ouvrirait une fenêtre PowerShell à part, visible dans la barre des tâches. Sans elle, un refus de l'antivirus reste lisible.
+  Vrai ($t -notmatch '(?m)^start ' -and $t -notmatch '-WindowStyle' -and $t -match '-File "launcher\\Fenetre\.ps1" -Relais\r\nif not "%errorlevel%"=="0" pause\r\n') 'ouverture'
   foreach ($f in 'Fenetre.ps1', 'FenetreLogique.ps1', 'tests/Scenes.ps1', 'tests/fausse-tache.ps1', 'tests/Fenetre.Tests.ps1') {
     $o = [IO.File]::ReadAllBytes([IO.Path]::Combine($dossierLauncher, $f)); Egal @(239, 187, 191) @([int]$o[0], [int]$o[1], [int]$o[2]) $f
     $erreurs = $null; [void][Management.Automation.Language.Parser]::ParseFile([IO.Path]::Combine($dossierLauncher, $f), [ref]$null, [ref]$erreurs); Egal 0 $erreurs.Count $f

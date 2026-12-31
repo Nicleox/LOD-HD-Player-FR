@@ -262,10 +262,34 @@ function Open-Verrou($Chemins) {
 
 function New-ClientHttp {
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-  $client = New-Object Net.Http.HttpClient
+  $gestion = New-Object Net.Http.HttpClientHandler; $gestion.AllowAutoRedirect = $false
+  $client = New-Object Net.Http.HttpClient($gestion)
   $client.Timeout = [TimeSpan]::FromSeconds(60)
   [void]$client.DefaultRequestHeaders.UserAgent.TryParseAdd('LOD-FR-Launcher')
   return $client
+}
+
+# Où mène un renvoi. Jamais de https vers http, même en passant : .NET Framework le suivrait sans rien dire.
+function Get-Renvoi([Uri]$Ici, [Uri]$Vers) {
+  if (!$Vers) { throw (New-Object IO.IOException('Le serveur renvoie vers une adresse vide')) }
+  $suite = New-Object Uri($Ici, $Vers)
+  if ($suite.Scheme -ne 'https' -and ($suite.Scheme -ne 'http' -or $Ici.Scheme -eq 'https')) { throw (New-Object IO.IOException('Le serveur renvoie vers une adresse non protégée')) }
+  return $suite
+}
+
+# Demande une adresse et suit ses renvois. $Plage : la partie voulue du fichier. $Entiere : attendre toute la réponse.
+function Send-Requete($Client, [string]$Url, $Plage = $null, [switch]$Entiere) {
+  $ici = [Uri]$Url
+  $mode = if ($Entiere) { [Net.Http.HttpCompletionOption]::ResponseContentRead } else { [Net.Http.HttpCompletionOption]::ResponseHeadersRead }
+  for ($n = 0; $n -lt 10; $n++) {
+    $requete = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, $ici)
+    if ($Plage) { $requete.Headers.Range = $Plage }
+    $reponse = $Client.SendAsync($requete, $mode).GetAwaiter().GetResult()
+    if ([int]$reponse.StatusCode -notin 301, 302, 303, 307, 308) { return $reponse }
+    $vers = $reponse.Headers.Location; $reponse.Dispose()
+    $ici = Get-Renvoi $ici $vers
+  }
+  throw (New-Object IO.IOException('Le serveur renvoie sans fin d''une adresse à l''autre'))
 }
 
 # Télécharge un composant {nom, url, octets, sha256} avec reprise, puis contrôle son empreinte. Rend le chemin du fichier prêt.
@@ -284,17 +308,21 @@ function Receive-Fichier($Chemins, $Composant, [string]$Id) {
   $progres = New-Progres $Id $Composant.octets 'octets' $deja
   try {
     $echecs = 0
+    $record = $deja
     while ($deja -lt $Composant.octets) {
       Test-Annulation
-      $avant = $deja
       try {
-        $requete = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, [string]$Composant.url)
-        if ($deja -gt 0) { $requete.Headers.Range = New-Object Net.Http.Headers.RangeHeaderValue($deja, $null) }
-        $reponse = $client.SendAsync($requete, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+        $plage = if ($deja -gt 0) { New-Object Net.Http.Headers.RangeHeaderValue($deja, $null) }
+        $reponse = Send-Requete $client $Composant.url $plage
         try {
+          if ([int]$reponse.StatusCode -eq 404) { Stop-Tache 'absent' "Le fichier $($Composant.nom) n'est pas sur le serveur." 'Réessaie plus tard.' }
           if (!$reponse.IsSuccessStatusCode) { throw (New-Object IO.IOException("Réponse $([int]$reponse.StatusCode) du serveur")) }
+          # Un quota dépassé ou un Wi-Fi à accepter : écrite dans le fichier, cette page ferait perdre ce qui est déjà reçu.
+          if ($reponse.Content.Headers.ContentType -and $reponse.Content.Headers.ContentType.MediaType -eq 'text/html') { throw (New-Object IO.IOException('Une page web est arrivée à la place du fichier')) }
           # Un serveur qui ignore la reprise renvoie tout depuis le début.
-          if ($deja -gt 0 -and [int]$reponse.StatusCode -ne 206) { $deja = [long]0; $avant = [long]0 }
+          if ($deja -gt 0 -and [int]$reponse.StatusCode -ne 206) { $deja = [long]0 }
+          $recue = $reponse.Content.Headers.ContentRange
+          if ($deja -gt 0 -and $recue -and $recue.From -ne $deja) { throw (New-Object IO.IOException('Le serveur a repris au mauvais endroit')) }
           $source = $reponse.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
           $mode = if ($deja -gt 0) { [IO.FileMode]::Append } else { [IO.FileMode]::Create }
           $sortie = New-Object IO.FileStream($partiel, $mode, [IO.FileAccess]::Write, [IO.FileShare]::Read)
@@ -312,12 +340,16 @@ function Receive-Fichier($Chemins, $Composant, [string]$Id) {
               Test-Annulation
             }
           } finally { $sortie.Dispose(); $source.Dispose() }
+          if ($deja -lt $Composant.octets) { throw (New-Object IO.IOException('Le fichier s''arrête trop tôt')) }
         } finally { $reponse.Dispose() }
       } catch {
         $e = $_.Exception
         while ($e.InnerException -and $e -isnot [OperationCanceledException]) { $e = $e.InnerException }
+        # Une erreur déjà expliquée, ou un disque plein : recommencer n'y changerait rien.
+        if ($e.Data['code'] -or ($e -is [IO.IOException] -and ($e.HResult -band 0xFFFF) -in 39, 112)) { throw $e }
         if ($script:FichierSuivi -and [IO.File]::Exists($script:FichierSuivi + '.annuler')) { throw (New-Object System.OperationCanceledException('Annulé.')) }
-        if ($deja -gt $avant) { $echecs = 0 }
+        # Recevoir encore les mêmes premiers octets, ce n'est pas avancer.
+        if ($deja -gt $record) { $echecs = 0; $record = $deja }
         $echecs++
         if ($echecs -ge 6) { Stop-Tache 'telechargement' "Le téléchargement de $($Composant.nom) a échoué : $($e.Message)" 'Vérifie ta connexion, puis recommence. Le téléchargement reprendra où il en était.' }
         Start-Sleep -Milliseconds ([Math]::Min(500 * [Math]::Pow(2, $echecs), 15000))

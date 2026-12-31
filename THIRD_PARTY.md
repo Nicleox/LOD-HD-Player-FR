@@ -47,7 +47,9 @@ L'archive `LOD-FR-v<version>.zip` contient le launcher et le moteur de ce dépô
 
 **Images du launcher.** L'icône est tracée par `tools/french/images/icone.py`. Le fond `launcher/images/fond.jpg` a été généré avec un modèle d'images d'OpenAI à partir d'une description écrite pour ce projet, sans image du jeu ni d'une autre œuvre comme modèle. Détail : `tools/french/images/LISEZ-MOI.md`.
 
-**Téléchargé par le launcher**, depuis la page de chaque auteur, jamais redistribué ici :
+**Images de la page du projet** (`docs/francais/images`). La bannière reprend le fond et le titre du launcher. Les vues du jeu sont des captures du moteur en marche, d'origine ou avec le pack 4K de qmqz et les modèles HD de daemon2007. The Legend of Dragoon et ses images appartiennent à Sony Interactive Entertainment. Aucune n'est dans l'archive `LOD-FR-v<version>.zip`.
+
+**Téléchargé par le launcher**, depuis la page de chaque auteur, jamais inclus ici :
 
 | Composant | Quand | Licence |
 |---|---|---|
@@ -55,5 +57,6 @@ L'archive `LOD-FR-v<version>.zip` contient le launcher et le moteur de ce dépô
 | [LOD HD Player](https://github.com/daemon2007/LOD-HD-Player), de daemon2007 : modèles HD et bibliothèques | à l'installation | AGPL-3.0, avis dans `runtime/notices` ; sources du moteur et des bibliothèques jointes à [ses versions](https://github.com/daemon2007/LOD-HD-Player/releases) |
 | [Severed Chains 3.0.0](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains/releases/tag/release-3.0.0) | à l'installation | AGPL-3.0 |
 | [Pack 4K](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl), de qmqz | si tu le choisis | droits de qmqz |
-| [SeedVR2](https://github.com/ByteDance-Seed/SeedVR), de ByteDance, avec l'[outil de numz](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler) | si tu améliores les cinématiques | Apache 2.0 |
-| [uv](https://github.com/astral-sh/uv), d'Astral, puis Python et les paquets listés dans `launcher/cinematiques/outils.json` | si tu améliores les cinématiques | uv : Apache 2.0 ou MIT ; les autres : la licence de chacun |
+| [Cinématiques HD](https://github.com/Nicleox/LOD-FR-Cinematiques), améliorées par Nicleox avec SeedVR2, dans un dépôt à part | si tu les télécharges | vidéos de Sony Interactive Entertainment. Chiffrées, elles s'ouvrent seulement avec tes disques |
+| [SeedVR2](https://github.com/ByteDance-Seed/SeedVR), de ByteDance, avec l'[outil de numz](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler) | si tu fais les cinématiques sur ton PC | Apache 2.0 |
+| [uv](https://github.com/astral-sh/uv), d'Astral, puis Python et les paquets listés dans `launcher/cinematiques/outils.json` | si tu fais les cinématiques sur ton PC | uv : Apache 2.0 ou MIT ; les autres : la licence de chacun |

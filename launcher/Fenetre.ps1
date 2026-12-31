@@ -16,7 +16,8 @@ if ($Relais) { [void](Start-Cache $script:C $argumentsFenetre); return }
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
 # Avant toute fenêtre, sinon Windows garde l'icône de PowerShell.
-[void](Set-Identite 'Nicleox.LegendOfDragoonFR')
+$identite = 'Nicleox.LegendOfDragoonFR'
+[void](Set-Identite $identite)
 
 $script:M = New-Modele
 $script:F = $null            # la fenêtre
@@ -361,6 +362,11 @@ try {
     # Sans tâche en cours, on laisse fermer tout de suite : annuler bloquerait l'arrêt de Windows.
     if (@(Invoke-Action $script:M 'fermer').Count) { $script:Sortie = $true } else { $e.Cancel = $true; [void]$script:F.Dispatcher.BeginInvoke([Action] { Update-Fenetre }) }
   })
+  $script:F.Add_SourceInitialized({
+    [void](Set-Bouton $script:F $identite "`"$([IO.Path]::Combine($script:C.Racine, 'Legend of Dragoon FR.cmd'))`"" 'Legend of Dragoon FR' "$([IO.Path]::Combine($PSScriptRoot, 'images', 'icone.ico')),0")
+  })
+  # Après la question posée plus haut : la fermeture peut avoir été refusée.
+  $script:F.Add_Closing({ param($s, $e) if (!$e.Cancel) { [void](Set-Bouton $script:F) } })
   $script:F.Add_StateChanged({
     # Agrandie, une fenêtre à cadre maison déborde de l'écran de la largeur du cadre.
     $script:R.Margin = New-Object Windows.Thickness $(if ($script:F.WindowState -eq 'Maximized') { 7 } else { 0 })

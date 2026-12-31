@@ -174,6 +174,23 @@ class Depart(Depot):
             self.livrer('launcher/versions.json', json.dumps(v).encode())
             self.refuse(f'hd : {champ}')
 
+    def test_pack_de_cinematiques(self):
+        nom = 'launcher/cinematiques/pack.json'
+        fichier = {'nom': 'UNH', 'url': 'https://exemple.invalid/UNH.lodv', 'octets': 32, 'sha256': 'a' * 64, 'octetsVideo': 9, 'sha256Video': 'b' * 64, 'images': 3}
+        pack = {'schema': 1, 'version': '1', 'publie': False, 'page': 'https://exemple.invalid', 'fichiers': [fichier]}
+        self.livrer(nom, json.dumps(pack).encode())
+        with zipfile.ZipFile(self.construire() / f'LOD-FR-v{V}.zip') as z:
+            self.assertIn('LOD-FR/' + nom, z.namelist())
+        # Annoncé comme publié, il doit avoir une vraie adresse.
+        self.livrer(nom, json.dumps({**pack, 'publie': True}).encode())
+        self.refuse('UNH : url')
+        fichier['url'] = 'https://exemple.test/UNH.lodv'
+        self.livrer(nom, json.dumps({**pack, 'publie': True}).encode())
+        self.construire()
+        for champ, valeur in (('url', 'http://127.0.0.1:8000/UNH.lodv'), ('octets', 0), ('octetsVideo', '9'), ('sha256', 'A' * 64), ('sha256Video', '')):
+            self.livrer(nom, json.dumps({**pack, 'fichiers': [{**fichier, champ: valeur}]}).encode())
+            self.refuse(f'UNH : {champ}')
+
     def test_sortie_deja_remplie(self):
         sortie = self.construire()
         with self.assertRaises(construire.Refus):

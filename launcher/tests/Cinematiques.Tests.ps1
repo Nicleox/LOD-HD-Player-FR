@@ -1,18 +1,19 @@
-﻿# Le serveur local de Commun.Tests.ps1, sans relancer ses tests quand un filtre ne garde que ce fichier
+﻿. ([IO.Path]::Combine($PSScriptRoot, 'Aides-Pack.ps1'))
+# Le serveur local de Commun.Tests.ps1, sans relancer ses tests quand un filtre ne garde que ce fichier
 if (!(Get-Command 'Start-Serveur' -ErrorAction SilentlyContinue)) {
   $arbre = [Management.Automation.Language.Parser]::ParseFile([IO.Path]::Combine($PSScriptRoot, 'Commun.Tests.ps1'), [ref]$null, [ref]$null)
   foreach ($fonction in $arbre.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] }) { . ([scriptblock]::Create($fonction.Extent.Text)) }
 }
 
 # Un vrai fichier MP4 en plus petit : les mêmes boîtes que celui de ffmpeg, sans image à regarder.
-function New-Mp4([int]$Images) {
+function New-Mp4([int]$Images, [int]$Donnees = 200) {
   $u32 = { param($n) $o = [BitConverter]::GetBytes([uint32]$n); [Array]::Reverse($o); $o }
   $boite = { param($type, [byte[]]$corps) (& $u32 (8 + $corps.Length)) + [Text.Encoding]::ASCII.GetBytes($type) + $corps }
   $stsz = & $boite 'stsz' ([byte[]](@(0) * 8 + (& $u32 $Images)))
   $hdlr = & $boite 'hdlr' ([byte[]](@(0) * 8 + [Text.Encoding]::ASCII.GetBytes('vide') + @(0) * 13))
   $mdia = & $boite 'mdia' ([byte[]]($hdlr + (& $boite 'minf' ([byte[]](& $boite 'stbl' ([byte[]]$stsz))))))
   $moov = & $boite 'moov' ([byte[]](& $boite 'trak' ([byte[]]$mdia)))
-  return , [byte[]]((& $boite 'ftyp' ([Text.Encoding]::ASCII.GetBytes('isom'))) + $moov + (& $boite 'mdat' ([byte[]](@(7) * 200))))
+  return , [byte[]]((& $boite 'ftyp' ([Text.Encoding]::ASCII.GetBytes('isom'))) + $moov + (& $boite 'mdat' ([byte[]](@(7) * $Donnees))))
 }
 
 # Une installation complète mais fausse : outils, disques, carte, Python et exportateur. À charger avec « . $FausseInstallation » dans un test.
@@ -339,4 +340,219 @@ Test 'Cinématiques : carte refusée par l''outil avant le téléchargement du m
   Refuse 'cinematiques-carte' { Initialize-Cinematiques $ch }
   $o.installe.cheminLePlusLong = 240; Write-Json ([IO.Path]::Combine($c.Scripts, 'outils.json')) $o
   Refuse 'chemin-long' { Initialize-Cinematiques $ch }
+}
+
+# ---- Le pack des cinématiques déjà faites ----
+
+# Verrouille comme pack_videos.py, écrit à part du noyau pour contrôler sa recette.
+function New-Lodv([string]$Nom, [byte[]]$Iki, [byte[]]$Clair) {
+  $utf8 = [Text.Encoding]::UTF8
+  $cle = (New-Object Security.Cryptography.HMACSHA256(, $utf8.GetBytes("LOD-FR videos 1|$Nom"))).ComputeHash($Iki)
+  $depart = [byte[]](New-Object Security.Cryptography.HMACSHA256(, $cle)).ComputeHash($utf8.GetBytes('iv|' + (Get-ShaOctets $Clair)))[0..15]
+  $aes = [Security.Cryptography.Aes]::Create(); $aes.Key = $cle; $aes.IV = $depart
+  return , [byte[]]($depart + $aes.CreateEncryptor().TransformFinalBlock($Clair, 0, $Clair.Length))
+}
+# Une installation sans carte graphique ni outils, et le pack de ses deux vidéos sur un serveur local. Le corps reçoit ce qu'il faut pour vérifier.
+function Avec-PackVideos([string]$d, [scriptblock]$Corps) {
+  . $FausseInstallation
+  [IO.File]::Delete($c.Marque)
+  function Get-CartesNvidia($Delai) { return , @() }
+  function Test-JeuOuvert { return $false }
+  $clairs = @{ UNH = (New-Mp4 72 400000); DEUXH = (New-Mp4 50 1000) }; $servis = @{}
+  $serveur = Start-ServeurPlages $servis
+  $catalogue = @{ schema = 1; version = '1'; publie = $true; page = $serveur.Base; fichiers = @(foreach ($n in 'UNH', 'DEUXH') {
+    $lodv = New-Lodv $n ([Text.Encoding]::UTF8.GetBytes($n)) $clairs[$n]; $servis["/$n.lodv"] = $lodv
+    @{ nom = $n; url = "$($serveur.Base)/$n.lodv"; octets = $lodv.Length; sha256 = (Get-ShaOctets $lodv); octetsVideo = $clairs[$n].Length; sha256Video = (Get-ShaOctets $clairs[$n]); images = $(if ($n -eq 'UNH') { 72 } else { 50 }) }
+  }) }
+  $pack = [IO.Path]::Combine($c.Scripts, 'pack.json'); Write-Json $pack $catalogue
+  function Video($Nom) { return [IO.Path]::Combine($c.Videos, "$Nom.mp4") }
+  function Restes { return @(Get-ChildItem -LiteralPath $ch.Telechargements -ErrorAction SilentlyContinue | ForEach-Object Name) }
+  function Pris([string[]]$Noms) { return Receive-Cinematiques $ch @{ videos = $Noms } }
+  try { . $Corps } finally { Stop-ServeurPlages $serveur }
+}
+
+Test 'Pack de cinématiques : la recette du verrou, avec un exemple fait par openssl' {
+  param($d)
+  # Le même exemple est dans tools/french/test_pack_videos.py.
+  $f = [IO.Path]::Combine($d, 'UNH.lodv'); $iki = [IO.Path]::Combine($d, 'UNH.IKI'); $s = [IO.Path]::Combine($d, 's.mp4')
+  [IO.File]::WriteAllBytes($f, [Convert]::FromBase64String('Xm8mtN1+qe5oDhd1sr/677PrI7W3t/MwU7SaU5HU0Nk=')); [IO.File]::WriteAllText($iki, 'UNH')
+  Egal (Get-ShaOctets ([Text.Encoding]::ASCII.GetBytes('bonjour'))) (Expand-Video $f (Get-CleVideo 'UNH' $iki) $s); Egal 'bonjour' ([IO.File]::ReadAllText($s))
+  # Une mauvaise clé, un fichier coupé ou vide : rien, sans erreur technique.
+  Egal $null (Expand-Video $f (Get-CleVideo 'DEUXH' $iki) $s)
+  foreach ($n in 0, 9, 16, 30) { [IO.File]::WriteAllBytes($f, (New-Object byte[] $n)); Egal $null (Expand-Video $f (Get-CleVideo 'UNH' $iki) $s) "$n octets" }
+}
+Test 'Pack de cinématiques : tout arrive dans le jeu, sans carte graphique, et ne laisse rien derrière' {
+  param($d)
+  Avec-PackVideos $d {
+    $e = Get-EtatCinematiques $ch; Egal $false $e.possible.ok; Egal $true $e.pretes.disponible
+    $tailles = @($catalogue.fichiers | ForEach-Object { $_.octets }); Egal ($tailles[0] + $tailles[1]) $e.pretes.octets; Egal @('UNH', 'DEUXH') @($e.pretes.videos | ForEach-Object { $_.nom }); Egal $tailles @($e.pretes.videos | ForEach-Object { $_.octets })
+    $r = Receive-Cinematiques $ch $null
+    Egal @('UNH', 'DEUXH') $r.faites; Egal @() $r.echecs
+    foreach ($n in 'UNH', 'DEUXH') { Egal (Get-ShaOctets $clairs[$n]) (Get-Empreinte (Video $n)) $n }
+    # Le nombre d'images du disque, comme pour une vidéo faite sur ce PC.
+    $i = Read-Json ([IO.Path]::Combine($c.Videos, 'images.json')); Egal 60 $i.UNH; Egal 50 $i.DEUXH
+    Egal @() @(Restes); Egal 3 @(Get-ChildItem -LiteralPath $c.Videos).Count
+    $e = Get-EtatCinematiques $ch; Egal @('UNH', 'DEUXH') $e.videos; Egal $true $e.pretes.disponible; Egal 0 $e.pretes.octets; Egal @() $e.pretes.videos
+    $l = Lire-Suivi $s; Egal @('Cinématique 1, CD 1', 'Cinématique 2, CD 1') @($l | Where-Object type -eq 'etape' | ForEach-Object titre); Egal @(2, 2) @($l | Where-Object type -eq 'etape' | ForEach-Object { [int]$_.sur })
+    Egal 0 (Appels).Count; Egal 2 $serveur.Etat.Demandes.Count
+    # Déjà faites : plus rien n'est demandé au serveur.
+    Egal @('UNH') (Pris 'UNH').faites; Egal 2 $serveur.Etat.Demandes.Count
+    Refuse 'cinematique-inconnue' { Pris '../UNH' }; Egal @() (Pris @()).faites
+  }
+}
+Test 'Pack de cinématiques : absent, pas publié ou douteux, il n''est pas proposé' {
+  param($d)
+  Avec-PackVideos $d {
+    $bon = [IO.File]::ReadAllText($pack)
+    $changes = [ordered]@{
+      'pas publié' = { $x.publie = $false }; 'publié en texte' = { $x.publie = 'oui' }; 'autre format' = { $x.schema = 2 }; 'vide' = { $x.fichiers = @() }
+      'nom inconnu' = { $x.fichiers[0].nom = '../UNH' }; 'deux fois' = { $x.fichiers[0].nom = 'DEUXH' }; 'sans taille' = { $x.fichiers[0].octets = 0 }; 'sans taille finale' = { $x.fichiers[0].octetsVideo = 'x' }
+      'empreinte' = { $x.fichiers[0].sha256 = 'A' * 64 }; 'empreinte finale' = { $x.fichiers[1].sha256Video = '' }
+      'http' = { $x.fichiers[0].url = 'http://exemple.invalid/UNH.lodv' }; 'faux local' = { $x.fichiers[0].url = 'http://127.0.0.1.exemple.invalid/UNH.lodv' }; 'fichier' = { $x.fichiers[0].url = 'file:///UNH.lodv' }; 'sans adresse' = { $x.fichiers[0].url = '' }
+    }
+    foreach ($nom in $changes.Keys) {
+      $x = ConvertFrom-Json $bon; . $changes[$nom]; Write-Json $pack $x
+      $p = (Get-EtatCinematiques $ch).pretes; Egal $false $p.disponible $nom; Egal 0 $p.octets; Egal @() $p.videos
+      Refuse 'cinematiques-absentes' { Pris 'UNH' }
+    }
+    $x = ConvertFrom-Json $bon; $x.fichiers[0].url = 'https://exemple.invalid/UNH.lodv'; Write-Json $pack $x; Egal $true (Get-EtatCinematiques $ch).pretes.disponible 'https'
+    foreach ($texte in '{', $null) { if ($texte) { [IO.File]::WriteAllText($pack, $texte) } else { [IO.File]::Delete($pack) }; Egal $false (Get-EtatCinematiques $ch).pretes.disponible; Refuse 'cinematiques-absentes' { Pris 'UNH' } }
+    Egal 0 $serveur.Etat.Demandes.Count
+  }
+}
+Test 'Pack de cinématiques : coupé puis annulé, il reprend où il en était' {
+  param($d)
+  Avec-PackVideos $d {
+    # Il reste alors plus qu'une lecture (256 Ko) : l'annulation arrive toujours avant la fin.
+    $serveur.Etat.Coupes[1] = 100000; $serveur.Etat.Annuler = $s + '.annuler'; $serveur.Etat.AnnulerA = 2
+    $annule = $false; try { [void](Receive-Cinematiques $ch $null) } catch [OperationCanceledException] { $annule = $true }; Vrai $annule 'annulation'
+    Egal $false ([IO.Directory]::Exists($c.Videos)); $f = $catalogue.fichiers[0]; $partiel = [IO.Path]::Combine($ch.Telechargements, $f.sha256 + '.partiel'); $garde = (New-Object IO.FileInfo($partiel)).Length
+    [IO.File]::Delete($s + '.annuler')
+    Vrai ($garde -ge 100000 -and $garde -lt $f.octets) "gardé : $garde"; Egal ($f.octets - $garde) (Get-EtatCinematiques $ch).pretes.videos[0].octets
+    $serveur.Etat.Demandes.Clear(); $serveur.Etat.Coupes.Clear(); $serveur.Etat.Annuler = $null
+    Egal @('UNH', 'DEUXH') (Receive-Cinematiques $ch $null).faites; Egal "/UNH.lodv $garde--1" $serveur.Etat.Demandes[0]; Egal (Get-ShaOctets $clairs.UNH) (Get-Empreinte (Video 'UNH'))
+  }
+}
+Test 'Pack de cinématiques : une annulation pendant le déverrouillage garde le fichier reçu' {
+  param($d)
+  Avec-PackVideos $d {
+    # Demandée une fois la clé connue : la vidéo est en train d'être écrite.
+    $vraie = ${function:Get-CleVideo}; function Get-CleVideo($Nom, $Iki) { $x = & $vraie $Nom $Iki; [IO.File]::WriteAllText($s + '.annuler', ''); return , $x }
+    $annule = $false; try { [void](Pris 'UNH') } catch [OperationCanceledException] { $annule = $true }; Vrai $annule 'annulation'
+    [IO.File]::Delete($s + '.annuler'); Egal @('UNH.lodv') @(Restes); Egal $false ([IO.File]::Exists((Video 'UNH'))); Egal 0 (Get-EtatCinematiques $ch).pretes.videos[0].octets
+  }
+}
+Test 'Pack de cinématiques : la vidéo du joueur n''est jamais remplacée' {
+  param($d)
+  Avec-PackVideos $d {
+    New-Dossier $c.Videos; $sienne = New-Mp4 60 300; [IO.File]::WriteAllBytes((Video 'UNH'), $sienne)
+    # Commencée avec le pack, puis faite avec la carte graphique : le morceau reçu ne sert plus.
+    New-Dossier $ch.Telechargements; [IO.File]::WriteAllText([IO.Path]::Combine($ch.Telechargements, $catalogue.fichiers[0].sha256 + '.partiel'), 'debut'); [IO.File]::WriteAllText([IO.Path]::Combine($ch.Telechargements, 'autre.zip'), 'x')
+    Egal @('DEUXH') @((Get-EtatCinematiques $ch).pretes.videos | ForEach-Object { $_.nom })
+    Egal @('UNH', 'DEUXH') (Receive-Cinematiques $ch $null).faites; Egal (Get-ShaOctets $sienne) (Get-Empreinte (Video 'UNH')); Egal 1 $serveur.Etat.Demandes.Count; Egal @('autre.zip') @(Restes)
+    # Coupée, ou d'une longueur inconnue : mise de côté, pas effacée.
+    [IO.File]::WriteAllText((Video 'UNH'), 'sa propre vidéo'); Egal @('UNH') (Pris 'UNH').faites; Egal (Get-ShaOctets $clairs.UNH) (Get-Empreinte (Video 'UNH'))
+    $autres = @(Get-ChildItem -LiteralPath $c.Videos -Filter 'UNH.avant-*.mp4'); Egal 1 $autres.Count; Egal 'sa propre vidéo' ([IO.File]::ReadAllText($autres[0].FullName))
+  }
+}
+Test 'Pack de cinématiques : sans le bon disque, un message clair, et les autres continuent' {
+  param($d)
+  Avec-PackVideos $d {
+    $iki = [IO.Path]::Combine($ch.Fichiers, 'STR', 'UNH.IKI'); [IO.File]::WriteAllText($iki, 'UNI')
+    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal 1 $r.echecs.Count; Egal 'UNH' $r.echecs[0].nom; Vrai ($r.echecs[0].texte -match 'ne s''ouvre pas avec tes disques' -and $r.echecs[0].texte -match 'copie de nouveau le CD 1' -and $r.echecs[0].texte -match 'nouveau dossier') $r.echecs[0].texte
+    Egal $false ([IO.File]::Exists((Video 'UNH'))); Egal @() @(Restes) 'un fichier inutile ne reste pas'
+    Vrai (@(Lire-Suivi $s | Where-Object type -eq 'attention')[0].texte -match '^Cinématique 1, CD 1 : .* Le jeu garde l''originale\.$') 'attention'
+    # Absent : inutile de télécharger.
+    [IO.File]::Delete($iki); $n = $serveur.Etat.Demandes.Count; $r = Pris 'UNH'; Vrai ($r.echecs[0].texte -match 'manque' -and $r.echecs[0].texte -match 'Vérifier et réparer') $r.echecs[0].texte; Egal $n $serveur.Etat.Demandes.Count
+  }
+}
+Test 'Pack de cinématiques : une vidéo qui n''est pas celle annoncée n''entre pas dans le jeu' {
+  param($d)
+  Avec-PackVideos $d {
+    $catalogue.fichiers[0].sha256Video = '0' * 64; $courte = New-Mp4 49; $lodv = New-Lodv 'DEUXH' ([Text.Encoding]::UTF8.GetBytes('DEUXH')) $courte; $servis['/DEUXH.lodv'] = $lodv
+    $f = $catalogue.fichiers[1]; $f.octets = $lodv.Length; $f.sha256 = Get-ShaOctets $lodv; $f.octetsVideo = $courte.Length; $f.sha256Video = Get-ShaOctets $courte; Write-Json $pack $catalogue
+    $r = Receive-Cinematiques $ch $null; Egal @() $r.faites; Egal @('UNH', 'DEUXH') @($r.echecs | ForEach-Object { $_.nom }); Vrai ($r.echecs[1].texte -match 'toutes ses images') $r.echecs[1].texte
+    Egal 0 @(Get-ChildItem -LiteralPath $c.Videos -ErrorAction SilentlyContinue).Count; Egal @() @(Restes)
+    # Abîmée en route : même refus, et la suivante passe.
+    $x = [byte[]]$servis['/UNH.lodv'].Clone(); $x[5000] = $x[5000] -bxor 1; $servis['/UNH.lodv'] = $x; $r = Pris 'UNH'; Vrai ($r.echecs[0].texte -match 'abîmé') $r.echecs[0].texte; Egal @() @(Restes)
+  }
+}
+Test 'Pack de cinématiques : chaque vidéo posée est annoncée, et un nettoyage raté n''est pas un échec' {
+  param($d)
+  Avec-PackVideos $d {
+    # Une coupure de courant pendant le déverrouillage a laissé ceci : enlevé avant de mesurer la place.
+    New-Dossier $ch.Telechargements; $reste = [IO.Path]::Combine($ch.Telechargements, $catalogue.fichiers[0].sha256Video + '.mp4'); [IO.File]::WriteAllText($reste, 'coupée')
+    $vus = New-Object System.Collections.ArrayList; function Assert-Espace([string]$Chemin, [long]$Octets) { [void]$vus.Add([IO.File]::Exists($reste)) }
+    # Un antivirus tient les fichiers à effacer.
+    $script:Retenu = $true; $vraie = ${function:Invoke-Patient}; function Invoke-Patient([scriptblock]$Geste) { if ($script:Retenu -and "$Geste" -match 'Delete') { throw (New-Object UnauthorizedAccessException('retenu')) }; & $vraie $Geste }
+    [void](Pris 'DEUXH'); Egal @('DEUXH') @(Lire-Suivi $s | Where-Object type -eq 'video' | ForEach-Object nom); Egal @() @(Lire-Suivi $s | Where-Object type -eq 'attention'); Egal 2 @(Restes).Count
+    $script:Retenu = $false; $vus.Clear()
+    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH', 'UNH') $r.faites; Egal $false $vus[0] 'reste enlevé avant la mesure'; Egal @() @(Restes)
+  }
+}
+Test 'Pack de cinématiques : pas encore en ligne, ou une seule vidéo absente du serveur' {
+  param($d)
+  Avec-PackVideos $d {
+    $servis.Remove('/UNH.lodv')
+    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal 'UNH' $r.echecs[0].nom; Egal @('/UNH.lodv 0--1', '/DEUXH.lodv 0--1') @($serveur.Etat.Demandes) 'une seule demande chacune'
+    [IO.File]::Delete((Video 'DEUXH')); $servis.Clear()
+    $texte = ''; try { [void](Receive-Cinematiques $ch $null) } catch { Egal 'cinematiques-absentes' $_.Exception.Data['code']; $texte = $_.Exception.Message }; Egal 'Les cinématiques prêtes ne sont pas encore disponibles.' $texte
+  }
+}
+Test 'Pack de cinématiques : sans connexion, il s''arrête au lieu d''essayer les 18' {
+  param($d)
+  Avec-PackVideos $d {
+    function Start-Sleep { }
+    $trois = Read-Json ([IO.Path]::Combine($c.Scripts, 'liste.json')); $trois += @{ nom = 'TROISH'; titre = 'Cinématique 3, CD 1'; cd = 1; images = 50; rendues = 50; groupes = 2 }; Write-Json ([IO.Path]::Combine($c.Scripts, 'liste.json')) $trois
+    $f = $catalogue.fichiers[1].Clone(); $f.nom = 'TROISH'; $catalogue.fichiers += $f; Write-Json $pack $catalogue; [IO.File]::WriteAllText([IO.Path]::Combine($ch.Fichiers, 'STR', 'TROISH.IKI'), 'x')
+    # Une page web à la place de la première et de la troisième : la deuxième arrive, ce n'est donc pas la connexion.
+    $f.url = "$($serveur.Base)/TROISH.lodv"; Write-Json $pack $catalogue; $serveur.Etat.Html = @('/UNH.lodv', '/TROISH.lodv')
+    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal @('UNH', 'TROISH') @($r.echecs | ForEach-Object { $_.nom }); Vrai ($r.echecs[0].texte -match 'page web') $r.echecs[0].texte
+    [IO.File]::Delete((Video 'DEUXH')); [IO.File]::Delete($s)
+    Stop-ServeurPlages $serveur; Refuse 'telechargement' { Receive-Cinematiques $ch $null }
+    Egal @('Cinématique 1, CD 1', 'Cinématique 2, CD 1') @(Lire-Suivi $s | Where-Object type -eq 'etape' | ForEach-Object titre)
+  }
+}
+Test 'Pack de cinématiques : la place est contrôlée avant, pour une vidéo à la fois' {
+  param($d)
+  Avec-PackVideos $d {
+    $demandes = New-Object System.Collections.ArrayList
+    function Assert-Espace([string]$Chemin, [long]$Octets) { [void]$demandes.Add("$($serveur.Etat.Demandes.Count) $Octets") }
+    $f = $catalogue.fichiers; New-Dossier $ch.Telechargements; [IO.File]::WriteAllBytes([IO.Path]::Combine($ch.Telechargements, $f[0].sha256 + '.partiel'), [byte[]]$servis['/UNH.lodv'][0..999])
+    [void](Receive-Cinematiques $ch $null); Egal "0 $($f[0].octets - 1000 + $f[0].octetsVideo)" $demandes[0]; Vrai ($demandes -ccontains "1 $($f[1].octets + $f[1].octetsVideo)") ($demandes -join '|')
+    # Trop juste pour la première : elle est dite, l'autre passe.
+    [IO.File]::Delete((Video 'UNH')); [IO.File]::Delete((Video 'DEUXH')); function Assert-Espace([string]$Chemin, [long]$Octets) { if ($Octets -gt 100000) { Stop-Tache 'espace' 'Il manque de la place.' 'Libère de la place.' } }
+    $r = Receive-Cinematiques $ch $null; Egal @('DEUXH') $r.faites; Egal 'Il manque de la place. Libère de la place.' $r.echecs[0].texte
+  }
+}
+Test 'Pack de cinématiques : une panne de Windows se dit sans jargon de PowerShell' {
+  param($d)
+  Avec-PackVideos $d {
+    function Install-Video { [IO.File]::Move("$d/absent", "$d/ailleurs") }
+    $r = Pris 'DEUXH'; Egal 'DEUXH' $r.echecs[0].nom; Vrai ($r.echecs[0].texte -and $r.echecs[0].texte -notmatch 'argument\(s\)') $r.echecs[0].texte
+  }
+}
+Test 'Pack de cinématiques : refusé pendant que le jeu est ouvert' {
+  param($d)
+  Avec-PackVideos $d {
+    function Test-JeuOuvert { return $true }
+    Refuse 'jeu-ouvert' { Receive-Cinematiques $ch $null }; Egal 0 $serveur.Etat.Demandes.Count
+  }
+}
+Test 'Pack de cinématiques : la vraie tâche, avec sa demande, et le verrou des autres tâches' {
+  param($d)
+  . ([IO.Path]::Combine($PSScriptRoot, 'Faux.ps1'))
+  Avec-PackVideos $d {
+    New-Dossier "$d/t"; $x = Invoke-Tache "$d/t" $ch.Racine 'cinematiques-telecharger' @{ videos = @('DEUXH') }
+    Egal 0 $x.code ($x.derniere | ConvertTo-Json -Depth 9); Egal @('DEUXH') $x.derniere.resultat.faites; Egal @() $x.derniere.resultat.echecs; Egal $false ([IO.File]::Exists((Video 'UNH')))
+    $p = (Invoke-Tache "$d/t" $ch.Racine 'etat').derniere.resultat.videosPretes; Egal $true $p.disponible; Egal @('UNH') @($p.videos | ForEach-Object { $_.nom }); Egal $catalogue.fichiers[0].octets $p.octets
+    $v = Open-Verrou $ch; try { Egal 'occupe' (Invoke-Tache "$d/t" $ch.Racine 'cinematiques-telecharger').derniere.code } finally { $v.Dispose() }
+  }
+}
+Test 'Pack de cinématiques : le catalogue livré va avec la liste livrée' {
+  param($d)
+  $c = Get-CheminsCinematiques (Get-Chemins $d); $c.Scripts = [IO.Path]::Combine([IO.Path]::GetDirectoryName($PSScriptRoot), 'cinematiques')
+  $brut = Read-Json ([IO.Path]::Combine($c.Scripts, 'pack.json')); $brut.publie = $true; $c.Scripts = $d; Write-Json ([IO.Path]::Combine($d, 'pack.json')) $brut
+  [IO.File]::Copy([IO.Path]::Combine([IO.Path]::GetDirectoryName($PSScriptRoot), 'cinematiques', 'liste.json'), [IO.Path]::Combine($d, 'liste.json'))
+  Egal 18 @((Read-PackCinematiques $c).fichiers).Count
 }

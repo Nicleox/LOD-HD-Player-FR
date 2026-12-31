@@ -61,4 +61,5 @@ sha256sum -c SHA256SUMS.txt
 ```
 
 - [ ] Les empreintes sont bonnes, et une installation précédente propose la nouvelle version.
+- [ ] Si `launcher/cinematiques/pack.json` a changé : les fichiers `.lodv` sont en ligne dans [LOD-FR-Cinematiques](https://github.com/Nicleox/LOD-FR-Cinematiques) AVANT le launcher, sous une nouvelle étiquette. Ceux d'une étiquette publiée ne changent jamais, les anciens launchers s'en servent.
 - [ ] Un problème après la publication : ne remplace aucun fichier, publie un nouveau numéro.

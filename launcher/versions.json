@@ -1,14 +1,16 @@
 {
   "schema": 1,
-  "version": "0.1.0-beta",
+  "version": "0.1.1-beta",
   "date": "2026-12-31",
   "nouveautes": [
-    "Première version publique."
+    "Les 18 cinématiques HD se téléchargent depuis la page Cinématiques, sans carte graphique spéciale.",
+    "Une vidéo finie s'affiche tout de suite dans la liste.",
+    "Téléchargements plus sûrs, avec un message clair quand le disque est plein."
   ],
   "composants": {
     "moteur": {
-      "version": "0.1.0-beta",
-      "nom": "LOD-FR-v0.1.0-beta.zip",
+      "version": "0.1.1-beta",
+      "nom": "LOD-FR-v0.1.1-beta.zip",
       "page": "https://github.com/Nicleox/LOD-HD-Player-FR/releases"
     },
     "hd": {

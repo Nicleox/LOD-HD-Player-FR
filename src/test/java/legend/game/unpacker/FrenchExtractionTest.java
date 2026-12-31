@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
@@ -87,7 +88,8 @@ class FrenchExtractionTest {
   @ValueSource(strings = {"SYSTEM.CNF;1", "S_ITEM.OV_;1", "SCES_030.45;1", "README", "NOTES.;1", "two words-3.txt;1"})
   void ordinaryNamesAreExtracted(final String name) throws Exception {
     this.extract(name);
-    final String expected = name.replace(";1", "");
+    // Windows drops the dot at the end of a file name
+    final String expected = name.replace(";1", "").replaceFirst(File.separatorChar == '\\' ? "\\.$" : "^$", "");
     assertEquals(Stream.of("FOUR.DAT", "THREE.DAT", "TWO.DAT", "disc-region", "version", expected).map(file -> "output/files/" + file).sorted().toList(), this.files());
   }
 
