@@ -1,16 +1,84 @@
-# Legend of Dragoon FR
+<p align="center"><img src="docs/francais/images/banniere.webp" width="100%" alt="The Legend of Dragoon, en français et en HD, sur PC, avec tes propres disques"></p>
 
-*Unofficial Windows version of The Legend of Dragoon for people who own the four French discs (SCES-03044 to SCES-33044). The launcher, the menus and this page are in French only. It is based on [LOD HD Player](https://github.com/daemon2007/LOD-HD-Player) and [Severed Chains](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains). For the English game, use those projects. No game files are included or linked here.*
+<p align="center">
+<a href="https://github.com/Nicleox/LOD-HD-Player-FR/releases/latest"><img alt="Dernière version" src="https://img.shields.io/github/v/release/Nicleox/LOD-HD-Player-FR?style=for-the-badge&labelColor=151D38&color=C7703C&label=version"></a>
+<a href="#ce-quil-te-faut"><img alt="Windows 10 et 11" src="https://img.shields.io/badge/Windows-10%20et%2011-3F8DFF?style=for-the-badge&labelColor=151D38"></a>
+<a href="LICENSE"><img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-8A6BD1?style=for-the-badge&labelColor=151D38"></a>
+</p>
 
-Joue à The Legend of Dragoon en français sur ton PC, avec tes quatre disques français, des personnages en HD et, si tu veux, des décors en 4K.
+<p align="center">
+<b><a href="https://github.com/Nicleox/LOD-HD-Player-FR/releases/latest">Télécharger</a></b> ·
+<a href="#en-images">En images</a> ·
+<a href="#installer">Installer</a> ·
+<a href="#ce-qui-est-en-hd">Ce qui est en HD</a> ·
+<a href="#questions">Questions</a> ·
+<a href="#crédits">Crédits</a>
+</p>
+
+Joue à The Legend of Dragoon en français sur ton PC, avec tes quatre disques français, des héros en HD et, si tu veux, des décors en 4K.
 Un launcher t'aide à choisir tes disques, puis télécharge et installe le reste.
 
 **Créé par [Nicleox](https://github.com/Nicleox)**, à partir du travail des projets cités dans les [crédits](#crédits).
 
-![Le launcher, prêt à jouer](docs/francais/images/accueil.png)
+> **In English:** an unofficial Windows version for people who own the four French discs (SCES-03044 to SCES-33044). The launcher, the menus and this page are in French only. For the English game, use [Severed Chains](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains) or [LOD HD Player](https://github.com/daemon2007/LOD-HD-Player), on which this version is based. No game files are included or linked here.
 
 > [!WARNING]
 > **C'est une bêta non officielle, et personne n'a encore fini le jeu avec cette version.** Sauvegarde souvent, dans plusieurs emplacements.
+
+## En images
+
+<p align="center"><img src="docs/francais/images/jeu-transformation.webp" width="100%" alt="Animation : Shana se transforme en Dragoon, déploie ses ailes et tire vers la lune"></p>
+
+### Avant, après
+
+À gauche le jeu d'origine, à droite avec les modèles HD et les décors 4K.
+
+<p align="center"><img src="docs/francais/images/avant-apres-heros.webp" width="100%" alt="Dart, le héros : formes anguleuses à gauche, modèle HD à droite"></p>
+
+<p align="center"><img src="docs/francais/images/avant-apres-cote.webp" width="100%" alt="Un village blanc au bord de la mer, pixelisé à gauche, net à droite"></p>
+
+<p align="center">
+<img src="docs/francais/images/avant-apres-rue.webp" width="49%" alt="Une rue pavée au soleil couchant, avant et après">
+<img src="docs/francais/images/avant-apres-port.webp" width="49%" alt="Un village de bois sur l’eau, avant et après">
+</p>
+
+Les cinématiques aussi peuvent être refaites en HD, sur ton PC :
+
+<p align="center"><img src="docs/francais/images/avant-apres-cinematique.webp" width="100%" alt="Une cinématique du début : le visage est flou sur le disque, net une fois refait"></p>
+
+### Dans le jeu
+
+<p align="center">
+<img src="docs/francais/images/jeu-combat.webp" width="49%" alt="Un combat, avec l’ordre des tours et les actions en français">
+<img src="docs/francais/images/jeu-dragoon.webp" width="49%" alt="Shana en Dragoon, en modèle HD">
+<img src="docs/francais/images/jeu-trone.webp" width="49%" alt="Une salle du trône ouverte sur la mer">
+<img src="docs/francais/images/jeu-sort.webp" width="49%" alt="Un sort : colonne de lumière bleue et anneaux">
+</p>
+
+<details>
+<summary><b>Voir plus d’images</b></summary>
+<br>
+<p align="center">
+<img src="docs/francais/images/jeu-racines.webp" width="49%" alt="Un arbre géant et ses racines dans la brume">
+<img src="docs/francais/images/jeu-menu.webp" width="49%" alt="Le menu du jeu en français, sur parchemin">
+</p>
+</details>
+
+<sub>Images prises dans le jeu avec le pack 4K de qmqz et les modèles HD de daemon2007. The Legend of Dragoon appartient à Sony Interactive Entertainment.</sub>
+
+## Un launcher qui s'occupe de tout
+
+<p align="center"><img src="docs/francais/images/launcher-accueil.webp" width="100%" alt="L’accueil du launcher : un grand bouton Jouer, et quatre réglages"></p>
+
+<p align="center">
+<img src="docs/francais/images/launcher-disques.webp" width="49%" alt="Étape 1 : les quatre disques sont reconnus">
+<img src="docs/francais/images/launcher-options.webp" width="49%" alt="Étape 2 : ce qu’on installe, et la place nécessaire">
+</p>
+
+- **Il reconnaît tes disques** et te dit s'il en manque un.
+- **Il télécharge et installe** le reste, et reprend où il en était si tu coupes.
+- **Tu choisis ce qui est en HD**, et tu peux tout couper pour retrouver le jeu d'origine.
+- **Il se met à jour**, copie tes parties avant, et sait revenir à la version d'avant.
 
 ## Télécharger
 
@@ -31,8 +99,6 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 2. Ouvre `Legend of Dragoon FR.cmd`.
 3. Choisis tes quatre disques, coche le pack 4K si tu le veux, et lance l'installation.
 
-![Le choix du pack 4K et la place nécessaire](docs/francais/images/installation.png)
-
 ## Ce qui est en HD
 
 | Partie du jeu | Aspect |
@@ -45,8 +111,6 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 | Menus et dialogues | HD avec le pack, d'origine sans. En français dans les deux cas |
 | Affichage pendant les combats | HD avec le pack, d'origine sans |
 | Cinématiques | D'origine. Si ton PC le permet, le launcher peut les redessiner en HD, sans l'effet fantôme des disques européens |
-
-![Le choix des décors 4K dans le launcher](docs/francais/images/decors-4k.png)
 
 Le pack 4K est l'œuvre de **qmqz**. Il est gratuit et facultatif. Le launcher le prend à son [adresse officielle](https://drive.google.com/drive/folders/1CxU0UhbBCANn4AnsIKWYmYQwGX2cTgZl). Si elle ne répond pas, il existe deux adresses de secours acceptées par qmqz : [Google Drive](https://drive.google.com/file/d/116NG_674djfnOzG64J9LFJxvcxrS74uX/view) et [OneDrive](https://1drv.ms/u/c/b3012d88a0f49a69/IQCChYJ-1MfYTKGD2Kwjxk19AUSH_IOK_4qnl7ZhiYafLEo?e=VddH4W).
 

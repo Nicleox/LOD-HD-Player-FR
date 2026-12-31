@@ -47,6 +47,8 @@ L'archive `LOD-FR-v<version>.zip` contient le launcher et le moteur de ce dépô
 
 **Images du launcher.** L'icône est tracée par `tools/french/images/icone.py`. Le fond `launcher/images/fond.jpg` a été généré avec un modèle d'images d'OpenAI à partir d'une description écrite pour ce projet, sans image du jeu ni d'une autre œuvre comme modèle. Détail : `tools/french/images/LISEZ-MOI.md`.
 
+**Images de la page du projet** (`docs/francais/images`). La bannière reprend le fond et le titre du launcher. Les vues du jeu sont des captures du moteur en marche, d'origine ou avec le pack 4K de qmqz et les modèles HD de daemon2007. The Legend of Dragoon et ses images appartiennent à Sony Interactive Entertainment. Aucune n'est dans l'archive `LOD-FR-v<version>.zip`.
+
 **Téléchargé par le launcher**, depuis la page de chaque auteur, jamais redistribué ici :
 
 | Composant | Quand | Licence |
