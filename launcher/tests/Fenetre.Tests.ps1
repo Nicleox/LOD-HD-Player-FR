@@ -331,6 +331,12 @@ Test 'Cinématiques prêtes : pas publiées, la page ne change pas' {
   $m = New-ModeleFactice 'cine' (New-EtatFactice @{ videosPossibles = @{ ok = $false; raison = 'Pas de carte.' }; videos = @() }); $v = Get-Vue $m
   Egal 'Pas de carte.' $v['CineCondition.Text']; Egal 'Visible' $v['CineNon.Visibility']; Egal 'Collapsed' $v['BoutonCineTout.Visibility']; Egal (Format-Typo 'Aucune vidéo prête pour l''instant.') $v['ReglageVideosTexte.Text']
 }
+Test 'Cinématiques prêtes : sans publication ou sans rien d''utile à prendre, rien n''est promis' {
+  # Pas publié, toutes déjà faites : la page d'avant. Puis un pack qui n'a pas ce qui manque : seule la carte graphique peut le faire.
+  foreach ($x in @{ videos = @(Get-NomsVideos); videosPretes = @{ disponible = $false; octets = 0; videos = @() } }, @{ videos = @('DEMOH'); videosPretes = @{ disponible = $true; octets = 0; videos = @() } }) {
+    $v = Get-Vue (New-ModeleFactice 'cine' (New-EtatFactice $x)); Egal 'Collapsed' $v['CartePretes.Visibility']; Egal 'Visible' $v['CarteCine.Visibility']; Egal 'Visible' $v['BoutonCine.Visibility']; Egal 'Voir les vidéos' $v['BoutonVoirVideos.Content']
+  }
+}
 Test 'Cinématiques prêtes : sans carte graphique, le téléchargement à la place du refus' {
   $sans = @{ videosPossibles = @{ ok = $false; raison = 'Il faut une carte graphique NVIDIA.' }; videos = @(); videosPretes = (New-PretesFactices) }
   $m = New-ModeleFactice 'cine' (New-EtatFactice $sans); $v = Get-Vue $m; $n = [string][char]0xA0
