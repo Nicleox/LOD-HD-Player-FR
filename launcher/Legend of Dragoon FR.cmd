@@ -9,4 +9,4 @@ echo Decompresse tout le fichier ZIP de LOD-FR dans ce dossier, puis recommence.
 pause
 exit /b 1
 :ouvrir
-start "" /min "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "launcher\Fenetre.ps1" -Relais
+start "" /b "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "launcher\Fenetre.ps1" -Relais

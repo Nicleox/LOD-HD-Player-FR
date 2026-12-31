@@ -15,6 +15,31 @@ function Set-Identite([string]$Id) {
     return $true
   } catch { return $false }
 }
+# L'identité n'a pas de nom : au clic droit, Windows écrit encore « Windows PowerShell », et « Épingler » garde PowerShell. La fenêtre donne donc son nom, son icône et de quoi la rouvrir.
+# WPF sait remplir ces réponses, pas les ouvrir : un seul appel à déclarer, en mémoire. Sans commande, tout est retiré : Windows le demande avant la fermeture.
+function Set-Bouton([IntPtr]$Fenetre, [string]$Id, [string]$Commande, [string]$Nom, [string]$Icone) {
+  $adresse = [IntPtr]::Zero
+  try {
+    $wpf = [Windows.Window].Assembly
+    $cles = $wpf.GetType('MS.Internal.AppModel.PKEY', $true); $magasin = $wpf.GetType('MS.Internal.AppModel.IPropertyStore', $true)
+    $valeurs = [Windows.DependencyObject].Assembly.GetType('MS.Internal.Interop.PROPVARIANT', $true)
+    $type = [AppDomain]::CurrentDomain.DefineDynamicAssembly((New-Object Reflection.AssemblyName 'LodFrBouton'), 'Run').DefineDynamicModule('LodFrBouton').DefineType('Bouton', 'Public')
+    $appel = $type.DefinePInvokeMethod('SHGetPropertyStoreForWindow', 'shell32.dll', 'Public,Static,PinvokeImpl', 'Standard', [int], [Type[]]@([IntPtr], [Guid].MakeByRefType(), [IntPtr].MakeByRefType()), 'Winapi', 'Unicode')
+    $appel.SetImplementationFlags('PreserveSig')
+    $a = [object[]]@($Fenetre, $magasin.GUID, $adresse)
+    $code = $type.CreateType().GetMethod('SHGetPropertyStoreForWindow').Invoke($null, $a); $adresse = $a[2]
+    if ($code -ne 0) { return $false }
+    $objet = [Runtime.InteropServices.Marshal]::GetObjectForIUnknown($adresse)
+    # Windows relit le bouton à chaque écriture : l'identité en dernier, quand le reste est là.
+    foreach ($p in @('RelaunchCommand', $Commande), @('RelaunchDisplayNameResource', $Nom), @('RelaunchIconResource', $Icone), @('ID', $Id)) {
+      $v = [Activator]::CreateInstance($valeurs)
+      if ($Commande) { [void]$valeurs.GetMethod('SetValue', [Type[]]@([string])).Invoke($v, [object[]]@($p[1])) }
+      [void]$magasin.GetMethod('SetValue').Invoke($objet, [object[]]@($cles.GetField('AppUserModel_' + $p[0], [Reflection.BindingFlags]'Static,Public,NonPublic').GetValue($null), $v))
+      $v.Dispose()
+    }
+    return $true
+  } catch { return $false } finally { if ($adresse -ne [IntPtr]::Zero) { [void][Runtime.InteropServices.Marshal]::Release($adresse) } }
+}
 
 $script:PageProjet = 'https://github.com/Nicleox/LOD-HD-Player-FR'
 $script:Go = [double]1000000000
