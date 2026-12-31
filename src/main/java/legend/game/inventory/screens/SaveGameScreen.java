@@ -149,7 +149,8 @@ public class SaveGameScreen extends MenuScreen {
     playMenuSound(2);
 
     if(save == null) {
-      menuStack.pushScreen(new InputBoxScreen(new I18nText("lod_core.ui.save_game.save_name"), SAVES.generateSaveName(this.saves, gameState_800babc8), this::onNewSaveResult));
+      final String proposed = SAVES.generateSaveName(this.saves, gameState_800babc8);
+      menuStack.pushScreen(new InputBoxScreen(new I18nText("lod_core.ui.save_game.save_name"), ChineseMenus.proposedSaveName(proposed), (result, name) -> this.onNewSaveResult(result, ChineseMenus.typedSaveName(name, proposed))));
     } else {
       menuStack.pushScreen(new MessageBoxScreen(I18n.translate("lod_core.ui.save_game.overwrite_confirm"), MessageBoxType.CONFIRMATION, result -> this.onOverwriteResult(result, save)));
     }

@@ -144,6 +144,16 @@ public final class ChineseMenus {
     return matcher.matches() ? text(matcher.group(1)) + matcher.group(2) : text(name);
   }
 
+  /** The name proposed for a new save, as the French player reads it. The Chinese one stays in English, since the box only takes Latin letters. */
+  public static String proposedSaveName(final String name) {
+    return FrenchDiscs.enabled() ? saveName(name) : name;
+  }
+
+  /** What to store: a proposed name that wasn't changed keeps its English name, so that saves are still found and numbered */
+  public static String typedSaveName(final String typed, final String proposed) {
+    return typed.equals(proposedSaveName(proposed)) ? proposed : typed;
+  }
+
   static Map<String, String> load(final Path root, final ChineseScript script) {
     final Map<String, String> menus = new HashMap<>();
 
