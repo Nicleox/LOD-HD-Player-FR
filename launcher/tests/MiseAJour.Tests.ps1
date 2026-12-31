@@ -382,7 +382,7 @@ Test 'Revenir : une note ou une photo rangée dans le launcher reste, le cache d
   param($d)
   Avec-Monde $d { param($m, $c)
     [void](Update-Composants $c $tout)
-    foreach ($f in 'notes.txt', 'images/photo.jpg', 'noyau/a-moi.ps1') {
+    foreach ($f in 'notes.txt', 'images/photo.jpg', 'noyau/a-moi.ps1', "brouillon.$('a' * 32).tmp") {
       $x = Join-Sur $c.Launcher $f; New-Dossier ([IO.Path]::GetDirectoryName($x)); [IO.File]::WriteAllText($x, 'à moi')
       $e = $null; try { [void](Restore-Precedent $c) } catch { $e = $_.Exception }
       Vrai ($e -and $e.Data['code'] -ceq 'fichiers-a-toi' -and $e.Message.Contains([IO.Path]::GetFileName($f))) "$f : $e"; Egal 'à moi' ([IO.File]::ReadAllText($x)); Controle-Ensemble $c '2.0' 'h2'

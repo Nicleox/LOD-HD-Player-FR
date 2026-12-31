@@ -128,19 +128,8 @@ $script:TypesLauncher = '.ps1', '.xaml', '.json', '.md', '.cmd', '.txt', '.py', 
 $script:DonneesDisques = 'characters', 'disc-region', 'encounters', 'engine', 'font.tim', 'goods', 'monsters', 'OHTA', 'OVL', 'patches', 'player_combat_script', 'retail_atlas.png', 'SCES_030.44', 'SCES_130.44', 'SCES_230.44', 'SCES_330.44', 'SECT', 'shadow.anim', 'shadow.ctmd', 'shadow.tim', 'SIM', 'STR', 'SUBMAP', 'SYSTEM.CNF', 'throw_item', 'tmp', 'version', 'XA', '.gitignore', 'desktop.ini', 'Thumbs.db'
 # Ces fichiers prouvent qu'un dossier est à nous : ils partent en dernier, pour qu'une coupure pendant l'effacement se rattrape.
 $script:Preuves = '.setup-extraction-v1', 'distribution-index.json', 'empreintes.json', 'pose.json'
-
-# Plus bas que le premier niveau, on ne connaît pas les noms, mais on connaît le nombre. S'il y en a trop, rend les derniers arrivés.
-# Compte comme le moteur (FrenchNativeData.verify).
-function Find-DeTrop([string]$Files) {
-  if (!$script:NombreFichiersDisques) { return }
-  $liste = New-Object 'System.Collections.Generic.List[IO.FileInfo]'
-  foreach ($e in (New-Object IO.DirectoryInfo($Files)).GetFileSystemInfos()) {
-    if ('patches', 'tmp' -contains $e.Name) { continue }
-    foreach ($f in $(if ($e -is [IO.DirectoryInfo]) { $e.GetFiles('*', [IO.SearchOption]::AllDirectories) } else { $e })) { if ('version', '.gitignore', 'desktop.ini', 'Thumbs.db' -notcontains $f.Name) { $liste.Add($f) } }
-  }
-  $trop = $liste.Count - $script:NombreFichiersDisques
-  if ($trop -gt 0) { $liste | Sort-Object CreationTimeUtc -Descending | Select-Object -First $trop | ForEach-Object { $_.FullName.Substring($Files.Length + 1).Replace('\', '/') } }
-}
+# Le fichier provisoire que Write-Atomique laisse si le courant part au milieu, pour nos marques seulement.
+$script:Provisoire = '^(versions|pose|empreintes|distribution-index)\.json\.[0-9a-f]{32}\.tmp$'
 
 # Rend ce qui ne vient pas du launcher dans un dossier de la racine qu'il efface.
 function Find-Etrangers([string]$Racine, [string]$Relatif) {
@@ -152,11 +141,8 @@ function Find-Etrangers([string]$Racine, [string]$Relatif) {
     '^disques$' {
       $noms | Where-Object { $_ -ne 'files' }
       $files = [IO.Path]::Combine($dossier, 'files')
-      if ([IO.Directory]::Exists($files)) {
-        $autres = @([IO.Directory]::GetFileSystemEntries($files) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $script:DonneesDisques -notcontains $_ })
-        if (!$autres.Count) { $autres = @(Find-DeTrop $files) }
-        $autres | ForEach-Object { 'files/' + $_ }
-      }
+      # Plus bas, on ne peut pas savoir : ce dossier n'est jamais effacé, il est mis de côté (Move-DisquesDeCote).
+      if ([IO.Directory]::Exists($files)) { [IO.Directory]::GetFileSystemEntries($files) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $script:DonneesDisques -notcontains $_ } | ForEach-Object { 'files/' + $_ } }
     }
     # Le moteur y pose aussi ses propres fichiers de travail, d'où la preuve plutôt qu'une liste.
     '^disques\.tmp$' { if ($noms -ccontains '.setup-extraction-v1') { $noms | Where-Object { $_ -match $script:ImageOuArchive } } else { $noms } }
@@ -167,8 +153,8 @@ function Find-Etrangers([string]$Racine, [string]$Relatif) {
       if (!$livres.Count) { $noms | Where-Object { [IO.Directory]::Exists([IO.Path]::Combine($dossier, $_)) -and $script:DossiersLauncher -cnotcontains $_ } }
       foreach ($f in [IO.Directory]::GetFiles($dossier, '*', [IO.SearchOption]::AllDirectories)) {
         $f = $f.Substring($dossier.Length + 1).Replace('\', '/')
-        # Python range parfois une copie compilée à côté de nos scripts, et une coupure laisse parfois le fichier provisoire de Write-Atomique.
-        if ('desktop.ini', 'Thumbs.db' -contains [IO.Path]::GetFileName($f) -or $f -cmatch '^cinematiques/__pycache__/[^/]+\.pyc$|\.[0-9a-f]{32}\.tmp$') { continue }
+        # Python range parfois une copie compilée à côté de nos scripts.
+        if ('desktop.ini', 'Thumbs.db' -contains [IO.Path]::GetFileName($f) -or $f -cmatch '^cinematiques/__pycache__/[^/]+\.pyc$' -or $f -cmatch $script:Provisoire) { continue }
         if ($(if ($livres.Count) { $livres -notcontains $f } else { $script:TypesLauncher -notcontains [IO.Path]::GetExtension($f) })) { $f }
       }
     }

@@ -37,7 +37,7 @@ function Find-Inconnus([string]$Dossier, [string[]]$Connus) {
   foreach ($n in $Connus) { [void]$noms.Add($n) }
   foreach ($f in [IO.Directory]::GetFiles($Dossier, '*', [IO.SearchOption]::AllDirectories)) {
     $relatif = $f.Substring($Dossier.Length + 1).Replace('\', '/')
-    if (!$noms.Contains($relatif) -and $script:Preuves -cnotcontains $relatif -and 'desktop.ini', 'Thumbs.db' -notcontains [IO.Path]::GetFileName($f)) { $relatif }
+    if (!$noms.Contains($relatif) -and $script:Preuves -cnotcontains $relatif -and $relatif -cnotmatch $script:Provisoire -and 'desktop.ini', 'Thumbs.db' -notcontains [IO.Path]::GetFileName($f)) { $relatif }
   }
 }
 
@@ -53,7 +53,7 @@ function Find-EtrangersVersion([string]$Dossier, [bool]$ANous) {
     $connus = @(if ($l[1] -ceq 'files') { $lu | Where-Object { $_ } | ForEach-Object { $_.path } } elseif ($lu) { $lu.PSObject.Properties | ForEach-Object { $_.Name } })
     return Find-Inconnus $Dossier $connus
   }
-  if (!$ANous) { [IO.Directory]::GetFileSystemEntries($Dossier) | ForEach-Object { [IO.Path]::GetFileName($_) } }
+  if (!$ANous) { [IO.Directory]::GetFileSystemEntries($Dossier) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $_ -cnotmatch $script:Provisoire } }
 }
 
 # Efface <composant>/<nom>, où <nom> est une version, ou une version suivie de .tmp ou de .old.
@@ -334,6 +334,20 @@ function Copy-Images($Chemins, [object[]]$Images) {
   if ($aCopier.Count) { Step-Progres $progres $total -Force }
 }
 
+# Parmi plus de 100000 fichiers, rien ne dit si l'un d'eux est au joueur. On n'efface donc jamais disques/ : il change de nom. Rend ce nom, ou $null.
+function Move-DisquesDeCote($Chemins) {
+  Assert-Notre $Chemins.Racine @('disques')
+  if (![IO.Directory]::Exists($Chemins.Disques)) { return $null }
+  $vide = $true
+  foreach ($f in [IO.Directory]::EnumerateFiles($Chemins.Disques, '*', [IO.SearchOption]::AllDirectories)) { if ('desktop.ini', 'Thumbs.db' -notcontains [IO.Path]::GetFileName($f)) { $vide = $false; break } }
+  if ($vide) { Remove-DossierSur $Chemins.Racine 'disques'; return $null }
+  $base = 'disques.avant-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture)
+  $nom = $base
+  for ($i = 2; [IO.Directory]::Exists([IO.Path]::Combine($Chemins.Racine, $nom)); $i++) { $nom = "${base}_$i" }
+  Move-DossierSur $Chemins.Disques (Join-Sur $Chemins.Racine $nom)
+  return $nom
+}
+
 # $Images : les 4 disques rendus par Assert-Disques.
 function Install-Disques($Chemins, $Versions, [object[]]$Images) {
   # Hors de disques.tmp : le moteur refuse une image placée dans son dossier de sortie.
@@ -391,7 +405,8 @@ function Invoke-Extraction($Chemins, $Versions, [string[]]$Images) {
     throw
   }
   # Le moteur a contrôlé ces fichiers : disques/ n'existe qu'à partir d'ici.
-  Remove-DossierSur $Chemins.Racine 'disques'
+  $cote = Move-DisquesDeCote $Chemins
+  if ($cote) { Write-Suivi 'attention' @{ texte = "Les anciennes données de tes disques sont gardées dans le dossier $cote. Si tu n'y avais rien ajouté, tu peux l'effacer." } }
   New-Dossier $Chemins.Disques
   Move-DossierSur $files $Chemins.Fichiers
   Remove-Provisoire $Chemins 'disques.tmp'
@@ -561,7 +576,10 @@ function Test-Installation($Chemins, $Demande) {
   if ($abimes) {
     $problemes.Add("Les données de tes disques sont abîmées ou absentes. Relance l'installation et choisis tes 4 disques : seule cette partie sera refaite.")
     # Sans cela, l'installation les croirait bonnes et sauterait l'étape.
-    if ($reparer) { Remove-DossierSur $Chemins.Racine 'disques'; $i.disques = $null; Write-Json $Chemins.Installation $i }
+    if ($reparer) {
+      $cote = Move-DisquesDeCote $Chemins; $i.disques = $null; Write-Json $Chemins.Installation $i
+      if ($cote) { $problemes.Add("Les anciennes données sont gardées dans le dossier $cote. Si tu n'y avais rien ajouté, tu peux l'effacer.") }
+    }
   }
 
   if ($v.pack4k -and (Get-Command 'Test-Pack4K' -CommandType Function -ErrorAction SilentlyContinue)) {
