@@ -53,7 +53,7 @@ function Find-EtrangersVersion([string]$Dossier, [bool]$ANous) {
     $connus = @(if ($l[1] -ceq 'files') { $lu | Where-Object { $_ } | ForEach-Object { $_.path } } elseif ($lu) { $lu.PSObject.Properties | ForEach-Object { $_.Name } })
     return Find-Inconnus $Dossier $connus
   }
-  if (!$ANous) { [IO.Directory]::GetFileSystemEntries($Dossier) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $_ -cnotmatch $script:Provisoire } }
+  if (!$ANous) { [IO.Directory]::GetFileSystemEntries($Dossier) | Where-Object { [IO.Directory]::Exists($_) -or [IO.Path]::GetFileName($_) -cnotmatch $script:Provisoire } | ForEach-Object { [IO.Path]::GetFileName($_) } }
 }
 
 # Efface <composant>/<nom>, où <nom> est une version, ou une version suivie de .tmp ou de .old.
@@ -338,9 +338,8 @@ function Copy-Images($Chemins, [object[]]$Images) {
 function Move-DisquesDeCote($Chemins) {
   Assert-Notre $Chemins.Racine @('disques')
   if (![IO.Directory]::Exists($Chemins.Disques)) { return $null }
-  $vide = $true
-  foreach ($f in [IO.Directory]::EnumerateFiles($Chemins.Disques, '*', [IO.SearchOption]::AllDirectories)) { if ('desktop.ini', 'Thumbs.db' -notcontains [IO.Path]::GetFileName($f)) { $vide = $false; break } }
-  if ($vide) { Remove-DossierSur $Chemins.Racine 'disques'; return $null }
+  # Pas de recherche dans les sous-dossiers : elle les garderait ouverts, et Windows refuserait de changer le nom.
+  if (![IO.Directory]::GetFileSystemEntries($Chemins.Disques).Length) { [IO.Directory]::Delete($Chemins.Disques); return $null }
   $base = 'disques.avant-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture)
   $nom = $base
   for ($i = 2; [IO.Directory]::Exists([IO.Path]::Combine($Chemins.Racine, $nom)); $i++) { $nom = "${base}_$i" }

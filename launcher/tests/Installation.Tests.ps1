@@ -243,7 +243,8 @@ Test 'Installer : un fichier du joueur dans disques/ arrête tout, sans rien eff
   # Ce que Windows pose tout seul ne bloque pas, ni les restes d'une coupure.
   New-Dossier "$($c.Disques)/files/SECT"; [IO.File]::WriteAllText("$($c.Disques)/desktop.ini", ''); New-Dossier "$($c.Racine)/disques.tmp/isos"; [IO.File]::WriteAllText("$($c.Racine)/disques.tmp/.setup-extraction-v1", ''); [IO.File]::WriteAllText("$($c.Racine)/disques.tmp/debug.log", '')
   Egal $true (Install-Tout $c @{ disques = @($r.Images) }).installe
-  # Réparer efface aussi disques/.
+  foreach ($x in [IO.Directory]::GetDirectories($c.Racine, 'disques.avant-*')) { Egal $true ([IO.File]::Exists("$x/desktop.ini")) 'mis de côté, même presque vide'; [IO.Directory]::Delete($x, $true) }
+  # Réparer remplace aussi disques/.
   [IO.File]::WriteAllText("$($c.Disques)/CD1.bin", 'à moi'); Set-Panne $d 'disques'
   Refuse 'fichiers-a-toi' { Test-Installation $c @{ reparer = $true } }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Disques)/CD1.bin")); Egal $true (Test-DonneesDisques $c)
   [IO.File]::Delete("$($c.Disques)/CD1.bin")
@@ -279,7 +280,8 @@ Test 'Paquet HD : une liste coupée par une panne de courant ne bloque pas la re
   Install-Composant $c 'hd' $v.hd; Egal $true (Test-Composant $c 'hd' $v.hd.version); Egal $false ([IO.Directory]::Exists($x))
   # Coupée encore plus tôt, pendant la toute première écriture.
   $provisoire = "pose.json.$([Guid]::NewGuid().ToString('N')).tmp"; New-Dossier $x; [IO.File]::WriteAllText((Join-Sur $x $provisoire), '{'); Remove-Version $c 'hd' "$($v.hd.version).tmp"; Egal $false ([IO.Directory]::Exists($x))
-  # Sans notre marque, le même dossier n'est pas à nous.
+  # Sans notre marque, le même dossier n'est pas à nous. Un dossier qui porte le nom de notre fichier provisoire non plus.
+  New-Dossier (Join-Sur $x $provisoire); [IO.File]::WriteAllText((Join-Sur $x "$provisoire/a.txt"), 'à moi'); Refuse 'fichiers-a-toi' { Remove-Version $c 'hd' "$($v.hd.version).tmp" }; [IO.Directory]::Delete($x, $true)
   New-Dossier $x; [IO.File]::WriteAllText((Join-Sur $x 'distribution-index.json'), '{'); [IO.File]::WriteAllText((Join-Sur $x 'a.txt'), 'à moi')
   Refuse 'fichiers-a-toi' { Remove-Version $c 'hd' "$($v.hd.version).tmp" }; Egal 'à moi' ([IO.File]::ReadAllText((Join-Sur $x 'a.txt')))
 }
