@@ -16,7 +16,7 @@ C'est une bêta non officielle. Personne n'a encore fini le jeu avec cette versi
 
 ## Limites
 
-- L'installation et le lancement ont été essayés sur un PC sous Windows 11. 684 cartes sur 684 essayées se chargent avec les décors 4K, sous Linux. Un combat complet et les menus ont été vus en français. Le reste n'a pas été joué.
+- L'installation et le lancement ont été essayés sur un PC sous Windows 11. 684 cartes sur 684 essayées se chargent avec les décors 4K, sous Linux. Des combats (attaque, magie, objets, transformation en Dragoon, victoire), les menus, deux boutiques et la sauvegarde ont été vus en français. Le reste n'a pas été joué.
 - Les monstres et villageois sans modèle HD gardent leur forme anguleuse.
 - Quelques corrections de scripts de Severed Chains ne s'appliquent pas aux disques français.
 - Windows affiche un avertissement, car les fichiers ne sont pas signés.

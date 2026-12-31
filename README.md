@@ -54,7 +54,7 @@ Le pack 4K est l'œuvre de **qmqz**. Il est gratuit et facultatif. Le launcher l
 
 - Le launcher a installé puis lancé le jeu sur un PC sous Windows 11, avec et sans le pack 4K.
 - 684 cartes sur 684 essayées se chargent avec les décors 4K, sous Linux. 103 numéros de carte sont vides sur les CD, et les cartes 55 et 320 sont incomplètes d'origine.
-- Un combat complet et les menus ont été vus en français.
+- Des combats (attaque, magie, objets, transformation en Dragoon, victoire), les menus, deux boutiques et la sauvegarde ont été vus en français.
 - Personne n'a encore fait une partie du début à la fin.
 - Quelques corrections de scripts de Severed Chains ne s'appliquent pas aux disques français : des fautes d'anglais et des symboles de boutons.
 
