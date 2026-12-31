@@ -428,6 +428,16 @@ Test 'La fenêtre ne tue rien et ne garde aucun fichier ouvert' {
   Vrai ($code -notmatch '\.Kill\(|Stop-Process|taskkill|UriSource') 'ni arrêt forcé, ni image lue par adresse'; Vrai ($code -match "CacheOption = 'OnLoad'" -and $code -match '\$image\.Freeze\(\)' -and $code -match '\$icone\.Freeze\(\)') 'images en mémoire'
   Vrai ($texteFenetre -notmatch 'Source="[^{]' -and $texteStyle -notmatch 'Source="[^{]') 'aucune image dans le XAML'
 }
+Test 'Barre des tâches : l''icône du jeu, pas celle de PowerShell' {
+  if ([IO.Path]::DirectorySeparatorChar -eq '/') { Egal $false (Set-Identite 'Essai.LodFr') 'sans WPF, le launcher s''ouvre quand même' }
+  else {
+    Add-Type -AssemblyName PresentationFramework
+    Egal $true (Set-Identite 'Essai.LodFr')
+    $lu = @(''); [void][Windows.Window].Assembly.GetType('Standard.NativeMethods').GetMethod('GetCurrentProcessExplicitAppUserModelID', [Reflection.BindingFlags]'Static,Public,NonPublic').Invoke($null, $lu); Egal 'Essai.LodFr' $lu[0]
+  }
+  # Windows ne la prend en compte que si elle est donnée avant la première fenêtre.
+  $code = [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'Fenetre.ps1')); $i = $code.IndexOf('Set-Identite '); Vrai ($i -gt $code.IndexOf('Add-Type -AssemblyName PresentationFramework') -and $i -lt $code.IndexOf('function New-Fenetre')) 'trop tard'
+}
 Test 'Fichiers livrés : images légères, icône multi-tailles, .cmd en ASCII et CRLF' {
   $images = [IO.Path]::Combine($dossierLauncher, 'images'); $poids = 0; foreach ($f in Get-ChildItem -LiteralPath $images -File) { $poids += $f.Length }; Vrai ($poids -gt 0 -and $poids -lt 2MB) "poids $poids"
   $ico = [IO.File]::ReadAllBytes([IO.Path]::Combine($images, 'icone.ico')); Egal 1 ([BitConverter]::ToUInt16($ico, 2)); $tailles = @(for ($i = 0; $i -lt [BitConverter]::ToUInt16($ico, 4); $i++) { [int]$ico[6 + 16 * $i] }); foreach ($t in 0, 16, 32, 48) { Vrai ($tailles -contains $t) "icône $t" }
