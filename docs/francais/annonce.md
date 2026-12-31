@@ -24,7 +24,7 @@ C'est une bêta non officielle. Personne n'a encore fini le jeu avec cette versi
 
 ## Installer
 
-Prends `LOD-FR-v0.1.0-beta.zip` ci-dessous, décompresse-le et ouvre `Legend of Dragoon FR.cmd`. Il te faut Windows 10 ou 11 (64 bits), tes quatre disques en images `.bin` et environ 10 Go, une trentaine avec le pack 4K. Les disques ne sont ni fournis ni téléchargés.
+Prends `LOD-FR-v0.1.0-beta.zip` ci-dessous, décompresse-le et ouvre `Legend of Dragoon FR.cmd`. Il te faut Windows 10 ou 11 (64 bits), tes quatre disques en images `.bin` ou `.img` et environ 10 Go, une trentaine avec le pack 4K. Les disques ne sont ni fournis ni téléchargés.
 
 ## Aider
 
