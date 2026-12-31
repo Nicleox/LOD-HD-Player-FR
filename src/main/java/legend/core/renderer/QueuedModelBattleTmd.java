@@ -17,10 +17,11 @@ import java.nio.FloatBuffer;
 import static legend.core.GameEngine.RENDERER;
 
 public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, QueuedModelBattleTmd> implements LitModel {
+  // Not final: texture mods copy a draw into their own field by field, and only know the final fields of the original engine.
   @Nullable
-  private final Shader<ShaderOptionsBattleTmdEffect> effectShader;
+  private Shader<ShaderOptionsBattleTmdEffect> effectShader;
   @Nullable
-  private final ShaderOptionsBattleTmdEffect effectShaderOptions;
+  private ShaderOptionsBattleTmdEffect effectShaderOptions;
   @Nullable
   private FloatBuffer effectBlockBuffer;
   private final Vector3f tempColour = new Vector3f();
@@ -266,7 +267,8 @@ public class QueuedModelBattleTmd extends QueuedModel<ShaderOptionsBattleTmd, Qu
     final HdEffects.TmdEffectPlan plan = this.effectPlan;
     final boolean hasAnimatedClut = plan != null && RENDERER != null && HdEffects.hasAnimatedClut(plan, RENDERER::isClutAnimated);
     final int mode = HdEffects.resolveBattleTmdMode(configuredMode, plan != null && plan.hasAnyEligible() && !hasOverrides && !hasAnimatedClut, HdEffects.compareStep());
-    final boolean shaderUsable = this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
+    // A mod's own draw keeps the shader it was made with.
+    final boolean shaderUsable = this.getClass() == QueuedModelBattleTmd.class && this.effectShader != null && this.effectShaderOptions != null && this.effectShader.usable();
     final boolean rangedDraw = this.startVertex != 0 || this.vertexCount != 0;
     final boolean useRoundedMesh = (!HdEffects.FOUR_WAY || HdEffects.geometryPass()) && resolveUseRoundedMesh(mode, shaderUsable, this.roundedObj != null, rangedDraw);
     final boolean useAnalyticShadow = this.analyticShadow && HdEffects.proceduralPass() && shaderUsable && discardMode != 1;

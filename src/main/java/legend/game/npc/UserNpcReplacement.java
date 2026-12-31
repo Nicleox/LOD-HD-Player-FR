@@ -103,6 +103,19 @@ public final class UserNpcReplacement {
     return selected(builtIn, NpcResolver.resolve(target, builtIn));
   }
 
+  /**
+   * True when an HD model draws this appearance. The rules only accept the picture of the disc, so a texture made for the original model must
+   * not be put on it: the HD model would disappear.
+   */
+  public static boolean replacesAppearance(final String modelSha, final String timSha) {
+    final var active = session;
+    if(active == null || modelSha == null) return false;
+    if(NpcTargetSnapshot.reservedModel(modelSha)) return true;
+    final var user = active.byModel.getOrDefault(modelSha, List.of()).stream().filter(rule -> rule.timSha().equals(timSha)).toList();
+    final var rules = user.isEmpty() ? active.builtInByModel.getOrDefault(modelSha, List.of()) : user;
+    return rules.stream().anyMatch(rule -> rule.packageId() != null && rule.timSha().equals(timSha));
+  }
+
   private static NpcRule selected(final List<NpcRule> rules, final NpcResolver.Decision decision) {
     if(decision.packageId() == null) return null;
     return rules.stream().filter(rule -> rule.id().equals(decision.winner())).findFirst().orElse(null);

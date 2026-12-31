@@ -8,6 +8,7 @@ import legend.core.memory.Method;
 import legend.core.renderer.DepthComparator;
 import legend.core.renderer.Translucency;
 import legend.game.inventory.ChineseLabels;
+import legend.game.inventory.FrenchLabels;
 import legend.game.inventory.WhichMenu;
 import legend.game.inventory.screens.MainMenuScreen;
 import legend.game.inventory.screens.MenuScreen;
@@ -382,7 +383,8 @@ public final class Menus {
               clutX -= 512;
             }
 
-            final QueuedModelStandard label = ChineseLabels.queue(renderable, metrics, clut, transforms);
+            final QueuedModelStandard chinese = ChineseLabels.queue(renderable, metrics, clut, transforms);
+            final QueuedModelStandard label = chinese != null ? chinese : FrenchLabels.queue(renderable, metrics, clut, transforms);
             final QueuedModelStandard model = label != null ? label : RENDERER
               .queueOrthoModel(renderable.uiType_20.obj, transforms, QueuedModelStandard.class)
               .vertices(metrics.vertexStart, 4)

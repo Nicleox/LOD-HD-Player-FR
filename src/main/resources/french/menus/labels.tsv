@@ -1,0 +1,10 @@
+# u, v, largeur et hauteur sur la planche des menus, puis le mot. Écrit par tools/french/images/libelles.py
+80	120	40	8	NIV suiv.
+56	144	32	8	DÉG%
+128	136	32	16	Corps
+160	136	32	16	Équip.
+224	136	31	16	Magie
+184	152	32	8	Nom
+216	152	32	8	AJ.
+104	160	24	16	P. Étoile
+184	168	32	8	VIT.

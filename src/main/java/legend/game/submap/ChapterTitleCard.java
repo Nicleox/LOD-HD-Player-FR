@@ -12,6 +12,7 @@ import legend.game.unpacker.FileData;
 import legend.game.unpacker.FrenchDiscs;
 import org.joml.Vector2f;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 import static legend.core.GameEngine.GPU;
@@ -73,6 +74,12 @@ public class ChapterTitleCard {
   private Obj shadowBmf;
   private final MV transforms = new MV();
 
+  /** Only with the French discs */
+  @Nullable
+  private FrenchChapterPictures pictures;
+  /** From sharp (0) to blurred (5) */
+  private int step;
+
   public ChapterTitleCard() {
     this.chapterTitleState_800c6708 = ChapterTitleState.LOAD;
     this.chapterTitleAnimationTick_800c670a = 0;
@@ -124,7 +131,32 @@ public class ChapterTitleCard {
     this.chapterTitleAnimationPauseTicksRemaining_800c673c = ticks;
   }
 
+  /** The name and the number of the same step are two files of the disc */
+  private void showStep(final int step) {
+    this.step = step;
+    new Tim(this.chapterTitleCardMrg_800c6710.get(step)).uploadToGpu();
+    new Tim(this.chapterTitleCardMrg_800c6710.get(step + 8)).uploadToGpu();
+  }
+
+  private void queue(final Obj obj, final boolean number) {
+    if(this.pictures != null) {
+      final FrenchChapterPictures.Style style = obj == this.text ? FrenchChapterPictures.Style.SOLID :
+        obj == this.textTransparent ? FrenchChapterPictures.Style.GLOW :
+        obj == this.shadowBpf ? FrenchChapterPictures.Style.SHADOW_LIGHT : FrenchChapterPictures.Style.SHADOW_DARK;
+      this.pictures.queue(number, style, this.step, this.transforms, this.chapterTitleBrightness_800c6728);
+      return;
+    }
+
+    RENDERER.queueOrthoModel(obj, this.transforms, QueuedModelStandard.class)
+      .vertices(number ? 0 : 4, 4)
+      .monochrome(this.chapterTitleBrightness_800c6728);
+  }
+
   private void buildChapterTitleCard() {
+    if(FrenchDiscs.enabled()) {
+      this.pictures = FrenchChapterPictures.load(this.chapterTitleNum_800c6738);
+    }
+
     this.text = new QuadBuilder("ChapterCardText")
       // Number
       .bpp(Bpp.BITS_4)
@@ -243,8 +275,7 @@ public class ChapterTitleCard {
         //LAB_800e284c
         if(currentTick == 0) {
           //LAB_800e2860
-          new Tim(this.chapterTitleCardMrg_800c6710.get(5)).uploadToGpu();
-          new Tim(this.chapterTitleCardMrg_800c6710.get(13)).uploadToGpu();
+          this.showStep(5);
 
           //LAB_800e2980
           this.chapterTitleBrightness_800c6728 = 0.0f;
@@ -285,32 +316,27 @@ public class ChapterTitleCard {
             if(currentTick >= 201 * (3 - vsyncMode_8007a3b8)) {
               //LAB_800e311c
               if(currentTick == 212 * (3 - vsyncMode_8007a3b8)) {
-                new Tim(this.chapterTitleCardMrg_800c6710.get(1)).uploadToGpu();
-                new Tim(this.chapterTitleCardMrg_800c6710.get(9)).uploadToGpu();
+                this.showStep(1);
 
                 //LAB_800e3248
                 //LAB_800e3254
               } else if(currentTick == 216 * (3 - vsyncMode_8007a3b8)) {
-                new Tim(this.chapterTitleCardMrg_800c6710.get(2)).uploadToGpu();
-                new Tim(this.chapterTitleCardMrg_800c6710.get(10)).uploadToGpu();
+                this.showStep(2);
 
                 //LAB_800e3384
                 //LAB_800e3390
               } else if(currentTick == 220 * (3 - vsyncMode_8007a3b8)) {
-                new Tim(this.chapterTitleCardMrg_800c6710.get(3)).uploadToGpu();
-                new Tim(this.chapterTitleCardMrg_800c6710.get(11)).uploadToGpu();
+                this.showStep(3);
 
                 //LAB_800e34c0
                 //LAB_800e34cc
               } else if(currentTick == 224 * (3 - vsyncMode_8007a3b8)) {
-                new Tim(this.chapterTitleCardMrg_800c6710.get(4)).uploadToGpu();
-                new Tim(this.chapterTitleCardMrg_800c6710.get(12)).uploadToGpu();
+                this.showStep(4);
 
                 //LAB_800e35fc
                 //LAB_800e3608
               } else if(currentTick == 228 * (3 - vsyncMode_8007a3b8)) {
-                new Tim(this.chapterTitleCardMrg_800c6710.get(5)).uploadToGpu();
-                new Tim(this.chapterTitleCardMrg_800c6710.get(13)).uploadToGpu();
+                this.showStep(5);
               }
 
               //LAB_800e3744
@@ -324,32 +350,27 @@ public class ChapterTitleCard {
         } else if(currentTick > 0) {
           //LAB_800e29d4
           if(currentTick == 4 * (3 - vsyncMode_8007a3b8)) {
-            new Tim(this.chapterTitleCardMrg_800c6710.get(4)).uploadToGpu();
-            new Tim(this.chapterTitleCardMrg_800c6710.get(12)).uploadToGpu();
+            this.showStep(4);
 
             //LAB_800e2afc
             //LAB_800e2b08
           } else if(currentTick == 8 * (3 - vsyncMode_8007a3b8)) {
-            new Tim(this.chapterTitleCardMrg_800c6710.get(3)).uploadToGpu();
-            new Tim(this.chapterTitleCardMrg_800c6710.get(11)).uploadToGpu();
+            this.showStep(3);
 
             //LAB_800e2c38
             //LAB_800e2c44
           } else if(currentTick == 12 * (3 - vsyncMode_8007a3b8)) {
-            new Tim(this.chapterTitleCardMrg_800c6710.get(2)).uploadToGpu();
-            new Tim(this.chapterTitleCardMrg_800c6710.get(10)).uploadToGpu();
+            this.showStep(2);
 
             //LAB_800e2d74
             //LAB_800e2d80
           } else if(currentTick == 16 * (3 - vsyncMode_8007a3b8)) {
-            new Tim(this.chapterTitleCardMrg_800c6710.get(1)).uploadToGpu();
-            new Tim(this.chapterTitleCardMrg_800c6710.get(9)).uploadToGpu();
+            this.showStep(1);
 
             //LAB_800e2eb0
             //LAB_800e2ebc
           } else if(currentTick == 20 * (3 - vsyncMode_8007a3b8)) {
-            new Tim(this.chapterTitleCardMrg_800c6710.get(0)).uploadToGpu();
-            new Tim(this.chapterTitleCardMrg_800c6710.get(8)).uploadToGpu();
+            this.showStep(0);
 
             //LAB_800e2fec
           }
@@ -386,9 +407,7 @@ public class ChapterTitleCard {
           //LAB_800e3b14
           this.transforms.scaling(right - left, bottom - top, 1.0f);
           this.transforms.transfer.set(GPU.getOffsetX() + left, GPU.getOffsetY() + top, 112.1f);
-          RENDERER.queueOrthoModel(shadow, this.transforms, QueuedModelStandard.class)
-            .vertices(0, 4)
-            .monochrome(this.chapterTitleBrightness_800c6728);
+          this.queue(shadow, true);
 
           left = this.chapterTitleDropShadowOffset_800c670c.x + this.chapterTitleOrigin_800c687c.x - (this.chapterTitleNameOffset_800c671c.x + 140);
           top = this.chapterTitleDropShadowOffset_800c670c.y + this.chapterTitleOrigin_800c687c.y - (this.chapterTitleNameOffset_800c671c.y + 16);
@@ -397,9 +416,7 @@ public class ChapterTitleCard {
 
           this.transforms.scaling(right - left, bottom - top, 1.0f);
           this.transforms.transfer.set(GPU.getOffsetX() + left, GPU.getOffsetY() + top, 112.1f);
-          RENDERER.queueOrthoModel(shadow, this.transforms, QueuedModelStandard.class)
-            .vertices(4, 4)
-            .monochrome(this.chapterTitleBrightness_800c6728);
+          this.queue(shadow, false);
         }
 
         final Obj text = this.chapterTitleIsTranslucent_800c6724 ? this.textTransparent : this.text;
@@ -412,9 +429,7 @@ public class ChapterTitleCard {
 
         this.transforms.scaling(right - left, bottom - top, 1.0f);
         this.transforms.transfer.set(GPU.getOffsetX() + left, GPU.getOffsetY() + top, 112.0f);
-        RENDERER.queueOrthoModel(text, this.transforms, QueuedModelStandard.class)
-          .vertices(0, 4)
-          .monochrome(this.chapterTitleBrightness_800c6728);
+        this.queue(text, true);
 
         left = this.chapterTitleOrigin_800c687c.x - (this.chapterTitleNameOffset_800c671c.x + 140);
         top = this.chapterTitleOrigin_800c687c.y - (this.chapterTitleNameOffset_800c671c.y + 16);
@@ -423,9 +438,7 @@ public class ChapterTitleCard {
 
         this.transforms.scaling(right - left, bottom - top, 1.0f);
         this.transforms.transfer.set(GPU.getOffsetX() + left, GPU.getOffsetY() + top, 112.0f);
-        RENDERER.queueOrthoModel(text, this.transforms, QueuedModelStandard.class)
-          .vertices(4, 4)
-          .monochrome(this.chapterTitleBrightness_800c6728);
+        this.queue(text, false);
 
         break;
 
@@ -454,6 +467,11 @@ public class ChapterTitleCard {
   }
 
   private void deleteChapterTitleCard() {
+    if(this.pictures != null) {
+      this.pictures.delete();
+      this.pictures = null;
+    }
+
     if(this.text != null) {
       this.text.delete();
       this.text = null;

@@ -797,6 +797,13 @@ public class RetailSubmap extends Submap {
   private void loadTextureOverrides() {
     this.sobjTextureOverrides.clear();
     this.sobjTextureOverrides.putAll(EVENTS.postEvent(new SubmapObjectTextureEvent(this.smap, gameState_800babc8, this, drgnBinIndex_800bc058, this.cut)).textures);
+    this.sobjTextureOverrides.keySet().removeIf(this::hasHdModel);
+  }
+
+  private boolean hasHdModel(final int index) {
+    final var source = index >= 0 && index < this.objects.size() ? this.objects.get(index) : null;
+    return source != null && source.nativeActorModel != null && legend.game.npc.UserNpcReplacement.replacesAppearance(
+      source.nativeActorModel.sha256(), source.nativeActorTexture == null ? null : source.nativeActorTexture.sha256());
   }
 
   private void calculateTextureLocations() {

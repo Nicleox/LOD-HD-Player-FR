@@ -42,6 +42,7 @@ L'archive `LOD-FR-v<version>.zip` contient le launcher et le moteur de ce dépô
 
 - `src/main/resources/french/title_menu.png`, les mots du menu titre : [Noto Serif Regular](https://github.com/notofonts/latin-greek-cyrillic), SIL Open Font License 1.1, par `tools/lang/title_menu_fr.py`. Les icônes de la dernière ligne viennent de `gfx/ui/title_menu.png` (Severed Chains).
 - `launcher/titres`, les noms des régions : [Liberation Serif Bold Italic 2.1.5](https://github.com/liberationfonts/liberation-fonts), © 2010 Google Corporation, © 2012 Red Hat, Inc., SIL Open Font License 1.1, par `tools/french/titres.py`.
+- `src/main/resources/french/chapters`, les titres des chapitres, et `src/main/resources/french/menus/labels.png`, neuf mots des menus HD : Liberation Serif Regular 2.1.5, mêmes auteurs et même licence, par `tools/french/images/chapitres.py` et `libelles.py`. Les images des disques ont servi à mesurer la place des lettres, rien n'en est copié.
 - Le titre dessiné dans `launcher/Style.xaml` : [Cinzel](https://github.com/NDISCOVER/Cinzel), © 2020 The Cinzel Project Authors, SIL Open Font License 1.1, par `tools/french/images/titre.py`.
 
 **Images du launcher.** L'icône est tracée par `tools/french/images/icone.py`. Le fond `launcher/images/fond.jpg` a été généré avec un modèle d'images d'OpenAI à partir d'une description écrite pour ce projet, sans image du jeu ni d'une autre œuvre comme modèle. Détail : `tools/french/images/LISEZ-MOI.md`.

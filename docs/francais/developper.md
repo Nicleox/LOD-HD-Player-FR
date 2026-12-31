@@ -27,6 +27,9 @@ Rien de français n'est actif sans l'option Java `-Dlod.discs=french`. Elle vaut
 - **Disques** : `legend/game/unpacker/FrenchDiscs.java` reconnaît les quatre disques, donne les adresses propres au programme français et l'ordre des caractères. Une autre édition est refusée. Les fichiers extraits portent la marque `sces-03044-fr-v1`.
 - **Noms et descriptions** : `src/main/resources/french/disc-text.tsv` dit où se trouve chaque texte (clé, fichier, adresse), sans jamais contenir le texte. `legend/game/i18n/FrenchMenus.java` le lit dans les fichiers extraits par le joueur.
 - **Textes absents des disques** : `lang/*.fr.lang` pour les menus ajoutés par Severed Chains, `src/main/resources/french/menus.lang` pour les textes écrits dans le code, `tools/lang/title_menu_fr.py` pour l'image du menu titre.
+- **Titres de chapitres** : redessinés en HD par `tools/french/images/chapitres.py`, affichés par `legend/game/submap/FrenchChapterPictures.java`.
+- **Menus HD** : le module du pack 4K écrit neuf mots en anglais. `legend/game/inventory/FrenchLabels.java` met les nôtres à la place, dessinés par `tools/french/images/libelles.py`.
+- **Textures de personnages** : celles du pack sont faites pour les modèles d'origine. `UserNpcReplacement.replacesAppearance` les refuse à ceux qui ont un modèle HD, sinon il disparaîtrait.
 - **Correctifs de scripts** : ceux de Severed Chains (`patches/scripts`) sont écrits pour les disques américains. `RelocatingPatcher` les replace dans les scripts français. Un correctif qui ne trouve pas sa place est passé et noté dans le journal. Une version adaptée va dans `src/main/resources/legend/game/unpacker/french/scripts`, au même chemin que l'originale.
 - **Contrôle** : `legend/game/release/FrenchNativeData.java` vérifie les fichiers extraits avant de lancer le jeu.
 
