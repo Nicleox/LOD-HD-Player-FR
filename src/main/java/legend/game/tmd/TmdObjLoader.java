@@ -33,6 +33,9 @@ public final class TmdObjLoader {
   /** Used for culling quads that are too close to the screen */
   public static final int QUAD_FLAG = TmdCpuMesh.QUAD_FLAG;
 
+  private static final int SMOOTH = Integer.getInteger("lod.smooth", 0);
+  private static final float CREASE = Integer.getInteger("lod.smooth.crease", 100);
+
   public static Obj[] fromTmd(final String name, final Tmd tmd) {
     return fromTmd(name, tmd, 0);
   }
@@ -59,7 +62,12 @@ public final class TmdObjLoader {
         part.tmd_08.obj.delete();
       }
 
-      part.tmd_08.obj = TmdObjLoader.fromObjTable(name + " part " + i, part.tmd_08, 0, textureWidth, textureHeight);
+      TmdCpuMesh.Part decoded = TmdCpuMesh.decode(part.tmd_08, 0, textureWidth, textureHeight);
+      if(SMOOTH > 1) {
+        decoded = TmdSmoother.smooth(decoded, SMOOTH, CREASE);
+      }
+
+      part.tmd_08.obj = fromCpuMesh(name + " part " + i, decoded);
     }
   }
 
