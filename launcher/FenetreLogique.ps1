@@ -633,6 +633,14 @@ function Set-DialogueRequis($M) {
 function Visible($Condition) { if ($Condition) { return 'Visible' }; return 'Collapsed' }
 
 # Un élément de liste pour WPF : valeurs brutes, sans l'enveloppe que PowerShell pose parfois et que les liaisons ne savent pas convertir.
+# Un lecteur d'écran change une case ou un onglet sans « Click ». Vrai si l'état ne vient ni de la page affichée, ni de la dernière vue, ni des données de la ligne.
+function Test-Bascule($M, $Vus, [string]$Genre, [string]$Nom, [string]$Action, [bool]$Coche, $Ligne) {
+  if (!$Action) { return $false }
+  if ($Genre -eq 'RadioButton') { return ($Coche -and $Action -cne "page:$($M.Page)") }
+  $affiche = if ($Nom) { Get-Champ $Vus "$Nom.IsChecked" } else { Get-Champ $Ligne 'Coche' }
+  return ($null -ne $affiche -and [bool]$affiche -ne $Coche)
+}
+
 function New-Element([System.Collections.IDictionary]$Champs) {
   $o = [ordered]@{}
   foreach ($c in $Champs.Keys) {

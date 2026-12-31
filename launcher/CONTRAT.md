@@ -81,7 +81,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 ## `reglages.json`
 `{"schema":1,"mode":"hd","effetsHD":true,"pack4k":{"actif":true,"groupes":["decors","arenes","monde","terrain","reperes","personnages","menus","combats","sorts","boss","ecran","titre"]},"videosHD":true,"chercherMaj":true}`
 
-Groupes du pack 4K proposés : ceux ci-dessus. Les menus, dialogues, chapitres et affichages de combat du pack ne sont jamais activés : ils remettent de l'anglais ou mélangent des icônes.
+Groupes du pack 4K proposés : ceux ci-dessus. Dans `menus`, le moteur redessine en français les mots que le pack remettrait en anglais. Les titres de chapitres et le cinéma du pack ne sont jamais activés : les titres français sont dessinés par le moteur.
 
 ## `installation.json`
 `{"schema":1,"versions":{"moteur":"...","hd":"...","java":"...","severed":"...","pack4k":"..." ou null},"precedent":{"moteur":"...","hd":"...","java":"...","severed":"...","sauvegarde":"<date>" ou null} ou null,"disques":"sces-03044-fr-v1" ou null}`. Écrit de façon atomique, en dernier, seulement quand l'étape est contrôlée.

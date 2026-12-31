@@ -347,6 +347,19 @@ Test 'Ménage : les suivis anciens partent, les journaux restent' {
   Clear-Suivi $c; Egal 60 @(Get-ChildItem -LiteralPath $c.Journaux -Filter '*.jsonl').Count; Egal 3 @(Get-ChildItem -LiteralPath $c.Journaux | Where-Object { $_.Name -notlike '*.jsonl' }).Count
 }
 
+Test 'Lecteur d''écran : un onglet ou une case changé sans clic compte comme un clic, pas un affichage' {
+  $m = @{ Page = 'accueil' }; $vus = @{ 'ReglageEffets.IsChecked' = $true }
+  Egal $true (Test-Bascule $m $vus 'RadioButton' 'OngletMaj' 'page:maj' $true $null) 'onglet choisi'
+  Egal $false (Test-Bascule $m $vus 'RadioButton' 'OngletAccueil' 'page:accueil' $true $null) 'onglet de la page affichée'
+  Egal $false (Test-Bascule $m $vus 'RadioButton' 'OngletAccueil' 'page:accueil' $false $null) 'onglet quitté'
+  Egal $true (Test-Bascule $m $vus 'CheckBox' 'ReglageEffets' 'reglage:effetsHD' $false $null) 'case décochée'
+  Egal $false (Test-Bascule $m $vus 'CheckBox' 'ReglageEffets' 'reglage:effetsHD' $true $null) 'case comme à l''écran'
+  $ligne = New-Element ([ordered]@{ Nom = 'Menus'; Coche = $true; Action = 'groupe:menus' })
+  Egal $true (Test-Bascule $m $vus 'CheckBox' '' 'groupe:menus' $false $ligne) 'ligne d''une liste décochée'
+  Egal $false (Test-Bascule $m $vus 'CheckBox' '' 'groupe:menus' $true $ligne) 'ligne qui vient d''apparaître'
+  Egal $false (Test-Bascule $m $vus 'CheckBox' '' '' $true $ligne) 'sans action'
+}
+
 # ---- L'écran et le code se correspondent ----
 $texteFenetre = [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'Fenetre.xaml')); $texteStyle = [IO.File]::ReadAllText([IO.Path]::Combine($dossierLauncher, 'Style.xaml'))
 $xaml = [xml]$texteFenetre; $style = [xml]$texteStyle
