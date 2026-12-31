@@ -110,8 +110,11 @@ class Archive(Depot):
     def test_contenu_exact(self):
         with zipfile.ZipFile(self.construire() / f'LOD-FR-v{V}.zip') as z:
             attendu = {'LOD-FR/' + construire.place(n, V) for n in construire.OBLIGATOIRES}
-            attendu |= {'LOD-FR/launcher/images/icone.png', f'LOD-FR/moteur/{V}/lod-fr.jar'}
+            attendu |= {'LOD-FR/launcher/images/icone.png', 'LOD-FR/launcher/fichiers.json', f'LOD-FR/moteur/{V}/lod-fr.jar'}
             self.assertEqual(attendu, set(z.namelist()))
+            # Le launcher n'efface de son dossier que ce qui est dans cette liste.
+            liste = json.loads(z.read('LOD-FR/launcher/fichiers.json'))
+            self.assertEqual(liste, {'schema': 1, 'fichiers': sorted(n.removeprefix('LOD-FR/launcher/') for n in attendu if n.startswith('LOD-FR/launcher/'))})
             self.assertIn(f'LOD-FR/moteur/{V}/lang/core.fr.lang', attendu)
             self.assertIn('LOD-FR/Legend of Dragoon FR.cmd', attendu)
             self.assertEqual(z.read(f'LOD-FR/moteur/{V}/lod-fr.jar'), (self.depot / construire.MOTEUR).read_bytes())

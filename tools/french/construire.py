@@ -189,6 +189,9 @@ def construire(depot, version, sortie):
 
     contenu = {place(n, version): o for n, o in livres.items()}
     contenu[f'moteur/{version}/lod-fr.jar'] = lire_moteur(depot)
+    # Ce que le launcher peut effacer dans son dossier : le reste est au joueur.
+    liste = sorted([n.removeprefix('launcher/') for n in contenu if n.startswith('launcher/')] + ['fichiers.json'])
+    contenu['launcher/fichiers.json'] = (json.dumps({'schema': 1, 'fichiers': liste}, ensure_ascii=False, indent=1) + '\n').encode()
     jour = date.fromisoformat(versions['date'])
     tampon = io.BytesIO()
     with zipfile.ZipFile(tampon, 'w') as z:

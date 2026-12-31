@@ -57,6 +57,8 @@ Le pack 4K est l'œuvre de **qmqz**. Il est gratuit et facultatif. Le launcher l
 - Des combats (attaque, magie, objets, transformation en Dragoon, victoire), les menus, deux boutiques et la sauvegarde ont été vus en français.
 - Personne n'a encore fait une partie du début à la fin.
 - Quelques corrections de scripts de Severed Chains ne s'appliquent pas aux disques français : des fautes d'anglais et des symboles de boutons.
+- Ne range rien à toi dans le dossier du jeu, sauf tes parties dans `etat\saves` : une mise à jour ou une réparation remplace des dossiers entiers. Le launcher s'arrête quand il reconnaît un fichier qui n'est pas à lui, mais il ne peut pas tout reconnaître.
+- Pour améliorer une seule cinématique, le launcher demande quand même la place de toutes celles qui restent.
 
 ## Mises à jour
 

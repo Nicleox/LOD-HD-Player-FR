@@ -78,6 +78,27 @@ class FrenchScriptPatcherTest {
   }
 
   @Test
+  void aListThatCannotBeReadStopsThePatching() throws Exception {
+    Files.write(this.files.resolve("talk"), script("mov 0x1, stor[1]\nmov 0x2, stor[2]\nreturn\n"));
+    Files.writeString(this.patches.resolve("scripts.csv"), "diff\n");
+    assertThrows(Exception.class, this::patch);
+    assertFalse(Files.exists(this.dir.resolve("cache")));
+  }
+
+  @Test
+  void aListCannotNameAFileOutsideOfTheGame() throws Exception {
+    final Path outside = this.dir.resolve("outside");
+    final byte[] original = script("mov 0x1, stor[1]\nmov 0x2, stor[2]\nreturn\n");
+    Files.write(outside, original);
+
+    for(final String name : new String[] {"../outside", outside.toString()}) {
+      Files.writeString(this.patches.resolve("scripts.csv"), "diff," + name + ",scripts/talk.diff,\"Test\"\n");
+      assertThrows(Exception.class, this::patch, name);
+      assertArrayEquals(original, Files.readAllBytes(outside));
+    }
+  }
+
+  @Test
   void aScriptThatCannotBeReadStopsThePatching() {
     assertThrows(NoSuchFileException.class, this::patch);
     assertFalse(Files.exists(this.dir.resolve("cache")));

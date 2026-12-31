@@ -24,7 +24,8 @@ même ». Ne désactive aucune protection de Windows.
 
 TES SAUVEGARDES
 Elles sont dans etat\saves. Le launcher les copie dans le dossier sauvegardes
-avant chaque mise à jour.
+avant chaque mise à jour. Ne range rien d'autre à toi dans le dossier du jeu :
+une mise à jour ou une réparation remplace des dossiers entiers.
 
 DÉSINSTALLER
 Copie etat\saves ailleurs si tu veux garder tes parties, puis efface le

@@ -187,7 +187,7 @@ function Save-Parties($Chemins) {
   $utile = Get-Champ (Get-Champ (Read-Json $Chemins.Installation) 'precedent') 'sauvegarde'
   $copies = @(Get-Copies $Chemins)
   for ($i = $script:SauvegardesGardees; $i -lt $copies.Count; $i++) {
-    if ($copies[$i] -ceq $utile) { continue }
+    if ($copies[$i] -ceq $utile -or $copies[$i] -ceq $nom) { continue }
     $vide = ![IO.Directory]::GetFiles([IO.Path]::Combine($Chemins.Sauvegardes, $copies[$i]), '*', [IO.SearchOption]::AllDirectories).Length
     if ($vide -or $notees[$copies[$i]] -ceq (Get-EmpreinteCopie $Chemins $copies[$i])) { Remove-DossierSur $Chemins.Sauvegardes $copies[$i]; $notees.Remove($copies[$i]) }
   }

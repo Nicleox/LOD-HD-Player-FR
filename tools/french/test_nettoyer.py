@@ -192,6 +192,7 @@ class Nettoyage(unittest.TestCase):
             self.assertEqual(max(x for x in avancement if x <= .2), .2)
             self.assertGreater(avancement[-1], .9)
         self.assertFalse(list(self.dossier.glob('*.source.*')))
+        self.assertFalse(list(scripts.rglob('*.pyc')), 'rien ne doit être ajouté dans le launcher')
         lancer('verifier', self.dossier)
         lancer('assembler', self.dossier)
         self.assertEqual(json.loads((self.dossier / 'video.mp4.json').read_text()), {'images': 120})

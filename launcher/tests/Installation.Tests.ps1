@@ -233,10 +233,10 @@ Test 'Installer : un fichier du joueur dans disques/ arrête tout, sans rien eff
   . $script:SansAutres
   $r = New-FausseRacine $d; $c = $r.C; New-FauxJava "$d/faux/java.exe"; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   function Get-CheminJava { return "$d/faux/java.exe" }
-  foreach ($f in 'disques/CD1.bin', 'disques/files/CD1.bin', 'disques.tmp/CD1.bin', 'disques-copie.tmp/CD1.bin', 'disques/Mes jeux/a.txt') {
+  foreach ($f in 'disques/CD1.bin', 'disques/files/CD1.bin', 'disques.tmp/CD1.bin', 'disques-copie.tmp/CD1.bin', 'disques/Mes jeux/a.txt', 'disques/files/notes.txt', 'disques/files/Mes jeux/a.txt') {
     $x = "$($c.Racine)/$f"; New-Dossier ([IO.Path]::GetDirectoryName($x)); [IO.File]::WriteAllText($x, 'à moi')
     $e = $null; try { [void](Install-Tout $c @{ disques = @($r.Images) }) } catch { $e = $_.Exception }
-    Egal 'fichiers-a-toi' $e.Data['code'] $f; Egal 'à moi' ([IO.File]::ReadAllText($x)) $f; Vrai ($e.Message.Contains($(if ($f -cmatch 'Mes jeux') { 'Mes jeux' } else { 'CD1.bin' }))) $e.Message
+    Egal 'fichiers-a-toi' $e.Data['code'] $f; Egal 'à moi' ([IO.File]::ReadAllText($x)) $f; Vrai ($e.Message.Contains($(if ($f -cmatch 'Mes jeux') { 'Mes jeux' } else { $f.Split('/')[-1] }))) $e.Message
     Egal 0 @(Get-Appels).Count 'avant de lire les disques'
     Remove-Item -LiteralPath "$($c.Racine)/$($f.Split('/')[0])" -Recurse
   }
@@ -246,6 +246,17 @@ Test 'Installer : un fichier du joueur dans disques/ arrête tout, sans rien eff
   # Réparer efface aussi disques/.
   [IO.File]::WriteAllText("$($c.Disques)/CD1.bin", 'à moi'); Set-Panne $d 'disques'
   Refuse 'fichiers-a-toi' { Test-Installation $c @{ reparer = $true } }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Disques)/CD1.bin")); Egal $true (Test-DonneesDisques $c)
+  [IO.File]::Delete("$($c.Disques)/CD1.bin")
+  # Plus bas, son fichier ne se voit qu'au nombre : il y en a un de trop.
+  $prevu = $script:NombreFichiersDisques
+  try {
+    $script:NombreFichiersDisques = @([IO.Directory]::GetFiles("$($c.Fichiers)/SECT")).Count + 1
+    Start-Sleep -Milliseconds 50; [IO.File]::WriteAllText("$($c.Fichiers)/SECT/ma video.IKI", 'à moi')
+    $e = $null; try { [void](Test-Installation $c @{ reparer = $true }) } catch { $e = $_.Exception }
+    Vrai ($e -and $e.Data['code'] -ceq 'fichiers-a-toi' -and $e.Message.Contains('SECT/ma video.IKI')) "$e"; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Fichiers)/SECT/ma video.IKI")); Egal $true (Test-DonneesDisques $c)
+    [IO.File]::Delete("$($c.Fichiers)/SECT/ma video.IKI")
+    [void](Test-Installation $c @{ reparer = $true }); Egal $false ([IO.Directory]::Exists($c.Disques))
+  } finally { $script:NombreFichiersDisques = $prevu }
 }
 Test 'Composants : ce que le joueur a mis dans une version à remplacer reste' {
   param($d)
@@ -261,6 +272,16 @@ Test 'Composants : ce que le joueur a mis dans une version à remplacer reste' {
   New-Dossier "$($c.Java)/25.0+2.tmp"; [IO.File]::WriteAllText("$($c.Java)/25.0+2.tmp/a.txt", 'à moi'); & $remettre
   Refuse 'fichiers-a-toi' { Install-Composant $c 'java' $v.java -Remplacer }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Java)/25.0+2.tmp/a.txt"))
   Write-Pose "$($c.Java)/25.0+2.tmp" 'java' '25.0+2'; Install-Composant $c 'java' $v.java -Remplacer; Egal @('25.0+2') @(Get-ChildItem -LiteralPath $c.Java | ForEach-Object Name)
+}
+Test 'Paquet HD : une liste coupée par une panne de courant ne bloque pas la reprise' {
+  param($d)
+  . $script:SansAutres
+  $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c; $x = Join-Sur $c.Racine "hd/$($v.hd.version).tmp"
+  Write-Pose $x 'hd' $v.hd.version; New-Dossier (Join-Sur $x 'state/lang'); [IO.File]::WriteAllText((Join-Sur $x 'state/lang/a.lang'), 'x'); [IO.File]::WriteAllText((Join-Sur $x 'distribution-index.json'), '{"schema":"sc-hd-cont')
+  Install-Composant $c 'hd' $v.hd; Egal $true (Test-Composant $c 'hd' $v.hd.version); Egal $false ([IO.Directory]::Exists($x))
+  # Sans notre marque, le même dossier n'est pas à nous.
+  New-Dossier $x; [IO.File]::WriteAllText((Join-Sur $x 'distribution-index.json'), '{'); [IO.File]::WriteAllText((Join-Sur $x 'a.txt'), 'à moi')
+  Refuse 'fichiers-a-toi' { Remove-Version $c 'hd' "$($v.hd.version).tmp" }; Egal 'à moi' ([IO.File]::ReadAllText((Join-Sur $x 'a.txt')))
 }
 Test 'État géré : un lien n''importe où sur le chemin est refusé avant d''écrire ou d''effacer' {
   param($d)

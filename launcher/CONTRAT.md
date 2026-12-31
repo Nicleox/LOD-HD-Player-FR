@@ -8,7 +8,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 - Textes affichés : français simple, « tu », phrases courtes, sans tiret long.
 - Rien n'est écrit hors de la racine, sauf le raccourci du Bureau si l'utilisateur le demande. Aucun droit administrateur. Aucune donnée envoyée.
 - Exception : si le chemin a un accent et que Windows n'en donne pas de nom court, Java reçoit un dossier `lod-fr-…` dans le dossier temporaire de Windows, effacé à la fin, et le décodeur vidéo du jeu garde son cache dans le profil de l'utilisateur (`.javacpp`).
-- Le launcher n'efface que ce qu'il a posé. Avant d'effacer un dossier, il regarde ce qu'il contient : un fichier inconnu arrête la tâche (`fichiers-a-toi`) sans rien effacer, ou reste en place. Des images de disque rangées dans un dossier du tableau ci-dessous sont refusées dès `chercher-disques`.
+- Le launcher n'efface que ce qu'il a posé. Avant d'effacer un dossier, il regarde ce qu'il contient : un fichier inconnu arrête la tâche (`fichiers-a-toi`) sans rien effacer, ou reste en place. Des images de disque rangées dans un dossier du tableau ci-dessous sont refusées dès `chercher-disques`. Dans `disques/files`, le premier niveau est connu par son nom et le reste par le nombre de fichiers. Limite connue : un fichier du joueur ajouté plus bas ne se voit pas s'il manque en même temps une donnée du jeu, ni s'il en remplace une.
 - Aucun lien (jonction, lien symbolique) entre la racine et un fichier à écrire ou à effacer : `lien-refuse`.
 - Tout ce qui est téléchargé puis exécuté a une empreinte SHA-256 dans `versions.json` ou `pack4k.json`, contrôlée avant usage.
 - Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans l'archive publiée. Le dépôt contient en plus deux fichiers repris tels quels de Severed Chains, `gfx/intro.mp4` et `patches/replacements/chester.tim` : voir `THIRD_PARTY.md`.
@@ -18,7 +18,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | Chemin | Contenu |
 |---|---|
 | `Legend of Dragoon FR.cmd` | ouvre la fenêtre |
-| `launcher/` | scripts, remplacé en bloc par une mise à jour |
+| `launcher/` | scripts, remplacé en bloc par une mise à jour. `fichiers.json`, écrit par `construire.py`, liste ce qui est livré : tout autre fichier est au joueur |
 | `launcher.precedent/` | version d'avant, pour revenir |
 | `launcher.nouveau/` | seulement pendant une mise à jour, toujours entier : si `launcher/` manque, le `.cmd` le renomme en `launcher/` |
 | `cinematiques-outils/` | seulement si le joueur améliore ses vidéos : Python, SeedVR2, ses modèles et le travail en cours. S'efface d'un coup |
