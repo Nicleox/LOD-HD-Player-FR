@@ -46,7 +46,7 @@ class FrenchNativeDataTest {
       Files.writeString(folder.resolveSibling(name), "damaged");
     }
 
-    assertTrue(assertThrows(IOException.class, () -> FrenchNativeData.checkTexts(this.root)).getMessage().contains("run Setup again"));
+    assertTrue(assertThrows(IOException.class, () -> FrenchNativeData.checkTexts(this.root)).getMessage().contains("repair button"));
   }
 
   /** The unpacked main program also has texts, and is one of the files that are always checked */

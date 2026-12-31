@@ -73,7 +73,7 @@ Les fichiers ne sont pas signés : une signature reconnue par Windows est payant
 Google limite les fichiers très demandés. Attends un peu, parfois 24 heures, puis relance l'installation du pack. Si tu as déjà le ZIP, choisis « J'ai déjà le fichier ». Le jeu marche sans ce pack.
 
 **Où sont mes sauvegardes ?**
-Dans `LOD-FR\etat\saves`. Les copies faites avant chaque mise à jour sont dans `LOD-FR\sauvegardes`.
+Dans `LOD-FR\etat\saves`. Les copies faites avant chaque nouvelle version du jeu sont dans `LOD-FR\sauvegardes`.
 
 **Comment désinstaller ?**
 Ferme le jeu et le launcher. Copie `etat\saves` ailleurs si tu veux garder tes parties, puis efface le dossier `LOD-FR` et le raccourci du Bureau si tu en as créé un.

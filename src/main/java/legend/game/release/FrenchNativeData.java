@@ -23,7 +23,7 @@ final class FrenchNativeData {
   private FrenchNativeData() { }
 
   static final int FILES = 114279;
-  private static final String AGAIN = " Delete the extracted files and run Setup again with your four French discs (SCES-03044 to SCES-33044).";
+  private static final String AGAIN = " Use the repair button of the launcher, which keeps your files, then install again with your four French discs (SCES-03044 to SCES-33044).";
 
   private static final Map<String, String> SENTINELS = Map.of(
     FrenchDiscs.EXECUTABLES.get(0), "37ba28e3d899c0da4fc1179d3883c1b9fc9b6cc396717f314dd34ce206a49d44",

@@ -243,20 +243,19 @@ Test 'Installer : un fichier du joueur dans disques/ arrête tout, sans rien eff
   # Ce que Windows pose tout seul ne bloque pas, ni les restes d'une coupure.
   New-Dossier "$($c.Disques)/files/SECT"; [IO.File]::WriteAllText("$($c.Disques)/desktop.ini", ''); New-Dossier "$($c.Racine)/disques.tmp/isos"; [IO.File]::WriteAllText("$($c.Racine)/disques.tmp/.setup-extraction-v1", ''); [IO.File]::WriteAllText("$($c.Racine)/disques.tmp/debug.log", '')
   Egal $true (Install-Tout $c @{ disques = @($r.Images) }).installe
-  # Réparer efface aussi disques/.
+  foreach ($x in [IO.Directory]::GetDirectories($c.Racine, 'disques.avant-*')) { Egal $true ([IO.File]::Exists("$x/desktop.ini")) 'mis de côté, même presque vide'; [IO.Directory]::Delete($x, $true) }
+  # Réparer remplace aussi disques/.
   [IO.File]::WriteAllText("$($c.Disques)/CD1.bin", 'à moi'); Set-Panne $d 'disques'
   Refuse 'fichiers-a-toi' { Test-Installation $c @{ reparer = $true } }; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Disques)/CD1.bin")); Egal $true (Test-DonneesDisques $c)
   [IO.File]::Delete("$($c.Disques)/CD1.bin")
-  # Plus bas, son fichier ne se voit qu'au nombre : il y en a un de trop.
-  $prevu = $script:NombreFichiersDisques
-  try {
-    $script:NombreFichiersDisques = @([IO.Directory]::GetFiles("$($c.Fichiers)/SECT")).Count + 1
-    Start-Sleep -Milliseconds 50; [IO.File]::WriteAllText("$($c.Fichiers)/SECT/ma video.IKI", 'à moi')
-    $e = $null; try { [void](Test-Installation $c @{ reparer = $true }) } catch { $e = $_.Exception }
-    Vrai ($e -and $e.Data['code'] -ceq 'fichiers-a-toi' -and $e.Message.Contains('SECT/ma video.IKI')) "$e"; Egal 'à moi' ([IO.File]::ReadAllText("$($c.Fichiers)/SECT/ma video.IKI")); Egal $true (Test-DonneesDisques $c)
-    [IO.File]::Delete("$($c.Fichiers)/SECT/ma video.IKI")
-    [void](Test-Installation $c @{ reparer = $true }); Egal $false ([IO.Directory]::Exists($c.Disques))
-  } finally { $script:NombreFichiersDisques = $prevu }
+  # Plus bas, on ne peut pas reconnaître ses fichiers : les anciennes données sont mises de côté, entières.
+  foreach ($f in 'STR/VERSION', 'SECT/patches/ma video.IKI') { New-Dossier ([IO.Path]::GetDirectoryName("$($c.Fichiers)/$f")); [IO.File]::WriteAllText("$($c.Fichiers)/$f", 'à moi') }
+  $x = Test-Installation $c @{ reparer = $true }; Egal $false ([IO.Directory]::Exists($c.Disques))
+  $cote = @([IO.Directory]::GetDirectories($c.Racine, 'disques.avant-*')); Egal 1 $cote.Count; Vrai (($x.problemes -join '').Contains([IO.Path]::GetFileName($cote[0]))) 'dossier annoncé'
+  foreach ($f in 'STR/VERSION', 'SECT/patches/ma video.IKI') { Egal 'à moi' ([IO.File]::ReadAllText("$($cote[0])/files/$f")) $f }
+  # Des données d'une autre version, remplacées par une nouvelle lecture : pareil.
+  Set-Panne $d ''; New-Dossier "$($c.Fichiers)/STR"; [IO.File]::WriteAllText("$($c.Fichiers)/STR/a.IKI", 'à moi'); Egal $true (Install-Tout $c @{ disques = @($r.Images) }).installe
+  $cote = @([IO.Directory]::GetDirectories($c.Racine, 'disques.avant-*')); Egal 2 $cote.Count; Egal 1 @($cote | Where-Object { [IO.File]::Exists("$_/files/STR/a.IKI") }).Count
 }
 Test 'Composants : ce que le joueur a mis dans une version à remplacer reste' {
   param($d)
@@ -279,7 +278,10 @@ Test 'Paquet HD : une liste coupée par une panne de courant ne bloque pas la re
   $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c; $x = Join-Sur $c.Racine "hd/$($v.hd.version).tmp"
   Write-Pose $x 'hd' $v.hd.version; New-Dossier (Join-Sur $x 'state/lang'); [IO.File]::WriteAllText((Join-Sur $x 'state/lang/a.lang'), 'x'); [IO.File]::WriteAllText((Join-Sur $x 'distribution-index.json'), '{"schema":"sc-hd-cont')
   Install-Composant $c 'hd' $v.hd; Egal $true (Test-Composant $c 'hd' $v.hd.version); Egal $false ([IO.Directory]::Exists($x))
-  # Sans notre marque, le même dossier n'est pas à nous.
+  # Coupée encore plus tôt, pendant la toute première écriture.
+  $provisoire = "pose.json.$([Guid]::NewGuid().ToString('N')).tmp"; New-Dossier $x; [IO.File]::WriteAllText((Join-Sur $x $provisoire), '{'); Remove-Version $c 'hd' "$($v.hd.version).tmp"; Egal $false ([IO.Directory]::Exists($x))
+  # Sans notre marque, le même dossier n'est pas à nous. Un dossier qui porte le nom de notre fichier provisoire non plus.
+  New-Dossier (Join-Sur $x $provisoire); [IO.File]::WriteAllText((Join-Sur $x "$provisoire/a.txt"), 'à moi'); Refuse 'fichiers-a-toi' { Remove-Version $c 'hd' "$($v.hd.version).tmp" }; [IO.Directory]::Delete($x, $true)
   New-Dossier $x; [IO.File]::WriteAllText((Join-Sur $x 'distribution-index.json'), '{'); [IO.File]::WriteAllText((Join-Sur $x 'a.txt'), 'à moi')
   Refuse 'fichiers-a-toi' { Remove-Version $c 'hd' "$($v.hd.version).tmp" }; Egal 'à moi' ([IO.File]::ReadAllText((Join-Sur $x 'a.txt')))
 }

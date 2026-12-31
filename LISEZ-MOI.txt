@@ -14,7 +14,7 @@ INSTALLER
 3. Choisis tes quatre disques, puis lance l'installation.
 
 Il te faut Windows 10 ou 11 (64 bits), tes disques SCES-03044, SCES-13044,
-SCES-23044 et SCES-33044 en images .bin, et environ 10 Go de place, une
+SCES-23044 et SCES-33044 en images .bin ou .img, et environ 10 Go de place, une
 trentaine avec le pack 4K. Les disques ne sont ni fournis ni téléchargés.
 
 SI WINDOWS AFFICHE UN AVERTISSEMENT
@@ -24,8 +24,8 @@ même ». Ne désactive aucune protection de Windows.
 
 TES SAUVEGARDES
 Elles sont dans etat\saves. Le launcher les copie dans le dossier sauvegardes
-avant chaque mise à jour. Ne range rien d'autre à toi dans le dossier du jeu :
-une mise à jour ou une réparation remplace des dossiers entiers.
+avant chaque nouvelle version du jeu. Ne range rien d'autre à toi dans le
+dossier du jeu : une mise à jour ou une réparation remplace des dossiers entiers.
 
 DÉSINSTALLER
 Copie etat\saves ailleurs si tu veux garder tes parties, puis efface le
