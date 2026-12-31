@@ -38,7 +38,7 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 | Partie du jeu | Aspect |
 |---|---|
 | Héros | Modèles HD |
-| Monstres et villageois | Modèles HD pour une partie. Les autres gardent leur forme d'origine, avec des textures plus fines si tu prends le pack |
+| Figurants et monstres | 33 figurants, sur environ 550 modèles dans les lieux, et de rares boss sont en HD : à notre connaissance, personne n'en a publié d'autres. Le reste garde sa forme d'origine, avec des textures plus fines si tu prends le pack. Un soldat HD peut donc se tenir à côté d'un soldat anguleux |
 | Décors, arènes de combat, carte du monde | 4K avec le pack, d'origine sans |
 | Sorts, effets d'écran, image de titre | Améliorés avec le pack |
 | Titres des chapitres | HD |
