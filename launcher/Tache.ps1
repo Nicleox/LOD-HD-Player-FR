@@ -20,7 +20,7 @@ try {
     'regler' = 'Set-Reglages', 'cd'; 'jouer' = 'Start-Jeu', 'cd'; 'verifier' = 'Test-Installation', 'cd'
     'chercher-maj' = 'Find-MisesAJour', 'c'; 'mettre-a-jour' = 'Update-Composants', 'cd'; 'revenir' = 'Restore-Precedent', 'c'
     'pack4k' = 'Install-Pack4K', 'cd'; 'pack4k-retirer' = 'Remove-Pack4K', 'c'
-    'cinematiques-preparer' = 'Initialize-Cinematiques', 'c'; 'cinematiques' = 'Invoke-Cinematiques', 'cd'
+    'cinematiques-preparer' = 'Initialize-Cinematiques', 'c'; 'cinematiques' = 'Invoke-Cinematiques', 'cd'; 'cinematiques-telecharger' = 'Receive-Cinematiques', 'cd'
   }
   if (!$actions.ContainsKey($Action)) { Stop-Tache 'action' "Action inconnue : $Action" }
   $fonction, $forme = $actions[$Action]

@@ -260,7 +260,8 @@ function Get-EtatCinematiques($Chemins) {
   $p = Get-PossibiliteCinematiques $Chemins 300
   $prets = Test-OutilsPrets $c
   $octets = if ($prets) { [long]0 } else { (Get-TailleOutils (Read-OutilsCinematiques $c)).Telecharge }
-  return [ordered]@{ videos = Get-VideosFaites $c; possible = [ordered]@{ ok = $p.ok; raison = $p.raison }; outils = $prets; aTelecharger = $octets }
+  $faites = Get-VideosFaites $c
+  return [ordered]@{ videos = $faites; possible = [ordered]@{ ok = $p.ok; raison = $p.raison }; outils = $prets; aTelecharger = $octets; pretes = Get-VideosPretes $Chemins $c $faites }
 }
 
 # ---- Installation des outils ----
@@ -500,10 +501,17 @@ function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
   if ($r.Code) { throw (New-Object InvalidOperationException('Les plans n''ont pas pu être réunis.')) }
   $obtenues = Get-Champ (Read-Json ([IO.Path]::Combine($dossier, 'video.mp4.json'))) 'images'
   if ($obtenues -ne $v.images) { throw (New-Object InvalidOperationException("La vidéo finie a $obtenues images au lieu de $($v.images).")) }
+  Install-Video $C $Video ([IO.Path]::Combine($dossier, 'video.mp4')) $attendues
+  Remove-DossierSur $Chemins.Racine "cinematiques-outils/travail/$($Video.nom)"
+}
+
+# Met dans le jeu une vidéo déjà contrôlée. $Attendues : son nombre d'images sur le disque. Un fichier qui serait déjà là n'est jamais perdu.
+function Install-Video($C, $Video, [string]$Source, [int]$Attendues) {
   New-Dossier $C.Videos
+  $final = [IO.Path]::Combine($C.Videos, $Video.nom + '.mp4')
   $partiel = $final + '.partiel'
   if ([IO.File]::Exists($partiel)) { [IO.File]::Delete($partiel) }
-  Invoke-Patient { [IO.File]::Move([IO.Path]::Combine($dossier, 'video.mp4'), $partiel) }
+  Invoke-Patient { [IO.File]::Move($Source, $partiel) }
   if ([IO.File]::Exists($final)) {
     if (!(New-Object IO.FileInfo($final)).Length) { [IO.File]::Delete($final) }
     else {
@@ -513,26 +521,27 @@ function Invoke-Cinematique($Chemins, $C, $Video, $Environnement, $Avance) {
       Write-Suivi 'attention' @{ texte = "$($Video.titre) : la vidéo qui était là n'avait pas toutes ses images. Elle est gardée sous le nom $garde, dans etat\videos." }
     }
   }
-  Write-CompteVideo $C $Video.nom $attendues
+  Write-CompteVideo $C $Video.nom $Attendues
   Invoke-Patient { [IO.File]::Move($partiel, $final) }
-  Remove-DossierSur $Chemins.Racine "cinematiques-outils/travail/$($Video.nom)"
 }
 
-# Sans demande, toutes les cinématiques. Une vidéo déjà faite n'est pas refaite.
+# Sépare les vidéos demandées en déjà faites et à faire, dans l'ordre du jeu. Sans demande, toutes.
+function Read-DemandeVideos($C, $Demande) {
+  $liste = Read-ListeCinematiques $C
+  $noms = @(if ($null -eq $Demande) { $liste | ForEach-Object { $_.nom } } else { Get-Champ $Demande 'videos' | Where-Object { $_ } })
+  foreach ($nom in $noms) { if (@($liste | Where-Object { $_.nom -ceq $nom }).Count -ne 1) { Stop-Tache 'cinematique-inconnue' "Cinématique inconnue : $nom" } }
+  $dejaLa = Get-VideosFaites $C
+  $demandees = @($liste | Where-Object { $noms -ccontains $_.nom })
+  return @{ Faites = @($demandees | Where-Object { $dejaLa -ccontains $_.nom } | ForEach-Object { $_.nom }); AFaire = @($demandees | Where-Object { $dejaLa -cnotcontains $_.nom }) }
+}
+
+# Une vidéo déjà faite n'est pas refaite.
 function Invoke-Cinematiques($Chemins, $Demande) {
   $c = Get-CheminsCinematiques $Chemins
-  $liste = Read-ListeCinematiques $c
-  $noms = if ($null -eq $Demande) { @($liste | ForEach-Object { $_.nom }) } else { @(Get-Champ $Demande 'videos' | Where-Object { $_ }) }
-  $noms = @($noms)
-  foreach ($nom in $noms) { if (@($liste | Where-Object { $_.nom -ceq $nom }).Count -ne 1) { Stop-Tache 'cinematique-inconnue' "Cinématique inconnue : $nom" } }
-  $dejaLa = Get-VideosFaites $c
-  $faites = New-Object System.Collections.ArrayList
+  $tri = Read-DemandeVideos $c $Demande
+  $faites = New-Object System.Collections.ArrayList; $faites.AddRange($tri.Faites)
   $echecs = New-Object System.Collections.ArrayList
-  $aFaire = @()
-  foreach ($v in $liste) {
-    if ($noms -cnotcontains $v.nom) { continue }
-    if ($dejaLa -ccontains $v.nom) { [void]$faites.Add($v.nom) } else { $aFaire += $v }
-  }
+  $aFaire = $tri.AFaire
   if ($aFaire.Count) {
     $p = Get-PossibiliteCinematiques $Chemins 20000
     if (!$p.ok) { Stop-Tache 'cinematiques-impossible' $p.raison }
@@ -562,5 +571,151 @@ function Invoke-Cinematiques($Chemins, $Demande) {
     }
     Write-Avance $avance
   }
+  return [ordered]@{ faites = @($faites); echecs = @($echecs) }
+}
+
+# ---- Pack des cinématiques déjà faites ----
+# Chaque vidéo est chiffrée, et sa clé vient du fichier d'origine sur les disques du joueur. Fabriqué par tools/french/pack_videos.py.
+
+# Rend pack.json, ou rien s'il manque, n'est pas publié ou contient quelque chose d'inattendu : la fenêtre ne propose alors pas le téléchargement.
+function Read-PackCinematiques($C) {
+  $pack = Read-JsonTolerant ([IO.Path]::Combine($C.Scripts, 'pack.json'))
+  $publie = Get-Champ $pack 'publie'
+  $fichiers = @(Get-Champ $pack 'fichiers' | Where-Object { $_ })
+  if ((Get-Champ $pack 'schema') -ne 1 -or $publie -isnot [bool] -or !$publie -or !$fichiers.Count) { return }
+  $restants = @(Read-ListeCinematiques $C | ForEach-Object { $_ } | ForEach-Object { $_.nom })
+  foreach ($f in $fichiers) {
+    $nom = [string](Get-Champ $f 'nom')
+    # http seulement pour un serveur d'essai sur ce PC.
+    if ($restants -cnotcontains $nom -or [string](Get-Champ $f 'url') -cnotmatch '^(https://[^/\s@]+|http://127\.0\.0\.1(:\d+)?)/\S+$') { return }
+    foreach ($n in 'octets', 'octetsVideo') { if ([string](Get-Champ $f $n) -cnotmatch '^[1-9][0-9]{0,11}$') { return } }
+    foreach ($n in 'sha256', 'sha256Video') { if ([string](Get-Champ $f $n) -cnotmatch '^[0-9a-f]{64}$') { return } }
+    $restants = @($restants | Where-Object { $_ -cne $nom })
+  }
+  return $pack
+}
+
+# Les fichiers qu'une vidéo du pack laisse dans telechargements/ : le début reçu, le fichier entier, la vidéo déverrouillée.
+function Get-FichiersPack($Chemins, $Fichier) {
+  $t = $Chemins.Telechargements
+  return @{ Partiel = Join-Sur $t ($Fichier.sha256 + '.partiel'); Recu = Join-Sur $t ($Fichier.nom + '.lodv'); Clair = Join-Sur $t ($Fichier.sha256Video + '.mp4') }
+}
+function Get-DejaRecu($Chemins, $Fichier) {
+  $f = Get-FichiersPack $Chemins $Fichier
+  return [Math]::Min([long]$Fichier.octets, [Math]::Max((Get-Longueur $f.Recu), (Get-Longueur $f.Partiel)))
+}
+function Remove-RestesPack($Chemins, $Fichier) { foreach ($f in (Get-FichiersPack $Chemins $Fichier).Values) { if ([IO.File]::Exists($f)) { Invoke-Patient { [IO.File]::Delete($f) } } } }
+
+# Ce que la fenêtre peut proposer : les vidéos du pack pas encore dans le jeu, et ce qu'il reste à télécharger pour chacune.
+function Get-VideosPretes($Chemins, $C, $Faites) {
+  $r = [ordered]@{ disponible = $false; octets = [long]0; videos = @() }
+  $pack = Read-PackCinematiques $C
+  if (!$pack) { return $r }
+  $r.disponible = $true
+  $r.videos = @(foreach ($f in $pack.fichiers) { if ($Faites -cnotcontains $f.nom) { [ordered]@{ nom = $f.nom; octets = [long]$f.octets - (Get-DejaRecu $Chemins $f) } } })
+  foreach ($v in $r.videos) { $r.octets += $v.octets }
+  return $r
+}
+
+# La clé d'une vidéo : HMAC-SHA256 du fichier entier des disques. Lu par morceaux, il fait jusqu'à 110 Mo.
+function Get-CleVideo([string]$Nom, [string]$Iki) {
+  $hmac = New-Object Security.Cryptography.HMACSHA256(, $script:Utf8.GetBytes("LOD-FR videos 1|$Nom"))
+  try {
+    $flux = New-Object IO.FileStream($Iki, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read, 1048576)
+    try {
+      $tampon = New-Object byte[] 1048576
+      while (($n = $flux.Read($tampon, 0, $tampon.Length)) -gt 0) { [void]$hmac.TransformBlock($tampon, 0, $n, $null, 0); Test-Annulation }
+      [void]$hmac.TransformFinalBlock($tampon, 0, 0)
+    } finally { $flux.Dispose() }
+    return , $hmac.Hash
+  } finally { $hmac.Dispose() }
+}
+
+# Déverrouille dans $Sortie et rend l'empreinte de ce qui est écrit, ou $null si la clé ne va pas. Les 16 premiers octets sont le départ du chiffrement.
+function Expand-Video([string]$Verrouille, [byte[]]$Cle, [string]$Sortie) {
+  $sha = [Security.Cryptography.SHA256]::Create(); $aes = [Security.Cryptography.Aes]::Create(); $clair = $null
+  $entree = New-Object IO.FileStream($Verrouille, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read, 1048576)
+  try {
+    $depart = New-Object byte[] 16
+    # Au moins un bloc derrière le départ, et des blocs entiers.
+    if ($entree.Length -lt 32 -or $entree.Length % 16 -or $entree.Read($depart, 0, 16) -ne 16) { return $null }
+    $aes.Mode = [Security.Cryptography.CipherMode]::CBC; $aes.Padding = [Security.Cryptography.PaddingMode]::PKCS7; $aes.Key = $Cle; $aes.IV = $depart
+    $clair = New-Object Security.Cryptography.CryptoStream($entree, $aes.CreateDecryptor(), [Security.Cryptography.CryptoStreamMode]::Read)
+    $flux = New-Object IO.FileStream($Sortie, [IO.FileMode]::Create, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try {
+      $tampon = New-Object byte[] 1048576
+      while (($n = $clair.Read($tampon, 0, $tampon.Length)) -gt 0) {
+        $flux.Write($tampon, 0, $n)
+        [void]$sha.TransformBlock($tampon, 0, $n, $null, 0)
+        Test-Annulation
+      }
+      # Sans cela, une panne de courant peut laisser un fichier de la bonne taille mais vide.
+      $flux.Flush($true)
+    } finally { $flux.Dispose() }
+    [void]$sha.TransformFinalBlock($tampon, 0, 0)
+    return [BitConverter]::ToString($sha.Hash).Replace('-', '').ToLowerInvariant()
+  } catch [Security.Cryptography.CryptographicException] { return $null }
+  finally {
+    # Arrêté avant la fin, il peut se plaindre une deuxième fois en se fermant : la vraie raison est déjà connue.
+    if ($clair) { try { $clair.Dispose() } catch { } }
+    $entree.Dispose(); $aes.Dispose(); $sha.Dispose()
+  }
+}
+
+function Receive-Cinematique($Chemins, $C, $Video, $Fichier) {
+  $iki = Join-Sur $Chemins.Fichiers "STR/$($Video.nom).IKI"
+  if (![IO.File]::Exists($iki)) { Stop-Tache 'disque-manque' 'la vidéo d''origine manque dans les données de tes disques, et c''est elle qui ouvre la version HD.' 'Va dans Outils et clique sur « Vérifier et réparer », puis recommence.' }
+  [void](Join-Sur $C.Videos ($Video.nom + '.mp4'))
+  Assert-Espace $Chemins.Racine ($Fichier.octets - (Get-DejaRecu $Chemins $Fichier) + $Fichier.octetsVideo)
+  $recu = Receive-Fichier $Chemins @{ nom = $Fichier.nom + '.lodv'; url = $Fichier.url; octets = [long]$Fichier.octets; sha256 = $Fichier.sha256 } 'cinematiques-telecharger'
+  Write-Suivi 'info' @{ texte = 'Déverrouillage avec tes disques.' }
+  $clair = (Get-FichiersPack $Chemins $Fichier).Clair
+  try {
+    if ((Expand-Video $recu (Get-CleVideo $Video.nom $iki) $clair) -cne $Fichier.sha256Video) {
+      # Le fichier reçu est le bon : le reprendre ne changerait rien, et il est gros.
+      Remove-RestesPack $Chemins $Fichier
+      Stop-Tache 'verrou' 'cette vidéo ne s''ouvre pas avec tes disques. Ils sont d''une autre édition, ou leur copie est abîmée.' 'Si tu peux, copie de nouveau ce disque, puis réinstalle le jeu.'
+    }
+    if (!(Test-VideoEntiere $clair $Video.images)) { Remove-RestesPack $Chemins $Fichier; Stop-Tache 'pack' 'la vidéo reçue n''a pas toutes ses images.' 'Cherche une mise à jour du launcher.' }
+    Install-Video $C $Video $clair $Video.images
+  } finally { if ([IO.File]::Exists($clair)) { Invoke-Patient { [IO.File]::Delete($clair) } } }
+  Remove-RestesPack $Chemins $Fichier
+}
+
+# Télécharge les cinématiques déjà faites. Une vidéo déjà dans le jeu n'est ni reprise ni remplacée.
+function Receive-Cinematiques($Chemins, $Demande) {
+  $c = Get-CheminsCinematiques $Chemins
+  $tri = Read-DemandeVideos $c $Demande
+  $faites = New-Object System.Collections.ArrayList; $faites.AddRange($tri.Faites)
+  $echecs = New-Object System.Collections.ArrayList
+  $absentes = 0; $pannes = 0
+  $pack = Read-PackCinematiques $c
+  $pasPret = { Stop-Tache 'cinematiques-absentes' 'Les cinématiques prêtes ne sont pas encore disponibles.' 'Réessaie plus tard.' }
+  if ($tri.AFaire.Count) {
+    if (!$pack) { & $pasPret }
+    if (Test-JeuOuvert $Chemins) { Stop-Tache 'jeu-ouvert' 'Le jeu est ouvert.' 'Ferme-le, puis recommence.' }
+  }
+  if ($pack) { foreach ($f in $pack.fichiers) { if ($tri.Faites -ccontains $f.nom) { Remove-RestesPack $Chemins $f } } }
+  for ($n = 0; $n -lt $tri.AFaire.Count; $n++) {
+    $v = $tri.AFaire[$n]
+    Write-Etape 'cinematiques-telecharger' $v.titre ($n + 1) $tri.AFaire.Count
+    try {
+      $f = @($pack.fichiers | Where-Object { $_.nom -ceq $v.nom })
+      if (!$f.Count) { Stop-Tache 'absent' 'elle n''est pas encore prête.' 'Réessaie plus tard.' }
+      Receive-Cinematique $Chemins $c $v $f[0]
+      [void]$faites.Add($v.nom); $pannes = 0
+    } catch [OperationCanceledException] { throw }
+    catch {
+      $code = [string]$_.Exception.Data['code']
+      # Deux de suite : c'est la connexion, inutile d'attendre autant pour chacune des autres.
+      if ($code -ceq 'telechargement') { $pannes++; if ($pannes -ge 2) { throw } } else { $pannes = 0 }
+      if ($code -ceq 'absent') { $absentes++ }
+      $texte = "$($_.Exception.Message) $($_.Exception.Data['aide'])".Trim()
+      [void]$echecs.Add([ordered]@{ nom = $v.nom; texte = $texte })
+      Write-Suivi 'attention' @{ texte = "$($v.titre) : $texte Le jeu garde l'originale." }
+    }
+  }
+  # Rien sur le serveur : le pack n'est pas en ligne, ce n'est pas une affaire de vidéos.
+  if ($absentes -and $absentes -eq $tri.AFaire.Count) { & $pasPret }
   return [ordered]@{ faites = @($faites); echecs = @($echecs) }
 }

@@ -99,6 +99,7 @@ function Get-EtatInstallation($Chemins) {
     pack4k = $pack
     videos = @(Get-Champ $cine 'videos' @())
     videosPossibles = Get-Champ $cine 'possible' ([ordered]@{ ok = $false; raison = "L'amélioration des cinématiques n'est pas disponible." })
+    videosPretes = Get-Champ $cine 'pretes' ([ordered]@{ disponible = $false; octets = [long]0; videos = @() })
     reglages = $reglages
     avertissements = @($avertissements)
   }

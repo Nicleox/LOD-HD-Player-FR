@@ -10,6 +10,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 - Exception : si le chemin a un accent et que Windows n'en donne pas de nom court, Java reçoit un dossier `lod-fr-…` dans le dossier temporaire de Windows, effacé à la fin, et le décodeur vidéo du jeu garde son cache dans le profil de l'utilisateur (`.javacpp`).
 - Le launcher n'efface que ce qu'il a posé. Avant d'effacer un dossier, il regarde ce qu'il contient : un fichier inconnu arrête la tâche (`fichiers-a-toi`) sans rien effacer, ou reste en place. Des images de disque rangées dans un dossier du tableau ci-dessous sont refusées dès `chercher-disques`. `disques/` n'est jamais effacé, sauf vide : il devient `disques.avant-<date>/`, que le joueur efface lui-même. Limites connues : une texture du pack 4K remplacée par une autre de même taille n'est pas reconnue, et une copie de parties inachevée (`sauvegardes/<date>.tmp`) est effacée.
 - Aucun lien (jonction, lien symbolique) entre la racine et un fichier à écrire ou à effacer : `lien-refuse`. Limite connue : ce que Java et Python écrivent dans `cinematiques-outils/travail/` et `disques/files/` n'est contrôlé qu'au niveau du dossier.
+- Les cinématiques déjà faites sont à côté de l'archive, jamais dedans, et chacune est verrouillée par les disques du joueur : voir « Pack de cinématiques ».
 - Tout ce qui est téléchargé puis exécuté a une empreinte SHA-256 dans `versions.json`, `pack4k.json` ou `cinematiques/outils.json`, contrôlée au téléchargement. Les outils vidéo déjà installés ne sont pas contrôlés de nouveau.
 - Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans l'archive publiée. Le dépôt contient en plus deux fichiers repris tels quels de Severed Chains, `gfx/intro.mp4` et `patches/replacements/chester.tim` : voir `THIRD_PARTY.md`.
 - Chemins avec espaces, accents et apostrophes acceptés partout.
@@ -31,7 +32,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `disques/files/` | données extraites des 4 disques. `patches/moteur.txt` dit quelles versions ont corrigé les scripts ; il manque pendant qu'elles sont refaites |
 | `disques.tmp/`, `disques-copie.tmp/` | seulement pendant l'installation : extraction en cours, et copie des images que le moteur ne peut pas lire sur place (OneDrive, lien) |
 | `pack4k/` | pack de qmqz : `Disc1-4K/`, `Discs2-4-4K/`, `ArenaHD/`, `mods/`, et `etat.json` (groupes voulus, fichiers déjà contrôlés) |
-| `telechargements/` | téléchargements en cours, reprise possible |
+| `telechargements/` | téléchargements en cours, reprise possible. Pour le pack de cinématiques, une vidéo à la fois : `<sha256>.partiel`, puis `NOM.lodv`, puis `<sha256Video>.mp4` pendant le déverrouillage. Tout s'efface quand la vidéo est dans le jeu |
 | `sauvegardes/<date>/` | copies de `etat/saves` faites avant chaque changement de version du jeu (pas pour le pack 4K seul). `copies.json` garde leur empreinte : une copie faite ou changée par le joueur ne s'efface pas |
 | `journaux/` | journaux et fichiers de suivi |
 | `installation.json` | ce qui est installé |
@@ -63,7 +64,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 ### Actions
 | Action | Demande | Résultat |
 |---|---|---|
-| `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, place:{base,pack4k} (octets que demanderait l'installation du jeu, puis du pack entier, ou null), pack4k:{present,complet,groupes:[...]}, videos:[noms], videosPossibles:{ok,raison}, reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
+| `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, place:{base,pack4k} (octets que demanderait l'installation du jeu, puis du pack entier, ou null), pack4k:{present,complet,groupes:[...]}, videos:[noms], videosPossibles:{ok,raison}, videosPretes:{disponible, octets, videos:[{nom,octets}]} (le pack de cinématiques : ce qu'il reste à télécharger, en tout et par vidéo), reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
 | `chercher-disques` | `{dossier}` | `{disques:[{numero,volume,chemin,copie,octets}], manquants:[numeros], problemes:[{chemin,texte}]}` |
 | `chercher-reprise` | `{disques:[4 chemins]}` : la dernière demande, seulement si l'installation est incomplète | `{ok}` : les 4 images sont là |
 | `installer` | `{disques:[4 chemins dans l'ordre], pack4k:{choisi,archive ou null,groupes}, raccourci}` | même objet que `etat` |
@@ -77,6 +78,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `pack4k-retirer` | rien | même objet que `etat` |
 | `cinematiques-preparer` | rien : installe les outils d'amélioration | `{ok}` |
 | `cinematiques` | `{videos:[noms]}` | `{faites:[...], echecs:[{nom,texte}]}` |
+| `cinematiques-telecharger` | `{videos:[noms]}`, ou rien pour toutes : prend les vidéos déjà faites | le même. Une vidéo déjà dans le jeu n'est ni reprise ni remplacée. Une vidéo ratée n'arrête pas les autres, mais deux pannes de connexion de suite arrêtent la tâche. Pack pas publié ou absent du serveur (404) : `cinematiques-absentes`. Jeu ouvert : `jeu-ouvert` |
 
 ## `reglages.json`
 `{"schema":1,"mode":"hd","effetsHD":true,"pack4k":{"actif":true,"groupes":["decors","arenes","monde","terrain","reperes","personnages","menus","combats","sorts","boss","ecran","titre"]},"videosHD":true,"chercherMaj":true}`
@@ -89,6 +91,18 @@ Groupes du pack 4K proposés : ceux ci-dessus. Dans `menus`, le moteur redessine
 ## `versions.json`
 Copie livrée dans `launcher/versions.json`. La version publiée est à `https://github.com/Nicleox/LOD-HD-Player-FR/releases/latest/download/versions.json` et contient en plus l'adresse, la taille et l'empreinte de l'archive du moteur (impossible dans la copie livrée, qui est dans cette archive). Une seule version de `versions.json` décrit un ensemble testé : moteur et modèles HD vont toujours ensemble.
 
+## Pack de cinématiques
+Les 18 vidéos déjà améliorées, sans leur son, à télécharger une par une. `tools/french/pack_videos.py` fabrique les fichiers `NOM.lodv` et `pack.json`, à l'identique à chaque fois. `launcher/cinematiques/pack.json` en est la copie livrée :
+
+`{"schema":1,"version":"1","publie":false,"page":"https://...","fichiers":[{"nom":"DEMOH","url":"https://.../DEMOH.lodv","octets":...,"sha256":"...","octetsVideo":...,"sha256Video":"...","images":1382}]}`
+
+- `octets` et `sha256` décrivent le fichier `.lodv`, `octetsVideo` et `sha256Video` la vidéo déverrouillée, `images` son nombre d'images (`rendues` dans `liste.json`).
+- `publie:false`, un catalogue absent, abîmé ou inattendu : la fenêtre ne propose rien et l'action refuse. Adresses en `https` seulement, sauf `http://127.0.0.1` pour les essais.
+- Clé : HMAC-SHA256 de tout le fichier `disques/files/STR/NOM.IKI`, avec pour clé HMAC le texte UTF-8 `LOD-FR videos 1|NOM`. 32 octets.
+- `NOM.lodv` : 16 octets de départ (IV), puis la vidéo en AES-256-CBC, PKCS7. Départ : les 16 premiers octets de HMAC-SHA256(clé, `iv|` suivi de `sha256Video`).
+- Deux contrôles : `sha256` à l'arrivée, `sha256Video` après le déverrouillage, dans `telechargements/`. Rien d'autre n'entre dans `etat/videos/`.
+- Limite du verrou : sans le fichier exact du disque, la vidéo est illisible. Ce n'est pas une protection absolue. Celui qui a ce fichier peut calculer la clé, et la vidéo déverrouillée est un MP4 ordinaire, qui se copie. Le verrou ne prouve pas non plus que le disque a été acheté.
+
 ## Archive publiée
 `LOD-FR-v<version>.zip`, avec un seul dossier `LOD-FR/` : le `.cmd`, `LISEZ-MOI.txt`, `LICENSE`, `CREDITS`, `THIRD_PARTY.md`, `launcher/` (sans `tests/`), `moteur/<version>/`.
 
@@ -99,7 +113,7 @@ Copie livrée dans `launcher/versions.json`. La version publiée est à `https:/
 | A noyau | `Tache.ps1`, `noyau/Disques.ps1`, `noyau/Installation.ps1`, `noyau/Etat.ps1`, `noyau/Jeu.ps1`, leurs tests |
 | B mises à jour et 4K | `noyau/MiseAJour.ps1`, `noyau/Pack4K.ps1`, `noyau/Titres.ps1`, `pack4k.json`, `titres/`, `tools/french/{catalogue_4k,titres,surveiller}.py`, `.github/workflows/surveillance-amont.yml`, leurs tests |
 | C fenêtre | `Fenetre.ps1`, `Fenetre.xaml`, `Style.xaml`, `images/`, `Legend of Dragoon FR.cmd`, leurs tests |
-| D cinématiques | `noyau/Cinematiques.ps1`, `cinematiques/`, `legend/game/fmv/*` côté Java, leurs tests |
+| D cinématiques | `noyau/Cinematiques.ps1`, `cinematiques/`, `tools/french/pack_videos.py`, `legend/game/fmv/*` côté Java, leurs tests |
 | E publication | `tools/french/construire.py`, `README.md`, `docs/francais/`, `LISEZ-MOI.txt`, `.github/workflows/tests-francais.yml`, modèles de tickets |
 
 ### Fonctions que les lots s'échangent
@@ -126,6 +140,7 @@ Copie livrée dans `launcher/versions.json`. La version publiée est à `https:/
 | `Test-Pack4K $Chemins $Reparer` | B | rend `{problemes,repares}` |
 | `Initialize-Cinematiques $Chemins` | D | `cinematiques-preparer` |
 | `Invoke-Cinematiques $Chemins $Demande` | D | `cinematiques` |
-| `Get-EtatCinematiques $Chemins` | D | rend `{videos:[noms], possible:{ok,raison}}` en moins d'une demi-seconde |
+| `Receive-Cinematiques $Chemins $Demande` | D | `cinematiques-telecharger` |
+| `Get-EtatCinematiques $Chemins` | D | rend `{videos:[noms], possible:{ok,raison}, pretes:{disponible,octets,videos}}` en moins d'une demi-seconde |
 
 Une fonction d'un autre lot qui manque encore (`Get-Command` ne la trouve pas) donne une valeur vide, jamais un plantage.
