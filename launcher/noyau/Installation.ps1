@@ -489,7 +489,7 @@ function Install-Tout($Chemins, $Demande) {
   if ($pareil) { & $deja }
   else {
     $r = Test-Moteur $Chemins $versions 'hd'
-    if (!$r.ok) { Stop-Tache 'controle' "Le contrôle final a échoué. Le jeu n'est pas prêt." "$(Format-RaisonMoteur $r.raison) Reprends l'installation. Si ça se répète, signale-le sur la page du projet avec le journal.`nJournal : $($r.journal)" }
+    if (!$r.ok) { Stop-Tache 'controle' "Le contrôle final a échoué. Le jeu n'est pas prêt." "$(Format-RaisonMoteur $r.raison) Reprends l'installation. Si ça se répète, signale-le sur la page du projet.`nJournal : $($r.journal)" }
     # Le moteur livré dans l'archive n'a pas encore de liste d'empreintes. Il vient de prouver qu'il marche.
     $moteur = Get-DossierVersion $Chemins 'moteur' $versions.moteur
     if (![IO.File]::Exists([IO.Path]::Combine($moteur, 'empreintes.json'))) { Write-Empreintes $moteur }

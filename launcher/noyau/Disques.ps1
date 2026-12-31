@@ -144,7 +144,7 @@ function Find-Disques([string]$Dossier, $Chemins = $null) {
   # Les pistes audio et les fichiers .bin d'autres programmes n'intéressent personne quand les 4 disques sont là.
   if ($manquants.Count) { $problemes.AddRange($inconnus) }
   return [ordered]@{
-    disques = @(1..4 | Where-Object { $trouves.ContainsKey($_) } | ForEach-Object { [ordered]@{ numero = $_; volume = $trouves[$_].volume; chemin = $trouves[$_].chemin; copie = $trouves[$_].copie } })
+    disques = @(1..4 | Where-Object { $trouves.ContainsKey($_) } | ForEach-Object { [ordered]@{ numero = $_; volume = $trouves[$_].volume; chemin = $trouves[$_].chemin; copie = $trouves[$_].copie; octets = $trouves[$_].octets } })
     manquants = $manquants
     problemes = @($problemes)
   }

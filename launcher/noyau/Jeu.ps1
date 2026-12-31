@@ -91,7 +91,7 @@ function Invoke-Java([string]$Java, [string]$Dossier, [string[]]$Arguments, [str
   try {
     Test-Annulation
     try { $p = [Diagnostics.Process]::Start($i) }
-    catch { Stop-Tache 'java' "Java ne démarre pas : $($_.Exception.GetBaseException().Message)" 'Lance « Vérifier et réparer ». Un antivirus peut aussi bloquer Java.' }
+    catch { Stop-Tache 'java' "Java ne démarre pas : $($_.Exception.GetBaseException().Message)" 'Un antivirus bloque peut-être Java : autorise le dossier du jeu, puis recommence.' }
     if ($Rappels.ContainsKey('Debut')) { & $Rappels.Debut $p }
     $lecteurs = @($p.StandardOutput, $p.StandardError)
     $attentes = @($lecteurs[0].ReadLineAsync(), $lecteurs[1].ReadLineAsync())
@@ -149,7 +149,13 @@ function Get-ArgumentsMoteur($Chemins, $Versions, [string]$Mode, [string[]]$Opti
 function Format-RaisonMoteur([string]$Raison) {
   $r = $Raison -creplace '^([\w.$]+(Exception|Error): )+', ''
   if ($r -cmatch '^Expected (\d+) extracted files, found (\d+)') { return "Il y a $($Matches[2]) fichiers au lieu de $($Matches[1])." }
-  if ($r -cmatch '^Missing or changed release file: (.+)$' -or $r -cmatch '^(.+?) is (missing or )?damaged\b') { return "Le fichier « $(($Matches[1] -split '[\\/]')[-1]) » manque ou a changé." }
+  if ($r -cmatch '^Missing or changed release file: (.+)$' -or $r -cmatch '^(.+?) is (missing or )?damaged\b') {
+    # Un chemin complet montrerait des dossiers personnels : seulement le nom.
+    $f = $Matches[1]; if ($f -cmatch '^([A-Za-z]:|[\\/])') { $f = ($f -split '[\\/]')[-1] }
+    return "Le fichier « $f » manque ou a changé."
+  }
+  if ($r -cmatch '^Move the (\w+) directory outside release state') { return "Le dossier « $($Matches[1]) » n'a rien à faire dans le dossier etat : déplace-le ailleurs." }
+  if ($r -cmatch '^Remove the linked or special entry from release state: (.+)$') { return "« $(($Matches[1] -split '[\\/]')[-1]) », dans le dossier etat, est un lien : enlève-le." }
   if ($r -cmatch '^The extracted files in .+ are out of date') { return "Les données des disques viennent d'une autre version." }
   return 'La raison est dans le journal, en anglais.'
 }

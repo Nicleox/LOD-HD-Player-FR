@@ -273,12 +273,8 @@ function Read-Zip {
   return @{ Chemin = $choix.FileName; Octets = (New-Object IO.FileInfo($choix.FileName)).Length }
 }
 
-# Ce qui est déjà téléchargé ne sera pas demandé une deuxième fois.
-function Get-PlaceLibre {
-  $libre = (New-Object IO.DriveInfo([IO.Path]::GetPathRoot($script:C.Racine))).AvailableFreeSpace
-  if ([IO.Directory]::Exists($script:C.Telechargements)) { foreach ($f in (New-Object IO.DirectoryInfo($script:C.Telechargements)).GetFiles()) { $libre += $f.Length } }
-  return [long]$libre
-}
+# La place demandée ne compte déjà plus ce qui est téléchargé.
+function Get-PlaceLibre { return [long](New-Object IO.DriveInfo([IO.Path]::GetPathRoot($script:C.Racine))).AvailableFreeSpace }
 
 function Invoke-Effets($Effets) {
   foreach ($e in @($Effets)) {

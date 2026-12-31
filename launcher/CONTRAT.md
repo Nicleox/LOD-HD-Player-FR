@@ -63,8 +63,8 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 ### Actions
 | Action | Demande | Résultat |
 |---|---|---|
-| `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, placeBase:octets à libérer pour installer sans le pack ou null, pack4k:{present,complet,groupes:[...]}, videos:[noms], videosPossibles:{ok,raison}, reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
-| `chercher-disques` | `{dossier}` | `{disques:[{numero,volume,chemin,copie}], manquants:[numeros], problemes:[{chemin,texte}]}` |
+| `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, place:{base,pack4k} (octets que demanderait l'installation du jeu, puis du pack entier, ou null), pack4k:{present,complet,groupes:[...]}, videos:[noms], videosPossibles:{ok,raison}, reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
+| `chercher-disques` | `{dossier}` | `{disques:[{numero,volume,chemin,copie,octets}], manquants:[numeros], problemes:[{chemin,texte}]}` |
 | `chercher-reprise` | `{disques:[4 chemins]}` : la dernière demande, seulement si l'installation est incomplète | `{ok}` : les 4 images sont là |
 | `installer` | `{disques:[4 chemins dans l'ordre], pack4k:{choisi,archive ou null,groupes}, raccourci}` | même objet que `etat` |
 | `regler` | `{reglages}` | `reglages` validés |

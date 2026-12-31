@@ -67,7 +67,8 @@ function Invoke-Facultatif([string]$Fonction, [object[]]$Arguments, $Defaut, [Sy
   catch { [void]$Avertissements.Add($_.Exception.Message); return $Defaut }
 }
 
-# Ce que l'installation demanderait maintenant, sans le pack 4K. $null si on ne peut pas le savoir.
+# Ce que l'installation demanderait maintenant : le jeu, puis le pack 4K entier. Un nombre qu'on ne peut pas savoir est $null.
+function Get-PlaceDemandee4K($Chemins) { try { return [long](Get-EspacePack4K $Chemins @{ groupes = $script:GroupesPack4K }) } catch { return $null } }
 function Get-PlaceBase($Chemins) { try { return [long](Get-EspaceNecessaire $Chemins (Get-VersionsLivrees $Chemins) $null) } catch { return $null } }
 
 function Get-EtatInstallation($Chemins) {
@@ -94,7 +95,7 @@ function Get-EtatInstallation($Chemins) {
     versions = $i.versions
     precedent = $i.precedent
     disques = $disques
-    placeBase = Get-PlaceBase $Chemins
+    place = [ordered]@{ base = Get-PlaceBase $Chemins; pack4k = Get-PlaceDemandee4K $Chemins }
     pack4k = $pack
     videos = @(Get-Champ $cine 'videos' @())
     videosPossibles = Get-Champ $cine 'possible' ([ordered]@{ ok = $false; raison = "L'amélioration des cinématiques n'est pas disponible." })

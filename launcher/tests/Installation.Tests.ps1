@@ -163,10 +163,11 @@ Test 'Place annoncée par l''état : la même que celle demandée à l''installa
   param($d)
   . $script:SansAutres
   $c = (New-FausseRacine $d).C; $v = Get-VersionsLivrees $c
-  Egal (Get-EspaceNecessaire $c $v $null) (Get-EtatInstallation $c).placeBase
+  Egal (Get-EspaceNecessaire $c $v $null) (Get-EtatInstallation $c).place.base
   New-Dossier $c.Fichiers; [IO.File]::WriteAllText("$($c.Fichiers)/version", '5'); [IO.File]::WriteAllText("$($c.Fichiers)/disc-region", 'sces-03044-fr-v1')
-  Egal (Get-EspaceNecessaire $c $v $null) (Get-EtatInstallation $c).placeBase; Vrai ((Get-EtatInstallation $c).placeBase -lt 4500000000) 'disques déjà lus'
-  [IO.File]::Delete($c.Versions); $e = Get-EtatInstallation $c; Egal $null $e.placeBase
+  Egal (Get-EspaceNecessaire $c $v $null) (Get-EtatInstallation $c).place.base; Vrai ((Get-EtatInstallation $c).place.base -lt 4500000000) 'disques déjà lus'
+  function Get-EspacePack4K($Chemins, $Demande) { return 1000 * @($Demande.groupes).Count }; Egal 12000 (Get-EtatInstallation $c).place.pack4k 'le pack entier'
+  function Get-EspacePack4K { throw 'illisible' }; [IO.File]::Delete($c.Versions); $e = Get-EtatInstallation $c; Egal $null $e.place.base; Egal $null $e.place.pack4k
 }
 Test 'Installer : le pack 4K reçoit sa demande et règle les groupes' {
   param($d)
