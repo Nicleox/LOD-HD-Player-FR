@@ -1,12 +1,21 @@
 package legend.game.submap;
 
 import legend.core.renderer.Texture;
+import legend.game.unpacker.FileData;
 
 import javax.annotation.Nullable;
 import java.util.function.Supplier;
 
 final class SobjTextures {
   private SobjTextures() { }
+
+  /**
+   * Whether this entry of a map's texture list names the texture its actor is drawn with. Two actors can share one: the
+   * second entry is then a link, and the discs often give that link a size of zero.
+   */
+  static boolean namesTexture(final FileData texture) {
+    return (texture.hasVirtualSize() || texture.realFileIndex() >= 0) && texture.size() >= 20 && texture.readInt(0) == 0x10;
+  }
 
   /**
    * Builds the replacement first and only then frees the previous texture, so a failure while creating the new one

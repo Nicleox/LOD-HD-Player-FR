@@ -688,7 +688,7 @@ public class RetailSubmap extends Submap {
 
       if(index != 16 && index < textures.size() && textures.get(index) != null) {
         final FileData texture = textures.get(index);
-        if(texture.hasVirtualSize() && texture.size() >= 20 && texture.readInt(0) == 0x10) {
+        if(SobjTextures.namesTexture(texture)) {
           obj.nativeNpcTimVerified = this.nativeActorBranch >= 0 && legend.game.npc.NpcTargetSnapshot.validRetailTim(texture.getBytes());
           if(bridge || obj.nativeNpcTimVerified) {
             obj.nativeActorTexture = legend.game.devbridge.NativeAssetIdentity.Source.of(

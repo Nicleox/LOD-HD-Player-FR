@@ -4,14 +4,18 @@ import legend.core.renderer.Texture;
 import legend.core.renderer.TextureDataFormat;
 import legend.core.renderer.TextureDataType;
 import legend.core.renderer.TextureInternalFormat;
+import legend.game.devbridge.NativeAssetIdentity;
+import legend.game.unpacker.FileData;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SobjTexturesTest {
   @Test
@@ -41,6 +45,40 @@ class SobjTexturesTest {
       throw new IllegalStateException("mod failed");
     }));
     assertEquals(0, old.deletes);
+  }
+
+  /** In Seles two wounded men share one model and one texture. Only the first used to be recognised, and drawn in HD. */
+  @Test
+  void aLinkOfSizeZeroStillNamesTheSharedTexture() {
+    final byte[] tim = new byte[32];
+    tim[0] = 0x10;
+    final FileData real = new FileData(tim);
+
+    assertTrue(SobjTextures.namesTexture(real));
+    assertTrue(SobjTextures.namesTexture(FileData.virtual(real, tim.length, 7)));
+    assertTrue(SobjTextures.namesTexture(FileData.virtual(real, 0, 7)));
+  }
+
+  @Test
+  void emptyShortAndOtherFilesNameNoTexture() {
+    assertFalse(SobjTextures.namesTexture(new FileData(new byte[0])));
+    assertFalse(SobjTextures.namesTexture(FileData.virtual(new FileData(new byte[0]), 0, 7)));
+    assertFalse(SobjTextures.namesTexture(new FileData(new byte[]{0x10, 0, 0, 0})));
+    assertFalse(SobjTextures.namesTexture(new FileData(new byte[32])));
+  }
+
+  /** The second wounded man of Seles is actor 12, but his files 396 to 398 are links to actor 7: 231, 232 and 233. */
+  @Test
+  void aLinkedActorOwnsTheAnimationsOfTheActorItLinksTo() {
+    final SubmapObject linked = new SubmapObject();
+    linked.nativeActorModel = new NativeAssetIdentity.Source("SECT/DRGN21.BIN/41/231", "0".repeat(64));
+
+    assertTrue(NpcFieldRenderer.owns(linked, 12, 232));
+    assertTrue(NpcFieldRenderer.owns(linked, 12, 398));
+    assertFalse(NpcFieldRenderer.owns(linked, 12, 32), "filler link");
+    assertFalse(NpcFieldRenderer.owns(linked, 12, 231), "a model is not an animation");
+    assertFalse(NpcFieldRenderer.owns(linked, 12, 264), "next actor");
+    assertFalse(NpcFieldRenderer.owns(new SubmapObject(), 12, 232), "unknown model");
   }
 
   private static final class Fake extends Texture {

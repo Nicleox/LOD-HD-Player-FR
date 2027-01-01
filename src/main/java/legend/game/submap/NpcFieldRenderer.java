@@ -162,7 +162,19 @@ final class NpcFieldRenderer {
     final String locator = source.nativeActorAnimations[slot];
     if(locator == null) return null;
     final int member = Integer.parseInt(locator.substring(locator.lastIndexOf('/') + 1));
-    return member > index * 33 && member < (index + 1) * 33 ? source.animations.get(slot) : null;
+    return owns(source, index, member) ? source.animations.get(slot) : null;
+  }
+
+  /**
+   * Each actor of a map has 33 files: its model, then its animations. An actor can also be a link to another one, so both
+   * its model and its animations come from that other actor's files. Filler links to unrelated files are still refused.
+   */
+  static boolean owns(final SubmapObject source, final int index, final int member) {
+    if(member > index * 33 && member < (index + 1) * 33) return true;
+    if(source.nativeActorModel == null) return false;
+    final String model = source.nativeActorModel.path();
+    final int owner = Integer.parseInt(model.substring(model.lastIndexOf('/') + 1)) / 33;
+    return member > owner * 33 && member < (owner + 1) * 33;
   }
 
   private static final class Body extends MeshObj implements Obj.OpaqueDrawGuard {
