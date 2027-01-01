@@ -38,6 +38,10 @@ public final class HdRigidParts {
     enabled = hd;
   }
 
+  static boolean active() {
+    return enabled;
+  }
+
   /** One mesh per native piece, or null when the original has to be drawn. */
   @Nullable
   static TmdCpuMesh.Part[] find(@Nullable final String modelSha, final int partCount) {

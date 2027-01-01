@@ -786,12 +786,27 @@ public class RetailSubmap extends Submap {
       // The character changed model; the previous override is freed after the new one exists
       sobj.texture = SobjTextures.replace(sobj.texture, () -> Texture.create("Sobj " + sobj.sobjIndex_12e + " texture override", this.sobjTextureOverrides.get(sobj.sobjIndex_12e)));
       final Tim oldTexture = this.pxls.get(sobj.sobjIndex_12e);
-      TmdObjLoader.fromModel("SobjModel (index " + sobj.sobjIndex_12e + ')', sobj.model_00, oldTexture.getImageRect().w * oldTexture.getBpp().widthDivisor, oldTexture.getImageRect().h);
+      final int width = oldTexture.getImageRect().w * oldTexture.getBpp().widthDivisor;
+      final int height = oldTexture.getImageRect().h;
+      if(isActor(sobj.model_00)) {
+        TmdObjLoader.fromActor("SobjModel (index " + sobj.sobjIndex_12e + ')', sobj.model_00, width, height);
+      } else {
+        TmdObjLoader.fromModel("SobjModel (index " + sobj.sobjIndex_12e + ')', sobj.model_00, width, height);
+      }
     } else {
       // The new model has no override: an earlier one must not stay attached to it
       sobj.texture = SobjTextures.replace(sobj.texture, null);
-      TmdObjLoader.fromModel("SobjModel (index " + sobj.sobjIndex_12e + ')', sobj.model_00);
+      if(isActor(sobj.model_00)) {
+        TmdObjLoader.fromActor("SobjModel (index " + sobj.sobjIndex_12e + ')', sobj.model_00);
+      } else {
+        TmdObjLoader.fromModel("SobjModel (index " + sobj.sobjIndex_12e + ')', sobj.model_00);
+      }
     }
+  }
+
+  /** On the discs, people and animals with limbs have nine pieces or more. Rocks, crates and ladders have fewer, and have to keep their edges. */
+  private static boolean isActor(final Model124 model) {
+    return model.modelParts_00.length >= 9;
   }
 
   private void loadTextureOverrides() {

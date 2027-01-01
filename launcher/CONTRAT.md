@@ -65,7 +65,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 ### Actions
 | Action | Demande | Résultat |
 |---|---|---|
-| `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, place:{base,pack4k} (octets que demanderait l'installation du jeu, puis du pack entier, ou null), pack4k:{present,complet,groupes:[...]}, videos:[noms], videosPossibles:{ok,raison}, videosPretes:{disponible, octets, videos:[{nom,octets}]} (le pack de cinématiques : ce qu'il reste à télécharger, en tout et par vidéo), reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
+| `etat` | rien | `{installe, versions:{moteur,hd,java,severed,pack4k}, precedent:{...} ou null, disques:bool, place:{base,pack4k} (octets que demanderait l'installation du jeu, puis du pack entier, ou null), pack4k:{present,complet,groupes:[...],nouveaux:[...]}, videos:[noms], videosPossibles:{ok,raison}, videosPretes:{disponible, octets, videos:[{nom,octets}]} (le pack de cinématiques : ce qu'il reste à télécharger, en tout et par vidéo), reglages, avertissements:[textes]}` en moins d'une seconde, sans rien écrire |
 | `chercher-disques` | `{dossier}` | `{disques:[{numero,volume,chemin,copie,octets}], manquants:[numeros], problemes:[{chemin,texte}]}` |
 | `chercher-reprise` | `{disques:[4 chemins]}` : la dernière demande, seulement si l'installation est incomplète | `{ok}` : les 4 images sont là |
 | `installer` | `{disques:[4 chemins dans l'ordre], pack4k:{choisi,archive ou null,groupes}, raccourci}` | même objet que `etat` |
@@ -82,7 +82,9 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `cinematiques-telecharger` | `{videos:[noms]}`, ou rien pour toutes : prend les vidéos déjà faites | le même. Une vidéo entière déjà dans le jeu n'est ni reprise ni remplacée. Incomplète ou illisible, elle est gardée sous un autre nom avant d'être remplacée. Une vidéo ratée n'arrête pas les autres, mais deux pannes de connexion de suite arrêtent la tâche. Pack pas publié ou absent du serveur (404) : `cinematiques-absentes`. Jeu ouvert : `jeu-ouvert` |
 
 ## `reglages.json`
-`{"schema":1,"mode":"hd","effetsHD":true,"pack4k":{"actif":true,"groupes":["decors","arenes","monde","terrain","reperes","personnages","menus","combats","sorts","boss","ecran","titre"]},"videosHD":true,"chercherMaj":true}`
+`{"schema":1,"mode":"hd","formesRondes":true,"effetsHD":true,"pack4k":{"actif":true,"groupes":["decors","arenes","monde","terrain","reperes","personnages","menus","combats","sorts","boss","ecran","titre"]},"videosHD":true,"chercherMaj":true}`
+
+`formesRondes` : les personnages et les monstres sans modèle HD sont arrondis par le moteur (`-Dlod.smooth=true`), seulement en mode `hd`.
 
 Groupes du pack 4K proposés : ceux ci-dessus. Dans `menus`, le moteur redessine en français les mots que le pack remettrait en anglais. Les titres de chapitres et le cinéma du pack ne sont jamais activés : les titres français sont dessinés par le moteur.
 
@@ -137,7 +139,7 @@ Les 18 vidéos déjà améliorées, sans leur son, à télécharger une par une.
 | `Install-Pack4K $Chemins $Demande` | B | `pack4k` |
 | `Remove-Pack4K $Chemins` | B | `pack4k-retirer` |
 | `Get-Options4K $Chemins $Reglages` | B | rend les options Java (tableau de textes), vide si inactif |
-| `Get-EtatPack4K $Chemins` | B | rend `{present,complet,groupes}` vite, sans calcul d'empreinte |
+| `Get-EtatPack4K $Chemins` | B | rend `{present,complet,groupes,nouveaux}` vite, sans calcul d'empreinte. `nouveaux` : les parties du catalogue jamais installées, vide s'il manque des fichiers |
 | `Test-Pack4K $Chemins $Reparer` | B | rend `{problemes,repares}` |
 | `Initialize-Cinematiques $Chemins` | D | `cinematiques-preparer` |
 | `Invoke-Cinematiques $Chemins $Demande` | D | `cinematiques` |

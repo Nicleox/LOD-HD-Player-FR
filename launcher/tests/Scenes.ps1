@@ -5,7 +5,7 @@ function New-EtatFactice([hashtable]$Change = @{}) {
   $e = @{
     installe = $true; versions = @{ moteur = '0.1.0-beta'; hd = '0.3.2-beta'; java = '25.0.5.1+2'; severed = '3.0.0'; pack4k = '1816' }; precedent = $null; disques = $true
     pack4k = @{ present = $true; complet = $true; groupes = @() }; videos = @('DEMOH', 'OPENH', 'WAR1H'); videosPossibles = @{ ok = $true; raison = '' }; videosPretes = @{ disponible = $false; octets = 0; videos = @() }
-    reglages = @{ schema = 1; mode = 'hd'; effetsHD = $true; pack4k = @{ actif = $true; groupes = @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'combats', 'sorts', 'boss', 'ecran', 'titre') }; videosHD = $true; chercherMaj = $true }; avertissements = @()
+    reglages = @{ schema = 1; mode = 'hd'; formesRondes = $true; effetsHD = $true; pack4k = @{ actif = $true; groupes = @('decors', 'arenes', 'monde', 'terrain', 'reperes', 'personnages', 'menus', 'combats', 'sorts', 'boss', 'ecran', 'titre') }; videosHD = $true; chercherMaj = $true }; avertissements = @()
   }
   foreach ($c in $Change.Keys) { $e[$c] = $Change[$c] }
   # Le même objet que celui lu dans un suivi.
@@ -71,7 +71,7 @@ function Get-Scenes {
   $m = New-ModeleFactice 'installation' (New-EtatFactice $rien); $m.ErreurInstallation = @{ Annule = $true; Texte = ''; Aide = '' }; & $ajoute '12-installation-pause' $m
 
   $m = New-ModeleFactice 'accueil'; & $ajoute '20-accueil' $m
-  & $ajoute '20b-accueil-1366x728' $m 1366 728; & $ajoute '20c-accueil-150' $m 1180 640 1.5; & $ajoute '20d-accueil-200' $m 900 480 2; & $ajoute '20e-accueil-large' $m 1920 1040
+  & $ajoute '20b-accueil-1366x728' $m 1366 728; & $ajoute '20c-accueil-150' $m 1180 640 1.5; & $ajoute '20d-accueil-200' $m 900 480 2; & $ajoute '20f-accueil-200-bas' $m 900 480 2 $true; & $ajoute '20e-accueil-large' $m 1920 1040
   $m = New-ModeleFactice 'accueil'; $m.Composants = New-ComposantsFactices @{ moteur = 'disponible'; hd = 'disponible'; pack4k = 'disponible' }; & $ajoute '21-accueil-maj' $m
   $m = New-ModeleFactice 'accueil' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false; groupes = @() }; videos = @() }); $m.Reglages.mode = 'origine'; $m.Reglages.effetsHD = $false; $m.Avis = 'Le jeu est installé. Bon voyage !'; & $ajoute '22-accueil-sans-options' $m
   $m = New-ModeleFactice 'accueil'; $t = Add-TacheFactice $m 'jouer' '{"type":"jeu","pid":4242}'; & $ajoute '23-accueil-ouverture' $m
@@ -91,6 +91,8 @@ function Get-Scenes {
   $m = New-ModeleFactice 'pack4k'; & $ajoute '40-pack4k' $m
   $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false; groupes = @() } }); & $ajoute '41-pack4k-absent' $m
   $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @() } }); & $ajoute '42-pack4k-incomplet' $m
+  $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @('decors'); nouveaux = @('menus', 'combats') } }); & $ajoute '42b-pack4k-nouveau' $m
+  $m = New-ModeleFactice 'accueil' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @('decors'); nouveaux = @('menus', 'combats') } }); & $ajoute '42c-accueil-4k-nouveau' $m
   $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false; groupes = @() } }); $t = Add-TacheFactice $m 'pack4k' '{"type":"fichier-requis","id":"pack4k","texte":"Refusé.","url":"https://drive.google.com/","nom":"Legend of Dragoon HD - Severed Chains 1816.zip","octets":17373067734}
 {"type":"erreur","code":"fichier-requis","texte":"Refusé.","aide":""}'; [void](Complete-Tache $m $t); & $ajoute '43-pack4k-fichier' $m; & $ajoute '43b-pack4k-fichier-200' $m 900 480 2
   $m = New-ModeleFactice 'pack4k'; [void](Invoke-Action $m 'pack4k-retirer'); & $ajoute '44-pack4k-retirer' $m

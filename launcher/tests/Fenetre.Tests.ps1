@@ -66,7 +66,14 @@ Test 'Typographie et chemins' {
 Test 'Réglages : un contenu inattendu donne des valeurs sûres' {
   $r = ConvertTo-Reglages (ConvertFrom-Json '{"mode":"autre","effetsHD":"oui","videosHD":false,"pack4k":{"actif":false,"groupes":["boss","cinema","decors"]}}')
   Egal 'hd' $r.mode; Egal $true $r.effetsHD; Egal $false $r.videosHD; Egal $false $r.pack4k.actif; Egal @('decors', 'boss') $r.pack4k.groupes
-  Egal 12 (ConvertTo-Reglages $null).pack4k.groupes.Count
+  Egal 12 (ConvertTo-Reglages $null).pack4k.groupes.Count; Egal $true $r.formesRondes
+  Egal $false (ConvertTo-Reglages (ConvertFrom-Json '{"formesRondes":false}')).formesRondes
+}
+Test 'Réglages : arrondir les autres personnages va avec les modèles HD' {
+  $m = New-ModeleFactice 'accueil'; $v = Get-Vue $m; Egal $true $v['ReglageFormes.IsChecked']; Egal $true $v['ReglageFormes.IsEnabled']
+  $e = Invoke-Action $m 'reglage:formesRondes'; Egal @('tache regler') (Types $e); Egal $false $e.Valeur.Demande.reglages.formesRondes; Egal $false (Get-Vue $m)['ReglageFormes.IsChecked']
+  # Sans les modèles HD, le jeu garde toutes ses formes : la case le montre, et le choix revient avec eux.
+  $m = New-ModeleFactice 'accueil'; $m.Reglages.mode = 'origine'; $v = Get-Vue $m; Egal $false $v['ReglageFormes.IsChecked']; Egal $false $v['ReglageFormes.IsEnabled']; Egal $true $m.Reglages.formesRondes
 }
 
 Test 'Première installation : pas d''options sans les 4 disques' {
@@ -194,6 +201,14 @@ Test 'Réglages : un seul enregistrement à la fois, Jouer attend le dernier' {
   Egal @('tache regler') (Types $e2); Egal 'origine' $e2.Valeur.Demande.reglages.mode; Egal 11 $e2.Valeur.Demande.reglages.pack4k.groupes.Count; Egal 'origine' $m.Reglages.mode
   $e3 = Finir $m $e2 ('{"type":"fin","ok":true,"resultat":{"reglages":' + (ConvertTo-Json $e2.Valeur.Demande.reglages -Compress -Depth 5) + '}}')
   Egal @('tache jouer') (Types $e3); Egal 'origine' $e3.Valeur.Demande.mode
+}
+Test 'Décors 4K : une partie ajoutée au launcher est proposée à qui a déjà le pack' {
+  $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @('decors'); nouveaux = @('menus', 'combats') } }); $v = Get-Vue $m
+  Egal 'De nouveaux décors à ajouter.' $v['Reglage4KTexte.Text']; Egal 'Les ajouter' $v['BoutonGroupes.Content']; Egal 'page:pack4k' $v['BoutonGroupes.Tag']
+  Egal 'De nouvelles parties à ajouter' $v['Pack4KEtat.Text']; Egal 'Menus et dialogues, Affichage des combats. Le reste est déjà là et ne sera pas repris.' $v['Pack4KTexte.Text']
+  Egal 'Ajouter' $v['Bouton4KInstaller.Content']; Egal 12 (Invoke-Action $m 'pack4k-installer').Valeur.Demande.groupes.Count
+  # Des fichiers manquent, ou l'état vient d'un launcher d'avant : le texte habituel.
+  $v = Get-Vue (New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @() } })); Egal 'Il manque des fichiers' $v['Pack4KEtat.Text']; Egal 'Compléter' $v['BoutonGroupes.Content']
 }
 Test 'Décocher le dernier groupe 4K : la liste vide tient de la fenêtre au noyau, et au retour' {
   param($d)

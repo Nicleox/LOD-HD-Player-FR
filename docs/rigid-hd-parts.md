@@ -15,6 +15,10 @@ Small creatures on the discs are not skinned characters: each piece is rigid and
 | `1de18607` twenty dead leaves | 20 | Above Seles, cut 9 |
 | `7600bd87` dove | 5 | Cut 38 |
 
+## The dragon of the first forest
+
+The green dragon of cuts 677, 703 and 704 (`1f01d97a`, 53 pieces) has no file here. In HD, `RoundedActors` has `TmdSmoother` round the player's own copy while it is loaded, so its proportions, animations and textures are those of the discs, or of the 4K pack when it is there. The skinned model of `FeyrbrandFieldMod` steps aside: its manifest calls it a draft that was never accepted, and it only covered cuts 703 and 704.
+
 ## File format
 
 Big-endian, gzip compressed: `LODP`, version `1`, piece count; then for each piece the vertex count, the index count, positions (3 floats), normals (3 signed bytes, 127 is 1), colours (3 unsigned bytes) and indices (unsigned shorts). Triangles are listed so that their normal points outwards in native space (Y down).

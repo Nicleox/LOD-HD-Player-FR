@@ -3044,7 +3044,7 @@ public class Battle extends EngineState<Battle> {
       initModel(bent.model_148, tmd, anim);
     }
 
-    TmdObjLoader.fromModel("CombatantModel (%s)".formatted(bent), bent.model_148);
+    TmdObjLoader.fromActor("CombatantModel (%s)".formatted(bent), bent.model_148);
 
     EVENTS.postEvent(new CombatantModelLoadedEvent(battle, combatant, bent.model_148));
     if(legend.game.devbridge.NativeActorDiscovery.enabled()) {

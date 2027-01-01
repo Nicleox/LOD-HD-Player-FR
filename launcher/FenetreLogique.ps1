@@ -233,14 +233,14 @@ function Read-Suivi([string]$Chemin, [long]$Position) {
 
 # Le pack s'installe en entier. Les cases disent seulement ce que le jeu affiche.
 function Get-TousGroupes { return , [object[]]@($script:Groupes4K | ForEach-Object { $_.Id }) }
-function Get-ReglagesDefaut { return @{ schema = 1; mode = 'hd'; effetsHD = $true; pack4k = @{ actif = $true; groupes = [object[]]@($script:Groupes4K | ForEach-Object { $_.Id }) }; videosHD = $true; chercherMaj = $true } }
+function Get-ReglagesDefaut { return @{ schema = 1; mode = 'hd'; formesRondes = $true; effetsHD = $true; pack4k = @{ actif = $true; groupes = [object[]]@($script:Groupes4K | ForEach-Object { $_.Id }) }; videosHD = $true; chercherMaj = $true } }
 
 # Recopie des réglages lus en JSON, sans rien supposer de leur contenu.
 function ConvertTo-Reglages($Source) {
   $r = Get-ReglagesDefaut
   if ($null -eq $Source) { return $r }
   if ((Get-Champ $Source 'mode') -eq 'origine') { $r.mode = 'origine' }
-  foreach ($nom in 'effetsHD', 'videosHD', 'chercherMaj') { $v = Get-Champ $Source $nom; if ($v -is [bool]) { $r[$nom] = $v } }
+  foreach ($nom in 'formesRondes', 'effetsHD', 'videosHD', 'chercherMaj') { $v = Get-Champ $Source $nom; if ($v -is [bool]) { $r[$nom] = $v } }
   $p = Get-Champ $Source 'pack4k'
   $v = Get-Champ $p 'actif'; if ($v -is [bool]) { $r.pack4k.actif = $v }
   # Une liste vide est un choix, mais PowerShell la rend comme une valeur absente : la valeur de départ se donne ici.
@@ -288,7 +288,8 @@ function Test-EnCours($M, [string]$Action) { foreach ($t in $M.Taches) { if ($t.
 function Test-Installe($M) { return [bool](Get-Champ $M.Etat 'installe' $false) }
 function Get-Pack4K($M) {
   $p = Get-Champ $M.Etat 'pack4k'
-  return @{ Present = [bool](Get-Champ $p 'present' $false); Complet = [bool](Get-Champ $p 'complet' $false) }
+  $n = @(Get-Champ $p 'nouveaux' @())
+  return @{ Present = [bool](Get-Champ $p 'present' $false); Complet = [bool](Get-Champ $p 'complet' $false); Nouveaux = @($script:Groupes4K | Where-Object { $n -contains $_.Id } | ForEach-Object { $_.Nom }) }
 }
 function Get-VideosFaites($M) { return , [object[]]@(@(Get-Champ $M.Etat 'videos' @()) | Where-Object { $_ } | ForEach-Object { ([string]$_ -replace '(?i)\.mp4$', '').ToUpperInvariant() }) }
 function Get-VideosRestantes($M) { $faites = Get-VideosFaites $M; return , [object[]]@($script:Videos | ForEach-Object { $_.Noms } | Where-Object { $faites -notcontains $_ }) }
@@ -444,7 +445,7 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
       switch ($param) {
         'mode' { $M.Reglages.mode = if ($M.Reglages.mode -eq 'hd') { 'origine' } else { 'hd' } }
         'pack4k' { if (!(Get-Pack4K $M).Present) { return }; $M.Reglages.pack4k.actif = !$M.Reglages.pack4k.actif }
-        { $_ -in 'effetsHD', 'videosHD', 'chercherMaj' } { $M.Reglages[$param] = !$M.Reglages[$param] }
+        { $_ -in 'formesRondes', 'effetsHD', 'videosHD', 'chercherMaj' } { $M.Reglages[$param] = !$M.Reglages[$param] }
         default { return }
       }
       return Save-Reglages $M
@@ -894,18 +895,18 @@ function Get-Vue($M) {
   $v['JouerTexte.Text'] = $(if ($jeu -and $travail.Reduit) { 'En jeu' } elseif ($jeu -and $travail.JeuDepuis) { 'Ouverture…' } elseif ($jeu -or $M.JouerApres) { 'Lancement…' } else { 'Jouer' })
   $v['EtatTexte.Text'] = $(if ($jeu -and $travail.Reduit) { 'Bonne partie. Le launcher reviendra quand tu fermeras le jeu.' } elseif ($jeu -and $travail.JeuDepuis) { 'Le jeu contrôle ses fichiers. Sa fenêtre s''ouvre dans quelques secondes.' } elseif ($jeu) { if ($travail.Info) { $travail.Info } else { 'On prépare le jeu.' } } elseif ($travail -and $travail.Action -like 'cinematiques*') { 'Mets les vidéos en pause pour jouer.' } elseif ($travail) { 'Tu pourras jouer quand l''opération en bas sera finie.' } else { 'Prêt à jouer' })
   $v['EtatPoint.Visibility'] = Visible $libre
-  $v['ReglageModeles.IsChecked'] = [bool]($r.mode -eq 'hd'); $v['ReglageEffets.IsChecked'] = [bool]$r.effetsHD
+  $v['ReglageModeles.IsChecked'] = [bool]($r.mode -eq 'hd'); $v['ReglageFormes.IsChecked'] = [bool]($r.mode -eq 'hd' -and $r.formesRondes); $v['ReglageEffets.IsChecked'] = [bool]$r.effetsHD
   $v['Reglage4K.IsChecked'] = [bool]($pack.Present -and $r.pack4k.actif)
   $actifs = @($r.pack4k.groupes).Count; $sur = $script:Groupes4K.Count
-  $v['Reglage4KTexte.Text'] = $(if (!$pack.Present) { 'Pas encore installés.' } elseif (!$pack.Complet) { 'Il manque des fichiers.' } elseif ($actifs -eq $sur) { 'Tout est en 4K.' } else { "$(Format-Compte $actifs 'groupe' 'groupes') sur $sur." })
-  $v['BoutonGroupes.Content'] = $(if (!$pack.Present) { 'Les installer' } elseif (!$pack.Complet) { 'Compléter' } else { 'Choisir le détail' }); $v['BoutonGroupes.Tag'] = $(if ($pack.Complet -and $pack.Present) { 'volet' } else { 'page:pack4k' })
+  $v['Reglage4KTexte.Text'] = $(if (!$pack.Present) { 'Pas encore installés.' } elseif ($pack.Nouveaux.Count) { 'De nouveaux décors à ajouter.' } elseif (!$pack.Complet) { 'Il manque des fichiers.' } elseif ($actifs -eq $sur) { 'Tout est en 4K.' } else { "$(Format-Compte $actifs 'groupe' 'groupes') sur $sur." })
+  $v['BoutonGroupes.Content'] = $(if (!$pack.Present) { 'Les installer' } elseif ($pack.Nouveaux.Count) { 'Les ajouter' } elseif (!$pack.Complet) { 'Compléter' } else { 'Choisir le détail' }); $v['BoutonGroupes.Tag'] = $(if ($pack.Complet -and $pack.Present) { 'volet' } else { 'page:pack4k' })
   $faites = (Get-VideosFaites $M).Count; $toutes = @($script:Videos | ForEach-Object { $_.Noms }).Count
   $v['ReglageVideos.IsChecked'] = [bool]($faites -and $r.videosHD)
   $pretes = Get-Pretes $M; $offre = [bool]($pretes.Disponible -and $pretes.Restantes)
   $v['ReglageVideosTexte.Text'] = $(if ($faites) { "$(Format-Compte $faites 'vidéo prête' 'vidéos prêtes') sur $toutes." } elseif ($offre) { 'Pas encore téléchargées.' } else { 'Aucune vidéo prête pour l''instant.' })
   $v['BoutonVoirVideos.Content'] = $(if (!$offre) { 'Voir les vidéos' } elseif ($faites) { 'Compléter' } else { 'Les télécharger' })
   foreach ($e in 'ReglageModeles', 'ReglageEffets', 'ReglageChercherMaj') { $v["$e.IsEnabled"] = $libre }
-  $v['Reglage4K.IsEnabled'] = [bool]($libre -and $pack.Present); $v['ReglageVideos.IsEnabled'] = [bool]($libre -and $faites)
+  $v['ReglageFormes.IsEnabled'] = [bool]($libre -and $r.mode -eq 'hd'); $v['Reglage4K.IsEnabled'] = [bool]($libre -and $pack.Present); $v['ReglageVideos.IsEnabled'] = [bool]($libre -and $faites)
 
   # Mises à jour
   $maj = Get-LignesMaj $M; $dispo = @($maj | Where-Object { $_.Etat -eq 'disponible' }); $chercheMaj = Test-EnCours $M 'chercher-maj'
@@ -923,9 +924,9 @@ function Get-Vue($M) {
   # Décors 4K
   $incomplet = $pack.Present -and !$pack.Complet
   $entier = $pack.Present -and $pack.Complet
-  $v['Pack4KEtat.Text'] = $(if ($entier) { 'Tes décors 4K sont installés' } elseif ($incomplet) { 'Il manque des fichiers' } else { 'Pas encore installés' })
-  $v['Pack4KTexte.Text'] = $(if ($entier) { $x = Get-Champ (Get-Champ $M.Etat 'versions') 'pack4k'; if ($x) { "Pack de qmqz, version $x." } else { 'Pack de qmqz.' } } elseif ($incomplet) { 'Le launcher peut remettre seulement ce qui manque.' } else { "$(Format-Octets $script:Place4K) à télécharger et à garder sur ton disque. Tu peux arrêter et reprendre plus tard." })
-  $v['Bouton4KInstaller.Content'] = $(if ($incomplet) { 'Compléter' } else { 'Installer les décors 4K' }); $v['Actions4K.Visibility'] = Visible (!$entier); $v['Bouton4KRetirer.Visibility'] = Visible $pack.Present
+  $v['Pack4KEtat.Text'] = $(if ($entier) { 'Tes décors 4K sont installés' } elseif ($pack.Nouveaux.Count) { 'De nouvelles parties à ajouter' } elseif ($incomplet) { 'Il manque des fichiers' } else { 'Pas encore installés' })
+  $v['Pack4KTexte.Text'] = $(if ($entier) { $x = Get-Champ (Get-Champ $M.Etat 'versions') 'pack4k'; if ($x) { "Pack de qmqz, version $x." } else { 'Pack de qmqz.' } } elseif ($pack.Nouveaux.Count) { "$($pack.Nouveaux -join ', '). Le reste est déjà là et ne sera pas repris." } elseif ($incomplet) { 'Le launcher peut remettre seulement ce qui manque.' } else { "$(Format-Octets $script:Place4K) à télécharger et à garder sur ton disque. Tu peux arrêter et reprendre plus tard." })
+  $v['Bouton4KInstaller.Content'] = $(if ($pack.Nouveaux.Count) { 'Ajouter' } elseif ($incomplet) { 'Compléter' } else { 'Installer les décors 4K' }); $v['Actions4K.Visibility'] = Visible (!$entier); $v['Bouton4KRetirer.Visibility'] = Visible $pack.Present
   foreach ($b in 'Installer', 'Fichier', 'Retirer') { $v["Bouton4K$b.IsEnabled"] = $libre }
   $v['Carte4KGroupes.Visibility'] = Visible $pack.Present
   $v['Groupes4KNote.Text'] = $(if ($r.pack4k.actif) { 'Le changement se voit au prochain lancement du jeu.' } else { 'Les décors 4K sont coupés sur l''accueil : ces choix serviront quand tu les rallumeras.' })
@@ -1026,7 +1027,7 @@ function New-RapportTicket($Chemins, $M, [string]$Systeme, [string[]]$Noms) {
   if ($M.Version) { $lignes += "- LOD-FR : $($M.Version)" }
   foreach ($n in 'moteur', 'hd', 'severed', 'java', 'pack4k') { $x = Get-Champ $versions $n; $lignes += "- $n : $(if ($x) { $x } else { 'non installé' })" }
   $lignes += "- Windows : $Systeme"
-  $lignes += "- réglages : mode $($r.mode), effets HD $(if ($r.effetsHD) { 'oui' } else { 'non' }), vidéos $(if ($r.videosHD) { 'oui' } else { 'non' }), 4K $(if ((Get-Pack4K $M).Present -and $r.pack4k.actif) { @($r.pack4k.groupes) -join ' ' } else { 'non' })"
+  $lignes += "- réglages : mode $($r.mode), formes rondes $(if ($r.formesRondes) { 'oui' } else { 'non' }), effets HD $(if ($r.effetsHD) { 'oui' } else { 'non' }), vidéos $(if ($r.videosHD) { 'oui' } else { 'non' }), 4K $(if ((Get-Pack4K $M).Present -and $r.pack4k.actif) { @($r.pack4k.groupes) -join ' ' } else { 'non' })"
   $journal = Get-DernierJournal $Chemins
   if ($journal) { $lignes += @('', "**Fin du journal** ($([IO.Path]::GetFileName($journal)))", '```', (Read-FinFichier $journal 40).Replace('```', "'''"), '```') }
   return Hide-Prive ($lignes -join "`n") $Chemins.Racine $Noms

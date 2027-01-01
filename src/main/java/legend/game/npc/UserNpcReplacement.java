@@ -128,6 +128,8 @@ public final class UserNpcReplacement {
   static boolean replacesAppearance(final String modelSha, final String timSha, final Predicate<String> hasClip, final Function<NpcRule, List<String>> references) {
     final var active = session;
     if(active == null || modelSha == null) return false;
+    // Drawn with its own shape, only rounder: the texture is still the one of that shape
+    if(legend.game.tmd.RoundedActors.replaces(modelSha)) return false;
     if(NpcTargetSnapshot.reservedModel(modelSha)) return true;
     final var user = active.byModel.getOrDefault(modelSha, List.of()).stream().filter(rule -> rule.timSha().equals(timSha)).toList();
     final var rules = user.isEmpty() ? active.builtInByModel.getOrDefault(modelSha, List.of()) : user;

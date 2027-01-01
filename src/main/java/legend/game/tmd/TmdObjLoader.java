@@ -1,5 +1,6 @@
 package legend.game.tmd;
 
+import legend.core.gte.MV;
 import legend.core.gte.ModelPart10;
 import legend.core.renderer.BufferUsage;
 import legend.core.renderer.Mesh;
@@ -7,8 +8,11 @@ import legend.core.renderer.MeshObj;
 import legend.core.renderer.Obj;
 import legend.core.renderer.VertexOrder;
 import legend.game.types.Model124;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 
 import java.util.Arrays;
+import java.util.Collections;
 
 import static legend.core.GameEngine.RENDERER;
 
@@ -53,16 +57,50 @@ public final class TmdObjLoader {
 
   public static void fromModel(final String name, final Model124 model, final int textureWidth, final int textureHeight) {
     final TmdCpuMesh.Part[] hdParts = HdRigidParts.find(model.nativeModelSha256, model.modelParts_00.length);
+    upload(name, model, hdParts != null ? hdParts : decode(model, textureWidth, textureHeight));
+  }
 
-    for(int i = 0; i < model.modelParts_00.length; i++) {
+  /** A hero, a villager or a monster: the player can ask for a rounder shape. Everything else keeps the edges it has on the disc. */
+  public static void fromActor(final String name, final Model124 model) {
+    fromActor(name, model, 0, 0);
+  }
+
+  public static void fromActor(final String name, final Model124 model, final int textureWidth, final int textureHeight) {
+    final TmdCpuMesh.Part[] hdParts = HdRigidParts.find(model.nativeModelSha256, model.modelParts_00.length);
+    if(hdParts != null) {
+      upload(name, model, hdParts);
+      return;
+    }
+
+    final TmdCpuMesh.Part[] parts = decode(model, textureWidth, textureHeight);
+    upload(name, model, RoundedActors.wanted(model.nativeModelSha256) ? TmdSmoother.smooth(parts, poses(model), TmdSmoother.SEGMENTS) : parts);
+  }
+
+  private static TmdCpuMesh.Part[] decode(final Model124 model, final int textureWidth, final int textureHeight) {
+    final TmdCpuMesh.Part[] parts = new TmdCpuMesh.Part[model.modelParts_00.length];
+    Arrays.setAll(parts, i -> TmdCpuMesh.decode(model.modelParts_00[i].tmd_08, 0, textureWidth, textureHeight));
+    return parts;
+  }
+
+  /** Where the first image of its animation puts each piece of a model that was just loaded */
+  private static Matrix4fc[] poses(final Model124 model) {
+    final Matrix4fc[] poses = new Matrix4fc[model.modelParts_00.length];
+    Arrays.setAll(poses, i -> {
+      final MV coord = model.modelParts_00[i].coord2_04.coord;
+      return new Matrix4f(coord).setTranslation(coord.transfer);
+    });
+    return poses;
+  }
+
+  private static void upload(final String name, final Model124 model, final TmdCpuMesh.Part[] parts) {
+    for(int i = 0; i < parts.length; i++) {
       final ModelPart10 part = model.modelParts_00[i];
 
       if(part.tmd_08.obj != null) {
         part.tmd_08.obj.delete();
       }
 
-      part.tmd_08.obj = hdParts != null ? TmdObjLoader.fromCpuMesh(name + " HD part " + i, hdParts[i])
-        : TmdObjLoader.fromObjTable(name + " part " + i, part.tmd_08, 0, textureWidth, textureHeight);
+      part.tmd_08.obj = fromCpuMesh(name + " part " + i, parts[i]);
     }
   }
 
@@ -97,7 +135,9 @@ public final class TmdObjLoader {
 
     final Mesh[] reversed = new Mesh[meshes.length];
     Arrays.setAll(reversed, i -> meshes[meshes.length - i - 1]);
-    return new TmdMeshObj(name, reversed, decoded.backfaceCulling());
+    final CurvedVertices[] curved = tmdMeshes.all().stream().map(mesh -> mesh.curved).toArray(CurvedVertices[]::new);
+    Collections.reverse(Arrays.asList(curved));
+    return new TmdMeshObj(name, reversed, curved, decoded.backfaceCulling());
   }
 
   private static Mesh createMesh(final String name, final TmdObjLoaderMesh tmdMesh) {

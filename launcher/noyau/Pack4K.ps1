@@ -252,9 +252,12 @@ function Get-EtatPack4K($Chemins) {
   $catalogue = Read-Catalogue4K $Chemins
   $groupes = @(Get-GroupesPresents $catalogue (Get-Presents4K $Chemins))
   $voulus = @((Read-Etat4K $Chemins).Groupes)
-  $complet = $groupes.Count -gt 0
-  foreach ($g in $voulus) { if ($groupes -cnotcontains $g) { $complet = $false } }
-  return [ordered]@{ present = ($groupes.Count -gt 0 -or $voulus.Count -gt 0); complet = $complet; groupes = $groupes }
+  $manque = @($voulus | Where-Object { $groupes -cnotcontains $_ }).Count -gt 0
+  # La fenêtre installe toujours le pack entier : une partie que le launcher ne connaissait pas encore à ce moment-là se propose, sans dire que des fichiers manquent.
+  $absents = @($catalogue.groupes | ForEach-Object { $_.id } | Where-Object { $groupes -cnotcontains $_ })
+  $present = $groupes.Count -gt 0 -or $voulus.Count -gt 0
+  $nouveaux = @(if ($present -and !$manque) { $absents })
+  return [ordered]@{ present = $present; complet = ($groupes.Count -gt 0 -and !$manque -and !$absents.Count); groupes = $groupes; nouveaux = $nouveaux }
 }
 
 # ---- Installation ----

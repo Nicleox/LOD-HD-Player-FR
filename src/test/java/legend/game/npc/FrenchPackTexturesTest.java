@@ -1,6 +1,7 @@
 package legend.game.npc;
 
 import com.google.gson.JsonParser;
+import legend.game.submap.feyrbrand.FeyrbrandSkin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,6 +48,10 @@ class FrenchPackTexturesTest {
     assertFalse(replaced(OTHER, TIM, CLIP));
     assertFalse(replaced(MODEL, null, CLIP));
     assertTrue(replaced(RESERVED, OTHER, CLIP));
+
+    // The dragon of the first forest has the shape of the discs, only rounder: the pack's texture is the one to see
+    assertTrue(NpcTargetSnapshot.reservedModel(FeyrbrandSkin.NATIVE_SHA), "no NPC rule may take it over");
+    assertFalse(replaced(FeyrbrandSkin.NATIVE_SHA, OTHER, CLIP));
   }
 
   @Test
