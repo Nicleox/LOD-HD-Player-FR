@@ -36,7 +36,9 @@ Test 'Pack : un groupe loin des autres ne télécharge que lui' {
     try { [void](Install-Pack4K $c (Get-DemandePack @('arenes'))) } finally { $script:Saut4K = [long]4MB }
     Egal @('ArenaHD/Sky/000.png', 'ArenaHD/Surface/000.png', 'etat.json', 'mods/Arene.jar') (Get-Relatifs $c.Pack4k)
     Egal 5 $script:S.Etat.Demandes.Count
-    $e = Get-EtatPack4K $c; Egal @('arenes') $e.groupes; Egal $true $e.complet
+    $e = Get-EtatPack4K $c; Egal @('arenes') $e.groupes; Egal $false $e.complet; Egal @('decors', 'monde') $e.nouveaux
+    # Comme un joueur dont le launcher connaît maintenant d'autres parties du pack.
+    [void](Install-Pack4K $c (Get-DemandePack)); $e = Get-EtatPack4K $c; Egal $true $e.complet; Egal @() $e.nouveaux
   }
 }
 Test 'Pack : coupé puis repris au même octet' {
@@ -56,7 +58,7 @@ Test 'Pack : arrêté au milieu d''un gros fichier, il reprend la fois suivante 
     try { [void](Install-Pack4K $c (Get-DemandePack)) } catch [OperationCanceledException] { $vu = $true }
     Vrai $vu 'annulé'
     $e = Get-EtatPack4K $c; Egal $true $e.present; Egal $false $e.complet
-    $p = Get-Longueur (Get-Partiel4K $c (@((Read-Catalogue4K $c).fichiers | Where-Object chemin -eq 'Disc1-4K/005.zip')[0])); Vrai ($p -gt 280000) 'morceau gardé'
+    Egal @() $e.nouveaux 'des fichiers manquent, rien de nouveau'; $p = Get-Longueur (Get-Partiel4K $c (@((Read-Catalogue4K $c).fichiers | Where-Object chemin -eq 'Disc1-4K/005.zip')[0])); Vrai ($p -gt 280000) 'morceau gardé'
     [IO.File]::Delete([IO.Path]::Combine($d, 's.jsonl.annuler')); $script:S.Etat.Demandes.Clear(); $script:S.Etat.Coupes.Clear()
     [void](Install-Pack4K $c (Get-DemandePack)); Controle-Contenus $c $decors
     # Le saut par-dessus les octets déjà là est petit : même flux. La progression, elle, part de ce qui est gardé.

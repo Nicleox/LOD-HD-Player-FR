@@ -91,6 +91,8 @@ function Get-Scenes {
   $m = New-ModeleFactice 'pack4k'; & $ajoute '40-pack4k' $m
   $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false; groupes = @() } }); & $ajoute '41-pack4k-absent' $m
   $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @() } }); & $ajoute '42-pack4k-incomplet' $m
+  $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @('decors'); nouveaux = @('menus', 'combats') } }); & $ajoute '42b-pack4k-nouveau' $m
+  $m = New-ModeleFactice 'accueil' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @('decors'); nouveaux = @('menus', 'combats') } }); & $ajoute '42c-accueil-4k-nouveau' $m
   $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false; groupes = @() } }); $t = Add-TacheFactice $m 'pack4k' '{"type":"fichier-requis","id":"pack4k","texte":"Refusé.","url":"https://drive.google.com/","nom":"Legend of Dragoon HD - Severed Chains 1816.zip","octets":17373067734}
 {"type":"erreur","code":"fichier-requis","texte":"Refusé.","aide":""}'; [void](Complete-Tache $m $t); & $ajoute '43-pack4k-fichier' $m; & $ajoute '43b-pack4k-fichier-200' $m 900 480 2
   $m = New-ModeleFactice 'pack4k'; [void](Invoke-Action $m 'pack4k-retirer'); & $ajoute '44-pack4k-retirer' $m

@@ -288,7 +288,8 @@ function Test-EnCours($M, [string]$Action) { foreach ($t in $M.Taches) { if ($t.
 function Test-Installe($M) { return [bool](Get-Champ $M.Etat 'installe' $false) }
 function Get-Pack4K($M) {
   $p = Get-Champ $M.Etat 'pack4k'
-  return @{ Present = [bool](Get-Champ $p 'present' $false); Complet = [bool](Get-Champ $p 'complet' $false) }
+  $n = @(Get-Champ $p 'nouveaux' @())
+  return @{ Present = [bool](Get-Champ $p 'present' $false); Complet = [bool](Get-Champ $p 'complet' $false); Nouveaux = @($script:Groupes4K | Where-Object { $n -contains $_.Id } | ForEach-Object { $_.Nom }) }
 }
 function Get-VideosFaites($M) { return , [object[]]@(@(Get-Champ $M.Etat 'videos' @()) | Where-Object { $_ } | ForEach-Object { ([string]$_ -replace '(?i)\.mp4$', '').ToUpperInvariant() }) }
 function Get-VideosRestantes($M) { $faites = Get-VideosFaites $M; return , [object[]]@($script:Videos | ForEach-Object { $_.Noms } | Where-Object { $faites -notcontains $_ }) }
@@ -897,8 +898,8 @@ function Get-Vue($M) {
   $v['ReglageModeles.IsChecked'] = [bool]($r.mode -eq 'hd'); $v['ReglageFormes.IsChecked'] = [bool]($r.mode -eq 'hd' -and $r.formesRondes); $v['ReglageEffets.IsChecked'] = [bool]$r.effetsHD
   $v['Reglage4K.IsChecked'] = [bool]($pack.Present -and $r.pack4k.actif)
   $actifs = @($r.pack4k.groupes).Count; $sur = $script:Groupes4K.Count
-  $v['Reglage4KTexte.Text'] = $(if (!$pack.Present) { 'Pas encore installés.' } elseif (!$pack.Complet) { 'Il manque des fichiers.' } elseif ($actifs -eq $sur) { 'Tout est en 4K.' } else { "$(Format-Compte $actifs 'groupe' 'groupes') sur $sur." })
-  $v['BoutonGroupes.Content'] = $(if (!$pack.Present) { 'Les installer' } elseif (!$pack.Complet) { 'Compléter' } else { 'Choisir le détail' }); $v['BoutonGroupes.Tag'] = $(if ($pack.Complet -and $pack.Present) { 'volet' } else { 'page:pack4k' })
+  $v['Reglage4KTexte.Text'] = $(if (!$pack.Present) { 'Pas encore installés.' } elseif ($pack.Nouveaux.Count) { 'De nouveaux décors à ajouter.' } elseif (!$pack.Complet) { 'Il manque des fichiers.' } elseif ($actifs -eq $sur) { 'Tout est en 4K.' } else { "$(Format-Compte $actifs 'groupe' 'groupes') sur $sur." })
+  $v['BoutonGroupes.Content'] = $(if (!$pack.Present) { 'Les installer' } elseif ($pack.Nouveaux.Count) { 'Les ajouter' } elseif (!$pack.Complet) { 'Compléter' } else { 'Choisir le détail' }); $v['BoutonGroupes.Tag'] = $(if ($pack.Complet -and $pack.Present) { 'volet' } else { 'page:pack4k' })
   $faites = (Get-VideosFaites $M).Count; $toutes = @($script:Videos | ForEach-Object { $_.Noms }).Count
   $v['ReglageVideos.IsChecked'] = [bool]($faites -and $r.videosHD)
   $pretes = Get-Pretes $M; $offre = [bool]($pretes.Disponible -and $pretes.Restantes)
@@ -923,9 +924,9 @@ function Get-Vue($M) {
   # Décors 4K
   $incomplet = $pack.Present -and !$pack.Complet
   $entier = $pack.Present -and $pack.Complet
-  $v['Pack4KEtat.Text'] = $(if ($entier) { 'Tes décors 4K sont installés' } elseif ($incomplet) { 'Il manque des fichiers' } else { 'Pas encore installés' })
-  $v['Pack4KTexte.Text'] = $(if ($entier) { $x = Get-Champ (Get-Champ $M.Etat 'versions') 'pack4k'; if ($x) { "Pack de qmqz, version $x." } else { 'Pack de qmqz.' } } elseif ($incomplet) { 'Le launcher peut remettre seulement ce qui manque.' } else { "$(Format-Octets $script:Place4K) à télécharger et à garder sur ton disque. Tu peux arrêter et reprendre plus tard." })
-  $v['Bouton4KInstaller.Content'] = $(if ($incomplet) { 'Compléter' } else { 'Installer les décors 4K' }); $v['Actions4K.Visibility'] = Visible (!$entier); $v['Bouton4KRetirer.Visibility'] = Visible $pack.Present
+  $v['Pack4KEtat.Text'] = $(if ($entier) { 'Tes décors 4K sont installés' } elseif ($pack.Nouveaux.Count) { 'De nouvelles parties à ajouter' } elseif ($incomplet) { 'Il manque des fichiers' } else { 'Pas encore installés' })
+  $v['Pack4KTexte.Text'] = $(if ($entier) { $x = Get-Champ (Get-Champ $M.Etat 'versions') 'pack4k'; if ($x) { "Pack de qmqz, version $x." } else { 'Pack de qmqz.' } } elseif ($pack.Nouveaux.Count) { "$($pack.Nouveaux -join ', '). Le reste est déjà là et ne sera pas repris." } elseif ($incomplet) { 'Le launcher peut remettre seulement ce qui manque.' } else { "$(Format-Octets $script:Place4K) à télécharger et à garder sur ton disque. Tu peux arrêter et reprendre plus tard." })
+  $v['Bouton4KInstaller.Content'] = $(if ($pack.Nouveaux.Count) { 'Ajouter' } elseif ($incomplet) { 'Compléter' } else { 'Installer les décors 4K' }); $v['Actions4K.Visibility'] = Visible (!$entier); $v['Bouton4KRetirer.Visibility'] = Visible $pack.Present
   foreach ($b in 'Installer', 'Fichier', 'Retirer') { $v["Bouton4K$b.IsEnabled"] = $libre }
   $v['Carte4KGroupes.Visibility'] = Visible $pack.Present
   $v['Groupes4KNote.Text'] = $(if ($r.pack4k.actif) { 'Le changement se voit au prochain lancement du jeu.' } else { 'Les décors 4K sont coupés sur l''accueil : ces choix serviront quand tu les rallumeras.' })
