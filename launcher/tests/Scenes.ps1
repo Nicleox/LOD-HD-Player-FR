@@ -71,7 +71,7 @@ function Get-Scenes {
   $m = New-ModeleFactice 'installation' (New-EtatFactice $rien); $m.ErreurInstallation = @{ Annule = $true; Texte = ''; Aide = '' }; & $ajoute '12-installation-pause' $m
 
   $m = New-ModeleFactice 'accueil'; & $ajoute '20-accueil' $m
-  & $ajoute '20b-accueil-1366x728' $m 1366 728; & $ajoute '20c-accueil-150' $m 1180 640 1.5; & $ajoute '20d-accueil-200' $m 900 480 2; & $ajoute '20e-accueil-large' $m 1920 1040
+  & $ajoute '20b-accueil-1366x728' $m 1366 728; & $ajoute '20c-accueil-150' $m 1180 640 1.5; & $ajoute '20d-accueil-200' $m 900 480 2; & $ajoute '20f-accueil-200-bas' $m 900 480 2 $true; & $ajoute '20e-accueil-large' $m 1920 1040
   $m = New-ModeleFactice 'accueil'; $m.Composants = New-ComposantsFactices @{ moteur = 'disponible'; hd = 'disponible'; pack4k = 'disponible' }; & $ajoute '21-accueil-maj' $m
   $m = New-ModeleFactice 'accueil' (New-EtatFactice @{ pack4k = @{ present = $false; complet = $false; groupes = @() }; videos = @() }); $m.Reglages.mode = 'origine'; $m.Reglages.effetsHD = $false; $m.Avis = 'Le jeu est installé. Bon voyage !'; & $ajoute '22-accueil-sans-options' $m
   $m = New-ModeleFactice 'accueil'; $t = Add-TacheFactice $m 'jouer' '{"type":"jeu","pid":4242}'; & $ajoute '23-accueil-ouverture' $m
