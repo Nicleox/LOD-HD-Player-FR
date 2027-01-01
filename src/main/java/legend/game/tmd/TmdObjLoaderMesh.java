@@ -11,6 +11,10 @@ public class TmdObjLoaderMesh {
   public final boolean translucent;
   public final Translucency translucency;
 
+  /** Only for a mesh that was made rounder */
+  @Nullable
+  public CurvedVertices curved;
+
   public int vertexIndex;
   public int vertexOffset;
   public int indexOffset;

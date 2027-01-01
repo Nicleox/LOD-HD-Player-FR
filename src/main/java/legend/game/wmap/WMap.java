@@ -948,7 +948,13 @@ public class WMap extends EngineState<WMap> {
 
         // Init OpenGL models
         for(int i = 0; i < 4; i++) {
-          TmdObjLoader.fromModel("WmapEntityModel (index " + i + ')', this.modelAndAnimData_800c66a8.models_0c[i]);
+          final String name = "WmapEntityModel (index " + i + ')';
+          // The player and Coolon, but neither the ship nor the teleporter
+          if(i == 0 || i == 2) {
+            TmdObjLoader.fromActor(name, this.modelAndAnimData_800c66a8.models_0c[i]);
+          } else {
+            TmdObjLoader.fromModel(name, this.modelAndAnimData_800c66a8.models_0c[i]);
+          }
         }
 
         this.playerState_800c669c = PlayerState.WAIT_FOR_MODEL_TO_LOAD_4;
