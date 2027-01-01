@@ -14,6 +14,10 @@ Small creatures on the discs are not skinned characters: each piece is rigid and
 | `c83b3524` seven small birds | 35 | Forest, cut 7 |
 | `1de18607` twenty dead leaves | 20 | Above Seles, cut 9 |
 | `7600bd87` dove | 5 | Cut 38 |
+| `b15086be` soldier | 16 | Forest, cut 7 |
+| `f3379613` Master Tasman | 18 | Seles, cut 12 |
+
+The soldier and Tasman also have a skinned NPC package, which is what the player sees. Their files here give that package a finer sword, since a sword is a rigid accessory the package leaves to the original, and cover the actors that no NPC rule may replace.
 
 ## The dragon of the first forest
 

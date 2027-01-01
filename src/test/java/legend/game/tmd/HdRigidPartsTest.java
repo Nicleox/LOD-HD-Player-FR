@@ -34,6 +34,8 @@ class HdRigidPartsTest {
     "c83b3524f449d58ed7e52d20d8df5dc6484034f9aea777c7e5e3235f63fa7d58,35,16",
     "1de18607fa01a25d937e27c7675fc5717e7fe34a4b2fbf30ebb7aa43bf937dee,20,8",
     "7600bd877cd0b33a76c16bb2526848d2c72395975f8d043b03b233a801503224,5,25",
+    "b15086be4ebe124d5dae239346e1f02498db3d3acd8e650c3f0a500027303ecb,16,37",
+    "f3379613df58e36bf569536b61a4ba13b3d5109ac9e0893ff8e17ecf68aecc3a,18,52",
   })
   void shippedShapesAreClosedLitAndSizedLikeTheirPieces(final String model, final int pieces, final float reach) {
     HdRigidParts.activate(true);

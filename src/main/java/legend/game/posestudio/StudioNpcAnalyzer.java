@@ -58,6 +58,12 @@ final class StudioNpcAnalyzer {
   static final double INSPECTED_MAX_RESIDUAL = 0.08;
   /** Leg-pivot slack (over body height) for declared maps: the grey-robe woman's leg pivot sits 0.023H above the hip pivot. */
   static final double DECLARED_LEG_SLACK = 0.03;
+  /** The same for a trunk in one piece, whose pivot is low in the belly: the thighs of the chubby boy of Seles start 0.046H above it. */
+  static final double ONE_PIECE_TRUNK_LEG_SLACK = 0.05;
+  /** The longest link between two parts, over body height. */
+  static final double MAX_LINK = 0.45;
+  /** From the hips to the neck of a trunk in one piece, where a single link stands for two. The same boy has 0.51H. */
+  static final double MAX_ONE_PIECE_TRUNK = 0.6;
   /**
    * An extra reference pose may differ from the primary one by at most this turn at any driver, in degrees. From the
    * cloaked soldier (g44): its other standing clips sit 34 to 40 degrees and 0.10 to 0.11H from the first one; every
@@ -122,7 +128,7 @@ final class StudioNpcAnalyzer {
 
     final var search = new Search(origins, surfaces, height, fit, leftPositiveX);
     // Only a body that declares missing roles gets the slack; a plain manual map keeps the strict original test.
-    if(!missing.isEmpty()) search.slack = DECLARED_LEG_SLACK * height;
+    if(!missing.isEmpty()) search.slack = legSlack(missing) * height;
     try {
       if(manualDrivers == null) {
         search.visit(0, 0, 0);
@@ -213,7 +219,7 @@ final class StudioNpcAnalyzer {
     if(!Double.isFinite(height) || height <= 0) return abstain("No measurable native body height");
 
     final var search = new Search(origins, surfaces, height, all, leftPositiveX);
-    search.slack = DECLARED_LEG_SLACK * height;
+    search.slack = legSlack(missing) * height;
     try {
       final var assignment = search.checkManual(drivers, missing);
       if(assignment == null) return abstain("The supplied part map is not a plausible, complete biped assignment: " + search.refusal);
@@ -321,6 +327,10 @@ final class StudioNpcAnalyzer {
       }
     }
     return null;
+  }
+
+  private static double legSlack(final Map<String, String> missing) {
+    return missing.containsKey("Spine1") ? ONE_PIECE_TRUNK_LEG_SLACK : DECLARED_LEG_SLACK;
   }
 
   private record NpcCarrierLookup(Map<String, String> missing, Map<String, Integer> drivers) {
@@ -517,7 +527,8 @@ final class StudioNpcAnalyzer {
         final double hipsY = Arrays.stream(this.surfaces[parent]).mapToDouble(v -> v.y).average().orElseThrow();
         return torsoY < hipsY - 0.01 * this.height;
       }
-      if(length <= 0.01 || length > 0.45) return false;
+      // Only a body without a torso of its own, which a person has to declare, links its neck to its hips.
+      if(length <= 0.01 || length > (role == 2 && parent == this.chosen[0] ? MAX_ONE_PIECE_TRUNK : MAX_LINK)) return false;
       if(role <= 2) return to.y < from.y && Math.abs(to.x - from.x) < 0.12 * this.height;
       final int sign = ROLES[role].startsWith("Left") ? this.side : -this.side;
       final double lateral = sign * (to.x - this.origins[this.chosen[0]].x);

@@ -366,6 +366,37 @@ class NpcAcceptanceTest {
       StudioNpcAnalyzer.analyzeInspected(FULL.vertices(), far, List.of(), 0, true, FULL.drivers(), null).outcome());
   }
 
+  private static void raiseHead(final Body body, final StudioNativeReference.NativeClip clip, final int units) {
+    for(final var key : clip.poses) key[body.partOf[2]][4] -= (short)units;
+  }
+
+  private static StudioNpcAnalyzer.Outcome inspect(final Body body, final Map<String, String> missing, final int head, final int legs) {
+    final var fit = List.of(walk(body, 1, Map.of()), run(body, 0, Map.of()));
+    for(final var clip : fit) {
+      raiseHead(body, clip, head * SCALE);
+      raiseLegs(body, clip, legs * SCALE);
+    }
+    return StudioNpcAnalyzer.analyzeInspected(body.vertices(), fit, List.of(), 0, true, body.drivers(), missing).outcome();
+  }
+
+  /** The chubby boy of Seles: his trunk is one piece, so one link goes from the hips to the neck and the thighs start inside the belly. */
+  @Test void aTrunkInOnePieceHasALongerNeckLinkAndHigherThighs() {
+    final var missing = Map.of("Spine1", "Hips");
+    final var trunk = Body.of(missing);
+    final var robed = Body.of(FEET);
+
+    // Neck 0.50H above the hips, where two links would share the distance
+    assertEquals(StudioNpcAnalyzer.Outcome.MANUAL_CONFIRMATION, inspect(trunk, missing, 12, 0));
+    assertEquals(StudioNpcAnalyzer.Outcome.ABSTAIN, inspect(trunk, missing, 40, 0), "0.63H is not a neck");
+    assertEquals(StudioNpcAnalyzer.Outcome.ABSTAIN, inspect(FULL, null, 40, 0), "a body with a torso keeps the limit of each link");
+
+    // Thigh pivots 0.045H above the hips
+    assertEquals(StudioNpcAnalyzer.Outcome.MANUAL_CONFIRMATION, inspect(trunk, missing, 0, 5));
+    assertEquals(StudioNpcAnalyzer.Outcome.ABSTAIN, inspect(trunk, missing, 0, 7), "0.077H is too high");
+    assertEquals(StudioNpcAnalyzer.Outcome.ABSTAIN, inspect(FULL, null, 0, 5));
+    assertEquals(StudioNpcAnalyzer.Outcome.ABSTAIN, inspect(robed, FEET, 0, 5), "missing feet say nothing about the trunk");
+  }
+
   // ---- profile fields
 
   private static StudioCharacterMapper.Mapping joints() {

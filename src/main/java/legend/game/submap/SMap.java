@@ -2329,7 +2329,7 @@ public class SMap extends EngineState<SMap> {
     final SubmapObject210 sobj = SCRIPTS.getObject(script.params_20[0].get(), SubmapObject210.class);
     final Model124 model = sobj.model_00;
     if(this.submap instanceof final RetailSubmap retail) retail.npcRenderer.remove(sobj);
-    model.deleteModelParts(); // Clear old model objs first
+    this.releaseModel(sobj); // Clear old model objs first
 
     final int index = script.params_20[1].get();
 
@@ -3553,9 +3553,20 @@ public class SMap extends EngineState<SMap> {
       sobj.texture = null;
     }
 
-    sobj.model_00.deleteModelParts();
+    this.releaseModel(sobj);
 
     //LAB_800e3e48
+  }
+
+  private void releaseModel(final SubmapObject210 sobj) {
+    final List<Model124> actors = new ArrayList<>();
+    for(final ScriptState<SubmapObject210> state : this.sobjs_800c6880) {
+      if(state != null) {
+        actors.add(state.innerStruct_00.model_00);
+      }
+    }
+
+    SobjModels.release(sobj.model_00, actors);
   }
 
   /** Used in teleporter just before Melbu */
