@@ -199,6 +199,7 @@ function Start-Jeu($Chemins, $Demande) {
   $options = @()
   if ($mode -ceq 'hd') {
     if ($reglages.effetsHD) { $options += '-Dhdbattle.effects=math' }
+    if ($reglages.formesRondes) { $options += '-Dlod.smooth=true' }
     if (Get-Command 'Get-Options4K' -CommandType Function -ErrorAction SilentlyContinue) { $options += @(Get-Options4K $Chemins $reglages) }
   }
   if (!$reglages.videosHD) { $options += '-Dlod.videos=false' }

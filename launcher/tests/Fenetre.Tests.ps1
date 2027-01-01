@@ -66,7 +66,14 @@ Test 'Typographie et chemins' {
 Test 'Réglages : un contenu inattendu donne des valeurs sûres' {
   $r = ConvertTo-Reglages (ConvertFrom-Json '{"mode":"autre","effetsHD":"oui","videosHD":false,"pack4k":{"actif":false,"groupes":["boss","cinema","decors"]}}')
   Egal 'hd' $r.mode; Egal $true $r.effetsHD; Egal $false $r.videosHD; Egal $false $r.pack4k.actif; Egal @('decors', 'boss') $r.pack4k.groupes
-  Egal 12 (ConvertTo-Reglages $null).pack4k.groupes.Count
+  Egal 12 (ConvertTo-Reglages $null).pack4k.groupes.Count; Egal $true $r.formesRondes
+  Egal $false (ConvertTo-Reglages (ConvertFrom-Json '{"formesRondes":false}')).formesRondes
+}
+Test 'Réglages : arrondir les autres personnages va avec les modèles HD' {
+  $m = New-ModeleFactice 'accueil'; $v = Get-Vue $m; Egal $true $v['ReglageFormes.IsChecked']; Egal $true $v['ReglageFormes.IsEnabled']
+  $e = Invoke-Action $m 'reglage:formesRondes'; Egal @('tache regler') (Types $e); Egal $false $e.Valeur.Demande.reglages.formesRondes; Egal $false (Get-Vue $m)['ReglageFormes.IsChecked']
+  # Sans les modèles HD, le jeu garde toutes ses formes : la case le montre, et le choix revient avec eux.
+  $m = New-ModeleFactice 'accueil'; $m.Reglages.mode = 'origine'; $v = Get-Vue $m; Egal $false $v['ReglageFormes.IsChecked']; Egal $false $v['ReglageFormes.IsEnabled']; Egal $true $m.Reglages.formesRondes
 }
 
 Test 'Première installation : pas d''options sans les 4 disques' {

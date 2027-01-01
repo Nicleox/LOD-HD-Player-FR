@@ -43,7 +43,10 @@ Test 'Réglages : valeurs de départ, changement partiel, groupes en ordre' {
   param($d)
   . $script:SansAutres
   $c = Get-Chemins $d
-  $r = Get-Reglages $c; Egal 12 @($r.pack4k.groupes).Count; Egal $true $r.chercherMaj
+  $r = Get-Reglages $c; Egal 12 @($r.pack4k.groupes).Count; Egal $true $r.chercherMaj; Egal $true $r.formesRondes
+  # Le fichier d'une version d'avant ne connaît pas ce réglage.
+  [IO.File]::WriteAllText($c.Reglages, '{"schema":1,"mode":"hd","effetsHD":false}'); Egal $true (Get-Reglages $c).formesRondes; [IO.File]::Delete($c.Reglages)
+  $r = Set-Reglages $c (ConvertFrom-Json '{"reglages":{"formesRondes":false}}'); Egal $false (Get-Reglages $c).formesRondes; Egal $true $r.effetsHD; [IO.File]::Delete($c.Reglages)
   $r = Set-Reglages $c (ConvertFrom-Json '{"reglages":{"mode":"origine","videosHD":false,"pack4k":{"groupes":["titre","decors"]}}}')
   Egal @('decors', 'titre') $r.pack4k.groupes; Egal $true $r.effetsHD; Egal $r (Get-Reglages $c)
   $r = Set-Reglages $c (ConvertFrom-Json '{"reglages":{"pack4k":{"actif":false,"groupes":[]}}}'); Egal @() $r.pack4k.groupes; Egal 'origine' $r.mode; $r = Get-Reglages $c; Egal $false $r.pack4k.actif; Egal @() $r.pack4k.groupes 'tout décoché, relu'
@@ -52,7 +55,7 @@ Test 'Réglages : une valeur refusée n''écrit rien' {
   param($d)
   . $script:SansAutres
   $c = Get-Chemins $d
-  foreach ($j in '{"reglages":{"mode":"HD"}}', '{"reglages":{"effetsHD":"oui"}}', '{"reglages":{"pack4k":{"actif":1}}}', '{"reglages":{"pack4k":{"groupes":["cinema"]}}}', '{}') { Refuse 'reglages' { Set-Reglages $c (ConvertFrom-Json $j) } }
+  foreach ($j in '{"reglages":{"mode":"HD"}}', '{"reglages":{"effetsHD":"oui"}}', '{"reglages":{"formesRondes":1}}', '{"reglages":{"pack4k":{"actif":1}}}', '{"reglages":{"pack4k":{"groupes":["cinema"]}}}', '{}') { Refuse 'reglages' { Set-Reglages $c (ConvertFrom-Json $j) } }
   Egal $false ([IO.File]::Exists($c.Reglages))
   [IO.File]::WriteAllText($c.Reglages, '{"mode":"x","effetsHD":"non","pack4k":{"groupes":["cinema","boss"]}}')
   $r = Get-Reglages $c; Egal 'hd' $r.mode; Egal $true $r.effetsHD; Egal @('boss') $r.pack4k.groupes

@@ -22,7 +22,7 @@ Test 'Jouer : mode HD, options 4K, dossier courant, chemins en Base64' {
   function Get-Options4K($Chemins, $Reglages) { return @('-Dscenery.a=C:/un dossier/x', '-Dscenery.b=2') }
   try { Egal 0 (Start-Jeu $c (ConvertFrom-Json '{"mode":"hd"}')).code } finally { $env:JAVA_TOOL_OPTIONS = $null }
   $a = Get-Arguments 'ReleaseRuntime'
-  foreach ($o in '-Dlod.discs=french', '-Dhdbattle.effects=math', '-Dscenery.a=C:/un dossier/x', '-Dscenery.b=2', '-Xmx4g', '-Djoml.nounsafe=true', '--enable-native-access=ALL-UNNAMED') { Vrai ($a -ccontains $o) $o }
+  foreach ($o in '-Dlod.discs=french', '-Dhdbattle.effects=math', '-Dlod.smooth=true', '-Dscenery.a=C:/un dossier/x', '-Dscenery.b=2', '-Xmx4g', '-Djoml.nounsafe=true', '--enable-native-access=ALL-UNNAMED') { Vrai ($a -ccontains $o) $o }
   Vrai ($a -cnotcontains '-Dlod.videos=false') 'vidéos laissées'
   $s = [IO.Path]::DirectorySeparatorChar; Egal 'hd' $a[-1]
   Egal @("$($c.Hd)$($s)0.3-beta$($s)runtime", $c.Etat, $c.Fichiers) @($a[-4..-2] | ForEach-Object { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) })
@@ -40,9 +40,13 @@ Test 'Jouer : mode d''origine sans 4K ni effets, réglages respectés' {
   $c = New-FauxJeu $d; Set-Panne $d ''; Initialize-Suivi "$d/s.jsonl"
   function Get-Options4K { return @('-Dscenery.a=1') }
   [void](Set-Reglages $c @{ reglages = @{ videosHD = $false; effetsHD = $false } })
+  # « D'origine » ne change aucune forme, même avec la case cochée.
+  Egal $true (Get-Reglages $c).formesRondes
   [void](Start-Jeu $c @{ mode = 'origine' }); $a = Get-Arguments 'ReleaseRuntime'; Egal 'native' $a[-1]
-  foreach ($o in '-Dscenery.a=1', '-Dhdbattle.effects=math') { Vrai ($a -cnotcontains $o) $o }; Vrai ($a -ccontains '-Dlod.videos=false') 'vidéos coupées'
-  [void](Start-Jeu $c $null); $a = Get-Arguments 'ReleaseRuntime'; Egal 'hd' $a[-1]; Vrai ($a -cnotcontains '-Dhdbattle.effects=math') 'effets coupés'
+  foreach ($o in '-Dscenery.a=1', '-Dhdbattle.effects=math', '-Dlod.smooth=true') { Vrai ($a -cnotcontains $o) $o }; Vrai ($a -ccontains '-Dlod.videos=false') 'vidéos coupées'
+  [void](Start-Jeu $c $null); $a = Get-Arguments 'ReleaseRuntime'; Egal 'hd' $a[-1]; Vrai ($a -cnotcontains '-Dhdbattle.effects=math') 'effets coupés'; Vrai ($a -ccontains '-Dlod.smooth=true') 'formes rondes'
+  [void](Set-Reglages $c @{ reglages = @{ formesRondes = $false } })
+  [void](Start-Jeu $c $null); $a = Get-Arguments 'ReleaseRuntime'; Vrai ($a -cnotcontains '-Dlod.smooth=true') 'formes d''origine'
   Refuse 'mode' { Start-Jeu $c @{ mode = 'native' } }
 }
 Test 'Jouer : pas installé, fichiers manquants, refus du moteur, plantage' {

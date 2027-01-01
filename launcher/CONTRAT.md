@@ -82,7 +82,9 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 | `cinematiques-telecharger` | `{videos:[noms]}`, ou rien pour toutes : prend les vidéos déjà faites | le même. Une vidéo entière déjà dans le jeu n'est ni reprise ni remplacée. Incomplète ou illisible, elle est gardée sous un autre nom avant d'être remplacée. Une vidéo ratée n'arrête pas les autres, mais deux pannes de connexion de suite arrêtent la tâche. Pack pas publié ou absent du serveur (404) : `cinematiques-absentes`. Jeu ouvert : `jeu-ouvert` |
 
 ## `reglages.json`
-`{"schema":1,"mode":"hd","effetsHD":true,"pack4k":{"actif":true,"groupes":["decors","arenes","monde","terrain","reperes","personnages","menus","combats","sorts","boss","ecran","titre"]},"videosHD":true,"chercherMaj":true}`
+`{"schema":1,"mode":"hd","formesRondes":true,"effetsHD":true,"pack4k":{"actif":true,"groupes":["decors","arenes","monde","terrain","reperes","personnages","menus","combats","sorts","boss","ecran","titre"]},"videosHD":true,"chercherMaj":true}`
+
+`formesRondes` : les personnages et les monstres sans modèle HD sont arrondis par le moteur (`-Dlod.smooth=true`), seulement en mode `hd`.
 
 Groupes du pack 4K proposés : ceux ci-dessus. Dans `menus`, le moteur redessine en français les mots que le pack remettrait en anglais. Les titres de chapitres et le cinéma du pack ne sont jamais activés : les titres français sont dessinés par le moteur.
 

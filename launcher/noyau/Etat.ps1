@@ -112,9 +112,9 @@ function Test-Groupes($Groupes) { return !@($Groupes | Where-Object { $script:Gr
 # Les réglages du fichier. Ce qui manque ou n'est pas valable prend la valeur de départ.
 function Get-Reglages($Chemins, [System.Collections.ArrayList]$Abime) {
   $lu = Read-JsonTolerant $Chemins.Reglages $Abime
-  $r = [ordered]@{ schema = 1; mode = 'hd'; effetsHD = $true; pack4k = [ordered]@{ actif = $true; groupes = $script:GroupesPack4K }; videosHD = $true; chercherMaj = $true }
+  $r = [ordered]@{ schema = 1; mode = 'hd'; formesRondes = $true; effetsHD = $true; pack4k = [ordered]@{ actif = $true; groupes = $script:GroupesPack4K }; videosHD = $true; chercherMaj = $true }
   if ('hd', 'origine' -ccontains (Get-Champ $lu 'mode')) { $r.mode = $lu.mode }
-  foreach ($nom in 'effetsHD', 'videosHD', 'chercherMaj') { if ((Get-Champ $lu $nom) -is [bool]) { $r[$nom] = $lu.$nom } }
+  foreach ($nom in 'formesRondes', 'effetsHD', 'videosHD', 'chercherMaj') { if ((Get-Champ $lu $nom) -is [bool]) { $r[$nom] = $lu.$nom } }
   $pack = Get-Champ $lu 'pack4k'
   if ((Get-Champ $pack 'actif') -is [bool]) { $r.pack4k.actif = $pack.actif }
   # Une liste vide est un choix, pas un champ absent.
@@ -131,7 +131,7 @@ function Set-Reglages($Chemins, $Demande) {
   $mode = Get-Champ $neuf 'mode' $r.mode
   if ('hd', 'origine' -cnotcontains $mode) { Stop-Tache 'reglages' "Mode de jeu inconnu : $mode" }
   $r.mode = $mode
-  foreach ($nom in 'effetsHD', 'videosHD', 'chercherMaj') {
+  foreach ($nom in 'formesRondes', 'effetsHD', 'videosHD', 'chercherMaj') {
     $valeur = Get-Champ $neuf $nom $r[$nom]
     if ($valeur -isnot [bool]) { Stop-Tache 'reglages' "Le réglage $nom doit être vrai ou faux." }
     $r[$nom] = $valeur
