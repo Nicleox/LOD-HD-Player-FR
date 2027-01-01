@@ -24,6 +24,12 @@ Author a rule from the live actor inspector, Native Actor Library, or Scene Expl
 
 Use **Replacements → NPCs** to inspect the winning rule and matching rules for the last recorded actor, choose **Use default**, roll back to the previous revision, or disable all NPC rules. Relaunch Play HD after editing the registry. A receipt clears when the matching actor leaves or its appearance no longer matches.
 
+## A character who does not only stand
+
+An HD body normally stands and walks with the shared gaits, and the original is drawn whenever the actor bends, kneels or lies down. A story character such as Plos limps, falls and stays on the ground. Add `"followOriginal": true` at the end of `profile.json` for such a body: it then takes every motion from the original's parts and stays HD in every pose. Check the body against all of the actor's clips first. Older versions refuse a profile with this field and draw the original.
+
+Plos is no longer reserved: he follows the NPC rules, unless `plos.assetDir` starts the separate module written for him.
+
 ## Add a built-in batch
 
 A batch needs no Java changes. Prepare the packages and rules in Studio in a separate state folder, check them in the game, then run:

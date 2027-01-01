@@ -19,11 +19,17 @@ import java.util.TreeMap;
  * {@code coveredParts} (retained parts that the HD body covers, hidden only while it is drawn), {@code extraReferences}
  * (further verified reference clips for the same body) and {@code inspection} (the evidence behind a body that was
  * confirmed by inspection rather than by automatic analysis).
+ * <p>
+ * {@code followOriginal} is optional too. Without it, an HD body stands and walks with the shared gaits, and the original
+ * is drawn whenever the actor does not stand. True moves the HD body with the original's parts in every clip instead: an
+ * actor who limps, falls and lies on the ground keeps his own motion and stays HD. Set it only after the body was checked
+ * against every clip of the actor.
  */
 public record NpcAnalysisProfile(String version, String modelSha, String layoutSha, int partCount, String evidenceSha,
                                  String referenceClipSha, int referenceKey, Disposition disposition, Map<String, Integer> drivers,
                                  List<Integer> retainedParts, List<Integer> jointDrivers, Map<String, String> missingRoles,
-                                 List<Integer> coveredParts, List<ReferenceClip> extraReferences, Inspection inspection) {
+                                 List<Integer> coveredParts, List<ReferenceClip> extraReferences, Inspection inspection,
+                                 Boolean followOriginal) {
   public static final String VERSION = "npc-biped-analysis-v1";
   public static final Set<String> ROLES = Set.of("Hips", "Spine1", "Neck", "LeftArm", "LeftForeArm", "LeftHand",
     "RightArm", "RightForeArm", "RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot");
@@ -63,6 +69,17 @@ public record NpcAnalysisProfile(String version, String modelSha, String layoutS
     }
   }
 
+  /** Profile for a body that uses the shared gaits and is HD only while it stands. */
+  public NpcAnalysisProfile(final String version, final String modelSha, final String layoutSha, final int partCount,
+                            final String evidenceSha, final String referenceClipSha, final int referenceKey,
+                            final Disposition disposition, final Map<String, Integer> drivers,
+                            final List<Integer> retainedParts, final List<Integer> jointDrivers,
+                            final Map<String, String> missingRoles, final List<Integer> coveredParts,
+                            final List<ReferenceClip> extraReferences, final Inspection inspection) {
+    this(version, modelSha, layoutSha, partCount, evidenceSha, referenceClipSha, referenceKey, disposition, drivers,
+      retainedParts, jointDrivers, missingRoles, coveredParts, extraReferences, inspection, null);
+  }
+
   /** Profile for a body that has a native part for every role. */
   public NpcAnalysisProfile(final String version, final String modelSha, final String layoutSha, final int partCount,
                             final String evidenceSha, final String referenceClipSha, final int referenceKey,
@@ -84,9 +101,10 @@ public record NpcAnalysisProfile(String version, String modelSha, String layoutS
 
   public NpcAnalysisProfile {
     if(missingRoles != null && missingRoles.isEmpty()) missingRoles = null;
-    if(disposition == Disposition.AUTOMATIC && (missingRoles != null || coveredParts != null || extraReferences != null || inspection != null)) {
+    if(disposition == Disposition.AUTOMATIC && (missingRoles != null || coveredParts != null || extraReferences != null || inspection != null || followOriginal != null)) {
       throw new IllegalArgumentException("Automatic NPC profiles cannot carry manual declarations");
     }
+    if(Boolean.FALSE.equals(followOriginal)) throw new IllegalArgumentException("Leave followOriginal out for a body that uses the shared gaits");
     if(coveredParts != null && coveredParts.isEmpty()) coveredParts = null;
     if(extraReferences != null && extraReferences.isEmpty()) extraReferences = null;
     final int missing = missingRoles == null ? 0 : missingRoles.size();
@@ -134,6 +152,16 @@ public record NpcAnalysisProfile(String version, String modelSha, String layoutS
     retainedParts = retainedParts.stream().sorted().toList();
     jointDrivers = List.copyOf(jointDrivers);
   }
+
+  /** This body, moved by the original's parts in every clip. */
+  public NpcAnalysisProfile followingOriginal() {
+    return new NpcAnalysisProfile(this.version, this.modelSha, this.layoutSha, this.partCount, this.evidenceSha, this.referenceClipSha,
+      this.referenceKey, this.disposition, this.drivers, this.retainedParts, this.jointDrivers, this.missingRoles, this.coveredParts,
+      this.extraReferences, this.inspection, true);
+  }
+
+  /** Whether the HD body takes every motion from the original's parts, standing or not. */
+  public boolean followsOriginal() { return Boolean.TRUE.equals(this.followOriginal); }
 
   /** Retained parts the HD body covers. Empty for an older profile, which keeps drawing every retained part. */
   public List<Integer> covered() {

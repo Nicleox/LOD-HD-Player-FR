@@ -120,6 +120,11 @@ final class NpcFieldBinding {
     throw new IllegalStateException("Unknown NPC role " + name);
   }
 
+  /** Whether the HD body is drawn for this pose. A body that follows the original is drawn in all of them. */
+  boolean draws(final Model124 model) {
+    return this.profile.followsOriginal() || this.upright(model);
+  }
+
   /** Restrict the standing adapter to vertical torsos with at least one extended support leg. */
   boolean upright(final Model124 model) {
     final var parts = model.modelParts_00;

@@ -431,10 +431,27 @@ class NpcAcceptanceTest {
     assertTrue(error.getCause().getMessage().contains("Unexpected or missing"));
   }
 
+  @Test void aBodyThatFollowsTheOriginalSaysSoAndOthersStayAsTheyWere() throws Exception {
+    final var parse = legend.game.npc.NpcRegistry.class.getDeclaredMethod("parse", byte[].class, Class.class);
+    parse.setAccessible(true);
+    final var plain = profile(FULL, List.of(), Map.of(), null, null);
+    final var following = plain.followingOriginal();
+    assertFalse(plain.followsOriginal());
+    assertTrue(following.followsOriginal());
+    final String text = JSON.toJson(following);
+    assertEquals(JSON.toJson(plain), text.replace(",\"followOriginal\":true", ""), "nothing else changes");
+    assertEquals(following, parse.invoke(null, text.getBytes(java.nio.charset.StandardCharsets.UTF_8), NpcAnalysisProfile.class));
+    // False means the same as leaving it out, so it is refused: one meaning, one form.
+    assertThrows(java.lang.reflect.InvocationTargetException.class, () -> parse.invoke(null,
+      text.replace("true", "false").getBytes(java.nio.charset.StandardCharsets.UTF_8), NpcAnalysisProfile.class));
+    assertThrows(IllegalArgumentException.class, () -> new NpcAnalysisProfile(NpcAnalysisProfile.VERSION, SHA, SHA, 15, SHA, SHA, 0,
+      NpcAnalysisProfile.Disposition.AUTOMATIC, FULL.drivers(), List.of(), Collections.nCopies(40, 0)).followingOriginal());
+  }
+
   @Test void oldProfilesKeepTheirBytesAndMeaning() {
     final var old = profile(FULL, List.of(), Map.of(), null, null);
     final String text = JSON.toJson(old);
-    for(final String field : List.of("coveredParts", "extraReferences", "inspection", "missingRoles")) {
+    for(final String field : List.of("coveredParts", "extraReferences", "inspection", "missingRoles", "followOriginal")) {
       assertFalse(text.contains(field), field + " must not appear in an old-style profile");
     }
     assertEquals(old, JSON.fromJson(text, NpcAnalysisProfile.class));

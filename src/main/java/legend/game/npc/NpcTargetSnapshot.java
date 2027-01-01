@@ -52,23 +52,26 @@ public record NpcTargetSnapshot(Integer sobjIndex_130, int sobjIndex_12e, int di
   public static boolean reservedModel(final String sha) {
     return sha != null && (switch(sha) {
       case "0fc981d7da33af7e4953ca88ef937cc6c4e3c0dacf0e8303925140221dfe9317", // King Albert
-           "ddc09e178c39add18bac53ce04b066088aa6b459b58062c4592f5134b3013c84",
-           "8b10b09677ed27b9ed65a0d92989ac0b40496ecb1bace57b372b82fbe4e1866e", // Plos
            "702acec4c015da8552fb291735ae7ac518249617ddda9fe95bdf26a3b66a79dd", // Cloaked Lloyd
            FeyrbrandSkin.NATIVE_SHA, UrobolusFieldHdModel.FIELD_NATIVE_SHA,
            FruegelMod.ARMED_NATIVE_SHA, FruegelMod.UNARMED_NATIVE_SHA -> true;
+      case "ddc09e178c39add18bac53ce04b066088aa6b459b58062c4592f5134b3013c84",
+           "8b10b09677ed27b9ed65a0d92989ac0b40496ecb1bace57b372b82fbe4e1866e" -> plosModule();
       default -> PartyModels.SHA.contains(sha);
     });
   }
 
   public static boolean reservedGeometry(final String fingerprint) {
       return switch(fingerprint) {
-        case "98506a2e8c733b515c75a995aaa383dbe75b1ab507e5c4ea582476772b9619bc",
-             "1078a30970d3d5c190aa70bc80db3e90e002db16731778f592116f583213c779",
-             "fabec47acef76a425af74dd5c951a4362b9315deb75ce42fa4601dba8f3f0d6e" -> true;
+        case "98506a2e8c733b515c75a995aaa383dbe75b1ab507e5c4ea582476772b9619bc" -> true;
+        case "1078a30970d3d5c190aa70bc80db3e90e002db16731778f592116f583213c779",
+             "fabec47acef76a425af74dd5c951a4362b9315deb75ce42fa4601dba8f3f0d6e" -> plosModule();
         default -> false;
       };
   }
+
+  /** Plos belongs to his own module only when its files are given. They were never released, so he follows the NPC rules otherwise. */
+  private static boolean plosModule() { return System.getProperty("plos.assetDir") != null; }
 
   private static final class PartyModels {
     private static final java.util.Set<String> SHA = FieldFamilyCatalog.all().stream().flatMap(f -> f.forms().stream())

@@ -146,12 +146,33 @@ class NpcReplacementTest {
       new NativeActors.Scene("field", 1, 1, 66, -1, -1, -1), "available", 203, 0);
     assertTrue(NativeActorCatalog.npcTarget(row, MODEL, TIM).eligible());
     for(final String hash : List.of("0fc981d7da33af7e4953ca88ef937cc6c4e3c0dacf0e8303925140221dfe9317",
-      "8b10b09677ed27b9ed65a0d92989ac0b40496ecb1bace57b372b82fbe4e1866e",
-      "ddc09e178c39add18bac53ce04b066088aa6b459b58062c4592f5134b3013c84",
       FeyrbrandSkin.NATIVE_SHA, UrobolusFieldHdModel.FIELD_NATIVE_SHA,
       FruegelMod.ARMED_NATIVE_SHA, FruegelMod.UNARMED_NATIVE_SHA)) {
       assertFalse(target(3, 3, 66, 203, 0, hash, TIM, VERIFIED_RETAIL, false).eligible(), hash);
       assertFalse(NativeActorCatalog.npcTarget(row, hash, TIM).eligible(), hash);
+    }
+  }
+
+  @Test void plosFollowsTheRulesUnlessHisOwnModuleIsGiven() {
+    final String property = "plos.assetDir";
+    final String before = System.getProperty(property);
+    try {
+      for(final boolean module : new boolean[] {false, true}) {
+        if(module) System.setProperty(property, "plos");
+        else System.clearProperty(property);
+        for(final String hash : List.of("8b10b09677ed27b9ed65a0d92989ac0b40496ecb1bace57b372b82fbe4e1866e",
+          "ddc09e178c39add18bac53ce04b066088aa6b459b58062c4592f5134b3013c84")) {
+          assertEquals(!module, target(3, 3, 725, 725, 0, hash, TIM, VERIFIED_RETAIL, false).eligible(), hash);
+        }
+        for(final String geometry : List.of("1078a30970d3d5c190aa70bc80db3e90e002db16731778f592116f583213c779",
+          "fabec47acef76a425af74dd5c951a4362b9315deb75ce42fa4601dba8f3f0d6e")) {
+          assertEquals(module, NpcTargetSnapshot.reservedGeometry(geometry), geometry);
+        }
+        assertTrue(NpcTargetSnapshot.reservedGeometry("98506a2e8c733b515c75a995aaa383dbe75b1ab507e5c4ea582476772b9619bc"));
+      }
+    } finally {
+      if(before == null) System.clearProperty(property);
+      else System.setProperty(property, before);
     }
   }
 

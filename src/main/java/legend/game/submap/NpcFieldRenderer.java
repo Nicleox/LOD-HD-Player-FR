@@ -212,7 +212,7 @@ final class NpcFieldRenderer {
       final var bind = asset.bindActor(model, reference);
       this.skin = bind.skin();
       NpcLocomotionRig calibrated = null;
-      if(pack != null) {
+      if(pack != null && !asset.profile.followsOriginal()) {
         try {
           calibrated = new NpcLocomotionRig(asset, bind, pack);
         } catch(final IOException failure) {
@@ -255,7 +255,7 @@ final class NpcFieldRenderer {
       final var model = actor.model_00;
       final var clip = owned(this.source, actor.sobjIndex_12e, actor.animIndex_132);
       if(clip == null || clip.partTransforms_10 != model.keyframes_90 || clip.modelPartCount_0c != model.modelParts_00.length
-        || !this.binding.upright(model)) {
+        || !this.binding.draws(model)) {
         this.resetLocomotion();
         return false;
       }

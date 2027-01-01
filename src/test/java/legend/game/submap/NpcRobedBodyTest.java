@@ -170,6 +170,24 @@ class NpcRobedBodyTest {
     assertTrue(f.binding.upright(f.model));
   }
 
+  @Test void aLyingActorStaysHdOnlyWhenHisBodyFollowsTheOriginal() throws IOException {
+    final var f = fixture();
+    assertTrue(f.binding.draws(f.model));
+    // Lay every part down: the neck is then level with the hips.
+    for(final var part : f.model.modelParts_00) {
+      final var place = part.coord2_04.coord.transfer;
+      place.set(place.x, 0, place.y);
+      part.coord2_04.coord.rotationX((float)Math.PI / 2);
+    }
+    assertFalse(f.binding.upright(f.model));
+    assertFalse(f.binding.draws(f.model), "the original is drawn");
+    final var following = new NpcFieldBinding(f.profile.followingOriginal(), mesh());
+    assertFalse(following.upright(f.model));
+    assertTrue(following.draws(f.model));
+    f.bind.skin().apply(f.model, f.binding.vertices.clone());
+    assertTrue(f.bind.skin().maxBoneLengthError < 1e-4);
+  }
+
   @Test void aProfileWithTheWrongCarrierOrDriverIsRefusedAtBind() throws IOException {
     final var f = fixture();
     final var drivers = new HashMap<>(f.profile.drivers());
