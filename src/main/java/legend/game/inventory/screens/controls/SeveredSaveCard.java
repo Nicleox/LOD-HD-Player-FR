@@ -10,15 +10,23 @@ import legend.core.renderer.Obj;
 import legend.core.renderer.QuadBuilder;
 import legend.core.renderer.QueuedModelStandard;
 import legend.core.renderer.Texture;
+import legend.core.renderer.Translucency;
 import legend.game.i18n.ChineseMenus;
+import legend.game.inventory.HdPortraits;
 import legend.game.inventory.screens.FontOptions;
 import legend.game.inventory.screens.InputPropagation;
 import legend.game.modding.coremod.CoreMod;
 import legend.game.saves.SeveredSavedGame;
+import legend.game.textures.Image;
+import org.legendofdragoon.modloader.registries.RegistryId;
 import org.lwjgl.BufferUtils;
 
+import javax.annotation.Nullable;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 
+import static legend.core.GameEngine.REGISTRIES;
 import static legend.core.GameEngine.RENDERER;
 import static legend.game.SItem.UI_TEXT;
 import static legend.game.SItem.UI_TEXT_CENTERED;
@@ -39,8 +47,11 @@ public class SeveredSaveCard extends BlankSaveCard {
 
   private final Texture texture;
   private final Obj obj;
+  private final Obj hdObj;
 
   private final IntList charVertices = new IntArrayList();
+  /** For each character, the HD version of the portrait in the save, or null */
+  private final List<Texture> hdPortraits = new ArrayList<>();
   private final MV transforms = new MV();
 
   public SeveredSaveCard(final SeveredSavedGame savedGame) {
@@ -49,6 +60,8 @@ public class SeveredSaveCard extends BlankSaveCard {
     final ByteBuffer buffer = BufferUtils.createByteBuffer(savedGame.atlas.size());
     savedGame.atlas.read(0, buffer, 0, savedGame.atlas.size());
     this.texture = Texture.png("Save card " + savedGame.saveName + " (" + savedGame.fileName + ')', buffer);
+
+    final Image portraits = Image.load(buffer);
 
     this.charIndices.addAll(savedGame.activeParty);
 
@@ -62,6 +75,7 @@ public class SeveredSaveCard extends BlankSaveCard {
       this.charVertices.add(builder.currentQuadIndex() * 4);
 
       final Rect4i charPortrait = savedGame.charPortraits.get(i);
+      this.hdPortraits.add(hdPortrait(savedGame.characters.get(i).templateId(), portraits, charPortrait));
 
       builder.add();
       builder.bpp(Bpp.BITS_24);
@@ -71,6 +85,7 @@ public class SeveredSaveCard extends BlankSaveCard {
     }
 
     this.obj = builder.build();
+    this.hdObj = new QuadBuilder("HD save portrait").bpp(Bpp.BITS_24).posSize(48.0f, 48.0f).uvSize(1.0f, 1.0f).build();
 
     this.highlight = this.addControl(Glyph.glyph(0x83));
     this.highlight.setY(8);
@@ -81,12 +96,24 @@ public class SeveredSaveCard extends BlankSaveCard {
     this.setSelectedCharacter(0);
   }
 
+  /** A save keeps its own small copy of each portrait. One that isn't the game's own picture any more stays as it was saved. */
+  @Nullable
+  private static Texture hdPortrait(@Nullable final RegistryId templateId, final Image portraits, final Rect4i region) {
+    if(templateId == null || !REGISTRIES.characterTemplates.hasEntry(templateId)) {
+      return null;
+    }
+
+    final Image current = REGISTRIES.characterTemplates.getEntry(templateId).get().loadPortrait();
+    return current != null && portraits.regionEquals(region, current) ? HdPortraits.find(templateId) : null;
+  }
+
   @Override
   protected void delete() {
     super.delete();
 
     this.texture.delete();
     this.obj.delete();
+    this.hdObj.delete();
   }
 
   public void setSelectedCharacter(final int index) {
@@ -135,7 +162,18 @@ public class SeveredSaveCard extends BlankSaveCard {
           final int charIndex = this.charIndices.getInt(this.scroll + i);
           final int vertex = this.charVertices.getInt(charIndex);
 
+          final Texture hdPortrait = this.hdPortraits.get(charIndex);
+
           this.transforms.transfer.set(x + 18 + i * 52, y + 8, this.getZ() * 4);
+
+          if(hdPortrait != null) {
+            RENDERER.queueOrthoModel(this.hdObj, this.transforms, QueuedModelStandard.class)
+              .texture(hdPortrait)
+              .translucency(Translucency.HALF_B_PLUS_HALF_F)
+              .useTextureAlpha();
+            continue;
+          }
+
           RENDERER.queueOrthoModel(this.obj, this.transforms, QueuedModelStandard.class)
             .texture(this.texture)
             .vertices(vertex, 4);

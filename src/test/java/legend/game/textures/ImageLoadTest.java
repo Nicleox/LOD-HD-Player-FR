@@ -1,5 +1,6 @@
 package legend.game.textures;
 
+import legend.core.gpu.Rect4i;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -9,6 +10,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Freeing the native decode buffer must not corrupt the copied bytes, even across many loads. */
 class ImageLoadTest {
@@ -32,5 +35,26 @@ class ImageLoadTest {
       assertEquals(0xa0, image.data[(1 * 4 + 3) * 4] & 0xff);
       assertEquals(0x80, image.data[(1 * 4 + 3) * 4 + 3] & 0xff);
     }
+  }
+
+  /** Save cards show the game's own portrait only when the copy in the save is the same picture. */
+  @Test
+  void aRegionIsComparedPixelByPixel() {
+    final byte[] atlas = new byte[4 * 3 * 4];
+    for(int i = 0; i < atlas.length; i++) {
+      atlas[i] = (byte)i;
+    }
+    final Image sheet = new Image(atlas, 4, 3);
+    final byte[] part = new byte[2 * 2 * 4];
+    System.arraycopy(atlas, (1 * 4 + 1) * 4, part, 0, 8);
+    System.arraycopy(atlas, (2 * 4 + 1) * 4, part, 8, 8);
+
+    assertTrue(sheet.regionEquals(new Rect4i(1, 1, 2, 2), new Image(part, 2, 2)));
+    assertFalse(sheet.regionEquals(new Rect4i(0, 1, 2, 2), new Image(part, 2, 2)));
+    assertFalse(sheet.regionEquals(new Rect4i(1, 1, 2, 2), new Image(part, 1, 4)));
+    assertFalse(sheet.regionEquals(new Rect4i(3, 2, 2, 2), new Image(part, 2, 2)), "outside the sheet");
+
+    part[15]++;
+    assertFalse(sheet.regionEquals(new Rect4i(1, 1, 2, 2), new Image(part, 2, 2)));
   }
 }

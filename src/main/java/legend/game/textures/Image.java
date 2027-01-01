@@ -1,11 +1,13 @@
 package legend.game.textures;
 
+import legend.core.gpu.Rect4i;
 import org.lwjgl.system.MemoryStack;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.nio.file.Path;
+import java.util.Arrays;
 
 import static legend.core.IoHelper.pathToByteBuffer;
 import static org.lwjgl.stb.STBImage.stbi_failure_reason;
@@ -32,6 +34,11 @@ public class Image {
       throw new RuntimeException(e);
     }
 
+    return load(imageBuffer);
+  }
+
+  /** @param imageBuffer A whole image file, in a direct buffer */
+  public static Image load(final ByteBuffer imageBuffer) {
     try(final MemoryStack stack = stackPush()) {
       final IntBuffer w = stack.mallocInt(1);
       final IntBuffer h = stack.mallocInt(1);
@@ -52,5 +59,22 @@ public class Image {
         stbi_image_free(data);
       }
     }
+  }
+
+  /** Whether this region holds exactly the same picture as another image */
+  public boolean regionEquals(final Rect4i region, final Image other) {
+    if(region.w != other.width || region.h != other.height || region.x < 0 || region.y < 0 || region.x + region.w > this.width || region.y + region.h > this.height) {
+      return false;
+    }
+
+    final int row = region.w * 4;
+    for(int y = 0; y < region.h; y++) {
+      final int from = ((region.y + y) * this.width + region.x) * 4;
+      if(!Arrays.equals(this.data, from, from + row, other.data, y * row, (y + 1) * row)) {
+        return false;
+      }
+    }
+
+    return true;
   }
 }

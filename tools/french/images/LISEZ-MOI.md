@@ -7,3 +7,4 @@
 - Les pictogrammes de `launcher/Style.xaml` sont dessinés à la main pour ce launcher.
 - `src/main/resources/french/chapters` : les titres des quatre chapitres, en HD. Pour les refaire : `python3 tools/french/images/chapitres.py <fichiers extraits>/SECT/DRGN0.BIN`.
 - `src/main/resources/french/menus` : neuf mots français pour les menus HD. Pour les refaire : `python3 tools/french/images/libelles.py`.
+- `src/main/resources/menus/save-card-corner.png` : le coin coupé de la carte de sauvegarde pour les menus HD, que le module du pack 4K dessine troué. Pour le refaire : `python3 tools/french/images/coin.py`.
