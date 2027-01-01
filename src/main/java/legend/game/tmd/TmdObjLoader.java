@@ -52,6 +52,8 @@ public final class TmdObjLoader {
   }
 
   public static void fromModel(final String name, final Model124 model, final int textureWidth, final int textureHeight) {
+    final TmdCpuMesh.Part[] hdParts = HdRigidParts.find(model.nativeModelSha256, model.modelParts_00.length);
+
     for(int i = 0; i < model.modelParts_00.length; i++) {
       final ModelPart10 part = model.modelParts_00[i];
 
@@ -59,7 +61,8 @@ public final class TmdObjLoader {
         part.tmd_08.obj.delete();
       }
 
-      part.tmd_08.obj = TmdObjLoader.fromObjTable(name + " part " + i, part.tmd_08, 0, textureWidth, textureHeight);
+      part.tmd_08.obj = hdParts != null ? TmdObjLoader.fromCpuMesh(name + " HD part " + i, hdParts[i])
+        : TmdObjLoader.fromObjTable(name + " part " + i, part.tmd_08, 0, textureWidth, textureHeight);
     }
   }
 

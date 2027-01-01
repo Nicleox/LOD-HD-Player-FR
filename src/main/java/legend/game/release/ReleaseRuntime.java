@@ -359,6 +359,7 @@ public final class ReleaseRuntime {
     }
     prepared.properties().forEach(System::setProperty);
     legend.game.npc.UserNpcReplacement.activate(prepared.state(), hd, prepared.builtInNpcs());
+    legend.game.tmd.HdRigidParts.activate(hd);
     hdLaunch = hd;
     active = prepared;
   }
