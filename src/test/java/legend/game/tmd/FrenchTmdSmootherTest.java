@@ -111,6 +111,49 @@ class FrenchTmdSmootherTest {
     }
   }
 
+  private static int exactPoints(final TmdObjLoaderMesh mesh, final float[] vertices) {
+    final Set<Vector3f> points = new HashSet<>();
+    for(int i = 0; i < mesh.vertexIndex; i++) {
+      // Adding zero turns -0 into 0
+      points.add(point(vertices, i).add(0.0f, 0.0f, 0.0f));
+    }
+    return points.size();
+  }
+
+  private static final float[][] UNEVEN = {{103.7f, 11.3f, -7.9f}, {-91.1f, -13.7f, 5.3f}, {17.9f, 97.3f, 12.1f}, {-7.3f, -101.9f, 3.7f}, {9.1f, -6.7f, 89.3f}, {-11.9f, 4.3f, -107.1f}};
+
+  /** Seen in the game: dotted lines across the crystals of a golem, where the ground showed between two faces */
+  @Test
+  void facesThatTouchHaveExactlyTheSamePoints() {
+    for(final boolean round : new boolean[] {true, false}) {
+      final TmdObjLoaderMesh mesh = smooth(model(UNEVEN, CLOSED, round));
+      assertEquals(4 * 4 * 4 + 2, exactPoints(mesh, mesh.vertices), "round " + round);
+
+      final Vector3f[] points = new Vector3f[UNEVEN.length];
+      for(int i = 0; i < points.length; i++) {
+        points[i] = new Vector3f(UNEVEN[i]).mul(1.13f, 0.91f, 1.07f);
+      }
+      final Mesh target = new NoopApi().makeMesh("effect", VertexOrder.TRIANGLES_ADJACENCY, mesh.vertices, mesh.indices, true, false, null, BufferUsage.STATIC);
+      new TmdMeshObj("effect", new Mesh[] {target}, new CurvedVertices[] {mesh.curved}, true).followVertices(points);
+      assertEquals(4 * 4 * 4 + 2, exactPoints(mesh, target.vertices()), "moved, round " + round);
+    }
+  }
+
+  @Test
+  void almostTheSameNormalsGiveTheSameCurve() {
+    final TmdCpuMesh.Part part = model(UNEVEN, CLOSED, true);
+    final float[] vertices = part.meshes().opaque.vertices;
+    for(int i = 4 * 3; i < 8 * 3; i++) {
+      final Vector3f normal = new Vector3f(vertices[i * SIZE + 4] + 0.02f, vertices[i * SIZE + 5], vertices[i * SIZE + 6]).normalize();
+      vertices[i * SIZE + 4] = normal.x;
+      vertices[i * SIZE + 5] = normal.y;
+      vertices[i * SIZE + 6] = normal.z;
+    }
+    final TmdObjLoaderMesh mesh = smooth(part);
+    assertEquals(4 * 4 * 4 + 2, exactPoints(mesh, mesh.vertices));
+    assertTrue(nearest(mesh) > 60.0f, "still round, nearest " + nearest(mesh));
+  }
+
   @Test
   void whatTheArtistsMadeWithFacesKeepsItsEdges() {
     final TmdObjLoaderMesh mesh = smooth(model(OCTAHEDRON, CLOSED, false));

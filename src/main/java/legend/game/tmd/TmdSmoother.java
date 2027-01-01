@@ -60,8 +60,8 @@ public final class TmdSmoother {
     private final Vector3f placedFace = new Vector3f();
     private final Vector3f centre = new Vector3f();
     private float radius;
-    /** How far the control points may leave each edge (from this corner to the next one), zero when it is straight */
-    private final float[] room = new float[3];
+    /** The two control points of each edge (from this corner to the next one). The faces around an edge share them. */
+    private final Vector3f[][] controls = new Vector3f[3][];
     private TmdObjLoaderMesh mesh;
 
     private boolean flat() {
@@ -156,10 +156,12 @@ public final class TmdSmoother {
     }
 
     private void apply(final float room) {
+      final Triangle first = this.sides.getFirst();
+      final Vector3f[] curve = curve(first, first.corner(this.edge.a), first.corner(this.edge.b), room);
       for(final Triangle side : this.sides) {
         for(int i = 0; i < 3; i++) {
           if(Edge.of(side.points[i], side.points[(i + 1) % 3]).equals(this.edge)) {
-            side.room[i] = room;
+            side.controls[i] = side.points[i] == this.edge.a ? curve : new Vector3f[] {curve[1], curve[0]};
           }
         }
       }
@@ -287,6 +289,9 @@ public final class TmdSmoother {
         triangle.centre.set(triangle.placed[0]).add(triangle.placed[1]).add(triangle.placed[2]).div(3.0f);
         triangle.radius = Math.max(triangle.centre.distance(triangle.placed[0]), Math.max(triangle.centre.distance(triangle.placed[1]), triangle.centre.distance(triangle.placed[2])));
       }
+      for(int i = 0; i < 3; i++) {
+        triangle.controls[i] = curve(triangle, i, (i + 1) % 3, 0.0f);
+      }
       triangles.add(triangle);
     }
   }
@@ -357,14 +362,35 @@ public final class TmdSmoother {
     return size <= most || size == 0.0f ? height : Math.signum(height) * most * most / size;
   }
 
-  /** The control point next to a corner, on the edge that goes from there to another corner */
-  private static Vector3f control(final Triangle triangle, final int from, final int to, final int edge) {
+  /**
+   * The control points of the edge between two corners, the one next to the first corner coming first
+   * @param room how far they may leave the edge, zero when it is straight
+   */
+  private static Vector3f[] curve(final Triangle triangle, final int from, final int to, final float room) {
     final Vector3f a = triangle.positions[from];
     final Vector3f b = triangle.positions[to];
     final Vector3f along = b.sub(a, new Vector3f());
-    final Vector3f normal = triangle.normals[from];
-    final Vector3f point = new Vector3f(a).fma(1.0f / 3.0f, along);
-    return point.fma(limit(-along.dot(normal) / 3.0f, triangle.room[edge]), normal);
+    final Vector3f nextToA = new Vector3f(a).fma(1.0f / 3.0f, along).fma(limit(-along.dot(triangle.normals[from]) / 3.0f, room), triangle.normals[from]);
+    final Vector3f nextToB = new Vector3f(b).fma(-1.0f / 3.0f, along).fma(limit(along.dot(triangle.normals[to]) / 3.0f, room), triangle.normals[to]);
+    return new Vector3f[] {nextToA, nextToB};
+  }
+
+  /**
+   * A point of the edge that starts at a corner. The faces on both sides have to find exactly the same numbers, or what is behind shows through in dotted lines.
+   * So they all go along the edge in the same direction.
+   */
+  private static Vector3f onEdge(final Triangle triangle, final int from, final int step, final int segments) {
+    final int to = (from + 1) % 3;
+    final Vector3f[] controls = triangle.controls[from];
+    return triangle.points[from] < triangle.points[to]
+      ? cubic(triangle.positions[from], controls[0], controls[1], triangle.positions[to], step, segments)
+      : cubic(triangle.positions[to], controls[1], controls[0], triangle.positions[from], segments - step, segments);
+  }
+
+  private static Vector3f cubic(final Vector3f a, final Vector3f ab, final Vector3f ba, final Vector3f b, final int step, final int segments) {
+    final float t = (float)step / segments;
+    final float s = (float)(segments - step) / segments;
+    return new Vector3f(a).mul(s * s * s).fma(3.0f * s * s * t, ab).fma(3.0f * s * t * t, ba).fma(t * t * t, b);
   }
 
   private static TmdObjLoaderMesh build(final TmdObjLoaderMesh source, final List<Triangle> all, final int segments) {
@@ -388,12 +414,13 @@ public final class TmdSmoother {
     final Vector3f b = triangle.positions[1];
     final Vector3f c = triangle.positions[2];
     final Vector3f[] normals = triangle.normals;
-    final Vector3f ab = control(triangle, 0, 1, 0);
-    final Vector3f ba = control(triangle, 1, 0, 0);
-    final Vector3f bc = control(triangle, 1, 2, 1);
-    final Vector3f cb = control(triangle, 2, 1, 1);
-    final Vector3f ca = control(triangle, 2, 0, 2);
-    final Vector3f ac = control(triangle, 0, 2, 2);
+    final Vector3f[][] controls = triangle.controls;
+    final Vector3f ab = controls[0][0];
+    final Vector3f ba = controls[0][1];
+    final Vector3f bc = controls[1][0];
+    final Vector3f cb = controls[1][1];
+    final Vector3f ca = controls[2][0];
+    final Vector3f ac = controls[2][1];
     final Vector3f edges = new Vector3f(ab).add(ba).add(bc).add(cb).add(ca).add(ac).div(6.0f);
     final Vector3f middle = new Vector3f(a).add(b).add(c).div(3.0f);
     final Vector3f centre = new Vector3f(edges).mul(1.5f).fma(-0.5f, middle);
@@ -405,22 +432,33 @@ public final class TmdSmoother {
 
     for(int row = 0; row <= segments; row++) {
       for(int column = 0; column <= segments - row; column++) {
+        final int rest = segments - row - column;
         final float v = (float)column / segments;
         final float w = (float)row / segments;
-        final float u = 1.0f - v - w;
+        final float u = (float)rest / segments;
         final int offset = mesh.vertexOffset;
 
         for(int i = 0; i < VERTEX_SIZE; i++) {
           mesh.vertices[offset + i] = corners[0][i];
         }
 
-        final Vector3f position = new Vector3f(a).mul(u * u * u).fma(v * v * v, b).fma(w * w * w, c)
-          .fma(3.0f * u * u * v, ab).fma(3.0f * u * v * v, ba).fma(3.0f * v * v * w, bc).fma(3.0f * v * w * w, cb)
-          .fma(3.0f * w * w * u, ca).fma(3.0f * w * u * u, ac).fma(6.0f * u * v * w, centre);
+        final Vector3f position;
+        if(row == 0) {
+          position = onEdge(triangle, 0, column, segments);
+        } else if(rest == 0) {
+          position = onEdge(triangle, 1, row, segments);
+        } else if(column == 0) {
+          position = onEdge(triangle, 2, rest, segments);
+        } else {
+          position = new Vector3f(a).mul(u * u * u).fma(v * v * v, b).fma(w * w * w, c)
+            .fma(3.0f * u * u * v, ab).fma(3.0f * u * v * v, ba).fma(3.0f * v * v * w, bc).fma(3.0f * v * w * w, cb)
+            .fma(3.0f * w * w * u, ca).fma(3.0f * w * u * u, ac).fma(6.0f * u * v * w, centre);
+        }
         mesh.vertices[offset] = position.x;
         mesh.vertices[offset + 1] = position.y;
         mesh.vertices[offset + 2] = position.z;
-        position.fma(-u, a).fma(-v, b).fma(-w, c);
+        // On an edge one of the three is zero, and the sum of the two others doesn't depend on their order
+        position.sub(new Vector3f(a).mul(u).fma(v, b).fma(w, c));
         mesh.curved.add(indices, u, v, w, position.x, position.y, position.z);
 
         if(lit) {
