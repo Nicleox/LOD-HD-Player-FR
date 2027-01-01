@@ -16,6 +16,7 @@ import legend.game.npc.NpcLocomotionPack;
 import legend.game.npc.NpcRule;
 import legend.game.npc.UserNpcReplacement;
 import legend.game.submap.fieldparty.FieldPartyRigSkin;
+import legend.game.types.Keyframe0c;
 import legend.game.types.Model124;
 import legend.game.types.TmdAnimationFile;
 import org.apache.logging.log4j.LogManager;
@@ -166,6 +167,20 @@ final class NpcFieldRenderer {
   }
 
   /**
+   * The clip an actor is playing. A script can give it another model, which starts that model's first clip without changing
+   * the actor's animation number: until the next animation, the number still belongs to the previous model.
+   */
+  static TmdAnimationFile playing(final SubmapObject source, final int index, final int slot, final Keyframe0c[][] keyframes) {
+    final var announced = owned(source, index, slot);
+    if(announced != null && announced.partTransforms_10 == keyframes) return announced;
+    for(int i = 0; i < source.animations.size(); i++) {
+      final var clip = owned(source, index, i);
+      if(clip != null && clip.partTransforms_10 == keyframes) return clip;
+    }
+    return null;
+  }
+
+  /**
    * Each actor of a map has 33 files: its model, then its animations. An actor can also be a link to another one, so both
    * its model and its animations come from that other actor's files. Filler links to unrelated files are still refused.
    */
@@ -265,8 +280,8 @@ final class NpcFieldRenderer {
     boolean queue(final NpcFieldRenderer renderer, final SubmapObject210 actor, final int fieldTick,
                   final float ticksPerStep, final boolean paused) {
       final var model = actor.model_00;
-      final var clip = owned(this.source, actor.sobjIndex_12e, actor.animIndex_132);
-      if(clip == null || clip.partTransforms_10 != model.keyframes_90 || clip.modelPartCount_0c != model.modelParts_00.length
+      final var clip = playing(this.source, actor.sobjIndex_12e, actor.animIndex_132, model.keyframes_90);
+      if(clip == null || clip.modelPartCount_0c != model.modelParts_00.length
         || !this.binding.draws(model)) {
         this.resetLocomotion();
         return false;
