@@ -102,6 +102,29 @@ class NpcRobedBodyTest {
     assertThrows(IllegalArgumentException.class, () -> robe(drivers, 14, FEET));
   }
 
+  @Test void wholeLegsMayBelongToTheHipsOnlyWhenTheBodyFollowsTheOriginal() {
+    final var profile = seated(Collections.nCopies(40, 0));
+    assertTrue(profile.legless());
+    assertFalse(robe(drivers13(), 13, FEET).legless());
+    for(final String role : NpcAnalysisProfile.LEGS.keySet()) assertEquals(profile.drivers().get("Hips"), profile.driverOf(role), role);
+    assertEquals(profile, JSON.fromJson(JSON.toJson(profile), NpcAnalysisProfile.class));
+    // The shared gaits need legs, so such a body cannot be a standing one.
+    assertThrows(IllegalArgumentException.class, () -> robe(drivers9(), 9, NpcAnalysisProfile.LEGS));
+    // One leg, or legs without their feet, is a wrong part map and not a seated body.
+    for(final var removed : List.of(List.of("RightUpLeg", "RightLeg", "RightFoot"), List.of("LeftFoot", "RightFoot"), List.of("LeftUpLeg", "RightUpLeg"))) {
+      final var some = new HashMap<>(NpcAnalysisProfile.LEGS);
+      final var drivers = new HashMap<>(drivers9());
+      for(final String role : removed) {
+        some.remove(role);
+        drivers.put(role, drivers.size());
+      }
+      assertThrows(IllegalArgumentException.class, () -> new NpcAnalysisProfile(NpcAnalysisProfile.VERSION, SHA, SHA, drivers.size(), SHA, SHA, 0,
+        NpcAnalysisProfile.Disposition.MANUALLY_CONFIRMED, drivers, List.of(), Collections.nCopies(40, 0), some, null, null, null, true), removed.toString());
+    }
+    // There is no gait to find in its clips, and looking for one must not fail.
+    assertEquals(GESTURE_OR_STORY, NpcClipClassifier.classify(profile, new Keyframe0c[][]{new Keyframe0c[9]}));
+  }
+
   @Test void otherLimbSectionsMayBeCarriedByTheirNeighbour() {
     // A body whose torso is one part (no Spine1) and whose hands are folded into the forearms.
     final var drivers = new HashMap<String, Integer>();
@@ -186,6 +209,35 @@ class NpcRobedBodyTest {
     assertTrue(following.draws(f.model));
     f.bind.skin().apply(f.model, f.binding.vertices.clone());
     assertTrue(f.bind.skin().maxBoneLengthError < 1e-4);
+  }
+
+  @Test void aSeatedBodyIsBoundByItsTorsoAndKeepsItsLegsWithItsHips() throws IOException {
+    final var mesh = mesh();
+    final var mapping = StudioCharacterMapper.map(mesh);
+    final var profile = seated(jointDrivers(mapping, seated(Collections.nCopies(40, 0))));
+    final var binding = new NpcFieldBinding(profile, mesh);
+    final var model = new Model124("Synthetic seated NPC");
+    model.modelParts_00 = new ModelPart10[9];
+    final var reference = new Keyframe0c[9];
+    for(final var driver : profile.drivers().entrySet()) {
+      final int role = Arrays.asList(ROLES).indexOf(driver.getKey());
+      // The hips reach the ground 20 native units below their own origin, legs included.
+      part(model, reference, driver.getValue(), binding.anchor(role).mul(100, -100, -100).add(0, 89, 0), role == NECK ? -10 : role == HIPS ? 20 : 0);
+    }
+    final var bind = binding.bindReference(model, reference);
+    assertEquals(0, bind.floor(), 1e-3);
+    assertFalse(binding.upright(model), "nobody stands on his hips");
+    assertTrue(binding.draws(model));
+    final var skin = bind.skin();
+    final var output = binding.vertices.clone();
+    skin.apply(model, output);
+    final float[] before = output.clone();
+    model.modelParts_00[profile.drivers().get("Neck")].coord2_04.coord.rotateX(.4f);
+    skin.apply(model, output);
+    final int head = 6;
+    assertNotEquals(before[head * 16 + 2], output[head * 16 + 2], 1e-2f, "the head turns with the original's");
+    for(int i = 0; i < head; i++) assertEquals(before[i * 16 + 1], output[i * 16 + 1], 1e-4f, "the legs stay");
+    for(final int foot : new int[]{LEFT_FOOT, RIGHT_FOOT}) assertEquals(skin.driverOf(mapping.anchors[HIPS]), skin.driverOf(mapping.anchors[foot]));
   }
 
   @Test void aProfileWithTheWrongCarrierOrDriverIsRefusedAtBind() throws IOException {
@@ -290,6 +342,32 @@ class NpcRobedBodyTest {
       drivers.put(role, next++);
     }
     return drivers;
+  }
+
+  private static Map<String, Integer> drivers9() {
+    final var drivers = new HashMap<String, Integer>();
+    int next = 0;
+    for(final String role : ROLES) if(!NpcAnalysisProfile.LEGS.containsKey(role)) drivers.put(role, next++);
+    return drivers;
+  }
+
+  /** An original that only sits: torso, head and arms, with both legs inside the hip part. */
+  private static NpcAnalysisProfile seated(final List<Integer> joints) {
+    return new NpcAnalysisProfile(NpcAnalysisProfile.VERSION, SHA, SHA, 9, SHA, SHA, 0, NpcAnalysisProfile.Disposition.MANUALLY_CONFIRMED,
+      drivers9(), List.of(), joints, NpcAnalysisProfile.LEGS, null, null, null, true);
+  }
+
+  /** One native part with a single vertex, this far below its origin. */
+  private static void part(final Model124 model, final Keyframe0c[] reference, final int index, final Vector3f place, final int reach) {
+    final var key = reference[index] = new Keyframe0c();
+    key.translate_06.set(place);
+    final var part = model.modelParts_00[index] = new ModelPart10();
+    part.coord2_04 = new GsCOORDINATE2();
+    part.coord2_04.coord.transfer.set(place);
+    final var bytes = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN);
+    bytes.putInt(0, 28).putInt(4, 1).putShort(30, (short)reach);
+    final var data = new FileData(bytes.array());
+    part.tmd_08 = new TmdObjTable1c("Synthetic part", data, data);
   }
 
   private static NpcAnalysisProfile robe(final Map<String, Integer> drivers, final int parts, final Map<String, String> missing) {

@@ -218,8 +218,9 @@ final class NpcFieldBinding {
     final var hips = pose[this.part(HIPS)].translate_06;
     final var up = new Vector3f(pose[this.part(NECK)].translate_06).sub(hips);
     final var left = this.lateral(pose);
-    if(up.y >= 0 || pose[this.part(LEFT_FOOT)].translate_06.y <= hips.y
-      || pose[this.part(RIGHT_FOOT)].translate_06.y <= hips.y) throw new IOException("NPC needs an upright reference");
+    // A body whose legs are part of its hips has no feet to compare: it sits or lies in every clip, torso up here.
+    if(up.y >= 0 || !this.profile.legless() && (pose[this.part(LEFT_FOOT)].translate_06.y <= hips.y
+      || pose[this.part(RIGHT_FOOT)].translate_06.y <= hips.y)) throw new IOException("NPC needs an upright reference");
     if(!left.isFinite() || left.lengthSquared() <= 1e-12f) throw new IOException("NPC needs a left-right reference");
     final var rest = this.mapping.restPose;
     // The original's body stands on the vertical (native y is down). The hip-to-neck pivot line is not a spine:

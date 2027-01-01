@@ -20,6 +20,9 @@ import java.util.TreeMap;
  * (further verified reference clips for the same body) and {@code inspection} (the evidence behind a body that was
  * confirmed by inspection rather than by automatic analysis).
  * <p>
+ * A seated or lying original can have both legs inside its hip part. It declares all six leg roles at once
+ * ({@link #LEGS}), and only together with {@code followOriginal}: the shared gaits need legs.
+ * <p>
  * {@code followOriginal} is optional too. Without it, an HD body stands and walks with the shared gaits, and the original
  * is drawn whenever the actor does not stand. True moves the HD body with the original's parts in every clip instead: an
  * actor who limps, falls and lies on the ground keeps his own motion and stays HD. Set it only after the body was checked
@@ -36,6 +39,10 @@ public record NpcAnalysisProfile(String version, String modelSha, String layoutS
 
   /** Roles a body may lack, with the roles allowed to carry each. Everything else must have its own native part. */
   public static final Map<String, Set<String>> CARRIERS = carriers();
+
+  /** The six leg roles with their carriers, for an original whose legs are part of its hips. Declared whole or not at all. */
+  public static final Map<String, String> LEGS = Map.of("LeftUpLeg", "Hips", "LeftLeg", "LeftUpLeg", "LeftFoot", "LeftLeg",
+    "RightUpLeg", "Hips", "RightLeg", "RightUpLeg", "RightFoot", "RightLeg");
 
   public enum Disposition { AUTOMATIC, MANUALLY_CONFIRMED }
 
@@ -105,6 +112,7 @@ public record NpcAnalysisProfile(String version, String modelSha, String layoutS
       throw new IllegalArgumentException("Automatic NPC profiles cannot carry manual declarations");
     }
     if(Boolean.FALSE.equals(followOriginal)) throw new IllegalArgumentException("Leave followOriginal out for a body that uses the shared gaits");
+    if(legless(missingRoles) && followOriginal == null) throw new IllegalArgumentException("A body without leg parts must follow the original");
     if(coveredParts != null && coveredParts.isEmpty()) coveredParts = null;
     if(extraReferences != null && extraReferences.isEmpty()) extraReferences = null;
     final int missing = missingRoles == null ? 0 : missingRoles.size();
@@ -189,6 +197,14 @@ public record NpcAnalysisProfile(String version, String modelSha, String layoutS
     return this.missingRoles == null ? Map.of() : this.missingRoles;
   }
 
+  /** Whether this body's legs are part of its hips, as when the original only sits or lies. */
+  public boolean legless() { return legless(this.missingRoles); }
+
+  /** Whether a declaration of missing roles covers both whole legs. */
+  public static boolean legless(final Map<String, String> missing) {
+    return missing != null && missing.entrySet().containsAll(LEGS.entrySet());
+  }
+
   /** The role that actually supplies this role's motion: the role itself, or the present role that carries it. */
   public String effectiveRole(final String role) {
     String current = role;
@@ -222,7 +238,9 @@ public record NpcAnalysisProfile(String version, String modelSha, String layoutS
     if(missing == null) return true;
     // Match the nearest present ancestor used by NpcFieldBinding and the attachment measurement.
     if(!missing.containsKey("Spine1") && ("Hips".equals(missing.get("LeftArm")) || "Hips".equals(missing.get("RightArm")))) return false;
+    final boolean legless = legless(missing);
     for(final var entry : missing.entrySet()) {
+      if(legless && LEGS.containsKey(entry.getKey())) continue;
       final var allowed = CARRIERS.get(entry.getKey());
       if(allowed == null || entry.getValue() == null || !allowed.contains(entry.getValue())) return false;
       // The two sides of a limb are always declared together, each carried by the matching role.

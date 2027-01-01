@@ -37,7 +37,8 @@ public final class NpcClipClassifier {
   public static Analysis analyze(final NpcAnalysisProfile profile, final Keyframe0c[][] keys) {
     Objects.requireNonNull(profile);
     Objects.requireNonNull(keys);
-    if(keys.length == 0) return invalid(keys.length);
+    // Without leg parts there is no gait to recognise; such a body always plays the original's own motion.
+    if(keys.length == 0 || profile.legless()) return invalid(keys.length);
 
     final var drivers = profile.drivers();
     final int hipsPart = drivers.get("Hips");
