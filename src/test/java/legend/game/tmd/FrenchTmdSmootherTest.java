@@ -295,4 +295,35 @@ class FrenchTmdSmootherTest {
     assertTrue(all.contains(key(points[4])) && all.contains(key(points[5])));
     assertEquals(4 * 4 * 4 + 2, all.size(), "every point of the surface is there");
   }
+
+  /** A monster that melts ends as a single point, not as a small ball */
+  @Test
+  void theReliefShrinksWithThePiece() {
+    final TmdObjLoaderMesh mesh = smooth(model(OCTAHEDRON, CLOSED, true));
+    final float[] before = mesh.vertices.clone();
+    final Mesh target = new NoopApi().makeMesh("effect", VertexOrder.TRIANGLES_ADJACENCY, mesh.vertices, mesh.indices, true, false, null, BufferUsage.STATIC);
+    final TmdMeshObj obj = new TmdMeshObj("effect", new Mesh[] {target}, new CurvedVertices[] {mesh.curved}, true);
+    final Vector3f[] points = new Vector3f[OCTAHEDRON.length];
+
+    for(int i = 0; i < points.length; i++) {
+      points[i] = new Vector3f(OCTAHEDRON[i]).mul(0.5f);
+    }
+    obj.followVertices(points);
+    for(int i = 0; i < mesh.vertexIndex; i++) {
+      assertEquals(0.0f, point(target.vertices(), i).distance(point(before, i).mul(0.5f)), 0.01f);
+    }
+
+    // Only one corner goes in: the faces around each edge still agree
+    points[4].mul(0.1f);
+    obj.followVertices(points);
+    assertClosed(mesh, target.vertices());
+
+    for(final Vector3f point : points) {
+      point.set(3.0f, 2.0f, 1.0f);
+    }
+    obj.followVertices(points);
+    for(int i = 0; i < mesh.vertexIndex; i++) {
+      assertEquals(0.0f, point(target.vertices(), i).distance(new Vector3f(3.0f, 2.0f, 1.0f)), 0.001f);
+    }
+  }
 }

@@ -206,9 +206,10 @@ Test 'Décors 4K : une partie ajoutée au launcher est proposée à qui a déjà
   $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @('decors'); nouveaux = @('menus', 'combats') } }); $v = Get-Vue $m
   Egal 'De nouveaux décors à ajouter.' $v['Reglage4KTexte.Text']; Egal 'Les ajouter' $v['BoutonGroupes.Content']; Egal 'page:pack4k' $v['BoutonGroupes.Tag']
   Egal 'De nouvelles parties à ajouter' $v['Pack4KEtat.Text']; Egal 'Menus et dialogues, Affichage des combats. Le reste est déjà là et ne sera pas repris.' $v['Pack4KTexte.Text']
-  Egal 'Ajouter' $v['Bouton4KInstaller.Content']; Egal 12 (Invoke-Action $m 'pack4k-installer').Valeur.Demande.groupes.Count
+  Egal 'Ajouter' $v['Bouton4KInstaller.Content']; Egal @('menus', 'combats') @((Invoke-Action $m 'pack4k-installer').Valeur.Demande.groupes)
   # Des fichiers manquent, ou l'état vient d'un launcher d'avant : le texte habituel.
   $v = Get-Vue (New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @() } })); Egal 'Il manque des fichiers' $v['Pack4KEtat.Text']; Egal 'Compléter' $v['BoutonGroupes.Content']
+  $m = New-ModeleFactice 'pack4k' (New-EtatFactice @{ pack4k = @{ present = $true; complet = $false; groupes = @('decors') } }); Egal 12 (Invoke-Action $m 'pack4k-installer').Valeur.Demande.groupes.Count
 }
 Test 'Décocher le dernier groupe 4K : la liste vide tient de la fenêtre au noyau, et au retour' {
   param($d)

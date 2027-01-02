@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tarfile
 import zipfile
+import zlib
 from datetime import date
 from pathlib import Path
 
@@ -39,6 +40,11 @@ PACK = 'launcher/cinematiques/pack.json'
 # Ce que le moteur peut contenir en plus des classes : les fichiers de src/main/resources, de ces types.
 # .glb et .parts.gz : les formes HD sculptées pour cette version, seulement dans leurs dossiers.
 RESSOURCES = re.compile(r'[\w./-]+\.(png|json|css|fxml|lang|txt|tsv|csv|diff)|legend/game/npc/sculptures/[a-z0-9-]+/source\.glb|legend/game/tmd/rigid/[0-9a-f]{64}\.parts\.gz', re.ASCII)
+# Chaque forme HD est regardée avant d'entrer dans cette liste, écrite par formes_hd.py : chemin et empreinte.
+FORMES = 'tools/french/formes-hd.json'
+DOSSIERS_FORMES = ('legend/game/npc/sculptures/', 'legend/game/tmd/rigid/')
+GENERATEUR = 'LOD-HD-Player-FR modeles-hd'
+FORME_MAX = 64 << 20
 MOTEUR_OBLIGATOIRES = ('META-INF/MANIFEST.MF', 'legend/game/Main.class', 'legend/game/release/ReleaseRuntime.class', 'french/title_menu.png', 'french/disc-text.tsv')
 
 SIGNATURES = {'.png': b'\x89PNG\r\n\x1a\n', '.jpg': b'\xff\xd8\xff', '.ico': b'\0\0\1\0', '.gz': b'\x1f\x8b', '.glb': b'glTF', '.class': b'\xca\xfe', '.jar': b'PK\3\4'}
@@ -77,10 +83,12 @@ def fichiers(depot, *chemins):
     return resultat
 
 
-def controler(nom, octets):
+def controler(nom, octets, binaire=False):
     """Le contenu correspond au type annoncé, et ne dit rien de l'ordinateur qui construit."""
     type_ = Path(nom).suffix
-    if type_ in SIGNATURES:
+    if binaire:
+        texte = octets.decode('latin-1')
+    elif type_ in SIGNATURES:
         exiger(octets.startswith(SIGNATURES[type_]), f'{nom} n\'est pas un vrai fichier {type_}')
         texte = octets.decode('latin-1')
     else:
@@ -110,6 +118,40 @@ def controler(nom, octets):
         exiger(not any(adresse in r for r in RESEAUX), f'{nom} : adresse privée trouvée, « {ip} »')
     for mot in MOTS_PRIVES:
         exiger(not re.search(rf'(?<!\w){re.escape(mot)}(?!\w)', texte, re.I), f'{nom} contient le nom de cet ordinateur ou de son compte')
+
+
+def controler_forme(nom, octets):
+    """Une forme HD est dans notre format, faite par nos outils, et son contenu décompressé ne dit rien de l'ordinateur."""
+    if nom.endswith('.glb'):
+        longueur = int.from_bytes(octets[12:16], 'little')
+        try:
+            entete = json.loads(octets[20:20 + longueur])
+        except ValueError:
+            raise Refus(f'{nom} : modèle abîmé') from None
+        exiger(octets[:4] == b'glTF' and int.from_bytes(octets[8:12], 'little') == len(octets) and entete.get('asset', {}).get('generator') == GENERATEUR,
+               f'{nom} : ce modèle ne vient pas de nos outils')
+    elif nom.endswith('.parts.gz'):
+        flux = zlib.decompressobj(31)
+        try:
+            contenu = flux.decompress(octets, FORME_MAX)
+        except zlib.error:
+            raise Refus(f'{nom} : forme abîmée') from None
+        exiger(flux.eof and not flux.unused_data, f'{nom} : forme abîmée, trop grande ou suivie d\'autre chose')
+        exiger(contenu[:4] == b'LODP', f'{nom} : ce n\'est pas une forme')
+        controler(nom + ' (décompressé)', contenu, binaire=True)
+
+
+def controler_formes(depot, contenus):
+    liste = json.loads(git(depot, 'show', f'HEAD:{FORMES}'))
+    exiger(set(liste) == set(contenus), f'Formes HD et {FORMES} différents : {sorted(set(liste) ^ set(contenus))[:3]}')
+    for nom, octets in contenus.items():
+        exiger(hashlib.sha256(octets).hexdigest() == liste[nom], f'{nom} n\'est pas la forme notée dans {FORMES}')
+        controler_forme(nom, octets)
+    regles = DOSSIERS_FORMES[0] + 'rules.json'
+    if contenus:
+        exiger(regles in contenus, f'Il manque {regles}')
+        utilises = {r['packageId'] for r in json.loads(contenus[regles])}
+        exiger(utilises == {n.split('/')[-2] for n in contenus if n.startswith(DOSSIERS_FORMES[0]) and n != regles}, 'Un personnage sculpté n\'a pas de règle, ou une règle pas de personnage')
 
 
 def lire_versions(octets, version):
@@ -154,6 +196,7 @@ def lire_moteur(depot):
         exiger(len(noms) == len(set(noms)), 'Le moteur contient deux fois le même fichier')
         for nom in MOTEUR_OBLIGATOIRES:
             exiger(nom in noms, f'Le moteur est incomplet, il manque {nom}. {recette}')
+        controler_formes(depot, {n: jar.read(n) for n in noms if n.startswith(DOSSIERS_FORMES)})
         for nom in noms:
             contenu = jar.read(nom)
             if nom.endswith('.class'):

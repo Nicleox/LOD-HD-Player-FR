@@ -832,7 +832,8 @@ public class RetailSubmap extends Submap {
   private void loadTextureOverrides() {
     this.sobjTextureOverrides.clear();
     this.sobjTextureOverrides.putAll(EVENTS.postEvent(new SubmapObjectTextureEvent(this.smap, gameState_800babc8, this, drgnBinIndex_800bc058, this.cut)).textures);
-    this.sobjTextureOverrides.keySet().removeIf(this::hasHdModel);
+    // Actors with a linked model share its faces, and a face is made for one kind of texture: the choice is the same for all of them
+    this.sobjTextureOverrides.keySet().removeIf(index -> SobjTextures.sharing(this.objects, index).anyMatch(this::hasHdModel));
   }
 
   private boolean hasHdModel(final int index) {

@@ -9,16 +9,18 @@ C'est une bêta non officielle. Personne n'a encore fini le jeu avec cette versi
 ## Nouveau
 
 - **Le dragon qui poursuit Dart dans la forêt**, entièrement refait.
-- **Huit modèles de personnages** : Plos (debout et blessé), Maître Tasman, un soldat, un villageois, un blessé, le garçon de Seles et un petit garçon.
+- **Sept personnages** : Plos (debout et blessé), Maître Tasman, un soldat, un villageois, un blessé, le garçon de Seles et un petit garçon.
 - **Les corbeaux, les petits oiseaux, la tourterelle et les feuilles mortes.**
-- **Les autres personnages et les monstres sont arrondis** quand ils n'ont pas de modèle HD. Le changement est léger. Tu peux le couper dans le launcher, avec « Arrondir les autres », sous « Modèles HD ».
+- **Les personnages et les monstres sans modèle HD sont un peu arrondis.** Le changement est léger, et les lances, les lames ou les cristaux gardent leurs arêtes. Tu peux le couper dans le launcher, avec « Arrondir les autres », sous « Modèles HD ».
 - Quand le pack 4K a de nouvelles parties, le launcher propose de les ajouter.
 
 Rien à installer à part : tout est dans cette version, et s'affiche quand les modèles HD sont activés. D'autres personnages suivront, dans l'ordre de l'histoire.
 
 ## Corrigé
 
-- Le jeu s'arrêtait en arrivant à Seles avec les modèles d'origine et le pack 4K.
+- Le jeu pouvait s'arrêter quand une scène prête le modèle d'un personnage à un autre, avec le pack 4K. Vu à Seles pendant nos essais.
+- Dans l'écran « Sauvegarder », une partie encore en cours de lecture pouvait arrêter le jeu.
+- Si le suivi du pack 4K est perdu, le launcher propose de le refaire, sans rien télécharger.
 - Un personnage gardait parfois sa forme d'origine quand une scène changeait son modèle.
 - Avec les menus HD, le coin de la carte de sauvegarde était mal dessiné, et les portraits étaient flous avant d'entrer dans une partie.
 

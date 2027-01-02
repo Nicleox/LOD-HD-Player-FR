@@ -291,6 +291,8 @@ function Get-Pack4K($M) {
   $n = @(Get-Champ $p 'nouveaux' @())
   return @{ Present = [bool](Get-Champ $p 'present' $false); Complet = [bool](Get-Champ $p 'complet' $false); Nouveaux = @($script:Groupes4K | Where-Object { $n -contains $_.Id } | ForEach-Object { $_.Nom }) }
 }
+# « Ajouter » ne demande que les nouvelles parties : les fichiers des autres ne sont ni relus ni remplacés.
+function Get-GroupesAPrendre($M) { $n = @(Get-Champ (Get-Champ $M.Etat 'pack4k') 'nouveaux' @()); if ($n.Count) { return , [object[]]$n }; return , (Get-TousGroupes) }
 function Get-VideosFaites($M) { return , [object[]]@(@(Get-Champ $M.Etat 'videos' @()) | Where-Object { $_ } | ForEach-Object { ([string]$_ -replace '(?i)\.mp4$', '').ToUpperInvariant() }) }
 function Get-VideosRestantes($M) { $faites = Get-VideosFaites $M; return , [object[]]@($script:Videos | ForEach-Object { $_.Noms } | Where-Object { $faites -notcontains $_ }) }
 function Get-VideosChoisies($M) { $r = Get-VideosRestantes $M; if ($null -eq $M.Choix) { return , $r }; return , [object[]]@($r | Where-Object { $M.Choix -contains $_ }) }
@@ -470,7 +472,7 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
     }
 
     # Décors 4K
-    'pack4k-installer' { if (!$travail) { return Add-Tache $M 'pack4k' @{ archive = $M.Archive; groupes = (Get-TousGroupes) } } }
+    'pack4k-installer' { if (!$travail) { return Add-Tache $M 'pack4k' @{ archive = $M.Archive; groupes = (Get-GroupesAPrendre $M) } } }
     'pack4k-fichier' { if (!$travail) { return New-Effet 'choisir-fichier' } }
     'fichier-ouvrir-page' { if ($M.Requis) { $M.Requis.Ouvert = $true; Set-DialogueRequis $M; return New-Effet 'ouvrir-adresse' $M.Requis.Url } }
     'fichier-choisir' { return New-Effet 'choisir-fichier' }
@@ -489,7 +491,7 @@ function Invoke-Action($M, [string]$Action, $Valeur = $null) {
         $M.DemandeInstallation = @{ disques = [object[]]@(Get-Champ $d 'disques'); raccourci = (Get-Champ $d 'raccourci' $true); pack4k = @{ choisi = $true; archive = $M.Archive; groupes = [object[]]@(Get-Champ $p 'groupes' @()) } }
         return Start-Installation $M
       }
-      return Add-Tache $M 'pack4k' @{ archive = $M.Archive; groupes = (Get-TousGroupes) }
+      return Add-Tache $M 'pack4k' @{ archive = $M.Archive; groupes = (Get-GroupesAPrendre $M) }
     }
     'pack4k-retirer' {
       if ($travail) { return }

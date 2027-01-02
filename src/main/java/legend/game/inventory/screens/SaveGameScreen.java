@@ -44,6 +44,8 @@ public class SaveGameScreen extends MenuScreen {
   private final Runnable unload;
   private final boolean fadeOutOnClose;
   private boolean closing;
+  /** The save has been read on another thread. Its card has textures, so the thread that draws makes it. */
+  private boolean updateSave;
 
   public SaveGameScreen(final Runnable unload) {
     this(unload, false);
@@ -115,7 +117,7 @@ public class SaveGameScreen extends MenuScreen {
           save.thenAcceptAsync(f -> {
             synchronized(this.saveList) {
               if(this.saveList.getSelected() == save) {
-                this.onHighlight(save);
+                this.updateSave = true;
               }
             }
           });
@@ -134,6 +136,13 @@ public class SaveGameScreen extends MenuScreen {
   @Override
   protected void render() {
     renderText(I18n.translate("lod_core.ui.save_game.save_game"), 188, 10, UI_TEXT_CENTERED);
+
+    synchronized(this.saveList) {
+      if(this.updateSave) {
+        this.updateSave = false;
+        this.onHighlight(this.saveList.getSelected());
+      }
+    }
 
     if(this.closing && fullScreenEffect_800bb140.currentColour_28 >= 0xff) {
       this.closing = false;

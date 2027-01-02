@@ -5,7 +5,9 @@ import legend.game.tmd.HdRigidPictures;
 import legend.game.unpacker.FileData;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 final class SobjTextures {
   private SobjTextures() { }
@@ -16,6 +18,14 @@ final class SobjTextures {
    */
   static boolean namesTexture(final FileData texture) {
     return (texture.hasVirtualSize() || texture.realFileIndex() >= 0) && texture.size() >= 20 && texture.readInt(0) == 0x10;
+  }
+
+  /** This actor of the map and those whose model is a link to the same one */
+  static IntStream sharing(final List<SubmapObject> objects, final int index) {
+    if(index < 0 || index >= objects.size() || objects.get(index).model == null) {
+      return IntStream.of(index);
+    }
+    return IntStream.range(0, objects.size()).filter(other -> objects.get(other).model == objects.get(index).model);
   }
 
   /**

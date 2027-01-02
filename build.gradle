@@ -2137,7 +2137,7 @@ tasks.register('poseStudioJar', Jar) {
     include 'legend/game/tmd/TmdHeader.class', 'legend/game/tmd/TmdPart*.class'
     include 'legend/game/tmd/TmdObjTable1c$Primitive.class' // TmdPart's packet record; kept on TmdObjTable1c for upstream binary compatibility
     include 'legend/game/tmd/TmdCpuMesh*.class', 'legend/game/tmd/TmdPacketLayout.class'
-    include 'legend/game/tmd/TmdObjLoaderMesh*.class', 'legend/game/tmd/Polygon.class', 'legend/game/tmd/Vertex.class'
+    include 'legend/game/tmd/TmdObjLoaderMesh*.class', 'legend/game/tmd/CurvedVertices*.class', 'legend/game/tmd/Polygon.class', 'legend/game/tmd/Vertex.class'
     include 'legend/game/tim/Tim.class', 'legend/game/unpacker/FileData.class', 'legend/game/unpacker/BpeDecoder.class'
     include 'legend/core/MathHelper.class', 'legend/core/gpu/Bpp.class', 'legend/core/gpu/Rect4i.class'
     include 'legend/core/memory/types/IntRef.class'

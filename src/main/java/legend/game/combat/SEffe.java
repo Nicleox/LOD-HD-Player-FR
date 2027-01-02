@@ -4505,6 +4505,7 @@ public final class SEffe {
 
     final TmdObjTable1c objTable;
     final boolean fromEffectPackage;
+    boolean borrowed = false;
 
     final int type = flags & 0xff00_0000;
     if(type == 0x100_0000) {
@@ -4523,6 +4524,7 @@ public final class SEffe {
       //LAB_80118610
       objTable = battlePreloadedEntities_1f8003f4.stage_963c.dobj2s_00[objIndex].tmd_08;
       fromEffectPackage = false;
+      borrowed = true;
     } else {
       //LAB_80118634
       final BattleObject bobj = SCRIPTS.getObject(flags, BattleObject.class);
@@ -4543,6 +4545,7 @@ public final class SEffe {
         //LAB_801186b4
         objTable = ((BattleEntity27c)bobj).model_148.modelParts_00[objIndex].tmd_08;
         fromEffectPackage = false;
+        borrowed = true;
       }
     }
 
@@ -4562,6 +4565,7 @@ public final class SEffe {
     s0.tmdType_04 = null;
     s0.tmd_08 = objTable;
     s0.effectPackageEligible = fromEffectPackage;
+    s0.borrowed = borrowed;
 
     //LAB_801186bc
     //LAB_801186c0

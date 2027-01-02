@@ -3,9 +3,9 @@
   "version": "0.2.0-beta",
   "date": "2027-01-02",
   "nouveautes": [
-    "Le dragon de la forêt, huit personnages de Seles et des alentours, les oiseaux et les feuilles sont en HD.",
-    "Les autres personnages et les monstres sont arrondis. Un interrupteur le coupe, sous « Modèles HD ».",
-    "Corrigé : le jeu s'arrêtait à Seles avec les modèles d'origine et le pack 4K.",
+    "Le dragon de la forêt, sept personnages de Seles et des alentours, les oiseaux et les feuilles sont en HD.",
+    "Les personnages et les monstres sans modèle HD sont un peu arrondis. « Arrondir les autres », sous « Modèles HD », le coupe.",
+    "Corrigé : le jeu pouvait s'arrêter quand une scène prête le modèle d'un personnage à un autre.",
     "Corrigé : le coin et les portraits de l'écran des parties, avec les menus HD."
   ],
   "composants": {

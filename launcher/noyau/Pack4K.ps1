@@ -256,8 +256,9 @@ function Get-EtatPack4K($Chemins) {
   # La fenêtre installe toujours le pack entier : une partie que le launcher ne connaissait pas encore à ce moment-là se propose, sans dire que des fichiers manquent.
   $absents = @($catalogue.groupes | ForEach-Object { $_.id } | Where-Object { $groupes -cnotcontains $_ })
   $present = $groupes.Count -gt 0 -or $voulus.Count -gt 0
-  $nouveaux = @(if ($present -and !$manque) { $absents })
-  return [ordered]@{ present = $present; complet = ($groupes.Count -gt 0 -and !$manque -and !$absents.Count); groupes = $groupes; nouveaux = $nouveaux }
+  # Suivi perdu (etat.json effacé) : les fichiers sont là, mais le jeu ne s'en sert plus. « Compléter » les contrôle et refait le suivi, sans rien télécharger.
+  $nouveaux = @(if ($voulus.Count -and !$manque) { $absents })
+  return [ordered]@{ present = $present; complet = ($groupes.Count -gt 0 -and $voulus.Count -gt 0 -and !$manque -and !$absents.Count); groupes = $groupes; nouveaux = $nouveaux }
 }
 
 # ---- Installation ----

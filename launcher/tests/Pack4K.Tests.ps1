@@ -41,6 +41,15 @@ Test 'Pack : un groupe loin des autres ne télécharge que lui' {
     [void](Install-Pack4K $c (Get-DemandePack)); $e = Get-EtatPack4K $c; Egal $true $e.complet; Egal @() $e.nouveaux
   }
 }
+Test 'Pack : le suivi effacé se refait sans rien télécharger' {
+  param($d)
+  Avec-Pack $d { param($c)
+    [void](Install-Pack4K $c (Get-DemandePack)); $n = $script:S.Etat.Demandes.Count
+    [IO.File]::Delete([IO.Path]::Combine($c.Pack4k, 'etat.json'))
+    $e = Get-EtatPack4K $c; Egal $true $e.present; Egal $false $e.complet 'le jeu ne se sert plus du pack'; Egal @() $e.nouveaux
+    [void](Install-Pack4K $c (Get-DemandePack)); $e = Get-EtatPack4K $c; Egal $true $e.complet; Egal $n $script:S.Etat.Demandes.Count 'rien à reprendre'
+  }
+}
 Test 'Pack : coupé puis repris au même octet' {
   param($d)
   Avec-Pack $d { param($c)

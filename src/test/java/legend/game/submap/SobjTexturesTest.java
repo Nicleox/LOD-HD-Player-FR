@@ -5,12 +5,15 @@ import legend.core.renderer.TextureDataFormat;
 import legend.core.renderer.TextureDataType;
 import legend.core.renderer.TextureInternalFormat;
 import legend.game.devbridge.NativeAssetIdentity;
+import legend.game.types.CContainer;
 import legend.game.unpacker.FileData;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -79,6 +82,24 @@ class SobjTexturesTest {
     assertFalse(NpcFieldRenderer.owns(linked, 12, 231), "a model is not an animation");
     assertFalse(NpcFieldRenderer.owns(linked, 12, 264), "next actor");
     assertFalse(NpcFieldRenderer.owns(new SubmapObject(), 12, 232), "unknown model");
+  }
+
+  /** The faces of a linked model exist once: all its actors must be drawn with the same kind of texture */
+  @Test
+  void actorsWithTheSameModelAreTreatedTogether() {
+    final SubmapObject first = new SubmapObject();
+    final SubmapObject other = new SubmapObject();
+    final SubmapObject linked = new SubmapObject();
+    first.model = new CContainer("model", new FileData(new byte[0x100]));
+    other.model = new CContainer("other", new FileData(new byte[0x100]));
+    linked.model = first.model;
+    final List<SubmapObject> objects = List.of(first, other, linked, new SubmapObject());
+
+    assertArrayEquals(new int[] {0, 2}, SobjTextures.sharing(objects, 0).toArray());
+    assertArrayEquals(new int[] {0, 2}, SobjTextures.sharing(objects, 2).toArray());
+    assertArrayEquals(new int[] {1}, SobjTextures.sharing(objects, 1).toArray());
+    assertArrayEquals(new int[] {3}, SobjTextures.sharing(objects, 3).toArray(), "an actor without a model");
+    assertArrayEquals(new int[] {20}, SobjTextures.sharing(objects, 20).toArray(), "a texture without an actor");
   }
 
   private static final class Fake extends Texture {

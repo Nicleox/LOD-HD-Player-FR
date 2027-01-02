@@ -1,4 +1,5 @@
 """Tests de construire.py sur un petit dépôt inventé : python3 -m unittest discover -s tools/french"""
+import gzip
 import hashlib
 import json
 import os
@@ -17,6 +18,8 @@ import construire
 V = '1.2.3-beta'
 BOM = b'\xef\xbb\xbf'
 PNG = b'\x89PNG\r\n\x1a\n' + bytes(8)
+FORME, CORPS = 'legend/game/tmd/rigid/' + 'a' * 64 + '.parts.gz', 'legend/game/npc/sculptures/un-garde/source.glb'
+REGLES = 'legend/game/npc/sculptures/rules.json'
 VERSIONS = {
     'schema': 1, 'version': V, 'date': '2026-12-30', 'nouveautes': ['Première é.'],
     'composants': {
@@ -54,6 +57,7 @@ class Depot(unittest.TestCase):
         self.ecrire('src/main/resources/french/title_menu.png', PNG)
         self.ecrire('src/main/resources/french/disc-text.tsv', b'a\tb\t1\n')
         self.ecrire('build.gradle', b'// rien\n')
+        self.ecrire(construire.FORMES, b'{}')
         self.commit()
         self.moteur()
 
@@ -242,15 +246,57 @@ class Moteur(Depot):
         self.moteur(ajouts={'french/video.mp4': b'x'})
         self.refuse('french/video.mp4')
 
-    def test_formes_hd(self):
-        forme, corps = 'legend/game/tmd/rigid/' + 'a' * 64 + '.parts.gz', 'legend/game/npc/sculptures/un-garde/source.glb'
-        for nom, octets in ((forme, b'\x1f\x8b' + bytes(9)), (corps, b'glTF' + bytes(9))):
+    def formes(self, **contenus):
+        """Un dépôt avec des formes HD, notées dans la liste. Rend ce que le moteur contient en plus."""
+        entete = json.dumps({'asset': {'version': '2.0', 'generator': construire.GENERATEUR}}).encode()
+        corps = b'glTF' + (2).to_bytes(4, 'little') + (20 + len(entete)).to_bytes(4, 'little') + len(entete).to_bytes(4, 'little') + b'JSON' + entete
+        formes = {CORPS: corps, FORME: gzip.compress(b'LODP' + bytes(9)), REGLES: json.dumps([{'packageId': 'un-garde'}]).encode(), **contenus}
+        formes = {n: o for n, o in formes.items() if o is not None}
+        for nom, octets in formes.items():
             self.ecrire('src/main/resources/' + nom, octets)
+        self.ecrire(construire.FORMES, json.dumps({n: hashlib.sha256(o).hexdigest() for n, o in formes.items()}).encode())
         self.commit()
-        self.moteur(ajouts={forme: b'\x1f\x8b' + bytes(9), corps: b'glTF' + bytes(9)})
+        self.moteur(ajouts=formes)
+        return formes
+
+    def test_formes_hd(self):
+        self.formes()
         self.construire()
-        # Ailleurs, sous un autre nom ou avec un autre contenu : refusé.
-        for nom, octets in (('french/modele.glb', b'glTF'), ('french/x.parts.gz', b'\x1f\x8b'), ('legend/game/tmd/rigid/x.parts.gz', b'\x1f\x8b'), (corps, b'autre')):
+
+    def test_forme_pas_notee_ou_changee(self):
+        formes = self.formes()
+        intrus = 'legend/game/npc/sculptures/essai/source.glb'
+        self.livrer('src/main/resources/' + intrus, formes[CORPS])
+        self.moteur(ajouts={**formes, intrus: formes[CORPS]})
+        self.refuse(intrus)
+        self.git('rm', '-q', 'src/main/resources/' + intrus)
+        autre = gzip.compress(b'LODP' + bytes(12))
+        self.livrer('src/main/resources/' + FORME, autre)
+        self.moteur(ajouts={**formes, FORME: autre})
+        self.refuse('pas la forme notée')
+
+    def test_forme_etrangere_ou_abimee(self):
+        entete = b'{"asset":{"generator":"Tripo"}}'
+        tiers = b'glTF' + (2).to_bytes(4, 'little') + (20 + len(entete)).to_bytes(4, 'little') + len(entete).to_bytes(4, 'little') + b'JSON' + entete
+        for nom, octets, morceau in ((CORPS, tiers, 'nos outils'), (CORPS, b'glTF' + bytes(30), 'abîmé'), (FORME, gzip.compress(b'autre'), 'pas une forme'),
+                                     (FORME, gzip.compress(b'LODP')[:-3], 'abîmée'), (FORME, gzip.compress(b'LODP') + b'suite', "suivie d'autre chose"),
+                                     (FORME, gzip.compress(b'LODP /home/quelquun/essai '), 'chemin personnel')):
+            with self.subTest(morceau):
+                self.formes(**{nom: octets})
+                self.refuse(morceau)
+        with mock.patch.object(construire, 'FORME_MAX', 100):
+            self.formes(**{FORME: gzip.compress(b'LODP' + bytes(1000))})
+            self.refuse('trop grande')
+
+    def test_regles_des_personnages(self):
+        self.formes(**{REGLES: b'[]'})
+        self.refuse('pas de règle')
+        self.git('rm', '-q', 'src/main/resources/' + REGLES)
+        self.formes(**{REGLES: None})
+        self.refuse('Il manque')
+
+    def test_forme_hors_de_son_dossier(self):
+        for nom, octets in (('french/modele.glb', b'glTF'), ('french/x.parts.gz', b'\x1f\x8b')):
             with self.subTest(nom):
                 self.livrer('src/main/resources/' + nom, octets)
                 self.moteur(ajouts={nom: octets})

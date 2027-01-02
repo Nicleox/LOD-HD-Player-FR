@@ -87,7 +87,7 @@ Les 18 cinématiques existent aussi en HD. Le launcher les télécharge, et elle
 - **Il reconnaît tes disques** et te dit s'il en manque un.
 - **Il télécharge et installe** le reste, et reprend où il en était si tu coupes.
 - **Il télécharge les cinématiques HD** si tu les veux, sans carte graphique spéciale.
-- **Tu choisis ce qui est en HD**, et tu peux tout couper pour retrouver le jeu d'origine.
+- **Tu choisis ce qui est en HD** : modèles, effets, décors et cinématiques se coupent un par un, pour retrouver ceux d'origine.
 - **Il se met à jour**, copie tes parties avant, et sait revenir à la version d'avant.
 
 ## Télécharger

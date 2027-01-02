@@ -40,6 +40,8 @@ public class DeffTmdRenderer14 implements Effect<EffectManagerParams.AnimType> {
   public TmdObjTable1c tmd_08;
   /** True only when {@link #tmd_08} came directly from a DEFF/HUD package rather than stage/actor/Dragoon bodies. */
   public boolean effectPackageEligible;
+  /** {@link #tmd_08} is a piece of a fighter or of the arena, which still need it after the effect. Made again from the disc, it would lose its rounded shape. */
+  public boolean borrowed;
 
   /** ushort */
   public int tpage_10;
@@ -136,6 +138,8 @@ public class DeffTmdRenderer14 implements Effect<EffectManagerParams.AnimType> {
 
   @Override
   public void destroy(final ScriptState<EffectManagerData6c<EffectManagerParams.AnimType>> state) {
-    this.tmd_08.delete();
+    if(!this.borrowed) {
+      this.tmd_08.delete();
+    }
   }
 }

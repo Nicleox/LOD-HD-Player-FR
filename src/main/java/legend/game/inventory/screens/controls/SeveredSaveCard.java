@@ -19,6 +19,8 @@ import legend.game.modding.coremod.CoreMod;
 import legend.game.saves.SeveredSavedGame;
 import legend.game.textures.Image;
 import org.legendofdragoon.modloader.registries.RegistryId;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.lwjgl.BufferUtils;
 
 import javax.annotation.Nullable;
@@ -35,6 +37,7 @@ import static legend.game.Text.renderText;
 import static legend.game.sound.Audio.playMenuSound;
 
 public class SeveredSaveCard extends BlankSaveCard {
+  private static final Logger LOGGER = LogManager.getFormatterLogger(SeveredSaveCard.class);
   private static final FontOptions TINY = new FontOptions().set(UI_TEXT).size(0.4f);
 
   private final Glyph highlight;
@@ -103,8 +106,18 @@ public class SeveredSaveCard extends BlankSaveCard {
       return null;
     }
 
-    final Image current = REGISTRIES.characterTemplates.getEntry(templateId).get().loadPortrait();
-    return current != null && portraits.regionEquals(region, current) ? HdPortraits.find(templateId) : null;
+    final Texture hd = HdPortraits.find(templateId);
+    if(hd == null) {
+      return null;
+    }
+
+    try {
+      final Image current = REGISTRIES.characterTemplates.getEntry(templateId).get().loadPortrait();
+      return current != null && portraits.regionEquals(region, current) ? hd : null;
+    } catch(final RuntimeException e) {
+      LOGGER.warn("Failed to load the portrait of %s, keeping the one in the save", templateId, e);
+      return null;
+    }
   }
 
   @Override

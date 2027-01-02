@@ -47,6 +47,6 @@ The release preflight checks every built-in file against the catalog. Package ID
 
 ## Add a sculpture to the engine
 
-The French version brings eight characters of Seles and the first forest that the original project does not have. They are original work made for it: sizes, joints and mean colours were measured on the discs, and no mesh or picture comes from them. They lie in the engine, because the release assets are downloaded from the original project and checked against its own list.
+The French version brings eight models for seven characters of Seles and the first forest that the original project does not have. They are original work made for it: sizes, joints and mean colours were measured on the discs, and no mesh or picture comes from them. They lie in the engine, because the release assets are downloaded from the original project and checked against its own list.
 
-Put `manifest.json`, `profile.json` and `source.glb` in `src/main/resources/legend/game/npc/sculptures/<package ID>`, then add the rule to `rules.json` in the same folder. A package ID or an appearance that a built-in batch already uses stops the HD start, so add the ID to `FrenchSculptedNpcsTest` and run `frenchTest`.
+Put `manifest.json`, `profile.json` and `source.glb` in `src/main/resources/legend/game/npc/sculptures/<package ID>`, then add the rule to `rules.json` in the same folder. A package ID or an appearance that a built-in batch already uses stops the HD start, so add the ID to `FrenchSculptedNpcsTest` and run `frenchTest`. Then run `python3 tools/french/formes_hd.py`: the archive only takes the shapes in that list.

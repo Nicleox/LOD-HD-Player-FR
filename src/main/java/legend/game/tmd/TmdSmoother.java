@@ -459,7 +459,7 @@ public final class TmdSmoother {
         mesh.vertices[offset + 2] = position.z;
         // On an edge one of the three is zero, and the sum of the two others doesn't depend on their order
         position.sub(new Vector3f(a).mul(u).fma(v, b).fma(w, c));
-        mesh.curved.add(indices, u, v, w, position.x, position.y, position.z);
+        mesh.curved.add(indices, a, b, c, u, v, w, position.x, position.y, position.z);
 
         if(lit) {
           final Vector3f normal = new Vector3f(normals[0]).mul(u).fma(v, normals[1]).fma(w, normals[2]);
