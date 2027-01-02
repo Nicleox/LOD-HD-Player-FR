@@ -42,6 +42,14 @@ Un launcher t'aide à choisir tes disques, puis télécharge et installe le rest
 <img src="docs/francais/images/avant-apres-port.webp" width="49%" alt="Un village de bois sur l’eau, avant et après">
 </p>
 
+Certains personnages n'existaient nulle part en HD. Cette version apporte les siens, sculptés pour elle, en commençant par le début de l'histoire. Le dragon de la forêt :
+
+<p align="center"><img src="docs/francais/images/avant-apres-dragon.webp" width="100%" alt="Le dragon de la première forêt, face à Dart : anguleux à gauche, sculpté en détail à droite"></p>
+
+Et les habitants de Seles, d'origine à gauche, en HD à droite :
+
+<p align="center"><img src="docs/francais/images/avant-apres-personnages.webp" width="100%" alt="Plos, Maître Tasman, un soldat, un villageois, un blessé, un garçon et un petit garçon, d'origine puis en HD, en pied et de près"></p>
+
 Les 18 cinématiques existent aussi en HD. Le launcher les télécharge, et elles s'ouvrent seulement avec tes disques :
 
 <p align="center"><img src="docs/francais/images/avant-apres-cinematique.webp" width="100%" alt="Une cinématique du début : le visage est flou sur le disque, net une fois refait"></p>
@@ -65,7 +73,7 @@ Les 18 cinématiques existent aussi en HD. Le launcher les télécharge, et elle
 </p>
 </details>
 
-<sub>Images prises dans le jeu avec le pack 4K de qmqz et les modèles HD de daemon2007. The Legend of Dragoon appartient à Sony Interactive Entertainment.</sub>
+<sub>Images prises dans le jeu avec le pack 4K de qmqz, les modèles HD de daemon2007 et les nôtres. Les habitants de Seles sont montrés hors du jeu, sur fond gris. The Legend of Dragoon appartient à Sony Interactive Entertainment.</sub>
 
 ## Un launcher qui s'occupe de tout
 
@@ -106,7 +114,8 @@ Les disques du jeu ne sont ni fournis ni téléchargés. Les demandes de fichier
 | Partie du jeu | Aspect |
 |---|---|
 | Héros | Modèles HD |
-| Figurants et monstres | 33 figurants, sur environ 550 modèles dans les lieux, et de rares boss sont en HD : à notre connaissance, personne n'en a publié d'autres. Le reste garde sa forme d'origine, avec des textures plus fines si tu prends le pack. Un soldat HD peut donc se tenir à côté d'un soldat anguleux |
+| Seles et la première forêt | Plos, Maître Tasman, un soldat, quatre autres habitants, le dragon, des oiseaux et des feuilles mortes ont une forme HD, sculptée pour cette version. D'autres suivront, dans l'ordre de l'histoire |
+| Autres figurants et monstres | 33 figurants et de rares boss ont un modèle HD de daemon2007, sur environ 550 modèles dans les lieux. Les autres gardent leur modèle d'origine, que le jeu peut arrondir, avec des textures plus fines si tu prends le pack. Un personnage HD peut donc se tenir à côté d'un personnage anguleux |
 | Décors, arènes de combat, carte du monde | 4K avec le pack, d'origine sans |
 | Sorts, effets d'écran, image de titre | Améliorés avec le pack |
 | Titres des chapitres | HD |
@@ -123,6 +132,7 @@ Les cinématiques HD sont dans un [dépôt à part](https://github.com/Nicleox/L
 - Le launcher a installé puis lancé le jeu sur un PC sous Windows 11, avec et sans le pack 4K.
 - 684 cartes sur 684 essayées se chargent avec les décors 4K, sous Linux. 103 numéros de carte sont vides sur les CD, et les cartes 55 et 320 sont incomplètes d'origine.
 - Des combats (attaque, magie, objets, transformation en Dragoon, victoire), les menus, deux boutiques et la sauvegarde ont été vus en français.
+- Les modèles HD sculptés pour cette version ont été vus dans leurs scènes, avec le pack 4K, sous Linux. Sous Windows, seuls Plos et le garçon de Seles ont été installés.
 - Personne n'a encore fait une partie du début à la fin.
 - Quelques corrections de scripts de Severed Chains ne s'appliquent pas aux disques français : des fautes d'anglais et des symboles de boutons.
 - Ne range rien à toi dans le dossier du jeu, sauf tes parties dans `etat\saves` : une mise à jour ou une réparation remplace des dossiers entiers. Le launcher s'arrête quand il reconnaît un fichier qui n'est pas à lui, mais il ne peut pas tout reconnaître.
@@ -157,10 +167,10 @@ Les problèmes de cette version se signalent ici, pas à Severed Chains, à daem
 
 ## Crédits
 
-**[Nicleox](https://github.com/Nicleox)** est le créateur de Legend of Dragoon FR : la version française, le launcher, les titres HD et le nettoyage des cinématiques. Rien de tout cela n'existerait sans :
+**[Nicleox](https://github.com/Nicleox)** est le créateur de Legend of Dragoon FR : la version française, le launcher, les titres HD, les personnages de Seles et le dragon en HD, et le nettoyage des cinématiques. Rien de tout cela n'existerait sans :
 
 - **[Severed Chains](https://github.com/Legend-of-Dragoon-Modding/Severed-Chains)** : le moteur qui fait tourner le jeu sur PC, par Monoxide et la communauté Legend of Dragoon.
-- **[LOD HD Player](https://github.com/daemon2007/LOD-HD-Player)** et sa [version chinoise](https://github.com/daemon2007/LOD-HD-Player-Chinese), par daemon2007 : les modèles HD, et la base de cette version.
+- **[LOD HD Player](https://github.com/daemon2007/LOD-HD-Player)** et sa [version chinoise](https://github.com/daemon2007/LOD-HD-Player-Chinese), par daemon2007 : les héros et les autres modèles HD, et la base de cette version.
 - **qmqz** : le pack 4K.
 - **dougnottdougie** : le premier travail sur les disques européens dans Severed Chains, dont viennent des adresses et l'ordre des caractères français.
 

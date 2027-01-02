@@ -1,16 +1,17 @@
 {
   "schema": 1,
-  "version": "0.1.1-beta",
-  "date": "2026-12-31",
+  "version": "0.2.0-beta",
+  "date": "2027-01-02",
   "nouveautes": [
-    "Les 18 cinématiques HD se téléchargent depuis la page Cinématiques, sans carte graphique spéciale.",
-    "Une vidéo finie s'affiche tout de suite dans la liste.",
-    "Téléchargements plus sûrs, avec un message clair quand le disque est plein."
+    "Le dragon de la forêt, huit personnages de Seles et des alentours, les oiseaux et les feuilles sont en HD.",
+    "Les autres personnages et les monstres sont arrondis. Un interrupteur le coupe, sous « Modèles HD ».",
+    "Corrigé : le jeu s'arrêtait à Seles avec les modèles d'origine et le pack 4K.",
+    "Corrigé : le coin et les portraits de l'écran des parties, avec les menus HD."
   ],
   "composants": {
     "moteur": {
-      "version": "0.1.1-beta",
-      "nom": "LOD-FR-v0.1.1-beta.zip",
+      "version": "0.2.0-beta",
+      "nom": "LOD-FR-v0.2.0-beta.zip",
       "page": "https://github.com/Nicleox/LOD-HD-Player-FR/releases"
     },
     "hd": {

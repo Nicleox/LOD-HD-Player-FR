@@ -1,5 +1,6 @@
 package legend.game.npc;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
@@ -13,10 +14,12 @@ import java.util.Map;
 /**
  * NPC replacements that ship with a release. They come only from the npc_batches section of the release catalog, so a new
  * batch needs packages and catalog entries, never code. The packages stay with the release assets, outside the user's registry.
+ * The characters sculpted for this version are the exception: they lie in the engine, since those assets come from the original project.
  */
 public final class BuiltInNpcs {
   public static final BuiltInNpcs NONE = new BuiltInNpcs(List.of(), Map.of());
   private static final String FOLDER = "assets/npc/";
+  private static final String SCULPTURES = "sculptures/";
 
   private final List<NpcRule> rules;
   private final Map<String, Path> batches;
@@ -60,10 +63,34 @@ public final class BuiltInNpcs {
     }
   }
 
+  /** Adds the characters that lie in the engine itself. Their models are checked against their pins when a map shows them. */
+  public BuiltInNpcs withSculptures() throws IOException {
+    final var rules = new ArrayList<>(this.rules);
+    for(final var entry : NpcRegistry.parse(sculpture("rules.json"), JsonArray.class)) {
+      final NpcRule rule = NpcRegistry.parse(entry.toString().getBytes(StandardCharsets.UTF_8), NpcRule.class);
+      if(rule.packageId() == null || NpcTargetSnapshot.reservedModel(rule.modelSha())) throw new IOException("Ineligible sculpted NPC rule: " + rule.id());
+      if(this.batches.containsKey(rule.packageId())) throw new IOException("Sculpted NPC package ID used by a batch: " + rule.packageId());
+      rules.add(rule);
+    }
+    try {
+      return new BuiltInNpcs(rules, this.batches);
+    } catch(final IllegalArgumentException conflict) {
+      throw new IOException("A sculpted NPC conflicts with a built-in batch: " + conflict.getMessage(), conflict);
+    }
+  }
+
+  private static byte[] sculpture(final String name) throws IOException {
+    try(final var stream = BuiltInNpcs.class.getResourceAsStream(SCULPTURES + name)) {
+      if(stream == null) throw new IOException("Missing sculpted NPC file: " + name);
+      return stream.readAllBytes();
+    }
+  }
+
   public List<NpcRule> rules() { return this.rules; }
 
   public NpcRegistry.RenderPayload load(final NpcRule rule) throws IOException {
     if(!this.rules.contains(rule)) throw new IOException("Inactive built-in NPC rule");
-    return NpcRegistry.loadPackage(this.batches.get(rule.packageId()), rule);
+    final Path folder = this.batches.get(rule.packageId());
+    return folder == null ? NpcRegistry.loadPackage(rule, name -> sculpture(rule.packageId() + '/' + name)) : NpcRegistry.loadPackage(folder, rule);
   }
 }

@@ -154,7 +154,7 @@ public final class ReleaseRuntime {
     if(hd) {
       System.out.println("Preparing HD runtime assets...");
       actorFolders = verifyAssetsAndSelectActorFolders(root, catalog);
-      builtInNpcs = legend.game.npc.BuiltInNpcs.read(root, catalog);
+      builtInNpcs = legend.game.npc.BuiltInNpcs.read(root, catalog).withSculptures();
       System.out.println("Built-in HD NPC appearances: " + builtInNpcs.rules().size());
       for(final var entry : selectors.entrySet()) {
         final JsonObject option = entry.getValue().getAsJsonObject();

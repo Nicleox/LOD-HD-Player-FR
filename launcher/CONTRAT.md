@@ -12,7 +12,7 @@ Launcher Windows de Legend of Dragoon FR. Windows PowerShell 5.1 et WPF, rien à
 - Aucun lien (jonction, lien symbolique) entre la racine et un fichier à écrire ou à effacer : `lien-refuse`. Limite connue : ce que Java et Python écrivent dans `cinematiques-outils/travail/` et `disques/files/` n'est contrôlé qu'au niveau du dossier.
 - Les cinématiques déjà faites sont à côté de l'archive, jamais dedans, et chacune est verrouillée par les disques du joueur : voir « Pack de cinématiques ».
 - Tout ce qui est téléchargé puis exécuté a une empreinte SHA-256 dans `versions.json`, `pack4k.json` ou `cinematiques/outils.json`, contrôlée au téléchargement. Les outils vidéo déjà installés ne sont pas contrôlés de nouveau.
-- Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans l'archive publiée. Le dépôt contient en plus deux fichiers repris tels quels de Severed Chains, `gfx/intro.mp4` et `patches/replacements/chester.tim` : voir `THIRD_PARTY.md`.
+- Aucun fichier du jeu, aucune vidéo, aucun modèle ni module tiers dans l'archive publiée. Les modèles HD sculptés pour cette version sont dans `lod-fr.jar` : rien à installer à part. Le dépôt contient en plus deux fichiers repris tels quels de Severed Chains, `gfx/intro.mp4` et `patches/replacements/chester.tim` : voir `THIRD_PARTY.md`.
 - Chemins avec espaces, accents et apostrophes acceptés partout.
 
 ## Dossiers (la racine est le dossier décompressé par l'utilisateur)

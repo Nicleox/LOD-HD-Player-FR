@@ -164,6 +164,30 @@ public final class NpcRegistry {
     return new RenderPayload(profile, checked.glb());
   }
 
+  @FunctionalInterface
+  interface PackageFiles {
+    byte[] read(String name) throws IOException;
+  }
+
+  /** A package that lies in the engine's own file. It passes the same checks as one in a folder. */
+  static RenderPayload loadPackage(final NpcRule winner, final PackageFiles files) throws IOException {
+    final String id = winner.packageId();
+    if(id == null || NpcTargetSnapshot.reservedModel(winner.modelSha())) throw new IOException("Ineligible NPC render rule");
+    final byte[] bytes = files.read("manifest.json");
+    if(!hash(bytes).equals(winner.packageSha())) throw new IOException("NPC package changed: " + id);
+    final ProfileManifest manifest = parse(bytes, ProfileManifest.class);
+    if(!PROFILE_SCHEMA.equals(manifest.schema()) || !id.equals(manifest.id()) || manifest.files() == null || !PAYLOAD_LIMITS.keySet().equals(manifest.files().keySet())) {
+      throw new IOException("Incomplete NPC payload manifest: " + id);
+    }
+    final byte[] profileBytes = files.read("profile.json");
+    final byte[] glb = files.read("source.glb");
+    if(!hash(profileBytes).equals(manifest.files().get("profile.json"))) throw new IOException("NPC profile integrity check failed");
+    if(!hash(glb).equals(manifest.files().get("source.glb"))) throw new IOException("NPC payload integrity check failed: source.glb");
+    final var profile = parse(profileBytes, NpcAnalysisProfile.class);
+    if(!winner.modelSha().equals(profile.modelSha())) throw new IOException("NPC package lacks a matching render profile");
+    return new RenderPayload(profile, glb);
+  }
+
   private static Inspection inspectPackage(final Path dir, final String id, final String expectedManifest) throws IOException {
     ordinary(dir, true);
     final byte[] bytes = readFile(dir.resolve("manifest.json"));

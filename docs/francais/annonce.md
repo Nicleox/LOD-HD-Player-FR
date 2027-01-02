@@ -1,25 +1,34 @@
-Les cinématiques HD se téléchargent maintenant depuis le launcher, sans carte graphique spéciale.
+Le dragon de la forêt et les premiers habitants de Seles passent en HD, avec des modèles sculptés pour cette version.
 
 C'est une bêta non officielle. Personne n'a encore fini le jeu avec cette version : sauvegarde souvent, dans plusieurs emplacements.
 
+![Le dragon de la forêt, d'origine et en HD](https://raw.githubusercontent.com/Nicleox/LOD-HD-Player-FR/main/docs/francais/images/avant-apres-dragon.webp)
+
+![Les habitants de Seles, d'origine et en HD](https://raw.githubusercontent.com/Nicleox/LOD-HD-Player-FR/main/docs/francais/images/avant-apres-personnages.webp)
+
 ## Nouveau
 
-- **Les 18 cinématiques en HD.** Page Cinématiques, puis « Télécharger les cinématiques HD ». Il faut 2,7 Go. Tu peux en choisir quelques-unes, mettre en pause et reprendre plus tard. Les fichiers sont dans un [dépôt à part](https://github.com/Nicleox/LOD-FR-Cinematiques) et s'ouvrent seulement avec tes disques français. Le son reste celui de tes disques.
-- Une vidéo finie s'affiche tout de suite dans la liste.
-- Faire les vidéos avec ta propre carte graphique reste possible, si elle convient.
+- **Le dragon qui poursuit Dart dans la forêt**, entièrement refait.
+- **Huit modèles de personnages** : Plos (debout et blessé), Maître Tasman, un soldat, un villageois, un blessé, le garçon de Seles et un petit garçon.
+- **Les corbeaux, les petits oiseaux, la tourterelle et les feuilles mortes.**
+- **Les autres personnages et les monstres sont arrondis** quand ils n'ont pas de modèle HD. Le changement est léger. Tu peux le couper dans le launcher, avec « Arrondir les autres », sous « Modèles HD ».
+- Quand le pack 4K a de nouvelles parties, le launcher propose de les ajouter.
+
+Rien à installer à part : tout est dans cette version, et s'affiche quand les modèles HD sont activés. D'autres personnages suivront, dans l'ordre de l'histoire.
 
 ## Corrigé
 
-- Pendant un téléchargement, le launcher contrôle chaque renvoi du serveur et refuse une adresse non protégée.
-- Un téléchargement impossible (page absente, page web à la place du fichier, disque plein) s'arrête avec un message clair, sans perdre ce qui est déjà reçu.
+- Le jeu s'arrêtait en arrivant à Seles avec les modèles d'origine et le pack 4K.
+- Un personnage gardait parfois sa forme d'origine quand une scène changeait son modèle.
+- Avec les menus HD, le coin de la carte de sauvegarde était mal dessiné, et les portraits étaient flous avant d'entrer dans une partie.
 
 ## Mettre à jour
 
-Si tu as déjà Legend of Dragoon FR, n'installe rien à la main : ouvre le launcher, page **Mises à jour**. Il copie tes sauvegardes avant.
+Si tu as déjà Legend of Dragoon FR, n'installe rien à la main : ouvre le launcher, page **Mises à jour**. Il copie tes sauvegardes avant, et tu peux revenir à la version précédente.
 
 ## Première installation
 
-Prends `LOD-FR-v0.1.1-beta.zip` ci-dessous, décompresse-le et ouvre `Legend of Dragoon FR.cmd`. Il te faut Windows 10 ou 11 (64 bits), tes quatre disques en images `.bin` ou `.img` et environ 10 Go, une trentaine avec le pack 4K. Les disques ne sont ni fournis ni téléchargés. Windows affiche un avertissement, car les fichiers ne sont pas signés.
+Prends `LOD-FR-v0.2.0-beta.zip` ci-dessous, décompresse-le et ouvre `Legend of Dragoon FR.cmd`. Il te faut Windows 10 ou 11 (64 bits), tes quatre disques en images `.bin` ou `.img` et environ 10 Go, une trentaine avec le pack 4K. Les disques ne sont ni fournis ni téléchargés. Windows affiche un avertissement, car les fichiers ne sont pas signés.
 
 Les limites connues sont sur la [page du projet](https://github.com/Nicleox/LOD-HD-Player-FR#ce-qui-a-été-essayé-et-les-limites).
 

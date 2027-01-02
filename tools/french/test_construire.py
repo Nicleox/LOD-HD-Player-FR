@@ -242,6 +242,21 @@ class Moteur(Depot):
         self.moteur(ajouts={'french/video.mp4': b'x'})
         self.refuse('french/video.mp4')
 
+    def test_formes_hd(self):
+        forme, corps = 'legend/game/tmd/rigid/' + 'a' * 64 + '.parts.gz', 'legend/game/npc/sculptures/un-garde/source.glb'
+        for nom, octets in ((forme, b'\x1f\x8b' + bytes(9)), (corps, b'glTF' + bytes(9))):
+            self.ecrire('src/main/resources/' + nom, octets)
+        self.commit()
+        self.moteur(ajouts={forme: b'\x1f\x8b' + bytes(9), corps: b'glTF' + bytes(9)})
+        self.construire()
+        # Ailleurs, sous un autre nom ou avec un autre contenu : refusé.
+        for nom, octets in (('french/modele.glb', b'glTF'), ('french/x.parts.gz', b'\x1f\x8b'), ('legend/game/tmd/rigid/x.parts.gz', b'\x1f\x8b'), (corps, b'autre')):
+            with self.subTest(nom):
+                self.livrer('src/main/resources/' + nom, octets)
+                self.moteur(ajouts={nom: octets})
+                self.refuse(nom)
+                self.git('rm', '-q', 'src/main/resources/' + nom)
+
     def test_fichier_en_double(self):
         with self.assertWarns(UserWarning), zipfile.ZipFile(self.depot / construire.MOTEUR, 'a') as z:
             z.writestr('legend/game/Main.class', b'\xca\xfe')

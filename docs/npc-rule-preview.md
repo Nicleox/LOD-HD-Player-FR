@@ -2,19 +2,20 @@
 
 > **Status:** `v0.1.8-beta` and earlier ship no NPC packages. `v0.1.9-beta` is the first release with built-in NPCs: three HD farmers. `v0.2.0-beta` and later have 25 HD villagers.
 
-**Play HD** can replace field NPCs from two sources. Party actors and specialized built-ins remain protected.
+**Play HD** can replace field NPCs from three sources. Party actors and specialized built-ins remain protected.
 
 | Source | Location | Who changes it |
 | --- | --- | --- |
 | User rules | `state/user-npc-packages` | The player, with LOD Character Studio. Updates leave this folder alone. |
 | Built-in batches | `runtime/assets/npc/<batch>`, listed in `npc_batches` in the release catalog | The release |
+| Sculptures (French version only) | `src/main/resources/legend/game/npc/sculptures`, in the engine itself | The engine |
 
 - If any user rule matches an actor, it decides, whatever its scope. **Use default** keeps the original actor.
-- An actor with no matching user rule uses the built-in NPC, if there is one. Disabling all NPC rules, or a user registry that fails validation, also leaves the built-in NPCs on.
+- An actor with no matching user rule uses the built-in NPC or the sculpture, if there is one. Disabling all NPC rules, or a user registry that fails validation, also leaves the built-in NPCs on.
 - **Play Native** uses neither source and always shows the original actors.
 - Each rule matches the actor's exact model and verified retail texture. If a package cannot be loaded or drawn, the game draws the original actor.
 - Built-in NPCs write nothing into `state`, and receipts cover user rules only.
-- Both sources are separate from HD Backgrounds, which stay in their own provider files.
+- All of them are separate from HD Backgrounds, which stay in their own provider files.
 
 ## User rules
 
@@ -43,3 +44,9 @@ python -I tools/release/add_npc_batch.py <state folder> <batch name> <packages f
 The tool checks every package, copies the batch to `<packages folder>/<batch>`, and adds the file hashes and rules to `release-catalog-v1.json`. Commit the catalog. Model files are not stored in Git; give the packages folder to the release builder with `--npc-packages`.
 
 The release preflight checks every built-in file against the catalog. Package IDs must be unique across batches, and rules that conflict stop the HD preflight, so run `studioUnitTest` after adding a batch.
+
+## Add a sculpture to the engine
+
+The French version brings eight characters of Seles and the first forest that the original project does not have. They are original work made for it: sizes, joints and mean colours were measured on the discs, and no mesh or picture comes from them. They lie in the engine, because the release assets are downloaded from the original project and checked against its own list.
+
+Put `manifest.json`, `profile.json` and `source.glb` in `src/main/resources/legend/game/npc/sculptures/<package ID>`, then add the rule to `rules.json` in the same folder. A package ID or an appearance that a built-in batch already uses stops the HD start, so add the ID to `FrenchSculptedNpcsTest` and run `frenchTest`.
