@@ -135,6 +135,10 @@ public abstract class Texture {
     this.deleted = true;
   }
 
+  public boolean isDeleted() {
+    return this.deleted;
+  }
+
   public static void deleteTextures() {
     for(int i = texList.size() - 1; i >= 0; i--) {
       final Texture tex = texList.get(i);

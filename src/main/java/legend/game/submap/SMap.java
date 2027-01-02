@@ -3548,10 +3548,8 @@ public class SMap extends EngineState<SMap> {
       //LAB_800e3e38
     }
 
-    if(sobj.texture != null) {
-      sobj.texture.delete();
-      sobj.texture = null;
-    }
+    SobjTextures.free(sobj.texture);
+    sobj.texture = null;
 
     this.releaseModel(sobj);
 

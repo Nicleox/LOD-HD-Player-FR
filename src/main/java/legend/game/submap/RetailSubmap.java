@@ -32,6 +32,8 @@ import legend.game.sound.SoundFile;
 import legend.game.sound.SoundFileIndices;
 import legend.game.sound.Sshd;
 import legend.game.tim.Tim;
+import legend.game.tmd.HdRigidParts;
+import legend.game.tmd.HdRigidPictures;
 import legend.game.tmd.TmdObjLoader;
 import legend.game.tmd.TmdWithId;
 import legend.game.tmd.UvAdjustmentMetrics14;
@@ -650,6 +652,13 @@ public class RetailSubmap extends Submap {
       this.recordNativeActorSources(assets, textures, nativeModels, bridge);
     }
 
+    HdRigidPictures.forgetUnused();
+    for(final SubmapObject obj : this.objects) {
+      if(obj.model != null) {
+        HdRigidParts.prepare(obj.model.nativeSha256);
+      }
+    }
+
     for(final FileData file : textures) {
       if(file != null && file.real()) {
         this.pxls.add(new Tim(file));
@@ -782,6 +791,17 @@ public class RetailSubmap extends Submap {
 
   @Override
   public void prepareSobjModel(final SubmapObject210 sobj) {
+    final Model124 model = sobj.model_00;
+    if(HdRigidParts.painted(model.nativeModelSha256, model.modelParts_00.length)) {
+      // An HD shape with its own picture: a texture made for the original does not fit it
+      final Texture picture = HdRigidPictures.acquire(model.nativeModelSha256);
+      if(picture != null) {
+        sobj.texture = SobjTextures.replace(sobj.texture, () -> picture);
+        TmdObjLoader.fromActor("SobjModel (index " + sobj.sobjIndex_12e + ')', model);
+        return;
+      }
+    }
+
     if(this.sobjTextureOverrides.containsKey(sobj.sobjIndex_12e)) {
       // The character changed model; the previous override is freed after the new one exists
       sobj.texture = SobjTextures.replace(sobj.texture, () -> Texture.create("Sobj " + sobj.sobjIndex_12e + " texture override", this.sobjTextureOverrides.get(sobj.sobjIndex_12e)));

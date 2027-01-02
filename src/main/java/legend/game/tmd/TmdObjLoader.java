@@ -73,7 +73,7 @@ public final class TmdObjLoader {
     }
 
     final TmdCpuMesh.Part[] parts = decode(model, textureWidth, textureHeight);
-    upload(name, model, RoundedActors.wanted(model.nativeModelSha256) ? TmdSmoother.smooth(parts, poses(model), TmdSmoother.SEGMENTS) : parts);
+    upload(name, model, RoundedActors.wanted() ? TmdSmoother.smooth(parts, poses(model), TmdSmoother.SEGMENTS) : parts);
   }
 
   private static TmdCpuMesh.Part[] decode(final Model124 model, final int textureWidth, final int textureHeight) {
