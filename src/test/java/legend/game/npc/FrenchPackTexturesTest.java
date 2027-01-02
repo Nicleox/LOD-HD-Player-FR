@@ -49,9 +49,9 @@ class FrenchPackTexturesTest {
     assertFalse(replaced(MODEL, null, CLIP));
     assertTrue(replaced(RESERVED, OTHER, CLIP));
 
-    // The dragon of the first forest has the shape of the discs, only rounder: the pack's texture is the one to see
+    // The dragon of the first forest has its own shape and picture: the pack's texture does not fit them
     assertTrue(NpcTargetSnapshot.reservedModel(FeyrbrandSkin.NATIVE_SHA), "no NPC rule may take it over");
-    assertFalse(replaced(FeyrbrandSkin.NATIVE_SHA, OTHER, CLIP));
+    assertTrue(replaced(FeyrbrandSkin.NATIVE_SHA, OTHER, CLIP));
   }
 
   @Test

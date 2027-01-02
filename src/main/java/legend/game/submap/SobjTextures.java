@@ -1,6 +1,7 @@
 package legend.game.submap;
 
 import legend.core.renderer.Texture;
+import legend.game.tmd.HdRigidPictures;
 import legend.game.unpacker.FileData;
 
 import javax.annotation.Nullable;
@@ -25,10 +26,14 @@ final class SobjTextures {
   static Texture replace(@Nullable final Texture previous, @Nullable final Supplier<Texture> create) {
     final Texture next = create != null ? create.get() : null;
 
-    if(previous != null) {
-      previous.delete();
-    }
-
+    free(previous);
     return next;
+  }
+
+  /** The picture of an HD shape is shared by the actors of a map that have the same model. Any other texture belongs to one actor. */
+  static void free(@Nullable final Texture texture) {
+    if(texture != null && !HdRigidPictures.release(texture)) {
+      texture.delete();
+    }
   }
 }

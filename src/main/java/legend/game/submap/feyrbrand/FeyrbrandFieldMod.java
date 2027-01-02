@@ -10,7 +10,7 @@ import legend.game.scripting.ScriptLifecycleEvent;
 import legend.game.submap.RetailSubmap;
 import legend.game.submap.SMap;
 import legend.game.submap.SubmapObject210;
-import legend.game.tmd.RoundedActors;
+import legend.game.tmd.HdRigidParts;
 import legend.game.tmd.TmdObjTable1c;
 import legend.game.types.CContainer;
 import legend.game.types.Model124;
@@ -50,8 +50,8 @@ public final class FeyrbrandFieldMod {
     // Native return-to-title reboots mods without script deallocation events.
     // Dispose the previous manager before the event bus replaces its listeners.
     if(active!=null)active.clear();active=this;
-    // The dragon of the discs, rounded, is closer to the original than this model. See RoundedActors.
-    if(System.getProperty("feyrbrand.assetDir")!=null&&!RoundedActors.replaces(FeyrbrandSkin.NATIVE_SHA))EVENTS.register(this);
+    // This model is a draft that its author never accepted. The dragon has a better one, see docs/rigid-hd-parts.md.
+    if(System.getProperty("feyrbrand.assetDir")!=null&&!HdRigidParts.ships(FeyrbrandSkin.NATIVE_SHA))EVENTS.register(this);
   }
   @EventListener public void rendering(RenderEvent event) {
     if(smap!=null&&currentEngineState_8004dd04!=smap){clear();targets.clear();smap=null;}
